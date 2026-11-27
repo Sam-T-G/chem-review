@@ -34,7 +34,7 @@
       "name": "Design system",
       "does": "Colors, type, spacing, the look of the atoms and how things move. Reviews anything a student sees.",
       "docs": ["docs/design/look-and-motion.md"],
-      "check": "pnpm typecheck && pnpm lint"
+      "check": "pnpm exec vitest run kit-balls kit-motion css-scope && pnpm typecheck && pnpm lint"
     },
     "learning": {
       "name": "Learning design",
@@ -140,6 +140,8 @@
     { "path": "tests/kit-finder.test.ts", "team": "design", "review": ["learning", "lewis"] },
     { "path": "tests/kit-finder.fixture.json.gz", "team": "design", "review": ["learning", "lewis"] },
     { "path": "tests/kit-painter.test.ts", "team": "design" },
+    { "path": "tests/kit-motion.test.ts", "team": "design", "review": ["mo"] },
+    { "path": "scripts/check-orb.mjs", "team": "design", "review": ["platform"] },
     { "path": "scripts/lib/cards.mjs", "team": "platform", "review": ["shell"] },
     { "path": "scripts/check-ghost.mjs", "team": "platform", "review": ["design"] },
     { "path": "app.json", "team": "shell" },

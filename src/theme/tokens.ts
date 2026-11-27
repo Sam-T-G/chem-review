@@ -37,7 +37,19 @@ export const color = {
   // soft clouds of color that drift behind the board
   skyRose: '#ffd6e6',
   skyBlue: '#cbd9ff',
+  // The two signs of a wave or an orbital lobe, for the MO module (DESIGN-SPEC §2.1). Never used on the
+  // diagram, chips or anything that is not a wave or a lobe. PROVISIONAL: new hues wait on Sam's look
+  // (T3, D-0039), the same as the He, Li and Ne placeholder in balls.ts.
+  phasePlus: '#4a6fd8', // 4.54:1 on paper
+  phasePlusSoft: '#e6edff', // same value as blueSoft today; its own name so the two roles can drift apart
+  phasePlusDeep: '#2f4fb0', // + glyph and wave stroke; 6.25:1 on phasePlusSoft
+  phaseMinus: '#ffb37a', // 1.73:1 on paper, so every phaseMinus shape gets a 1.5 px phaseMinusDeep edge
+  phaseMinusSoft: '#fff0e3',
+  phaseMinusDeep: '#9a4a12', // − glyph and wave stroke; 5.60:1 on phaseMinusSoft
 } as const
+
+/** The six phase colors above, which wait on Sam's look (D-0039). tests/kit-motion.test.ts lists them. */
+export const PHASE_PROVISIONAL = ['phasePlus', 'phasePlusSoft', 'phasePlusDeep', 'phaseMinus', 'phaseMinusSoft', 'phaseMinusDeep'] as const
 
 export const radius = { s: 12, m: 18, l: 30, pill: 999 } as const
 export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 24, xxl: 32 } as const
@@ -53,9 +65,48 @@ export const font = {
   displayBold: 'Fredoka_700Bold',
 } as const
 
-/** The palette as CSS custom properties (`--grape-deep`, ...), for modules written with web tech. */
+/**
+ * Durations, curves, staggers, springs, distances and scales (DESIGN-SPEC §2.4). Every key that names a
+ * Lewis value equals it, so Lewis can adopt the tokens later with no visible change; `move` and `nudge`
+ * are new. tests/kit-motion.test.ts checks each key against its Lewis source, file and line.
+ */
+export const motion = {
+  /** Durations in ms. */
+  t: { press: 120, quick: 180, fade: 200, nudge: 240, slide: 260, pop: 360, enter: 400, celebrate: 520, move: 600, confetti: 1300 },
+  ease: {
+    ease: 'cubic-bezier(0.2, 0.7, 0.2, 1)', // arrivals, slides that end at rest, dims, settles
+    spring: 'cubic-bezier(0.34, 1.56, 0.64, 1)', // pops, chips, payoffs, about 10% overshoot
+    move: 'cubic-bezier(0.65, 0, 0.35, 1)', // new: travel between two rest places, swaps, camera, hand travel
+    fall: 'cubic-bezier(0.5, 0, 0.9, 0.5)', // departures, lift-offs, the last 90 to 160 ms into an impact
+    ripple: 'cubic-bezier(0.33, 1, 0.68, 1)', // the landing ripple only: the CSS form of 1 - (1 - k) ** 3 in src/kit/fx.ts
+    // linear: idle loops, the wave sweep cursor, confetti phases only
+  },
+  /** Staggers in ms between pieces. */
+  st: { text: 30, item: 60, fly: 80, cheer: 90, count: 150 },
+  /** Springs for src/kit/motion.ts, mass 1: stiffness k and damping c. */
+  spring: {
+    carry: { k: 600, c: 49 }, // ratio 1.0, no overshoot, about 0.24 s
+    snap: { k: 420, c: 24 }, // ratio 0.59, about 10%, about 0.33 s
+    bouncy: { k: 190, c: 14 }, // ratio 0.51, about 16%, about 0.57 s (the numbers of the Lewis squash spring)
+    soft: { k: 90, c: 15 }, // ratio 0.79, about 2%, about 0.53 s
+  },
+  /** Distances in px. */
+  px: { lift: 2, hop: 6, shake: [-6, 5, -3, 0], nudge: [-3, 2, -1, 0], leanBond: 4, leanMagnet: 6, ride: 40, dragMouse: 6, dragTouch: 8, hysteresis: 6 },
+  scale: { press: 0.94, carried: 1.15, hover: 1.1, bankHover: 1.06, pushIn: 1.06 }, // pushIn: desktop only
+} as const
+
+const kebab = (name: string) => name.replace(/([a-z])([A-Z0-9])/g, '$1-$2').toLowerCase()
+
+/**
+ * The palette as CSS custom properties (`--grape-deep`, ...), for modules written with web tech, and the
+ * motion tokens as `--t-<name>` (ms), `--ease-<name>` and `--st-<name>` (ms). Lewis's own `--ease` and
+ * `--spring` live in its stylesheet and are not written here; `--ease-ease` carries the same curve.
+ */
 export function cssVars(): Record<string, string> {
   const out: Record<string, string> = {}
-  for (const [name, value] of Object.entries(color)) out[`--${name.replace(/([a-z])([A-Z0-9])/g, '$1-$2').toLowerCase()}`] = value
+  for (const [name, value] of Object.entries(color)) out[`--${kebab(name)}`] = value
+  for (const [name, ms] of Object.entries(motion.t)) out[`--t-${kebab(name)}`] = `${ms}ms`
+  for (const [name, curve] of Object.entries(motion.ease)) out[`--ease-${kebab(name)}`] = curve
+  for (const [name, ms] of Object.entries(motion.st)) out[`--st-${kebab(name)}`] = `${ms}ms`
   return out
 }

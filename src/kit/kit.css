@@ -320,3 +320,27 @@
   .kit *, .kit *::before, .kit *::after { animation: none !important; transition-duration: 0.01ms !important; }
   .kit .mb-bub { display: none; }
 }
+
+/* K-MOTION. Orbital names in Nunito text (DESIGN-SPEC §2.2): Nunito ships no Greek, so the letter is set in
+   the system rounded face, and the star sits over the subscript in one column. The markup is orbHtml() in
+   src/kit/greek.ts. The letter is plain inline text, so it sits on the sentence's baseline. The column is a
+   one-cell grid: the star and the subscript share its cell on one baseline (so a column with no star keeps
+   its place), and each is moved up or down with `position: relative`, which never changes the line box.
+   scripts/check-orb.mjs measures both in Chrome (review R2-M1).
+   [TBD: the fallback look on Android and Windows, where ui-rounded is missing.] */
+.kit .mo-orb { white-space: nowrap; }
+.kit .mo-orb > .mo-orb-l { font-family: ui-rounded, 'SF Pro Rounded', system-ui; line-height: 1; }
+.kit .mo-orb > .mo-orb-ix { display: inline-grid; margin-left: 0.04em; line-height: 1; }
+.kit .mo-orb > .mo-orb-ix > sup,
+.kit .mo-orb > .mo-orb-ix > sub { grid-area: 1 / 1; align-self: baseline; justify-self: start; position: relative; font-size: 0.68em; line-height: 1; vertical-align: baseline; }
+.kit .mo-orb > .mo-orb-ix > sup { top: -0.62em; }
+.kit .mo-orb > .mo-orb-ix > sub { top: 0.32em; }
+/* the spoken name: read in its sentence by screen readers, never drawn */
+.kit .mo-orb > .mo-orb-say { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* A spark from the pool in src/kit/sparks-dom.ts: a 6 px butter dot with the glow gradient, moved by
+   transform and opacity only (DESIGN-SPEC §5.1, §6.3). */
+.kit .mo-spark {
+  position: absolute; left: 0; top: 0; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle closest-side, var(--paper), var(--butter) 35%, transparent);
+}

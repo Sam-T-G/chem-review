@@ -32,6 +32,7 @@ checks. None of it touches React, React Native or Three.js.
 - `kit-finder.test.ts`: the kit's term finder and rich() (`src/kit/terms.ts`) against the Lewis finder before K2 moved it: every Lewis sentence cut into the same pieces. Team design, reviewed by learning and lewis.
 - `kit-finder.fixture.json.gz`: the pieces that test compares with, recorded on lead/mo-hooks 2081867 from the 8501 sentences the three wording scans collect, with each plain list the panel passes. Never regenerate it from code after 2081867.
 - `kit-painter.test.ts`: the pure parts of the kit painter's leaving copy (`src/kit/painter.ts`): the box a copy is drawn at, from the original's layout size, and the hidden stand-ins that keep its place among its siblings. Team design.
+- `kit-motion.test.ts`: the motion kit on a fake clock: each motion token against its Lewis source, `cssVars()`, the springs, the shared ticker, the tier at mount, the frame-sample decision and the wind-down, `throttleFeel`, shot beats, skip and cut sets, the spark pool, the Greek glyphs. Team design, reviewed by mo.
 - `css-scope.test.ts`: every CSS file under `src/` keeps its selectors inside its module's root class (`.mb`, `.kit`, `.mo`) and its keyframe names inside its prefix, and no keyframe name is defined twice. Team platform.
 - `helpers.ts`: shared by the test files. It builds structures with the same moves the app offers, and `voiceProblems()` holds the one pattern of banned words the wording scans use.
 

@@ -19,11 +19,16 @@ the module's elements and callbacks. Exports marked K-MOTION still throw "not bu
 - `celebrate.ts`: `confetti`, `celebrate`, from the effects layer and a point. K2.
 - `sky.ts`: `skyHtml`, the sky blobs and rising bubbles. K2.
 - `lewis-figure.ts`: `lewisFigure`, `lewisGroup` and the picture helpers: the flat Lewis drawing from plain data. K2.
-- `motion.ts`: springs, the shared ticker, the motion tiers, `throttleFeel`. K-MOTION.
-- `shot.ts`: one staged moment in four beats. K-MOTION names its exports.
-- `sparks-dom.ts`: a pool of spark elements for bond payoffs. K-MOTION names its exports.
-- `greek.ts`: σ and π as glyph paths. K-MOTION names its exports.
-- `kit.css`: the kit's CSS, every rule under `.kit`, moved in K2. A module loads it before its own sheet and puts
+- `motion.ts`: `createMotion` (the shared ticker tagged `motion`, `tween`, `spring`, `busy`, `fx()`, the frame
+  sample and the one switch to lite with its wind-down), `tierAtMount`, `readFx`, `browserEnv`, `throttleFeel`,
+  `showHud`, and the spring math (`springStep`, `dampingRatio`, `settleTime`). Built in K-MOTION.
+- `shot.ts`: `createShots` (`play`, `press`, `listen`, `stamp`), `SHOT` (the shot grammar's numbers), `shotCap`,
+  `beatProblems`, `applyCuts`, `spotlightAt`, `pushInAt`. Built in K-MOTION.
+- `sparks-dom.ts`: `createSparks` (24-element pool), `planSparks`, `sparkCount`, `SPARK`. K-MOTION. `burst` throws
+  the count it is given: a shot's `onPayoff` count is already cut, and other callers cut with `sparkCount`.
+- `greek.ts`: `GREEK` (σ and π drawn to Fredoka 600), `greekPath`, `greekSvg`, `greekAdvance`, `orbHtml`,
+  `orbSpoken`, `FREDOKA_600` (the measured metrics). K-MOTION. Design reviews the glyphs (`docs/verified.md`).
+- `kit.css`: the kit's CSS, every rule under `.kit`: the base CSS moved in K2, then K-MOTION's `.mo-orb` and `.mo-spark`. A module loads it before its own sheet and puts
   `kit` on its root beside its own class (`mb kit`).
 
 ## Read first
@@ -39,6 +44,9 @@ the module's elements and callbacks. Exports marked K-MOTION still throw "not bu
   and exported name, so the module's checks still find them.
 - KIT4 A name listed above is a contract the MO module builds against. Renaming or removing one goes through
   the lead.
+- KIT5 MO code takes every duration, curve, stagger and distance from `motion` in `src/theme/tokens.ts` (or
+  `--t-*`, `--ease-*`, `--st-*`), except its beat table and timing file (mo/ui/shots.ts and mo/timing.ts, W4a).
+  Lewis keeps its own numbers until it adopts the tokens. The shot grammar's numbers are `SHOT` in `shot.ts`.
 
 ## Check your work
 - `pnpm typecheck && pnpm lint`, then `pnpm verify`.

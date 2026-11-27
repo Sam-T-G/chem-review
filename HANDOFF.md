@@ -163,6 +163,72 @@ Package K1 of wave W2 (plan `D-platform/platform.md` §2.2 K1 rows, §13 W2, on 
 - Sam: the He, Li and Ne colors (D-0039).
 
 **Next.** Review of the branch; then K2 (W3) with the held CSS and `fb`.
+## 2026-11-27 (design) K-MOTION fix round 2: the orbital name sits on the line; the shot grammar's numbers are pinned
+
+On `design/kit-motion` after 4a958d1, against round 2 of `plan/reviews/w3-k-motion.md` (plan folder on Sam's machine).
+
+**Changed**
+- R2-M1 (`src/kit/kit.css`, `orbHtml` in `src/kit/greek.ts`): the letter is plain inline text on the sentence's baseline; the star and subscript sit in one `.mo-orb-ix` cell on a shared baseline, moved with `position: relative`, so the line box never grows and a name with no star keeps its subscript low.
+- `scripts/check-orb.mjs` (new, team design, reviewed by platform): measures that in Chrome at 14, 17 and 28 px and fails on a letter more than 1 px off the baseline or a taller line.
+- R2-m1 (`tests/kit-motion.test.ts`): one case pins `SHOT` to DS §5.1.
+
+**Checked.** The entry dated 2026-11-27 "K-MOTION fix round 2" in `docs/verified.md`.
+
+**Asks**
+- Platform: review `scripts/check-orb.mjs`; a `package.json` line for it is yours to add if people will run it.
+
+**Next.** The lead lands the branch after K2.
+
+## 2026-11-27 (design) K-MOTION fix round 1: the W3 review's five majors and the minors not left to the lead
+
+On `design/kit-motion` after 2c33b30, against `plan/reviews/w3-k-motion.md` and the lead's rulings (plan folder on Sam's machine).
+
+**Changed**
+- MA1, m2 (`motion.ts` `windDown`): one read pass (bobs, glows, every bubble's animations and current pass), then the bubble marks, then the class flip, then the loop ends and the one-offs. A test records the order.
+- MA2 (`greek.ts`): π redrawn: bar 131 thick like Fredoka's 'T', one stem past each leg, right foot turned out; advance 767 (was 650). Glyphs are now lists of strokes, each with its own width; `greekPath` returns a `<g>`.
+- MA3 (`greek.ts`, `kit.css`): `orbHtml` drops the `aria-label` and carries the spoken name ("sigma star 2p", `orbSpoken`) as visually hidden text.
+- MA4 (`shot.ts` `pushInAt`): the push-in comes back over the first 400 ms of D, then holds at rest (H5's table).
+- MA5 (`sparks-dom.ts`): `burst(x, y, count)` throws the count it is given; a shot's `onPayoff` count is already cut, and other callers cut with `sparkCount`.
+- m1 (`motion.ts`): tweens and springs are timed from the clock at their start call. m3 (lead ruling): a press during D runs the rest of D in min(what is left, 200 ms) on the same curves, is used up, and the 250 ms ignore runs from the new end. m7: `ShotSpec.spotlight` (false for H-BOND). m8: sparks put their start point in the transform, no `left`/`top`. m6: KIT5 reworded. m9: docs.
+- `docs/mistakes.md`: the lock-script entry is now M-0025, because K1 owns the number before it (PM ruling D).
+
+**Checked.** The entry dated 2026-11-27 "K-MOTION fix round 1" in `docs/verified.md`.
+
+**Asks**
+- Design: look at the redrawn π at 12, 14 and 17 px (`docs/verified.md` names the PNGs).
+- Learning (copy review): the spoken names from `orbSpoken` ("sigma star 2p", "pi 2p").
+- M-DIAG (mo): π's advance is now 767 per 1000, so `labelTextWidth` gets wider labels when it switches to `greekAdvance`.
+- Lead: m4 and m5 (platform.md text).
+
+**Next.** Design re-reviews; the lead lands the branch after K2.
+
+## 2026-11-27 (design) The motion kit: motion tokens, phase colors, motion.ts, shot.ts, sparks-dom.ts, greek.ts (K-MOTION, W3)
+
+Built on `design/kit-motion` from ecd6d03 (the K1 tip, not merged yet). New files and new token keys only; Lewis imports none of the new files. Plan: `platform.md` §2.2 motion kit table, "The tier decision", "Lite on a shot with no short version", §9.1 `kit-motion` row (plan folder on Sam's machine).
+
+**Changed**
+- `src/theme/tokens.ts`: `motion` (DESIGN-SPEC §2.4 as written), six `phase*` colors flagged provisional (`PHASE_PROVISIONAL`, D-0039), and `cssVars()` now also writes `--t-*`, `--ease-*`, `--st-*` (and the `--phase-*` colors through `color`). Lewis's `--ease` and `--spring` are not written.
+- `src/kit/motion.ts`: the shared ticker (one rAF loop tagged `motion`, sleeps when nothing runs), `tween`, `spring` (exact steps from the clock), `busy`, the tier at mount and `?fx=`, the frame sample and the one switch to lite with its wind-down (read, then class flip and WAAPI one-offs in one frame), `throttleFeel`, the HUD.
+- `src/kit/shot.ts`: beats, stamps, skip, spotlight, desktop push-in with `will-change` only while it moves, hand and gaze callbacks, cut sets, caps (H10 3000).
+- `src/kit/sparks-dom.ts`: the 24-element pool; `src/kit/greek.ts`: σ and π drawn from Fredoka 600's measured metrics; `.kit .mo-orb` and `.kit .mo-spark` in `kit.css`.
+- `tests/kit-motion.test.ts` (60 tests, owned by design, reviewed by mo). Design's check command now runs `kit-balls kit-motion css-scope` first.
+
+**Checked.** The entry dated 2026-11-27 "K-MOTION" in `docs/verified.md`.
+
+**Choices and limits**
+- The tier window: §9.1 says the switch lands "on the frame D ends" of "the first shot", but a full shot gives at most 2.4 s of the 3 s window (§2.2 step 2, gate M3). The test follows M3: the 3 s span the first shot and part of the second, and the switch lands on the frame the second shot's D ends.
+- "Existing keys equal their Lewis values": `t.quick` (180), `st.item` (60), `st.fly` (80) and `st.count` (150) have no Lewis value. They come from the MO plan (`critique-motion.md`, `board-and-sim.md` §3.2). `t.press` (120) matches the 0.12 s scale of `.mb-aim`; the Lewis lip press is 0.1 s. Values kept as DS §2.4 writes them; the test lists these keys by name.
+- H10's cap: RULINGS m12 says 3000 ms; X2-M7 (later) plans H10 at 2640 inside that 3000 cap. `shotCap` uses 3000 for H10.
+- The idle pieces the wind-down reads are found by selector (`[data-bob]`, `[data-glow]`, `[data-bubble]` by default in `browserEnv`); W4a picks the real ones.
+
+**Asks**
+- Design: review the σ and π glyphs in the screenshot named in `docs/verified.md`, and the motion tokens line by line against DESIGN-SPEC §2.4 (§13's review step).
+- Sam: the six phase colors (D-0039), with the He, Li and Ne balls at his W3 phone look.
+- W4a (mo): build `ui/mount.ts` on `createMotion(browserEnv(root, ...), { search, reducedMotion, hardwareConcurrency, deviceMemory })`; `shots.ts` rows feed `createShots().play`; the `fx-lite` CSS (bobs off, glow 0.7, clouds paused, bubbles skip `[data-finishing]`) is the module's and K2's sky.
+- M-DIAG (mo): swap `labelTextWidth` for `greekAdvance` (R2-6, R2-13, R2-18 re-run).
+- Lead: K-MOTION merges after K2 (§13).
+
+**Next.** The lead reviews and lands the branch after K2.
 
 ## 2026-11-26 (mo) M-LAYOUT design round 3: folded layout on what is drawn, a dotted order box edge, label moves in the fold, AO spots
 

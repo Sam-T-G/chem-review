@@ -87,6 +87,7 @@ pnpm web:build && pnpm exec serve dist -l <port> --no-clipboard     # in another
 MB_URL=http://localhost:<port> node scripts/snap-dom.mjs take <dir>  # desktop and 390x844; sizes can follow the dir
 node scripts/snap-dom.mjs diff <dir a> <dir b>                       # exit 1 on any difference
 node scripts/snap-dom.mjs diff <main dir> <branch dir> --allow kit-class   # the kit proof's one allowed difference
+pnpm check:orb <out.png> [--before <ref>]                             # the orbital name on the sentence's baseline, in Chrome (K-MOTION); no server needed
 MB_URL=http://localhost:<port> node scripts/evidence.mjs <package>   # evidence/<package>/<run>/ with index.json; --out <dir> writes there instead
 ```
 
