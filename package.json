@@ -53,6 +53,8 @@
     "verify": "tsc --noEmit && expo lint && vitest run && node scripts/check-repo.mjs && expo export -p web",
     "check:browser": "node scripts/check-browser.mjs",
     "check:repo": "node scripts/check-repo.mjs",
+    "snap:dom": "node scripts/snap-dom.mjs",
+    "evidence": "node scripts/evidence.mjs",
     "who": "node scripts/who.mjs",
     "docs:index": "node scripts/check-repo.mjs --write-index",
     "pages:build": "node scripts/deploy-pages.mjs --build-only",

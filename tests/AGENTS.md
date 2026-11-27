@@ -25,6 +25,8 @@ checks. None of it touches React, React Native or Three.js.
 - `progress.test.ts`: saved progress over a fake storage: a read that fails once or twice, a write before the read, writes in order, bad JSON, lists split by prefix, and the saved place (D-0040). Team shell.
 - `shell-cards.test.ts`: the shell check's card list against the registry's open cards, and the MO card's picture, count, next line and button word. Team shell.
 - `repo.test.ts`: the repo checks, against made-up repos in a temp folder. Team platform.
+- `browser-lib.test.ts`: the parts of the browser helper library that need no browser: the rAF and WebGL census on a made-up window, the trace counter, the snapshot capture rules (scene exclusions, pseudo-elements, keyframe names) on a fake page, and the snapshot diff. Team platform.
+- `css-scope.test.ts`: every CSS file under `src/` keeps its selectors inside its module's root class (`.mb`, `.kit`, `.mo`) and its keyframe names inside its prefix, and no keyframe name is defined twice. Team platform.
 - `helpers.ts`: shared by the test files. It builds structures with the same moves the app offers.
 
 ## Read first

@@ -146,6 +146,43 @@ Package P-PROG of wave W1 of the MO plan (`plan/D-platform/platform.md` §13 on 
 - Lead: after a failed read, `ModuleFrame` opens after a second read instead of at once, and a write that fails is tried again only on the next record (review finding 5, left as it is).
 
 **Next.** A different session reviews `git diff 21731a8...shell/progress-and-home` and runs the shell check; the lead merges. W4a's `MoModule` gets `solved`, `place` and `onPlace` from this frame.
+## 2026-11-26 (platform) P-LIB review fixes: pseudo-elements, a narrower scene rule, keyframe names in the snapshot
+
+The W1 review of P-LIB (`w1-p-lib.md` in the plan folder's `reviews/`) found that `snap-dom.mjs` missed three visible changes (break test d). Each finding as the lead ruled it:
+
+- 1: `::before` and `::after` are recorded (styles plus `content`) whenever `content` is not `none`.
+- 2 and 5: inside `.mb-overlay` and `.mb-fx` a property is left out only when the element's inline style sets it (for a pseudo-element, its host's), plus the insets that follow from a size it sets; CSS sizes and radii are compared. Scene boxes are compared within 0.5 px, and left out after the lift and on methane-check and methane-shape (`SCENE_LAYOUT`), where two runs of one build ended up to 3.5 px apart (the scene lays the atoms out itself from the check step on). `capture` takes the page's window as an argument, so `tests/browser-lib.test.ts` runs it on a made-up page: six new cases, written first and failing on the rules.
+- 3: each element and pseudo-element gets `animation-name (motion on)`, the keyframe names of the style rules that match it read from the stylesheets outside the reduced-motion block, and each keyframe named is a `@keyframes <name>` node with its rule text.
+- 4: `filter`, `text-shadow`, `content`, `stroke-dasharray`, `clip-path`, `background-size` and `background-position` are in `PROPS`.
+- 6: `evidence.mjs --out <dir>`.
+- 7: `docs/platform/verify.md` says layout checks with no scrolling must not be judged through `press()`, which scrolls.
+
+**Checked.** The entry dated 2026-11-26 "P-LIB review fixes" in `docs/verified.md`.
+
+**Next.** K1 takes the Lewis baseline with this `snap-dom.mjs` on `main`. A snapshot taken before this commit cannot be diffed against one taken after it (the node list changed).
+
+## 2026-11-26 (platform) Browser helper library, DOM snapshot tool, design evidence script, CSS scope test (P-LIB, W1)
+
+Package P-LIB of wave W1 of the MO plan (`platform.md` §13 W1 in the plan folder on Sam's machine), on the branch `platform/browser-lib` from `lead/mo-hooks` 21731a8. Nothing a student sees changes: no file under `src/` was touched, and the Lewis check scripts are untouched (W-035 moves them later).
+
+**Changed**
+- `scripts/lib/browser.mjs`: the browser helper library. The shared browser lock (mkdir and rmdir, 30 s between tries, 20 min at most, never removes another run's lock), launch at a named size (`desktop`, `phone` = 390 x 664, any `WIDTHxHEIGHT`; touch on every size but desktop), `Page.bringToFront` and focus emulation, real input through `Input.dispatchMouseEvent` and `Input.dispatchTouchEvent` (`press`, `tapAt`, `drag`, `key`, `typeInto`) with a `document.elementFromPoint` hit test before every press, `centerOf`, `MB_URL`, the census and trace readers, timing probes, and an optional seed that makes `Math.random` start from the same number at every press and stops `Date.now`.
+- `scripts/lib/census.mjs`: the rAF census (callbacks per second by the `censusTag` a caller sets on its callback; a loop is a callback that asks for itself, so it counts once) and the WebGL census (contexts made, live, lost), installed with `Page.addScriptToEvaluateOnNewDocument`; the trace counter (`Layout`, `Paint`, and the Paint events of one part of the page by node ids or by box). The plan put these in `browser.mjs`; they live in their own file so the unit tests load them without Playwright, and `browser.mjs` re-exports them.
+- `scripts/snap-dom.mjs` and `scripts/lib/snap.mjs`: the DOM and computed-style snapshot (`take`) and its diff (`diff`, with the allowances `kit-class` and `root-vars`). `scripts/lib/lewis-path.mjs`: the real-input paths through the Lewis screens that both scripts drive.
+- `scripts/evidence.mjs`: the design evidence capture into `evidence/<package>/<run>/` with `index.json`; `evidence/` added to `.gitignore`; `pnpm snap:dom` and `pnpm evidence` in `package.json`.
+- `tests/browser-lib.test.ts` (15 cases, written before the code and failing on the missing modules first) and `tests/css-scope.test.ts` (the CSS reader's cases, then every CSS file under `src/` against its root class and keyframe prefix, and no keyframe name in two files).
+- `docs/platform/verify.md`: a section for the library, `snap-dom.mjs`, the kit proof protocol, `evidence.mjs`, the census wrappers, the trace reader and the `?fx=` flag. The CI line in it and in `.github/workflows/verify.yml` was already fixed by W0, so neither changed here. `scripts/AGENTS.md` and `tests/AGENTS.md` list the new files.
+
+**What the snapshot leaves out, and why.** Two runs of the same build turned the 3D model a little differently (the labels and glows over the atoms moved by 0.1 px before the lift, and by up to 200 px after it), and the redraw clock `--now` and the shapes quiz's deck (seeded from `Date.now` and `Math.random`) changed run to run. (`Page.addScriptToEvaluateOnNewDocument` sent on a separate CDP session from `ctx.newCDPSession(page)` never reached the page here: `Math.random` stayed native and `window.__census` was missing. The library installs its page scripts with Playwright's `page.addInitScript`, which sends the same protocol call on the page's own session, and a probe read `Date.now()` as the pinned value in two runs and the same quiz deck seed in both.) So for the children of `.mb-overlay` and `.mb-fx` a snapshot keeps every style except box, insets, size, transform and radius, compares them by what they are instead of their order, and drops `--now`. Where the scene places those pieces is not covered by the snapshot.
+
+**Checked.** The entry dated 2026-11-26 "browser helper library" in `docs/verified.md`.
+
+**Asks**
+- Lead: `docs/ownership.json` has no "review design" rows for `scripts/lib/browser.mjs`, `scripts/snap-dom.mjs`, `scripts/evidence.mjs` and `scripts/lib/census.mjs` (the plan's §10 owners row names design as reviewer); add them if you want `pnpm who` to print it. W-034 can move to Done when this merges.
+- Design: the evidence plan `lewis-methane` names its moments and beat times in `PLANS` at the top of `scripts/evidence.mjs`; the MO packages add their own plans there with the DESIGN-SPEC §5 beats.
+- K-MOTION (design): the census reads a loop's tag from a `censusTag` string property on the callback passed to `requestAnimationFrame` (`tick.censusTag = 'motion'`).
+
+**Next.** Review by a different session that breaks a style on purpose and sees `snap-dom.mjs` report it. Then K1 takes the Lewis baseline with `snap-dom.mjs take` on `main`.
 
 ## 2026-11-26 (lead) W0 review fixes: fact values, lesson titles, decision checks, team checks
 

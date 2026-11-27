@@ -1,0 +1,371 @@
+// The browser helper library for the real-input checks (plan platform.md §9.2, package P-LIB):
+// the shared browser lock, launch at a named screen size, real mouse and touch input sent through
+// the DevTools protocol with a hit test before every press, the census wrappers and the trace
+// reader (from ./census.mjs), and the timing probes the evidence script uses.
+//
+// Every press goes through `Input.dispatchMouseEvent` or `Input.dispatchTouchEvent` after the page
+// says `document.elementFromPoint` at that point lands in the target. Nothing here calls `.click()`
+// or `.focus()` on an element (D-0013). Frame times from the headless software renderer are only
+// compared run against run, never read as phone speed.
+import { mkdirSync, rmdirSync } from 'node:fs'
+import { homedir, loadavg } from 'node:os'
+import { join } from 'node:path'
+
+import { chromium } from 'playwright'
+
+import { countTrace, installCensus, summarizeRaf, summarizeWebgl } from './census.mjs'
+
+export { countTrace, installCensus, summarizeRaf, summarizeWebgl }
+
+/** The one browser lock shared by every session on this machine (one browser run at a time, M-0007). */
+export const LOCK = join(homedir(), 'Documents/Claude/chem-review-review-modes-2026-11-17/browser.lock')
+
+/** The screen sizes the checks run at: desktop, and the phone heights of DESIGN-SPEC §6.2. A size is
+ *  a name here or any `WIDTHxHEIGHT`; every size but desktop takes touch input. */
+export const SIZES = {
+  desktop: '1360x840',
+  phone: '390x664',
+}
+export const PHONE_HEIGHTS = ['390x664', '390x763', '390x844', '375x667', '375x548', '320x568', '844x340']
+
+export function sizeOf(name) {
+  const dims = SIZES[name] ?? name
+  const m = /^(\d+)x(\d+)$/.exec(dims)
+  if (!m) throw new Error(`unknown size "${name}": use desktop, phone or WIDTHxHEIGHT such as 390x664`)
+  const width = Number(m[1])
+  const height = Number(m[2])
+  return { name: dims, width, height, touch: dims !== SIZES.desktop }
+}
+
+/** The built site the checks run against: MB_URL, or the default port of `pnpm web:serve`. */
+export const baseUrl = () => (process.env.MB_URL ?? 'http://localhost:5210').replace(/\/$/, '')
+
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+let held = false
+/** Takes the browser lock, waiting `every` ms between tries for up to `max` ms. Never removes another run's lock. */
+export async function acquireLock({ every = 30_000, max = 20 * 60_000, log = console.log } = {}) {
+  const start = Date.now()
+  for (;;) {
+    try {
+      mkdirSync(LOCK)
+      held = true
+      const free = () => releaseLock()
+      process.once('exit', free)
+      for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { free(); process.exit(130) })
+      return
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e
+    }
+    if (Date.now() - start > max) throw new Error(`browser.lock is still held after ${Math.round(max / 60000)} min (${LOCK}): another session is running a browser; wait for it, never remove its lock`)
+    log(`browser.lock is held by another run; trying again in ${Math.round(every / 1000)} s`)
+    await sleep(every)
+  }
+}
+/** Gives the lock back, if this process took it. */
+export function releaseLock() {
+  if (!held) return
+  held = false
+  try { rmdirSync(LOCK) } catch { /* already gone */ }
+}
+
+/** Runs in the page: the timing probes. Their frame callbacks carry the `probe` tag, so the census leaves them out. */
+function installProbe(win) {
+  if (win.__probe) return
+  const raf = (fn) => { fn.censusTag = 'probe'; return win.requestAnimationFrame(fn) }
+  const now = () => win.performance.now()
+  const state = { input: null, mutation: null, frame: null, watching: false }
+  const onInput = (e) => {
+    if (!state.watching) return
+    const kind = e.type === 'pointerdown' || e.type === 'keydown' ? 'down' : 'up'
+    state.input = state.input ?? {}
+    state.input[kind] ??= e.timeStamp
+  }
+  for (const type of ['pointerdown', 'pointerup', 'keydown', 'keyup']) win.addEventListener(type, onInput, true)
+  let observer = null
+  win.__probe = {
+    /** Starts watching for the response to the next input: the first DOM change after it, and the frame
+     *  that shows it. Inline style changes are left out (the cue loop and the 3D scene write those every
+     *  frame), and so is any change inside an element that matches one of `ignore`. */
+    arm(ignore = []) {
+      state.input = null
+      state.mutation = null
+      state.frame = null
+      state.watching = true
+      observer?.disconnect()
+      const counts = (r) => {
+        if (r.type === 'attributes' && r.attributeName === 'style') return false
+        const el = r.target.nodeType === 1 ? r.target : r.target.parentElement
+        return !(el && ignore.some((sel) => el.closest(sel)))
+      }
+      observer = new win.MutationObserver((records) => {
+        if (!state.input || state.mutation !== null || !records.some(counts)) return
+        state.mutation = now()
+        raf((t) => { state.frame = t })
+        observer.disconnect()
+      })
+      observer.observe(win.document, { subtree: true, childList: true, attributes: true, characterData: true })
+    },
+    /** Times in ms on the page clock: input down and up, the first DOM change after it, the frame after that. */
+    read() {
+      state.watching = state.frame === null
+      return { down: state.input?.down ?? null, up: state.input?.up ?? null, mutation: state.mutation, frame: state.frame }
+    },
+    /** Records every frame time until `stopFrames`. */
+    startFrames() {
+      const times = []
+      let on = true
+      const tick = (t) => { times.push(t); if (on) raf(tick) }
+      raf(tick)
+      win.__probe.stopFrames = () => { on = false; return times }
+    },
+    /** Resolves with the ms from now until a press at the middle of `sel` would land in it, or null after `timeout` ms. */
+    tappable(sel, timeout = 3000) {
+      const t0 = now()
+      return new Promise((resolve) => {
+        const tick = () => {
+          const el = win.document.querySelector(sel)
+          const b = el?.getBoundingClientRect()
+          const hit = b && b.width > 0 ? win.document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) : null
+          if (hit && (hit === el || el.contains(hit))) return resolve(now() - t0)
+          if (now() - t0 > timeout) return resolve(null)
+          raf(tick)
+        }
+        raf(tick)
+      })
+    },
+  }
+}
+
+/**
+ * Opens headless Chromium at a size and returns a session. Options: `reducedMotion` emulates
+ * `prefers-reduced-motion: reduce`; `census` installs the rAF and WebGL census before the app loads;
+ * `seed` replaces Math.random with a seeded one that starts again from the seed at every press and key,
+ * and stops Date.now at a fixed time (the shapes quiz deals its deck from both), so two runs draw the
+ * same random layout and deal the same questions.
+ */
+export async function launch({ size = 'desktop', reducedMotion = false, census = false, seed = null, scale = 2 } = {}) {
+  const v = sizeOf(size)
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+  const ctx = await browser.newContext({
+    viewport: { width: v.width, height: v.height },
+    deviceScaleFactor: scale,
+    hasTouch: v.touch,
+    isMobile: v.touch,
+    reducedMotion: reducedMotion ? 'reduce' : 'no-preference',
+  })
+  const page = await ctx.newPage()
+  const cdp = await ctx.newCDPSession(page)
+  // without these a headless page counts as hidden, and its animations and frames stand still
+  await cdp.send('Page.bringToFront')
+  await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+  // page.addInitScript is Playwright's Page.addScriptToEvaluateOnNewDocument for every frame of the page; the
+  // same call sent on a separate CDP session did not reach the page's scripts
+  if (census) await page.addInitScript({ content: `(${installCensus})(window);` })
+  await page.addInitScript({ content: `(${installProbe})(window);` })
+  if (seed !== null) {
+    // Math.random also starts again from the seed at every press and key, before the app's own
+    // handlers run: idle motion (the blinks) draws from it a number of times that depends on timing
+    const source = `(() => {
+      const seed = ${Number(seed) >>> 0} || 1
+      let s = seed
+      Math.random = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296 }
+      for (const type of ['pointerdown', 'pointerup', 'click', 'keydown', 'keyup']) window.addEventListener(type, () => { s = seed }, true)
+      const t = 1764115200000
+      Date.now = () => t
+    })();`
+    await page.addInitScript({ content: source })
+  }
+  return new Session({ browser, ctx, page, cdp, size: v, reducedMotion })
+}
+
+export class Session {
+  constructor({ browser, ctx, page, cdp, size, reducedMotion }) {
+    Object.assign(this, { browser, ctx, page, cdp, size, reducedMotion })
+    this.touch = size.touch
+    this.passed = 0
+    this.failed = []
+    this.errors = []
+    this.mouse = { x: 0, y: 0 }
+    page.on('console', (m) => { if (m.type() === 'error') this.errors.push(m.text()) })
+    page.on('pageerror', (e) => this.errors.push(String(e)))
+  }
+
+  /** Records a check: passes, or prints the label and keeps it for the summary. */
+  ok(cond, label) {
+    if (cond) this.passed++
+    else { this.failed.push(label); console.log(`  FAIL ${label}`) }
+    return !!cond
+  }
+  wait(ms) { return this.page.waitForTimeout(ms) }
+  eval(fn, arg) { return this.page.evaluate(fn, arg) }
+  async goto(path) { await this.page.goto(`${baseUrl()}${path}`, { waitUntil: 'networkidle' }) }
+  async close() { await this.browser.close() }
+
+  /** The middle of the first element that matches `sel`, scrolled into view first. Null when it has no box. */
+  async centerOf(sel) {
+    const loc = this.page.locator(sel).first()
+    await loc.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {})
+    const b = await loc.boundingBox({ timeout: 3000 }).catch(() => null)
+    return b && { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+  }
+
+  /** Whether `document.elementFromPoint` at `p` lands in the first element that matches `sel`, and what it lands on. */
+  hitTest(p, sel) {
+    return this.eval(({ x, y, sel }) => {
+      const n = document.elementFromPoint(x, y)
+      const want = document.querySelector(sel)
+      const name = (el) => (el ? `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${[...el.classList].map((c) => `.${c}`).join('')}` : 'nothing')
+      return { ok: !!n && !!want && (n === want || want.contains(n)), at: name(n) }
+    }, { ...p, sel })
+  }
+
+  /** Waits (up to `tries` × 80 ms) until a press at the middle of `sel` lands in it: a piece that is still arriving takes no taps. */
+  async aim(sel, tries = 40) {
+    let p = null
+    let hit = { ok: false, at: 'no box' }
+    for (let i = 0; i < tries; i++) {
+      p = await this.centerOf(sel)
+      if (p) hit = await this.hitTest(p, sel)
+      if (hit.ok) return p
+      await this.wait(80)
+    }
+    throw new PressError(`a press on ${sel} would land on ${hit.at}: the control is covered, still arriving or missing`)
+  }
+
+  // ---- the raw input, through the DevTools protocol
+  async down(p) {
+    if (this.touch) await this.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y }] })
+    else {
+      await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y, button: 'none' })
+      await this.cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: p.x, y: p.y, button: 'left', buttons: 1, clickCount: 1 })
+    }
+    this.mouse = p
+  }
+  async move(p) {
+    if (this.touch) await this.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: p.x, y: p.y }] })
+    else await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y, button: 'left', buttons: 1 })
+    this.mouse = p
+  }
+  async up(p = this.mouse) {
+    if (this.touch) await this.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    else await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: p.x, y: p.y, button: 'left', buttons: 0, clickCount: 1 })
+  }
+
+  /** Presses the first element that matches `sel` at its middle, once the hit test lands in it. */
+  async press(sel, { after = 140 } = {}) {
+    const p = await this.aim(sel)
+    await this.down(p)
+    await this.up(p)
+    if (after) await this.wait(after)
+    return p
+  }
+
+  /** Presses at a point, after the hit test says the point lands in `sel` (the target, for example the board's canvas). */
+  async tapAt(p, sel, { after = 180 } = {}) {
+    const hit = await this.hitTest(p, sel)
+    if (!hit.ok) throw new PressError(`a press at ${Math.round(p.x)}, ${Math.round(p.y)} would land on ${hit.at}, not ${sel}`)
+    await this.down(p)
+    await this.up(p)
+    if (after) await this.wait(after)
+  }
+
+  /** Drags from `from` to `to` in `steps` moves, after the hit test says `from` lands in `sel`. `during` runs before the release. */
+  async drag(from, to, sel, { steps = 14, hold = 0, during = null, after = 520 } = {}) {
+    const hit = await this.hitTest(from, sel)
+    if (!hit.ok) throw new PressError(`a drag from ${Math.round(from.x)}, ${Math.round(from.y)} would start on ${hit.at}, not ${sel}`)
+    const at = (i) => ({ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps })
+    await this.down(from)
+    for (let i = 1; i <= steps; i++) { await this.move(at(i)); await this.wait(this.touch ? 12 : 8) }
+    if (hold) await this.wait(hold)
+    if (during) await during()
+    await this.up(to)
+    if (after) await this.wait(after)
+  }
+
+  /** A real key press (the keyboard events go through the DevTools protocol). */
+  async key(name) { await this.page.keyboard.press(name) }
+  /** Types into a box: a real press on it gives it focus, then real key presses. */
+  async typeInto(sel, text) {
+    await this.press(sel)
+    await this.page.keyboard.type(text, { delay: 30 })
+  }
+
+  // ---- census and trace
+  /** The page clock now, in ms. */
+  pageNow() { return this.eval(() => performance.now()) }
+  /** The rAF census from `since` (page ms) to now: loops, callbacks per second by tag, one-off callbacks. Needs `launch({ census: true })`. */
+  async raf(since) {
+    const read = await this.eval((since) => window.__census.read(since), since)
+    return summarizeRaf(read, { from: since, to: read.now })
+  }
+  /** The WebGL census: contexts made, live and lost. Needs `launch({ census: true })`. */
+  async webgl() { return summarizeWebgl(await this.eval(() => window.__census.read(Infinity))) }
+
+  /** Runs `during` inside a trace with the devtools.timeline categories and returns the trace events. */
+  async trace(during) {
+    const events = []
+    const take = (e) => events.push(...e.value)
+    this.cdp.on('Tracing.dataCollected', take)
+    await this.cdp.send('Tracing.start', { traceConfig: { includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline'] }, transferMode: 'ReportEvents' })
+    try {
+      await during()
+    } finally {
+      const done = new Promise((r) => this.cdp.once('Tracing.tracingComplete', r))
+      await this.cdp.send('Tracing.end')
+      await done
+      this.cdp.off('Tracing.dataCollected', take)
+    }
+    return events
+  }
+  /** The backend node ids of the first element that matches `sel` and everything inside it, for `countTrace`'s `nodeIds`. */
+  async nodeIds(sel) {
+    const { root } = await this.cdp.send('DOM.getDocument', { depth: 0 })
+    const { nodeId } = await this.cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: sel })
+    if (!nodeId) return []
+    const { node } = await this.cdp.send('DOM.describeNode', { nodeId, depth: -1, pierce: true })
+    const ids = []
+    const walk = (n) => { ids.push(n.backendNodeId); for (const c of n.children ?? []) walk(c) }
+    walk(node)
+    return ids
+  }
+
+  // ---- timing probes (relative only: the headless renderer is not a phone)
+  /** Presses `sel` and measures, on the page clock, from the press's release to the first frame after the first DOM change
+   *  (inline style changes and changes inside `ignore` left out, see `arm`). */
+  async timedPress(sel, { ignore = [] } = {}) {
+    const p = await this.aim(sel)
+    await this.eval((ignore) => window.__probe.arm(ignore), ignore)
+    await this.down(p)
+    await this.up(p)
+    let r = null
+    for (let i = 0; i < 40; i++) {
+      r = await this.eval(() => window.__probe.read())
+      if (r.frame !== null) break
+      await this.wait(25)
+    }
+    return { fromDown: r.frame !== null && r.down !== null ? r.frame - r.down : null, fromUp: r.frame !== null && r.up !== null ? r.frame - r.up : null }
+  }
+  /** Ms from now until a press at the middle of `sel` would land in it (null when it never does within `timeout`). */
+  tappableIn(sel, timeout = 3000) { return this.eval(({ sel, timeout }) => window.__probe.tappable(sel, timeout), { sel, timeout }) }
+  /** Starts recording frame times; `stopFrames` returns the frame count and the frames over 33 ms. */
+  startFrames() { return this.eval(() => window.__probe.startFrames()) }
+  async stopFrames() {
+    const times = await this.eval(() => window.__probe.stopFrames())
+    const gaps = times.slice(1).map((t, i) => t - times[i])
+    return { frames: times.length, long: gaps.filter((g) => g > 33.4).length, worst: gaps.length ? Math.round(Math.max(...gaps)) : 0 }
+  }
+
+  /** Prints the summary line and returns the exit code: 1 when a check failed or the page logged an error. */
+  summary(name) {
+    if (this.errors.length) console.log(`  page errors:\n${this.errors.map((e) => `   - ${e}`).join('\n')}`)
+    console.log(`${name}: ${this.passed} passed, ${this.failed.length} failed`)
+    return this.failed.length || this.errors.length ? 1 : 0
+  }
+}
+
+/** A press the hit test refused. The message says what was under the point. */
+export class PressError extends Error {}
+
+/** The load average, to record beside any timing (M-0007). */
+export const loadAverage = () => loadavg().map((n) => Math.round(n * 10) / 10)

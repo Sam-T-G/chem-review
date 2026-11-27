@@ -11,6 +11,12 @@ Node scripts, run by hand or from `package.json`. They import nothing from `src/
 - `who.mjs`: `pnpm who <path>`, the team, reviewers, rule files, docs and fast check for a path.
 - `lib/cards.mjs`: the home screen's cards as the shell check reads them: `CARDS` (open) and `WAITING` (built, not open). `tests/shell-cards.test.ts` fails when it and the registry differ.
 - `lib/repo.mjs`: the functions behind the two scripts above. `tests/repo.test.ts` tests it.
+- `snap-dom.mjs`: the DOM and computed-style snapshot of the Lewis module's screens (`take`), and the diff of two snapshots (`diff`), for proving a refactor changed nothing a student sees.
+- `evidence.mjs`: the design evidence capture: screenshots, frame strips, real-input timings and the census of a plan of screens, into `evidence/<package>/<run>/` with `index.json` (git ignores `evidence/`).
+- `lib/browser.mjs`: the browser helper library: the browser lock, launch at a named size, real mouse and touch input with a hit test before every press, the census and trace readers, the timing probes.
+- `lib/census.mjs`: the rAF and WebGL census wrappers that run in the page, and the summaries and trace counter that read them. `tests/browser-lib.test.ts` tests it.
+- `lib/snap.mjs`: the snapshot capture and its diff. `tests/browser-lib.test.ts` tests the diff.
+- `lib/lewis-path.mjs`: real-input paths through the Lewis module's screens, shared by `snap-dom.mjs` and `evidence.mjs`.
 - `shot.mjs`: a helper that opens the app in headless Chromium and saves screenshots.
 - `deploy-pages.mjs`: builds the web app for GitHub Pages and replaces the `gh-pages` branch with it. A deploy needs Sam's go-ahead.
 - `gen-elements.mjs`: writes `src/chem/elements.data.json` from Valence's data. Team chem.

@@ -44,3 +44,6 @@ yarn-error.*
 
 # screenshots from scripts/check-browser.mjs
 shots/
+
+# design evidence from scripts/evidence.mjs
+evidence/
