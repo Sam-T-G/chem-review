@@ -51,6 +51,7 @@ const SAME = PROPS.filter((p) => /^(font-|line-height|letter-spacing|color$|back
 const MOTION = ['transform', 'translate', 'scale', 'rotate', 'opacity']
 /** Where the painter puts a copied piece, written inline from its box on screen: left out of the diff for the piece itself. */
 const PLACE = ['top', 'right', 'bottom', 'left']
+const SETTLE_MS = 1000
 const NEED = { board: ['panel', 'dock'], free: ['ledger'], shapes: ['panel'], exercise: ['panel'] }
 
 const [cmd, ...rest] = process.argv.slice(2)
@@ -87,6 +88,14 @@ function installWatch({ regionSel, props, vars }) {
     return loop ? { style, vars: v, box, loop } : { style, vars: v, box }
   }
   const rest = new WeakMap()
+  // where an element sits in its region (region, child indexes, data-key): the original's identity, the same in every run
+  const where = new WeakMap()
+  const place = (region, el) => {
+    const steps = []
+    for (let n = el; n && n !== region; n = n.parentElement) steps.unshift(`${[...n.parentElement.children].indexOf(n)}${n.tagName.toLowerCase()}`)
+    const key = el.getAttribute('data-key')
+    return `${[...region.classList].find((c) => regionSel.includes(`.${c}`)) ?? '?'}/${steps.join('>')}${key ? `[${key}]` : ''}`
+  }
   const set = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML').set
   const get = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML').get
   Object.defineProperty(Element.prototype, 'innerHTML', {
@@ -96,6 +105,7 @@ function installWatch({ regionSel, props, vars }) {
       if (this.isConnected && this.matches?.(regionSel)) {
         for (const el of this.querySelectorAll('*')) {
           if (rest.has(el)) continue
+          where.set(el, place(this, el))
           // made by this input's first redraw: it may still be under the pointer or pressed
           const r = read(el)
           const under = [':hover', ':active', ':focus-visible'].filter((q) => el.matches(q))
@@ -106,9 +116,9 @@ function installWatch({ regionSel, props, vars }) {
     },
   })
   const watch = {
-    pause: true, hosts: 0, varList, orig, rest, read,
+    pause: true, hosts: 0, varList, orig, rest, where, read,
     /** Reads every element of every painter region at rest, before an input: nothing pressed, nothing moving. */
-    restRead() { for (const region of document.querySelectorAll(regionSel)) for (const el of region.querySelectorAll('*')) rest.set(el, read(el)) },
+    restRead() { for (const region of document.querySelectorAll(regionSel)) for (const el of region.querySelectorAll('*')) { rest.set(el, read(el)); where.set(el, place(region, el)) } },
   }
   window.__ghostWatch = watch
   new MutationObserver((records) => {
@@ -136,6 +146,7 @@ function readCopy() {
   return {
     region: [...shell.classList].join(' '),
     piece: name(this),
+    origin: w.where.get(this) ?? null,
     text: (this.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 48),
     nodes: els.map((el) => ({ path: pathOf(el), copy: w.read(el), orig: w.rest.get(el) ?? w.orig.get(el) ?? null, origAt: w.rest.has(el) ? 'rest' : w.orig.has(el) ? 'redraw' : null })),
   }
@@ -191,7 +202,7 @@ async function prepare(b, { breakFont, shots, dir, name }) {
       if (e.reason !== 'other' && e.reason !== 'debugCommand') return
       await b.cdp.send('Animation.setPlaybackRate', { playbackRate: 0 })
       found = await readCopies(b, { breakFont })
-      for (const c of found) b.copies.push({ moment: `${b.moment} #${b.inputs}`, ...c })
+      for (const c of found) b.copies.push({ moment: `${b.moment} #${b.inputs}`, screen: b.moment, ...c })
     } catch (err) {
       b.readErrors.push(String(err.message ?? err))
     } finally {
@@ -214,10 +225,20 @@ async function prepare(b, { breakFont, shots, dir, name }) {
     const end = a.effect.getComputedTiming().endTime
     return !Number.isFinite(end) || a.playState !== 'running'
   }), REGION_SEL, { timeout: 4000, polling: 50 }).catch(() => {})
+  // after the mouse leaves: no transition runs on a region's element or on any ancestor of one (a :hover background
+  // fades back over 0.15 s, M-0028). Capped at SETTLE_MS; a run that hits the cap counts it in index.json `settleCapped`.
+  const settled = () => b.page.waitForFunction((sel) => document.getAnimations().every((a) => {
+    const t = a.effect?.target
+    if (!t || !(t.closest?.(sel) || [...document.querySelectorAll(sel)].some((r) => t.contains(r)))) return true
+    const end = a.effect.getComputedTiming().endTime
+    return !Number.isFinite(end) || a.playState !== 'running'
+  }), REGION_SEL, { timeout: SETTLE_MS, polling: 'raf' }).then(() => true, () => false)
+  b.settleCapped = 0
   const before = async () => {
     await atRest()
     // the mouse leaves the last thing it pressed, so no original is read hovered (a real move, to the top left corner)
     if (!b.touch) { await b.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 2, button: 'none' }); await b.wait(60) }
+    if (!(await settled())) b.settleCapped++
     await b.eval(() => window.__ghostWatch.restRead())
     b.inputs++
     if (shots) {
@@ -322,7 +343,7 @@ async function take(out, sizes) {
   const breakFont = flag('--break') === 'font'
   if (flag('--break') && !breakFont) { console.log('unknown --break: use --break font'); return 2 }
   mkdirSync(out, { recursive: true })
-  const index = { url: baseUrl(), seed: SEED, sizes, break: breakFont ? 'font' : null, files: [], copies: 0, failures: [], problems: [], load: { start: loadAverage() } }
+  const index = { url: baseUrl(), seed: SEED, sizes, break: breakFont ? 'font' : null, files: [], copies: 0, failures: [], problems: [], settleCapped: 0, load: { start: loadAverage() } }
   const failures = []
   await acquireLock()
   try {
@@ -340,11 +361,19 @@ async function take(out, sizes) {
           const hosts = await b.eval(() => window.__ghostWatch.hosts)
           const copies = b.copies.map((c) => ({ ...c }))
           const seen = new Map()
+          const seenAt = new Map()
           for (const c of copies) {
             const base = `${REGIONS[c.region.split(' ')[0]] ?? c.region} ${c.piece} "${c.text}"`
+            // inputKey: the moment with its input count, as failure ids name it (a retried input shifts the count)
             const n = (seen.get(`${c.moment}|${base}`) ?? 0) + 1
             seen.set(`${c.moment}|${base}`, n)
             c.key = n > 1 ? `${base} (${n})` : base
+            c.inputKey = `${c.moment} ${c.key}`
+            // stableKey: the screen, the region and where the original sat in it; the same when an input is retried
+            const stable = `${c.screen} ${base} @${c.origin ?? '?'}`
+            const m = (seenAt.get(stable) ?? 0) + 1
+            seenAt.set(stable, m)
+            c.stableKey = m > 1 ? `${stable} (${m})` : stable
           }
           const regions = [...new Set(copies.map((c) => REGIONS[c.region.split(' ')[0]] ?? c.region))]
           for (const need of NEED[name]) if (!regions.includes(need)) failures.push({ id: `${sz}|${name}|coverage|${need}`, says: `no leaving copy from the ${need} on the ${name} path` })
@@ -352,6 +381,7 @@ async function take(out, sizes) {
           if (b.errors.length) index.problems.push(`${sz} ${name}: page errors: ${b.errors.slice(0, 3).join(' | ')}`)
           for (const c of copies) failures.push(...judge(sz, name, c, c.key))
           const file = `${sz}/${name}.json`
+          index.settleCapped += b.settleCapped
           writeFileSync(join(out, file), JSON.stringify({ size: sz, path: name, hosts, vars: await b.eval(() => window.__ghostWatch.varList()), copies }, null, 1))
           index.files.push({ file, size: sz, path: name, hosts, copies: copies.length, regions, moments: [...new Set(copies.map((c) => `${c.moment} (${REGIONS[c.region.split(' ')[0]] ?? c.region})`))] })
           index.copies += copies.length
@@ -389,7 +419,7 @@ async function take(out, sizes) {
   for (const [k, n] of [...tally].sort()) console.log(`  ${n} x ${k}`)
   for (const p of index.problems) console.log(`  PROBLEM ${p}`)
   if (nowPass.length) console.log(`  now passes (on the expect-fail list, not failing): ${nowPass.length}`)
-  console.log(`check-ghost take: ${index.copies} copies, ${failures.length} failures (${unexpected.length} not expected), ${index.problems.length} problems; ${join(out, 'index.json')}, ${join(out, 'failures-said.txt')}`)
+  console.log(`check-ghost take: ${index.copies} copies, ${failures.length} failures (${unexpected.length} not expected), ${index.problems.length} problems, ${index.settleCapped} settle waits capped; ${join(out, 'index.json')}, ${join(out, 'failures-said.txt')}`)
   return unexpected.length || index.problems.length ? 1 : 0
 }
 
@@ -405,8 +435,11 @@ function diff(a, b, max) {
     if (!existsSync(join(b, file))) { say(`${file}: missing from ${b}`); continue }
     const ja = JSON.parse(readFileSync(join(a, file), 'utf8'))
     const jb = JSON.parse(readFileSync(join(b, file), 'utf8'))
-    const ka = new Map(ja.copies.map((c) => [`${c.moment} ${c.key}`, c]))
-    const kb = new Map(jb.copies.map((c) => [`${c.moment} ${c.key}`, c]))
+    // keyed without the input count; if either take is from before stableKey, both are keyed by the moment and count
+    const stable = [...ja.copies, ...jb.copies].every((c) => c.stableKey)
+    const keyOf = (c) => (stable ? c.stableKey : `${c.moment} ${c.key}`)
+    const ka = new Map(ja.copies.map((c) => [keyOf(c), c]))
+    const kb = new Map(jb.copies.map((c) => [keyOf(c), c]))
     for (const k of ka.keys()) if (!kb.has(k)) say(`${file} ${k}: copy missing from ${b}`)
     for (const k of kb.keys()) if (!ka.has(k)) say(`${file} ${k}: copy missing from ${a}`)
     if (ja.hosts !== jb.hosts) say(`${file}: ${ja.hosts} copy hosts -> ${jb.hosts}`)

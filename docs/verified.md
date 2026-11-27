@@ -2,6 +2,19 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-11-27: the ghost check waits out the hover fade and keys copies without the input count (platform session, M-0028)
+
+Run in the worktree `chem-review-ghost-timing` on `platform/ghost-timing` from `lead/mo-hooks` 2ad3b87. The build under test is K2's tip, `design/kit-factor` fd8bb61, from a detached scratch worktree with its own frozen install and `expo export -p web` (worktree removed after). Served on port 5377; every browser run through `node scripts/lib/browser.mjs --locked`, one at a time. Logs and takes are in the session scratchpad (`ghost-timing/`), not in the repo.
+
+- Before: K2's own `check-ghost.mjs` (unchanged from 2ad3b87) on that build, all three sizes: 209 copies, 2 failures, both M-0028 (`methane-shape #4` key-term word and `methane-orbitals #5` sigma + button, `background-color`, 1360 x 840).
+- After: the fixed script, twice at 1360 x 840, 390 x 664 and 320 x 568: 209 copies, 0 failures, 0 problems, 0 settle waits that hit the 1 s cap, each run.
+- `diff` of the two fixed takes: 0 differences over 12 files. Neither take retried an input (every board copy's `inputKey` matched).
+- `diff` of the old take and a fixed take: 2 differences, both originals' `background-color` (now the resting color the copies show). Nothing else moved.
+- Retry: a copy of the second take with the input count raised by one on 4 board copies (the shape a retried drag leaves): the fixed `diff` gives 0; K2's `diff` gives 8 ("copy missing" from each side), the same pattern as K2's 7 copies and 14 differences.
+- Break test: `take --break font` gives 1218 failures, every one an empty `--font`, exit 1.
+- An earlier fixed take ran by mistake against another session's server on port 5291 (the K2 base build): 664 failures, the baseline's 666 less the two M-0028 ids.
+- `CI=true pnpm verify`: exit 0.
+- Not checked: a live take in which the board path actually retried an input (none happened in these runs); failure ids still carry the input count.
 ## 2026-11-27: K2 kit factoring, the five proofs that Lewis did not change, and the leaving-copy fixes (design session, W3)
 
 Run in the worktree `chem-review-kit-factor` on `design/kit-factor`. Baseline: `lead/mo-hooks` 2ad3b87 (P-GHOST landed), built from a detached scratch worktree. Branch: ed50734 (the last code commit; the commit after it changes docs only). Both builds served from scratch copies, every browser run through `node scripts/lib/browser.mjs --locked`, one at a time, load average 5 to 15 (`sysctl vm.loadavg` before each). Logs, takes and screenshots are in the session scratchpad (`k2c/`), not in the repo.

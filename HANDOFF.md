@@ -65,6 +65,20 @@ Package K2 of wave W3 (plan `D-platform/platform.md` §2.2 to §2.4, §12 and §
 - Platform: M-0028, the ghost check's rest read catches a hover fade at its first frame (two failures at 1360 x 840 on every build). Also, two takes of one build can differ only by a moment's input count when the board path retries an input (seen once on each build); the diff could key copies without the count.
 
 **Next.** Review: a design read of `src/kit/painter.ts` and the CSS order (§2.3), the break test (remove `kit.css` from the copy, see the check fail at every size), and `check-browser.mjs extras` three times at both sizes; then the lead merges and K-MOTION rebases.
+## 2026-11-27 (platform) M-0028: the ghost check waits out the hover fade, and diff keys copies without the input count
+
+On `platform/ghost-timing` from `lead/mo-hooks` 2ad3b87. No Lewis file changed.
+
+**Changed**
+- `scripts/check-ghost.mjs`: after the mouse moves to the corner, `before()` waits until no transition or animation runs on a region's element or any ancestor of one (cap 1 s, counted as `settleCapped`). Each copy gets `origin` (where its original sat in its region), `screen`, `stableKey` (what `diff` keys by) and `inputKey` (the old key, kept for reading). Failure ids are unchanged.
+- Docs: `docs/platform/verify.md` (ghost section), `docs/verified.md`, `docs/mistakes.md` (M-0028, short).
+
+**Checked.** The M-0028 entry in `docs/verified.md`: on K2's fd8bb61 build, 2 failures before, 0 after in two takes, the two takes diff to 0, a simulated retry diffs to 0 (K2's diff: 8), the break test fails (1218), `CI=true pnpm verify` exits 0.
+
+**Asks**
+- Lead: at merge, `docs/mistakes.md` M-0028 conflicts with K2's; keep K2's text and add this branch's prevention line to it. K2 can drop the two ids from its expect-fail list.
+
+**Next.** Review (platform rules, a design read of `check-ghost.mjs`), then the lead merges.
 
 ## 2026-11-27 (platform) P-GHOST: the ghost check and the lock runner, and the K2 baseline of leaving copies
 
