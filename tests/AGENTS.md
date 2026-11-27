@@ -10,6 +10,7 @@ checks. None of it touches React, React Native or Three.js.
 - `mo-engine.test.ts`: the MO engine: atoms, parsing, the diagrams, every row of the hand key, notation, moves, the hint properties, ranking. Team chem.
 - `mo-assess.test.ts`: the MO checks: every wrong-idea fixture, what each idea predicts against the learning team's tables, and where each fires. Team chem, reviewed by learning.
 - `mo-pool.ts`: shared by the two MO test files: the 46 species worked by hand, each with its source, and the ranking series. The one key the MO module's tables point at.
+- `mo-diagram.test.ts`: the MO diagram's layout and still SVG: the phone pitch rule at every checked screen size, columns, rows in the engine's order, the π pair, labels that never overlap, zones, the order box, the G2 pictures, and what the SVG may hold. Team mo, reviewed by design.
 - `guide.test.ts`: the guide's step rules and wording, including the scan of every sentence. Team lewis, reviewed by learning.
 - `store.test.ts`: the step flow in the Lewis module's store. Team lewis.
 - `parts-store.test.ts`: where the store meets the shapes quiz and the exercises: which saved ids are kept, which exercise opens first, and Undo after Clear on a finished exercise. Team lewis.

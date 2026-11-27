@@ -2,6 +2,36 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-11-26: M-LAYOUT design round 3, the lead's rulings on R2-1 to R2-18 (mo session, W2)
+
+Run in the worktree `chem-review-layout` on the branch `mo/diagram-layout`, on top of 1ad332c, with the change uncommitted.
+
+- `pnpm exec vitest run mo-diagram` with the new and changed tests and the old code: 31 of 142 failed. After: 142 pass.
+- Contrast, the WCAG formula on `src/theme/tokens.ts` hex values with the stroke blended over the floor in sRGB (inside the test): the order box's dots, `ink2` at 0.75, are 3.21:1 on `mint`, 3.46:1 on `mintSoft`, 3.37:1 on the box's fill and 3.67:1 on `paper`. The formula has no width term, so the dots stay 1.75 px. Rails stay `ink2` 0.75, 3.21:1 on `mint`.
+- `CI=true pnpm verify` exits 0: typecheck, lint, 1507 unit tests in 24 files, `check-repo: ok`, the production web build.
+- Nine PNGs, by the same method as the entries below (throwaway pages from `diagramSvg`, the order box drawn from `layout.orderBox` with `ORDER_BOX_EDGE` and `ORDER_BOX_RADIUS`, shot in headless Chromium under `browser.lock`; the phone view now placed at `layout.viewX`): the eight of round 2 plus N2 at 375 × 548 G2 with the box on, in `/private/tmp/claude-501/-Users-sam/b23287b9-d7c8-473a-bc37-6baa6d5cb3b7/scratchpad/m-layout/r3/`. Looked at: in the folded shots (390 G4, 320 G4) the σ line sits on the board's center, each side shows one dashed rail and, 8 px inside it, the box's dotted edge, and the labels sit 6 px inside the box; in every shot the box edge reads as dots, apart from the dashed slants that cross it; the desktop box's top sits under the 2p AO row and σ2p's and π2p's labels sit inside; at 375 × 548 G2 σ2p's label clears the box's top edge. The rails in these shots are at 0.75.
+- Not checked: any of it inside the app (`layer.ts` does not exist yet); the fold crossfade as motion (only the geometry of the bars, labels and dots is tested); the real Greek glyphs; AO arrows (none are drawn here, only their rest spots are tested).
+
+## 2026-11-26: M-LAYOUT design round 1, the lead's rulings on F1 to F20 (mo session, W2)
+
+Run in the worktree `chem-review-layout` on the branch `mo/diagram-layout`, on top of c0f56d7, with the change uncommitted.
+
+- `pnpm exec vitest run mo-diagram` with the new tests and the old code: 39 failed (every new or changed test). After: 118 pass.
+- The contrast figures in `ORDER_BOX_EDGE` and in DESIGN-SPEC v1.2 come from the WCAG formula on `src/theme/tokens.ts` hex values, the stroke blended over the floor in sRGB (a script in the session scratchpad, and the same formula inside the test): `ink2` at 0.75 is 3.21:1 on `mint`, 3.46:1 on `mintSoft`, 3.37:1 on the box's fill, 3.67:1 on `paper`; at 0.7 (the rails) 2.92:1 on `mint` and 3.13:1 on `mintSoft`; `inkDim` at 1.0 is 2.29:1 on `mint`.
+- `CI=true pnpm verify` exits 0: typecheck, lint, 1483 unit tests in 24 files, `check-repo: ok`, the production web build.
+- PNGs, by the same method as the first entry (throwaway pages from `diagramSvg`, the order box drawn from `layout.orderBox` with `ORDER_BOX_EDGE` and `ORDER_BOX_RADIUS`, shot in headless Chromium under `browser.lock`): the six from before plus O2 at 375 × 548 G3 and 320 × 568 G4, in `/private/tmp/claude-501/-Users-sam/b23287b9-d7c8-473a-bc37-6baa6d5cb3b7/scratchpad/m-layout/r2/`. Looked at: on every phone shot σ2p's and π2p's labels sit inside the box, the box's right edge stops in the right link column (G3) or inside the right rail (G4), its top sits under the 2p AO bars and their fan points, the dashed edge reads on the mint floor, the two rails sit the same distance from the lines, and the tags sit higher above the 2p bars. The desktop box (unchanged by the ruling) still has its top edge at the 2p AO row's height, between the link columns.
+- Not checked: any of it inside the app (`layer.ts` does not exist yet, so the order box, its edge and the tags are drawn by hand in the preview page from the layout's numbers); the fold crossfade as motion (only its geometry is tested); the real Greek glyphs.
+
+## 2026-11-26: M-LAYOUT, the MO diagram's layout and still SVG (mo session, W2)
+
+Run in the worktree `chem-review-layout` on the branch `mo/diagram-layout`, on top of b69a8ee, with the change uncommitted.
+
+- `pnpm exec vitest run mo-diagram` before `layout.ts` and `svg.ts` existed: the file failed to load. After: 83 tests pass.
+- Six planted errors (order box pad 17, no 1.5-slot gap, a 60% cap, labels 2 px from the lines, a 200 px G4 panel minimum under 600 px tall, desktop labels on the line) each failed between 1 and 5 tests; each was reverted.
+- `CI=true pnpm verify` exits 0: typecheck, lint, 1448 unit tests in 24 files, `check-repo: ok`, the production web build.
+- PNGs of N2 and O2 at G3 at 390 × 664 and 1360 × 840, and at G4 at 390 × 664, from throwaway pages outside the repo (the SVG from `diagramSvg`, with a plain CSS tray, the order box and the tags drawn by hand in the page, since `layer.ts` does not exist yet), shot in headless Chromium under `browser.lock`: `/private/tmp/claude-501/-Users-sam/b23287b9-d7c8-473a-bc37-6baa6d5cb3b7/scratchpad/m-layout/`. Looked at: rows, the π pairs, the labels, the star, the slants, the stations and the axis read as S24 draws them; no label touches another or a bar.
+- Not checked: any of it inside the app (nothing mounts it); the real Greek glyphs (`greek.ts` is a stub); the label widths are estimates.
+
 ## 2026-11-26: the MO engine (chem session, package E-ENG)
 
 Run in the worktree `chem-review-engine` on the branch `chem/mo-engine`, on top of 21731a8, with the change uncommitted.

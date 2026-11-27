@@ -22,7 +22,7 @@
       "name": "MO module",
       "does": "The molecular orbital module: the energy diagram, the guided steps, free build, practice and its state.",
       "docs": ["docs/learning/mo-steps.md", "docs/learning/wrong-answers.md", "docs/design/look-and-motion.md"],
-      "check": "pnpm typecheck && pnpm lint"
+      "check": "pnpm exec vitest run mo-diagram"
     },
     "shell": {
       "name": "App shell",
@@ -96,6 +96,7 @@
     { "path": "tests/mo-engine.test.ts", "team": "chem" },
     { "path": "tests/mo-assess.test.ts", "team": "chem", "review": ["learning"] },
     { "path": "tests/mo-pool.ts", "team": "chem" },
+    { "path": "tests/mo-diagram.test.ts", "team": "mo", "review": ["design"] },
     { "path": "src/modules/AGENTS.md", "team": "lead" },
     { "path": "src/modules/CLAUDE.md", "team": "lead" },
     { "path": "src/modules/registry.ts", "team": "shell" },
@@ -118,6 +119,8 @@
     { "path": "tests/parts-store.test.ts", "team": "lewis" },
     { "path": "scripts/check-board.mjs", "team": "lewis" },
     { "path": "src/modules/mo/", "team": "mo" },
+    { "path": "src/modules/mo/diagram/layout.ts", "team": "mo", "review": ["design"] },
+    { "path": "src/modules/mo/diagram/svg.ts", "team": "mo", "review": ["design"] },
     { "path": "src/kit/", "team": "design", "review": ["lewis", "mo"] },
     { "path": "src/kit/motion.ts", "team": "design", "review": ["mo"] },
     { "path": "src/kit/shot.ts", "team": "design", "review": ["mo"] },

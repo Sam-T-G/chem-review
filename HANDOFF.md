@@ -2,6 +2,93 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-26 (mo) M-LAYOUT design round 3: folded layout on what is drawn, a dotted order box edge, label moves in the fold, AO spots
+
+The lead's final rulings on design round 2 (`plan/reviews/m-layout-design-r2.md`, R2-1 to R2-18, plan folder on Sam's machine), on `mo/diagram-layout` after 1ad332c. DESIGN-SPEC v1.2 gains rows marked r3 in its change log and §3; `board-and-sim.md` §2.2, §2.7 and its M-LAYOUT section carry the same rules. Nothing a student can reach changed.
+
+**Changed** (`layout.ts`, `svg.ts`, `tests/mo-diagram.test.ts`: 118 → 142 tests; 31 failed before the code. Ten existing tests changed to the rulings; one of them, the π line length at 320 G4 (80 → 68), I changed after the code, when the new centering rule's arithmetic gave 68)
+- Folded layout (R2-1, R2-2, R2-8, R2-9, R2-16): the label column is the widest label's estimated width (σ*2p, 19.12) + 6 = 25.12 px; left rail column 20 px (choice); the right rail column is 59.12 px so the view is as wide right of the σ line's center as left of it, and the σ line sits on the board's center (390 × 664: 195 of 390). Rails 14 px out from the widest label's left edge and from the π end. The order box runs 6 px out from the same edges, 8 px from each rail. At 320 wide the folded lines are 68 px (was 80) so the view fits 268. The folded label target starts at the axis column's right edge, 42.12 px wide, since the column alone would give 22.
+- Box edge (R2-3, R2-10): `ORDER_BOX_EDGE` is round-cap dots, `0.1 3.5`, 1.75 px, `ink2` 0.75, with a new `linecap: 'round'` field; `miniSvg` draws the same. 3.21:1 on `mint` by the same WCAG calculation, so 1.75 px stands.
+- Desktop box (R2-4): top 8 px under the 2p AO row. Bottom: 8 px inset, or 2 px under the lower label where that label needs the room (see Choices).
+- Phone inset (R2-11): min(5, pitch / 2 − labelH / 2 − 2); 3.85 px at 375 × 548 G2 asked and MO-L9 (pitch 29.7), 5 at G1 only (32.6).
+- Fold (R2-14): `foldTransform()` adds `labels` and `dots`, one translate per level, and `foldPartCss(move, layer)` gives `translate()` with no scale. `svg.ts` splits each level row into `data-fold="bars"` (bars and stubs), `data-fold="dot"` and `data-fold="label"`, so `foldCss` reaches the bars only. The G3 dot slides to G4's label column edge on its row (G4 draws no dot).
+- AO rest spots (R2-5, R2-12, R2-17): line center ± max((line + gap) / 4, floor), floor = ((head + 1.5) / 2 + (shaft + 1.5) / 2 + 1) / 2 from new `Look` fields `arrowHeadW` and `arrowShaftW` (9 and 3 phone, 11 and 3.5 desktop): 4.25 phone. At 390 and 375 (14 px lines, 4 px gaps) ± 4.5: 1.5 px inside a pair and 1.5 px to the next line, pinned at ≥ 1.
+- Record (R2-7): the round 1 entry below now says rails 0.75.
+
+**Checked.** The entry dated 2026-11-26 "M-LAYOUT design round 3" in `docs/verified.md`.
+
+**Choices and limits**
+- R2-4, not applied as written: a desktop label hangs 31 px under its line (2 + 3 + 4 + 22) and half a slot is 28 to 38 px, so an 8 px bottom inset would cut σ2p's label in the unmixed order (1 px at the 76 px pitch, 11 px at 56). The bottom takes the 8 px inset or stops 2 px under the lower label, whichever is lower: 5 px inset at 76, and the box runs 5 px past half a slot at 56 (it cut that label by 3 px before). The top inset is the full 8.
+- R2-5 at 320 wide (W4b item): the floor wins (3.75 < 4.25), so a pair's head clears its partner's shaft by 1.0 px but the ↓ of a pair overlaps the next line's ↑ by 1.0 px (it was 0 and 0 with a quarter step alone). A smaller AO arrow head on the 12 px AO lines fixes both; 320 is an overflow-only size.
+- Rail column 20 px: the left rail sits 9.5 px right of the axis shaft's center and 14 px left of the labels. 375 wide leaves no room for a wider column with the σ line centered (20.38 px at most).
+- The fold now clones one small layer per label and dot besides the block layers; W4b counts them in the performance census.
+
+**Asks**
+- W4b (`layer.ts`): draw the order box with `ORDER_BOX_EDGE` (including `linecap`) and `ORDER_BOX_RADIUS`; clone the bars groups per block with `foldCss` and each label and dot with `foldPartCss`; a smaller AO arrow head at 320 wide.
+- K-MOTION (W3): when `greek.ts` lands, swap `labelTextWidth` for the real advance widths; the folded label column, rails and box follow it. Re-run the label-inside-box and overlap tests (R2-6, R2-13, R2-18).
+- Plan owner: "Changes other files need from r3" in `board-and-sim.md`'s M-LAYOUT section (§3.1, §2.4, §13.1).
+
+**Next.** The lead lands the branch.
+
+## 2026-11-26 (mo) M-LAYOUT design round 1 fixes: the phone order box, its dashed edge, rails, AO columns, tags, fold geometry
+
+The lead's rulings on the design review of M-LAYOUT (`plan/reviews/m-layout-design-r1.md`, F1 to F20, plan folder on Sam's machine), on `mo/diagram-layout` after c0f56d7. DESIGN-SPEC is now v1.2 (§3 and its change log) and `board-and-sim.md` §2.2, §2.7 and a new "M-LAYOUT design round 1" section carry the same rules. Nothing a student can reach changed.
+
+**Changed** (`layout.ts`, `svg.ts`, `tests/mo-diagram.test.ts`: 83 → 118 tests, six existing ones changed to the rulings; 39 failed before the code)
+- Order box on a phone (F1, F2, F4, F8, F9, F15, F16): left edge 4 px left of the label column, so σ2p's and π2p's labels sit inside; right edge 2 px inside the right link column (G1 to G3) or 4 px inside the right rail (G4 on, the left edge 4 px inside the left rail); top 5 px under the 2p AO row, bottom mirrored; inside the viewBox at every size. Desktop unchanged.
+- Non-color carrier (F3, F14): `ORDER_BOX_EDGE`, a 1.5 px dashed `ink2` edge at 0.75 (3.21:1 on `mint`, computed in the test from `tokens.ts` hex values). `ORDER_BOX_RADIUS` 14 sits beside `ORDER_BOX_PAD`; the mini box takes the same edge and 14 × mini pitch / 48 as its radius (`miniLayout().orderBoxRadius`).
+- Width rule (F10): AO columns 64 → 56 before links 18 → 10, so links stay 18 at 390. AO lines 16/14/12 px with 5/4/3 px gaps, 3 px in from each column edge (F12).
+- Rails (F5, F13): `ink2` 0.75 (the lead raised 0.7 to 0.75 in 1ad332c), 16 px rail columns, each rail 8 px out from the lines' outer edge; folded view 290 (268 at 320 wide).
+- Element tag (F17): (arrow height − tail drop) + 4 px above the top AO bar (`look.arrowH`, `look.arrowDrop`).
+- Fold geometry (F18): `foldTransform(g3, g4)` and `foldCss(fold, block, layer)`, and `MoLayout.viewX`. Per block (2s rows, 2p rows), the snapshot's bars land on the G4 bars (π exactly, σ within 1.5 px) and back.
+- F19: `neutral.slants` (phone left slants end at the label dot) and `neutral.piLabel`. F20: each AO line has `spots`, center ± 0.3 × the line. F6: a phone label's target stops 3 px past the label, the zone starts there. F7: zones never pass the view.
+
+**Checked.** The entry dated 2026-11-26 "M-LAYOUT design round 1" in `docs/verified.md`.
+
+**Choices and limits**
+- F6: the ruling says the zone "takes the 6 px gap" and the label target stops at label edge + 3. I read both together: the target ends at +3 and the zone starts there, so the two meet; the zone takes the 3 px nearest the lines.
+- F20: with ± 0.3 × the AO line, head-to-head boxes would overlap at any phone size. The test uses the real glyphs: on an AO line the arrows are the atom's own configuration, so a pair's ↓ (head at the bottom) faces the next line's ↑ (head at the top), and the clearance is head against shaft: 2.1 px at 390 and 375. Inside one pair the ↑ head sits 0.9 px from the ↓ shaft (under 1 px), and at 320 wide both figures drop to −0.3 and 0.3 px (overflow-only size). Design may want a floor on the spot.
+- Rails: settled at `ink2` 0.75 (3.21:1 on `mint`) in 1ad332c; 0.7 measured 2.92:1.
+- The order box's phone top is 5 px under the 2p AO row. At the smallest G2 pitch checked (29.7 at 375 × 548) the labels sit inside (pinned); at the 28 px floor the margin is 0.
+- F11 (Greek glyphs in a fallback face): no change; `greek.ts` arrives with K-MOTION in W3. The Consistency score stays provisional until then.
+
+**Asks**
+- Design: the eight PNGs in `docs/verified.md`'s entry; whether the AO pair's 0.9 px is acceptable (rails settled at 0.75).
+- Plan owner: the items under "Changes other files need" in `board-and-sim.md`'s new section (§2.4, §2.5, §2.1/§2.9, §3.1, §2.8, §13.1 rule 7).
+- W4b (`layer.ts`): draw the order box with `ORDER_BOX_EDGE` and `ORDER_BOX_RADIUS`; clone the G4 snapshot per block and use `foldCss`.
+
+**Next.** Design gate round 2 on these PNGs, then the lead merges.
+
+## 2026-11-26 (mo) The MO diagram's layout and still SVG (M-LAYOUT, W2)
+
+Package M-LAYOUT of the MO plan (`plan/D-platform/platform.md` §13 W2, plan folder on Sam's machine), on the branch `mo/diagram-layout` from `lead/mo-hooks` b69a8ee, which already has the engine. Nothing a student can reach changed: nothing imports these files yet.
+
+**Changed**
+- `tests/mo-diagram.test.ts` (83 tests), written first from `board-and-sim.md` §2.2 to §2.8, §11 and §13.1 and DESIGN-SPEC §3 and §6: it failed (no module) before the code.
+- `src/modules/mo/diagram/layout.ts`: `layout(diagram, frame)` gives the mode (desktop, phone, landscape), the board height, the row pitch, the columns, every level's y, each orbital's line, rest spots and zone, the labels and their targets, the AO lines and fans, the slants and stubs, the rails, the element tags, the axis, the order box, the G1 empty column and H5's neutral geometry. `miniLayout` gives the three G2 pictures. Colors all come from `src/theme/tokens.ts`; no MO-only color was needed.
+- `src/modules/mo/diagram/svg.ts`: `diagramSvg(layout, { axisWord })` and `miniSvg`, strings in the Lewis manner. One `<g data-row data-k>` per row (axis, each AO set, rails, `links`, `level:<LevelId>`), `data-level`, `data-slot` with the orbital's name as `aria-label`, correlation lines as `<line>`. No electron, band, lit copy, tag, order box or empty column (those are `layer.ts`'s).
+- `docs/ownership.json`: owner rows for the three files (mo, design reviews); the mo team check is now `pnpm exec vitest run mo-diagram`. `src/modules/mo/AGENTS.md` and `tests/AGENTS.md` list the new files (`check:repo` asks for both).
+
+**Checked.** The entry dated 2026-11-26 "M-LAYOUT" in `docs/verified.md`.
+
+**Choices where the plan was silent or disagreed** (each pinned by a test or named in `layout.ts`):
+- The brief listed the order box under `svg.ts`; `platform.md` §7's parts table and its `mo-diagram` row put it in `layer.ts` and ask the test to assert `svg.ts` never holds it. I followed `platform.md`: `layout.orderBox` gives its box when `frame.orderBox` is set (period 2 only), and the SVG has none. The G2 picture (`miniSvg`) does draw its box, since a mini never changes.
+- Labels: `greek.ts` is still a stub, so `svg.ts` draws σ and π as font glyphs in `<text>` with est. widths; K-MOTION's glyph paths replace them. The star sits 8 px (6.5 phone) above the subscript's baseline (§2.5 says "baseline −8" without saying which). The font comes from CSS on the `mo-*` text classes, so no font name is written in the module (T2). The axis word is a parameter (`axisWord`), so it lives in `words.ts` (MO1).
+- Desktop overhead (no figure in the plan): top bar and ledger 112, dock 80, rim 28, padding 40; the slot is then 76 at 1360 × 840. A narrow desktop window (881 to about 1130 px) shrinks the AO and link columns, never the MO column. The desktop keeps the 1.5-slot gap from G4 on, because its AO columns stay drawn.
+- Landscape (844 × 340): phone geometry and fold rules in the 300 px panel frame, the top bar's 54 px dropped from the overhead, pitch between the floor and 48.
+- G4 to G7 phone panel minimum: 262 at 600 px tall and up, 218 under (`steps-g4-g7.md` §2.9's head 44 + content + foot 56). This gives §13.1's G4 row (402/48 and 330/36 at 548).
+- The 375 × 667 G3 pitch computes to 46.08 against §13.1's 46.0 (the table rounds the board to 413); the test allows 0.1.
+- Phone left slants end at the label column's dot with no stub; the right side keeps its stub. Folded phone boards draw no slants or stubs, only the rails' dashed vertical from the lowest to the highest level.
+- Period 1 has 2.5 rows in G1 to G3 with the extra half row on top (room for the tag above 1s), 2 from G4 on.
+- AO labels "2s", "2p", "1s": Fredoka 600 12 px desktop, 10 px phone, `ink2`. Element tag 8 px above the top AO line.
+- G2 pictures: the order box 6 px past the stations, π gap 8, σ as long as one π line, pitch (height − padding − lip − bar) / 5, at least 18.
+
+**Asks**
+- Design (review): the six PNGs (path in `docs/verified.md`). On a phone the order box's left edge (18 px past the station) runs through the π2p and σ2p labels in the label column; and from G4 on it reaches past the right rail. Both follow DS §3 as written.
+- Platform (tests/AGENTS.md is yours): one bullet added there for the new file, because `check:repo` requires it.
+
+**Next.** Review by a different session, then the lead merges. W4b's `layer.ts` and `hits.ts` read these boxes; the browser check measures the pitch figures (§13.1's [TBD] column).
+
 ## 2026-11-26 (chem) The MO engine: mo.ts and mo-assess.ts built test first, the hand key, D-0041 and D-0042
 
 Package E-ENG of wave W1 of the MO plan (`plan/D-platform/platform.md` §13 and `engine.md`, plan folder on Sam's machine), on the branch `chem/mo-engine` from `lead/mo-hooks` 21731a8. No screen changes: nothing imports the engine yet.

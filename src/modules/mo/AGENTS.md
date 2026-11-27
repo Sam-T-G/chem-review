@@ -10,6 +10,10 @@ orbitals, fill them, then read the bond order and the unpaired electrons (D-0037
 - `contract.ts`: the tab names, the lessons and their titles (`MO_LESSONS`), the saved list and place ids, the
   saved id prefixes and the haptic kinds. No imports, so a route and `src/modules/registry.ts` may read it.
   Frozen at W0; a change goes through the lead.
+- `diagram/layout.ts`: the engine's diagram and the screen frame in, the diagram's coordinates out: the row pitch
+  rule, the columns, rows, bars, labels, axis, correlation lines, zones, order box and the G2 pictures. Pure.
+- `diagram/svg.ts`: the still SVG of the diagram (and of a G2 picture) from those coordinates, one `data-row` group
+  per row; nothing in it moves (D-0044). Pure.
 
 ## Read first
 - `docs/learning/mo-steps.md`: the lessons and the steps, as they land.
@@ -38,10 +42,8 @@ orbitals, fill them, then read the bond order and the unpaired electrons (D-0037
   delegation, and Sam may still change it. A change to any of the three goes to Sam first (R8).
 
 ## Check your work
-- `pnpm typecheck && pnpm lint` while there are no MO tests yet, then `pnpm verify`.
-- Once its tests exist: the team check that `pnpm who src/modules/mo` prints.
-- The mo team check in `docs/ownership.json` is `pnpm typecheck && pnpm lint` until the first MO test file lands.
-  That change switches it to the vitest filter list in the plan's platform.md §9.
+- The team check that `pnpm who src/modules/mo` prints (the MO vitest files by name; each new MO test file adds
+  its name there), then `pnpm verify`.
 
 ## Update when you change this
 - A new file here: the list above, and an owners row in `docs/ownership.json` when its reviewers differ.
