@@ -6,7 +6,7 @@ import { PanResponder, Platform, StyleSheet, Text, View } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated'
 
 import type { El } from '@/chem/elements'
-import { BALL, faceColor } from '@/modules/lewis/palette'
+import { BALL, faceColor } from '@/theme/balls'
 import { color, font } from '@/theme/tokens'
 
 /** A point for atoms to look at, in the coordinates of the view that holds them. `on` is 0 when there is nothing to look at. */

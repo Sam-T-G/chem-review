@@ -13,7 +13,7 @@ import { ANGLES, NO_ANGLE, sheetOf, type PartId, type Sheet } from '../src/modul
 import { COME_BACK } from '../src/modules/lewis/exercise/state'
 import * as W from '../src/modules/lewis/exercise/words'
 import { ALL } from './exercise-pool'
-import { star } from './helpers'
+import { star, voiceProblems } from './helpers'
 
 const NONE: W.Known = new Set()
 const EVERY: W.Known = new Set<PartId>(['valence', 'structure', 'resonance', 'eg', 'mg', 'angle', 'bonds', 'net'])
@@ -149,8 +149,7 @@ describe('the words of the exercises', () => {
     }
   })
   it('never gives an atom feelings or uses the phrases Sam has banned', () => {
-    const banned = /\b(wants?|likes?|happy|prefers?|loves?|hates?|seamless|comprehensive|robust|leverage|delve|showcase|elevate|unlock|not only|not just|more than just|think of|tells a story|simply|just)\b|that's next|let's/i
-    for (const line of distinct) expect(line, line).not.toMatch(banned)
+    for (const line of distinct) expect(voiceProblems(line), line).toEqual([])
   })
   it('names the atom: no sentence starts with "It"', () => {
     for (const line of distinct) expect(line, line).not.toMatch(/(^|\. )It /)

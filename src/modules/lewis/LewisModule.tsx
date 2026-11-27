@@ -4,7 +4,7 @@
 // runs it inside a web view, and the props below cross over to it as plain data and async calls.
 import { useEffect, useRef } from 'react'
 
-import { registerFonts } from './font'
+import { registerFonts } from '../../kit/font'
 import './styles.css'
 import './shapes/shapes.css'
 import './exercise/exercise.css'

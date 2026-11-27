@@ -4,6 +4,7 @@ The one place where colors, radii, spacing and font names are defined, for the n
 
 ## Files
 - `tokens.ts`: `color`, `radius`, `space`, `font`, and `cssVars()`, which hands the colors to web modules as CSS variables.
+- `balls.ts`: the element ball colors and their label ink (`BALL`, keyed by `BallSym`), the faces' patch color (`faceColor`) and `ballStyle`, for the 3D board, the panels and the shell's atoms. He, Li and Ne are on a placeholder until Sam picks their colors (`BALL_PLACEHOLDER`, D-0039); `tests/kit-balls.test.ts` checks the table.
 
 ## Read first
 - `docs/design/look-and-motion.md`: the palette, the type, and what Sam has said about the look.

@@ -76,7 +76,6 @@ import {
   type BondAnswer,
   type CheckRow,
   type Coach,
-  type HowTo,
   type Hybrid,
   type LewisMark,
   type Sample,
@@ -86,25 +85,14 @@ import {
   type TermId,
   type TermPicture,
 } from './guide'
+import { BUBBLES, ICON, ball, esc } from '../../kit/html'
+import { HAND, howBox } from '../../kit/howto'
+import { BALL } from '../../theme/balls'
 import { cssVars } from '../../theme/tokens'
-import { BALL, ballStyle } from './palette'
 import { OPEN_PARTS, PARTS } from './parts'
 import { Scene, type SceneInput } from './scene'
 import * as store from './store'
 import type { State } from './store'
-
-// A bond's name ("S–F") must not break across two lines at its dash, so a word joiner follows the dash.
-export const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/–(?=[A-Z])/g, '–\u2060')
-
-export const ICON = {
-  check: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6 7.4-8"/></svg>',
-  cross: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg>',
-  undo: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5L3.5 8.5l4 4"/><path d="M4 8.5h7.5a5 5 0 010 10H9"/></svg>',
-  clear: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4h4v2M6 6l.8 10h6.4L14 6"/></svg>',
-  hint: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 14.5h5M8.3 17h3.4M10 3a5 5 0 00-2.8 9.1c.5.4.8.9.8 1.4h4c0-.5.3-1 .8-1.4A5 5 0 0010 3z"/></svg>',
-  swap: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4-4 4 4M6 12l4 4 4-4"/></svg>',
-  back: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5L7 10l5.5 5.5"/></svg>',
-}
 
 export interface MountOptions {
   /** Leave the module (back to the app's list of modules). Shows a back button when given. */
@@ -120,28 +108,9 @@ export interface MountOptions {
 }
 export type Feel = 'land' | 'bond' | 'refuse' | 'done'
 
-/** The pointing hand: a white glove with a grape cuff, drawn pointing up. The finger that points
- *  at things on the page is this drawing, and so are the two small pictures beside a how-to line. */
-const HAND = `<path class="mb-hand-cuff" d="M17 50h21a2.500 2.500 0 0 1 2.500 2.500v3A2.500 2.500 0 0 1 38 58H17a2.500 2.500 0 0 1-2.500-2.500v-3A2.500 2.500 0 0 1 17 50z"/><path class="mb-hand-skin" d="M16 30V8.500a5.500 5.500 0 0 1 11 0V21c.6-2.400 5.600-2.600 6 .6.8-2 5.400-1.800 6 1.200 1-1.600 5-1 5 2V38c0 9-6 15-15 15h-5c-5 0-8.500-2.500-11-7L6 36.500c-2-3.200 2.200-6.400 5-3.800l5 4.300z"/><path class="mb-hand-line" d="M27 21v6M33 22v5M39 23.500v4"/><path class="mb-hand-shine" d="M20 10.500v8"/>`
-const GESTURE: Record<HowTo['gesture'], string> = {
-  // the hand with an arrow beside it: press, move, let go
-  drag: `<svg class="mb-how-icon" viewBox="-2 0 72 60" aria-hidden="true"><path class="mb-how-mark" d="M50 30h14M58 23l7 7-7 7"/>${HAND}</svg>`,
-  // the hand with two short arcs over the fingertip: a tap
-  tap: `<svg class="mb-how-icon" viewBox="-2 -8 72 68" aria-hidden="true"><path class="mb-how-mark" d="M9 4a13 13 0 0 1 25 0M3 0a20 20 0 0 1 37 0"/>${HAND}</svg>`,
-  // the hand beside a line with a stroke through it: a swipe across a bond
-  swipe: `<svg class="mb-how-icon" viewBox="-2 0 72 60" aria-hidden="true"><path class="mb-how-mark is-bond" d="M58 6v44"/><path class="mb-how-mark" d="M48 38l20-18"/>${HAND}</svg>`,
-}
-/** How the board is worked in this step: one line for each gesture, with a small picture of it. */
-export function howBox(lines: HowTo[]): string {
-  if (!lines.length) return ''
-  return `<ul class="mb-how" data-k="how" data-kv="">${lines.map((h) => `<li>${GESTURE[h.gesture]}<span>${esc(h.text)}</span></li>`).join('')}</ul>`
-}
+// moved to src/kit/ in K1 (W2); still exported from here so every Lewis file and test imports them as before
+export { BUBBLES, ICON, ball, esc, howBox }
 
-// An atom as drawn in the panel and the tray: its symbol under a pale patch with two eyes, like the balls on the board.
-// Each element blinks on its own beat.
-export const ball = (el: El, extra = '') =>
-  `<span class="mb-ball ${extra}" style="${ballStyle(el)};--blink:${((el.charCodeAt(0) * 37 + el.length * 11) % 50) / 10}s" aria-hidden="true"><i class="mb-eyes"></i><b>${el}</b></span>`
-export const BUBBLES = '<span class="mb-bubbles" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
 export const fb = (text: string | null | undefined, tone: 'info' | 'warn' | 'good') =>
   text ? `<p class="mb-fb" role="status" data-tone="${tone}">${tone === 'good' ? ICON.check : tone === 'warn' ? ICON.cross : ''}<span>${rich(text)}</span></p>` : ''
 

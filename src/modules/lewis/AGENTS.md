@@ -8,12 +8,8 @@ one DOM component.
 - `guide.ts`: every sentence a student reads, every step rule, and what the app says about each wrong answer. Pure functions. Learning design reviews it.
 - `store.ts`: the state and every action a student can take. Decides when a move is allowed in the current step.
 - `scene.ts`: the 3D board. It owns no chemistry: it reports gestures and redraws what it is given.
-- `ui.ts`: everything on screen that is not the 3D board, rebuilt as HTML strings.
+- `ui.ts`: everything on screen that is not the 3D board, rebuilt as HTML strings. The ball colors are in `src/theme/balls.ts`, and the faces, sparks, fonts, HTML helpers and how-to lines in `src/kit/` (K1); `ui.ts` and `guide.ts` still export the names that moved.
 - `styles.css`: the panel's CSS. Design reviews it.
-- `palette.ts`: the element ball colors and the faces' patch color, shared by the board and the panel. Design reviews it.
-- `face.ts`: the atoms' faces on the 3D board.
-- `fx.ts`: sparks, rings on the board, and the glow around electrons.
-- `font.ts`: registers the module's fonts.
 - `contract.ts`: the mode names and the prefixes of saved ids, the only values a route may import. No imports of its own.
 - `parts.ts`: the contract a part of the module follows, and the list of parts. The shapes quiz is in `shapes/` and the exercises are in `exercise/`, each with its own `AGENTS.md`.
 
@@ -28,7 +24,7 @@ one DOM component.
 - L2 A hint must be a move the board accepts. `nextMove()` tries the move before suggesting it. Keep that.
 - L3 When a student's answer is wrong, the card names the mistake behind it and says how the answer is worked out before giving any number. Never give the answer before the last try (the two exceptions are the shape name and step 6's polar-or-nonpolar question, where the first pick is final). Every claim a card makes has a test against every problem it can appear in. [D-0012, D-0017, D-0018, D-0021]
 - L4 Chemistry lives in `src/chem/`. `store.ts` only decides when a move is allowed and what to say when it is refused.
-- L5 Colors, radii and font names come from `src/theme/tokens.ts` only. [D-0015]
+- L5 Colors, radii and font names come from `src/theme/tokens.ts` only, and ball colors from `src/theme/balls.ts`. [D-0015]
 - L6 Follow "Rules for motion" in `docs/design/look-and-motion.md`: reduced motion, `--now`, `ONE_SHOT`, `data-k`, and one way in and out for text (`PIECES`). [D-0010, D-0019]
 - L7 Keep `data-key`, `data-act`, `data-tray`, `data-cue`, `data-term` and the `.mb-*` class names. The browser checks find things by them, and `cue()` in `store.ts` names the next action by its `data-cue`. [D-0013, D-0026]
 - L8 Angle labels come from the shape table or the two measured angles, never from the 3D model. [D-0008]

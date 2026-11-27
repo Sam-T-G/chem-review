@@ -103,7 +103,6 @@
     { "path": "src/modules/lewis/", "team": "lewis" },
     { "path": "src/modules/lewis/guide.ts", "team": "lewis", "review": ["learning"] },
     { "path": "src/modules/lewis/styles.css", "team": "lewis", "review": ["design"] },
-    { "path": "src/modules/lewis/palette.ts", "team": "lewis", "review": ["design"] },
     { "path": "tests/guide.test.ts", "team": "lewis", "review": ["learning"] },
     { "path": "tests/store.test.ts", "team": "lewis" },
     { "path": "tests/terms.test.ts", "team": "lewis", "review": ["learning", "chem"] },
@@ -136,6 +135,7 @@
     { "path": "src/shell/MoMark.tsx", "team": "shell", "review": ["design", "mo"] },
     { "path": "tests/progress.test.ts", "team": "shell", "review": ["platform"] },
     { "path": "tests/shell-cards.test.ts", "team": "shell", "review": ["platform"] },
+    { "path": "tests/kit-balls.test.ts", "team": "design" },
     { "path": "scripts/lib/cards.mjs", "team": "platform", "review": ["shell"] },
     { "path": "app.json", "team": "shell" },
     { "path": "src/theme/", "team": "design" },
@@ -167,7 +167,7 @@
   "imports": [
     { "from": "src/chem/", "internal": ["src/chem/"], "packages": [] },
     { "from": "src/theme/", "internal": ["src/theme/"], "packages": [] },
-    { "from": "src/kit/", "internal": ["src/kit/", "src/theme/"], "packages": ["three", "expo-asset"] },
+    { "from": "src/kit/", "internal": ["src/kit/", "src/theme/"], "packages": ["three", "expo-asset", "@fontsource-variable/nunito", "@fontsource-variable/fredoka"] },
     { "from": "src/modules/*/", "internal": ["{self}", "src/chem/", "src/theme/", "src/kit/"], "packages": "any" },
     { "from": "src/modules/registry.ts", "internal": ["src/chem/", "src/modules/mo/contract.ts"], "packages": ["expo-router"] },
     { "from": "src/shell/", "internal": ["src/shell/", "src/theme/", "src/chem/", "src/modules/registry.ts", "assets/"], "packages": "any" },
@@ -178,7 +178,5 @@
 
   "moduleDecisions": ["D-0003", "D-0010", "D-0011", "D-0012", "D-0013", "D-0015", "D-0017", "D-0018", "D-0019", "D-0024", "D-0025", "D-0026", "D-0027", "D-0028"],
 
-  "importExceptions": [
-    { "from": "src/shell/Atom.tsx", "to": "src/modules/lewis/palette", "until": "W-011" }
-  ]
+  "importExceptions": []
 }

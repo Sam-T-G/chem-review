@@ -124,3 +124,12 @@ export function drawn(center: El, terminals: El[], orders: number[], centerLone:
   })
   return { s, ids }
 }
+
+/** The phrases Sam's voice rules ban and the words that give an atom feelings, as one pattern. The words
+ *  tests of every module run each line through it (tests/guide.test.ts, shapes-words, exercise-words). */
+const BANNED = /\b(wants?|likes?|happy|prefers?|loves?|hates?|seamless|comprehensive|robust|leverage|delve|showcase|elevate|unlock|not only|not just|more than just|think of|tells a story|simply|just)\b|that's next|let's/i
+/** What in a line breaks the voice rules: each banned word or phrase found, empty when there is none. */
+export function voiceProblems(line: string): string[] {
+  const found = line.match(new RegExp(BANNED.source, 'gi'))
+  return found ? [...found] : []
+}

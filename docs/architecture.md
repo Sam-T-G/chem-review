@@ -24,7 +24,7 @@ A route renders a module. A module calls the engine's functions and draws what t
 | Modules with heavy graphics | Web tech (Three.js, HTML, CSS) inside an Expo DOM component | On the web the module renders in place. In the native apps Expo runs the same code in a web view, so a module is written once for all three platforms (D-0003) |
 | Chemistry engine | Plain TypeScript in `src/chem/` | It imports nothing from React or the DOM, so it runs in tests in milliseconds and any module can use it (D-0004) |
 | Animation in the shell | Reanimated 4 | Runs on the UI thread on phones |
-| Design tokens | `src/theme/tokens.ts` | One palette for the native shell and, as CSS variables, for web modules (D-0015) |
+| Design tokens | `src/theme/tokens.ts`, and the element ball colors in `src/theme/balls.ts` | One palette for the native shell and, as CSS variables, for web modules (D-0015). The ball colors moved out of the Lewis module in K1 so the shell's atoms read them from here (W-011, D-0039) |
 | Tests | Vitest for the engine and the guide, Playwright for real-input browser checks | (D-0013) |
 
 Only the web build and the iOS Simulator have been tried so far (W-003). D-0002 lists the stacks that were considered and turned down.
@@ -35,7 +35,7 @@ Only the web build and the iOS Simulator have been tried so far (W-003). D-0002 
 |---|---|---|
 | `src/chem/` | itself | none |
 | `src/theme/` | itself | none |
-| `src/kit/` | itself, `src/theme/` | `three`, `expo-asset` |
+| `src/kit/` | itself, `src/theme/` | `three`, `expo-asset`, and the two font packages `font.ts` loads (`@fontsource-variable/nunito`, `@fontsource-variable/fredoka`) |
 | `src/modules/<id>/` | itself, `src/chem/`, `src/theme/`, `src/kit/` | any |
 | `src/modules/registry.ts` | `src/chem/`, `src/modules/mo/contract.ts` (no other MO file) | `expo-router` |
 | `src/shell/` | itself, `src/theme/`, `src/chem/`, `src/modules/registry.ts`, `assets/` | any |
@@ -44,12 +44,12 @@ Only the web build and the iOS Simulator have been tried so far (W-003). D-0002 
 | `scripts/` | itself | any |
 
 - A module never imports another module or the shell, so a module team can change any file inside its folder without reading another team's code.
-- The kit imports nothing from `src/modules/`, `src/chem/` or `src/shell/`: it takes data and callbacks. Every file in it is a stub until the kit waves of W-031 (D-0038).
+- The kit imports nothing from `src/modules/`, `src/chem/` or `src/shell/`: it takes data and callbacks. K1 moved the leaf files into it (`font.ts`, `face.ts`, `fx.ts`, `html.ts`, `howto.ts`, and the types of `coach.ts` and `terms.ts`); the rest are stubs until K2 and K-MOTION (W-031, D-0038).
 - The shell reads the list of modules from `src/modules/registry.ts` and imports no other file under `src/modules/`.
 - Scripts import nothing from `src/`. Tests may import anything.
 - By convention, a route imports only its module's top component, the types its props need, and the plain values in the module's `contract.ts` (a file with no imports of its own). The check enforces the folder (`src/modules/`), and a reviewer checks the rest.
 - A new folder under `src/` fails the check until it has an owner and a row here.
-- One exception is on file in `docs/ownership.json`: the home screen's atoms in the shell import the element ball colors from the Lewis module's `palette.ts` (W-011).
+- No import exception is on file in `docs/ownership.json`. The last one (the shell's atoms reading the Lewis module's ball colors, W-011) went away in K1, when the colors moved to `src/theme/balls.ts`.
 
 ## Contracts
 

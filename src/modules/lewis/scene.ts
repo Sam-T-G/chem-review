@@ -12,9 +12,9 @@ import { atomRadius, bondLength, layoutStep, slotsFor, type P2 } from '../../che
 import { bondWeight, isTextbook, makeDomains, normalize, textbookNear, tick, type Dom, type V3 } from '../../chem/repulsion'
 import { atomById, bondsOf, formalCharge, shellCount, type Structure } from '../../chem/structure'
 import { centerDomains } from '../../chem/vsepr'
-import { Face } from './face'
-import { Ripples, Sparks, glowTexture } from './fx'
-import { BALL } from './palette'
+import { Face } from '../../kit/face'
+import { Ripples, Sparks, glowTexture } from '../../kit/fx'
+import { BALL } from '../../theme/balls'
 
 export interface SceneCallbacks {
   tapAtom(id: string, viaKeyboard: boolean): void

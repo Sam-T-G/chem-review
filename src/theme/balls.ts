@@ -1,15 +1,28 @@
 // Ball colors, shared by the 3D board and the panel so an oxygen looks the same in both.
 // `ink` is the label color that reads on that ball.
-import type { El } from '../../chem/elements'
+// Moved from src/modules/lewis/palette.ts (W-011, D-0039), so the native shell and every module read
+// one table. This folder imports nothing (T1), so the symbols are listed here: every El of
+// src/chem/elements.ts, plus He, Li and Ne for the MO module. tests/kit-balls.test.ts checks that
+// every El and every atom of the MO engine's table has a ball.
 
-export const BALL: Record<El, { color: number; ink: string }> = {
+/** The symbols that have a ball color. */
+export type BallSym = 'H' | 'He' | 'Li' | 'Be' | 'B' | 'C' | 'N' | 'O' | 'F' | 'Ne' | 'Al' | 'Si' | 'P' | 'S' | 'Cl' | 'As' | 'Se' | 'Br' | 'Kr' | 'I' | 'Xe'
+
+/** He, Li and Ne carry a placeholder until Sam picks their colors (T3, D-0039). tests/kit-balls.test.ts flags them. */
+export const BALL_PLACEHOLDER: readonly BallSym[] = ['He', 'Li', 'Ne']
+const PLACEHOLDER = { color: 0xbdbdbd, ink: '#3a3358' }
+
+export const BALL: Record<BallSym, { color: number; ink: string }> = {
   H: { color: 0xfff6e6, ink: '#3a3358' },
+  He: PLACEHOLDER,
+  Li: PLACEHOLDER,
   Be: { color: 0xc8dc9c, ink: '#3a3358' },
   B: { color: 0xf4b9a7, ink: '#3a3358' },
   C: { color: 0x504a6c, ink: '#ffffff' },
   N: { color: 0x7d9cf5, ink: '#232042' },
   O: { color: 0xff8fa3, ink: '#3a2440' },
   F: { color: 0x9fe5c6, ink: '#24453a' },
+  Ne: PLACEHOLDER,
   Al: { color: 0xcfd1dd, ink: '#3a3358' },
   Si: { color: 0xd3c5a2, ink: '#3a3358' },
   P: { color: 0xffb680, ink: '#4a2c1c' },
@@ -32,7 +45,7 @@ export function faceColor(ball: number): number {
   return (mix((ball >> 16) & 255) << 16) | (mix((ball >> 8) & 255) << 8) | mix(ball & 255)
 }
 
-export function ballStyle(el: El): string {
+export function ballStyle(el: BallSym): string {
   const b = BALL[el]
   return `background:#${b.color.toString(16).padStart(6, '0')};color:${b.ink}`
 }

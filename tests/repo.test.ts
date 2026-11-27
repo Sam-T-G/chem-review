@@ -624,7 +624,9 @@ describe('the real docs/ownership.json', () => {
     expect(allowed('src/shell/ModuleCard.tsx', '@/modules/registry')).toBe(true)
     expect(allowed('src/shell/ModuleCard.tsx', '@/modules/registry/extra')).toBe(false)
     expect(allowed('src/shell/ModuleCard.tsx', '@/modules/lewis/store')).toBe(false)
-    expect(allowed('src/shell/Atom.tsx', '@/modules/lewis/palette')).toBe(true) // the one exception on file
+    // the shell's atoms read the ball colors from src/theme/balls.ts since K1 (W-011): no exception is on file
+    expect(allowed('src/shell/Atom.tsx', '@/modules/lewis/palette')).toBe(false)
+    expect(allowed('src/shell/Atom.tsx', '@/theme/balls')).toBe(true)
   })
 
   it('lets routes and the shell use assets, keeps scripts out of src/, and leaves tests free', () => {

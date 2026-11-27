@@ -6,7 +6,7 @@ What the app looks like and how it moves, as built. The direction is Sam's (D-00
 
 - The palette carries over from Sam's physics sims (D-0009). Every color has a name in `src/theme/tokens.ts`, and a color is written in that file and nowhere else (D-0015). The build session's names for them: blueberry-milk sky, mint board, grape controls, butter electrons, strawberry for mistakes.
 - Nunito is for reading. Fredoka is for titles, formulas, numbers and buttons. Both are rounded, and Fredoka's heavy weights read well at large sizes. The shell loads them from `@expo-google-fonts`, the web modules from `@fontsource-variable`.
-- The element ball colors are in `src/modules/lewis/palette.ts`, shared by the 3D board and the panel so an oxygen looks the same in both. `ink` there is the label color that reads on that ball.
+- The element ball colors are in `src/theme/balls.ts`, shared by the 3D board, the panel and the shell's atoms so an oxygen looks the same in all three. `ink` there is the label color that reads on that ball.
 
 ## A first version has these in it
 
@@ -20,7 +20,7 @@ Design's working rule for any screen a student uses, written after M-0001. Sam a
 
 ## What is on screen
 
-- **Atoms have faces.** Each ball has a pale patch above its symbol, a light tint of the ball's own color, with two tall dark eyes on it, set close together. The eyes are solid, without whites or pupils (D-0011). They blink, lean a little toward the pointer, grow when the atom is picked up, and close into two arcs for a moment when it makes a bond. A bonded atom whose outer shell is full gets pink cheeks. The patch color comes from `faceColor` in `src/modules/lewis/palette.ts`. The same face is drawn three ways: in 3D on the board (`src/modules/lewis/face.ts`), in CSS in the panel and the tray (`.mb-ball` in `src/modules/lewis/styles.css`), and with native views on the home screen (`src/shell/Atom.tsx`).
+- **Atoms have faces.** Each ball has a pale patch above its symbol, a light tint of the ball's own color, with two tall dark eyes on it, set close together. The eyes are solid, without whites or pupils (D-0011). They blink, lean a little toward the pointer, grow when the atom is picked up, and close into two arcs for a moment when it makes a bond. A bonded atom whose outer shell is full gets pink cheeks. The patch color comes from `faceColor` in `src/theme/balls.ts`. The same face is drawn three ways: in 3D on the board (`src/kit/face.ts`), in CSS in the panel and the tray (`.mb-ball` in `src/modules/lewis/styles.css`), and with native views on the home screen (`src/shell/Atom.tsx`).
 - **Controls press down.** A button, chip or card sits on a darker bottom edge (the `*Lip` colors in the tokens) and moves down onto it while pressed.
 - **Things move while nothing is happening:** atoms bob, electrons glow and jitter, shared electrons slide along their bond, lone pairs swell and shrink, bubbles rise behind the board, the current step's number hops, and the finished 3D model turns slowly after 2.5 seconds without a touch.
 - **Things react to the student:** a new atom drops and bounces, a new bond throws sparks and both atoms hop, a refused move makes the atoms involved shake, a wrong count of electron groups draws rings on the board around the groups it was about, a finished step throws paper from the next button and every atom hops in turn. On a phone, a drop, a bond, a refused move and a finished step also make the phone vibrate, through `expo-haptics`.

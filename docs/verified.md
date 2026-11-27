@@ -2,6 +2,31 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-11-27: K1 kit lift, the Lewis baseline and the four proofs that Lewis did not change (design session, W2)
+
+Run in the worktree `chem-review-kit-lift` on the branch `design/kit-lift`. Baseline: ef0a971 (`lead/mo-hooks`, the branch's start), built and copied aside before any edit. Branch: ecd6d03 (the K1 code). Both builds served from copies of `dist/`, every browser run under `browser.lock`, one at a time. Logs and snapshots are in the session scratchpad (`k1/`), not in the repo.
+
+- Proof 1, the baseline. `CI=true pnpm verify` on ef0a971 exits 0: 1536 unit tests in 26 files, `check-repo: ok`. Every Lewis suite at both sizes, twice; load average 12 to 93 during these runs (`sysctl vm.loadavg` before each):
+
+| Suite | Baseline run 1 | Baseline run 2 | Branch run 1 | Branch run 2 |
+|---|---|---|---|---|
+| `check-browser.mjs desktop` | 1568 / 0 | 1568 / 0 | 1568 / 0 | 1570 / 0 |
+| `check-browser.mjs phone` | 1527 / 3 (PCl5, SF6, SO4 2-) | 1529 / 1 (SF6) | 1527 / 3 (CO3 2-, SF6, PO4 3-) | 1528 / 2 (PCl5, SF6) |
+| `check-browser.mjs desktop extras` / `phone extras` | 419 / 0, 319 / 0 | 419 / 0, 319 / 0 | 419 / 0, 319 / 0 | 419 / 0, 319 / 0 |
+| `check-browser.mjs desktop terms` / `phone terms` | 89 / 0, 81 / 0 | 89 / 0, 81 / 0 | 89 / 0, 81 / 0 | 89 / 0, 81 / 0 |
+| `check-browser.mjs desktop shell` / `phone shell` | 162 / 0, 160 / 0 | 162 / 0, 160 / 0 | 162 / 0, 160 / 0 | 162 / 0, 160 / 0 |
+| `check-board.mjs desktop` / `phone` | 165 / 0, 162 / 0 | 165 / 0, 162 / 0 | 165 / 0, 162 / 0 | 165 / 0, 162 / 0 |
+| `check-shapes.mjs desktop` / `phone` | 151 / 0, 170 / 0 | 180 / 0, 143 / 0 | 157 / 1, 150 / 0 | 148 / 0, 175 / 0 |
+| `check-exercise.mjs desktop` / `phone` | 99 / 0, 99 / 0 | 99 / 0, 99 / 0 | 99 / 0, 99 / 0 | 99 / 0, 99 / 0 |
+
+  Passed / failed. The shapes quiz deals its questions at random, so its counts differ run to run on one build. Every phone failure is the W-029 kind: "on the 3D model the δ tags and the net dipole label cover no atom, count or other tag". Two more `check-browser.mjs phone` runs on each build, alternately (load 5 to 20), each ended 1528 / 2 (PCl5, SF6). Over 4 phone runs per build every run failed on W-029: baseline 8 failures (SF6 4, PCl5 3, SO4 2- 1), branch 9 (SF6 4, PCl5 3, CO3 2- 1, PO4 3- 1). The same failure on the same molecules, at about the same rate; CO3 2- and PO4 3- have polar bonds, so their δ tags go through the same placement on the 3D model (W-029).
+- The one failure the baseline did not show: branch run 1 of `check-shapes.mjs desktop`, "after a first wrong pick: the panel's text outside the choices does not give the answer (linear)". The check scans the card of a first wrong pick against every part still open. A throwaway Vitest file (deleted, not committed) ran `feedbackFor` over every row of the shape table for the electron part of a counts question: one case names an open answer, row 2 bonded atoms and 3 lone pairs with the first wrong choice `linear` ("Linear is the electron geometry for 2 electron groups.", while the molecular part, linear, is still open). The check hits it only when the random deck deals that row as a counts question at that point. `src/modules/lewis/shapes/` and `src/modules/lewis/guide.ts`'s text are unchanged by K1 (`git diff lead/mo-hooks -- src/modules/lewis/shapes` is empty), so it is in the baseline too; 6 more desktop runs on each build alternately passed 6 of 6 each (load 5 to 9). It is a Lewis finding, in HANDOFF for the lewis team.
+- Proof 2, unit tests and the export surface. `CI=true pnpm verify` on the branch exits 0: 1543 tests in 27 files (the 1536 plus the 7 of the new `tests/kit-balls.test.ts`), lint with no warning, `check-repo: ok`. `git diff lead/mo-hooks -- tests/` shows `helpers.ts`, the three voice-scan call sites, the new `kit-balls.test.ts`, and one line in `repo.test.ts` that read the removed import exception (it now expects the shell to be refused `@/modules/lewis/palette` and allowed `@/theme/balls`). The `voiceProblems()` pattern is the old one character for character (`BANNED.source` equals it, checked in node); on eight sample lines it flags exactly what the old `.not.toMatch` flagged. Declarations: `tsc --declaration --emitDeclarationOnly` on both commits, `diff -r` of `src/modules/lewis/`: `face.d.ts`, `font.d.ts` and `fx.d.ts` are byte for byte the same under `src/kit/`; `palette.d.ts` became `balls.d.ts` under `theme/` with `El` widened to `BallSym` and `BALL_PLACEHOLDER` added; `ui.d.ts` and `guide.d.ts` re-export the moved names from the kit, `Coach` is `Coach<CoachShow>`, `TermCard` extends the kit's with `about`, and `coachText` is generic. Nothing else differs.
+- Proof 3, DOM and computed-style snapshot. `scripts/snap-dom.mjs take` on each build (28 screens, 0 failures each), then `snap-dom.mjs diff`, with no allowance: 0 differences. The root has no `kit` class yet, because no CSS moved.
+- Proof 4, the browser suites unchanged. `git diff lead/mo-hooks -- scripts/` is empty; the same suites ran the same number of times (table above). Branch runs at load 5 to 15.
+- `git diff -B -M lead/mo-hooks --stat` shows `src/{modules/lewis => kit}/face.ts`, `font.ts`, `fx.ts` and `src/{modules/lewis/palette.ts => theme/balls.ts}` as renames.
+- Not checked: leaving text with motion on (the snapshot runs with reduced motion, M-0023); anything in Safari's engine or on a real phone (W-003, W-012); the CSS move, which was not made.
+
 ## 2026-11-26: M-LAYOUT design round 3, the lead's rulings on R2-1 to R2-18 (mo session, W2)
 
 Run in the worktree `chem-review-layout` on the branch `mo/diagram-layout`, on top of 1ad332c, with the change uncommitted.

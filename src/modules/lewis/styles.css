@@ -363,7 +363,7 @@
 /* An atom drawn in the panel or the tray. It has the same ink outline and the same face as the
    balls on the board: a pale patch above its symbol, with two tall dark eyes set close together.
    The eyes blink and lean toward the pointer (--lx and --ly, each from -1 to 1, are set from
-   ui.ts). The patch is white laid over the ball's color, as much as FACE_WHITE in palette.ts. */
+   ui.ts). The patch is white laid over the ball's color, as much as FACE_WHITE in src/theme/balls.ts. */
 .mb .mb-ball {
   position: relative; flex: none;
   display: grid; place-items: center;

@@ -2,6 +2,37 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-27 (design) K1 kit lift: the Lewis leaf files and types move to src/kit/ and the ball colors to src/theme/balls.ts; the CSS move is held
+
+Package K1 of wave W2 (plan `D-platform/platform.md` §2.2 K1 rows, §13 W2, on Sam's machine), on `design/kit-lift` from `lead/mo-hooks` ef0a971.
+
+**Changed** (no change to what the code does; ecd6d03)
+- Git renames: `src/modules/lewis/font.ts`, `face.ts`, `fx.ts` to `src/kit/`, and `src/modules/lewis/palette.ts` to `src/theme/balls.ts`. Import paths are the only code edits in the Lewis files, `src/shell/Atom.tsx` and `src/kit/face.ts`.
+- `src/kit/html.ts`: `esc`, `ICON`, `BUBBLES`, `ball`. `src/kit/howto.ts`: `HowTo`, `HAND`, `GESTURE`, `howBox`. `src/kit/coach.ts`: `Coach<S>`, `coachText`. `src/kit/terms.ts`: `TermCard<Id, Picture>`, `TERM_WORDS`. `ui.ts` and `guide.ts` re-export all of them. The only other Lewis edits are the import paths in `LewisModule.tsx` and `scene.ts`, which pointed at the moved files.
+- `src/theme/balls.ts`: `BALL` keyed by `BallSym` (the 18 elements plus He, Li, Ne); He, Li and Ne share a gray placeholder listed in `BALL_PLACEHOLDER` (D-0039). New `tests/kit-balls.test.ts` (team design, 7 tests).
+- `voiceProblems()` in `tests/helpers.ts`; the three voice scans call it with the same pattern.
+- `docs/ownership.json`: the `Atom.tsx` import exception and the `palette.ts` owner row removed (W-011 to Done), `tests/kit-balls.test.ts` owned by design, and the kit may import `@fontsource-variable/nunito` and `@fontsource-variable/fredoka`. Docs: `docs/architecture.md`, `docs/design/look-and-motion.md`, `src/kit/AGENTS.md`, `src/modules/lewis/AGENTS.md`, `src/theme/AGENTS.md`, `tests/AGENTS.md`, D-0038 and D-0039 filled (both still proposed), M-0023, M-0024, roadmap W-011 and W-031.
+
+**Held back, with the file and line**
+- `fb()` stays in `src/modules/lewis/ui.ts` (the line after `export { BUBBLES, ICON, ball, esc, howBox }`): it calls Lewis's `rich()`, which is K2's `createRich`. `src/kit/html.ts` keeps the `fb` stub.
+- Every CSS row of §2.2, so `kit.css` is still a stub and the root has no `kit` class. `ghostStyles` in `src/modules/lewis/ui.ts` (the loop over `document.styleSheets` that keeps the one sheet whose rules include `.mb-step`) gives the copy of leaving text one stylesheet, and the build writes each imported CSS file as its own stylesheet, so rules moved to `kit.css` would stop reaching that copy (M-0023). Moving them needs `ghostStyles` changed, a logic change in a K2 piece. Because no CSS moved, the §2.3 list of equal-specificity Lewis selectors has nothing to list yet.
+
+**Checked.** The 2026-11-27 K1 entry in `docs/verified.md`: verify on both commits (1536, then 1543 tests), every Lewis suite at both sizes twice on each build, the declaration diff, and `snap-dom.mjs diff` with 0 differences and no allowance.
+
+**Plan conflicts, and what I chose**
+- Plan §2.1 import row "`src/kit/` ... `three`, `expo-asset`" against §2.2 "`registerFonts` ... Change needed: None": `font.ts` loads two font packages, so I added them to the kit's row. The lead may want it another way.
+- Plan §2.2 "No test file changes except `tests/helpers.ts` ... and the three call sites" against "the exception row removed": `tests/repo.test.ts` asserted the exception on the real `docs/ownership.json`. I changed that one assertion to the new rule (refused `@/modules/lewis/palette`, allowed `@/theme/balls`), which is stricter.
+- Plan §12 "`src/modules/lewis/AGENTS.md` Files list without `palette.ts`, `face.ts`, `fx.ts`, `font.ts`" against §2.2 "every name a Lewis file exported before K1 is still exported from the same file": the four files are gone from Lewis as §12 says; every name `ui.ts` and `guide.ts` exported is still exported there.
+- The job said to take the baseline on this branch's start (ef0a971); the plan says `main` after W1 merges. I used ef0a971.
+
+**Asks**
+- Lead: decide where the CSS move goes (K2 with `ghostStyles`, or K1 with a change to `ghostStyles` you approve), and what motion-on check covers the leaving copies first (M-0023). Review the font-package import row.
+- Lewis team (after the freeze): in a counts question of the shapes quiz, row 2 bonded atoms and 3 lone pairs, a first wrong electron pick of linear gives the card "Linear is the electron geometry for 2 electron groups." while the molecular part, whose answer is linear, is still open. `check-shapes.mjs desktop` catches it when the random deck deals that row there (1 desktop run in 16 here, 8 on each build). The same code is on ef0a971.
+- Platform: M-0024's 40 s gap between lock runs, as a line in `docs/platform/verify.md` or in the library.
+- Sam: the He, Li and Ne colors (D-0039).
+
+**Next.** Review of the branch; then K2 (W3) with the held CSS and `fb`.
+
 ## 2026-11-26 (mo) M-LAYOUT design round 3: folded layout on what is drawn, a dotted order box edge, label moves in the fold, AO spots
 
 The lead's final rulings on design round 2 (`plan/reviews/m-layout-design-r2.md`, R2-1 to R2-18, plan folder on Sam's machine), on `mo/diagram-layout` after 1ad332c. DESIGN-SPEC v1.2 gains rows marked r3 in its change log and §3; `board-and-sim.md` §2.2, §2.7 and its M-LAYOUT section carry the same rules. Nothing a student can reach changed.

@@ -101,7 +101,7 @@ import {
   totalTally,
   type Coach,
 } from '../src/modules/lewis/guide'
-import { applyMove, drawn, nitrousOxide, solveLikeAStudent, star } from './helpers'
+import { applyMove, drawn, nitrousOxide, solveLikeAStudent, star, voiceProblems } from './helpers'
 
 const P = (id: string): Problem => PROBLEMS.find((p) => p.id === id)!
 const must = (op: ReturnType<typeof share>): Structure => {
@@ -1827,8 +1827,7 @@ describe('every sentence the guide can show', () => {
     }
   })
   it('never gives an atom feelings or uses the phrases Sam has banned', () => {
-    const banned = /\b(wants?|likes?|happy|prefers?|loves?|hates?|seamless|comprehensive|robust|leverage|delve|showcase|elevate|unlock|not only|not just|more than just|think of|tells a story|simply|just)\b|that's next|let's/i
-    for (const line of lines) expect(line, line).not.toMatch(banned)
+    for (const line of lines) expect(voiceProblems(line), line).toEqual([])
   })
   it('highlights the key terms in the app’s own sentences, and only where the word means the term', () => {
     const cards = new Set<string>()

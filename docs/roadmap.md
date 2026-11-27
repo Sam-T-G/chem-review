@@ -7,7 +7,7 @@ What is being worked on, what comes next, and what is waiting. The lead orders i
 | ID | Team | Item | Notes |
 |---|---|---|---|
 | W-030 | mo, learning, design, chem | The molecular orbital (MO) module: lessons, waves, free build and practice (D-0037) | Built in waves from the plan in `~/Documents/Claude/chem-review-mo-2026-11-25/plan/` on Sam's machine. W0 (hooks) is on branch `lead/mo-hooks`: stubs, owners, decision records D-0037 to D-0047. The card is not in `OPEN` |
-| W-031 | design, lead | The shared web kit in `src/kit/` (D-0038) | The folder and its stubs landed with W0. The lift (K1), the factoring (K2) and the motion kit (K-MOTION) move and write the code, with Lewis frozen and proved unchanged |
+| W-031 | design, lead | The shared web kit in `src/kit/` (D-0038) | The folder and its stubs landed with W0. K1's file moves are on the branch `design/kit-lift`, waiting for review; its CSS move is held (M-0023, HANDOFF 2026-11-26 design entry). The factoring (K2) and the motion kit (K-MOTION) move and write the rest, with Lewis frozen and proved unchanged |
 | W-034 | platform | A browser helper library for the checks, and a DOM snapshot tool to prove a refactor changed nothing | Package P-LIB in W1. The kit moves need the snapshot tool first |
 | W-029 | lewis, design | On a phone, the middle atom's δ+ on PCl5 and SF6 (and ClF3's net dipole label once) can land on another atom when the turning model leaves no clear place | Known failure of the tag check at phone size, about 1 run in 3 for those molecules. Shipped open on Sam's word, 2026-11-18. `HANDOFF.md`, the lewis entry of 2026-11-18 |
 
@@ -19,7 +19,6 @@ What is being worked on, what comes next, and what is waiting. The lead orders i
 | W-018 | platform | Store builds for iOS and Android | They go through EAS, Expo's build and store-upload service, and need an Expo account plus Apple and Google developer accounts. Needs Sam's go-ahead |
 | W-005 | platform | Feel the phone vibrate on a drop, a bond, a refused move and a finished step | The calls are wired. A simulator has no motor, so nobody has felt them |
 | W-006 | chem | Retune the repulsion strengths so the seesaw's two middle bonds settle under 120° | They settle about 125° apart. The 13-shape test has to keep passing |
-| W-011 | design, shell | Move the element ball colors out of the Lewis module to a shared place | Removes the one import exception in `docs/ownership.json` |
 | W-012 | platform | Run the browser checks in CI, and the real-input run in Safari's engine | The CI workflow runs `pnpm verify` and has passed on pushes to main (`gh run list`, 2026-11-26: the run for b4160fc on 2026-11-18 passed). The browser checks are not in it |
 | W-013 | lead | A license file | Sam picks the license |
 | W-014 | lead | The name and the icon | Both are placeholders. Sam decides |
@@ -61,6 +60,7 @@ What is being worked on, what comes next, and what is waiting. The lead orders i
 
 | ID | Team | Item | Notes |
 |---|---|---|---|
+| W-011 | design, shell | Move the element ball colors out of the Lewis module to a shared place | Built on the branch `design/kit-lift` (K1, W2), waiting for review and the lead's merge: `src/theme/balls.ts` (D-0039), read by the Lewis board and panel and by `src/shell/Atom.tsx`; the import exception is gone from `docs/ownership.json`. He, Li and Ne are on a placeholder until Sam picks their colors |
 | W-032 | shell | Saved progress reads before it writes, lists by prefix, and a saved place (D-0040) | Built on the branch `shell/progress-and-home` (package P-PROG, W1), waiting for review and the lead's merge: `src/shell/progressStore.ts`, `tests/progress.test.ts`, the Lewis routes and the MO routes inside `ModuleFrame` (M-0022) |
 | W-033 | shell | The home screen and the registry work for any number of cards | Built on the branch `shell/progress-and-home` (P-PROG), waiting for review and merge: one `useProgressIds` call on the home screen, the registry's `mark`, `finished`, `next` and `action`, the card list in `scripts/lib/cards.mjs` checked by `tests/shell-cards.test.ts` |
 | W-023 | lead, shell | Parts of the Lewis module: the contract in `parts.ts`, three routes, three home-screen cards, three saved lists (D-0030, D-0031) | On main on 2026-11-17. Both parts are open: `OPEN_PARTS` in `src/modules/lewis/parts.ts` and `OPEN` in `src/modules/registry.ts` list them. Provisional (D-0031) |

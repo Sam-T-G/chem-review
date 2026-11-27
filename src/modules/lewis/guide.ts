@@ -11,6 +11,12 @@ import { atomsOf, chargeWord, neutralElectrons, speciesOf, totalElectrons, type 
 import { bestStructures, solveStar } from '../../chem/solve'
 import { addElectron, atomById, bondsOf, removeElectron, share, shellCount, type Refusal, type Structure } from '../../chem/structure'
 import { ALL_SHAPES, MEASURED_ANGLE, centerDomains, classify, shapeCases, type Geometry, type ShapeInfo, type ShapeName } from '../../chem/vsepr'
+import { coachText, type Coach as KitCoach } from '../../kit/coach'
+import type { HowTo } from '../../kit/howto'
+import { TERM_WORDS, type TermCard as KitTermCard } from '../../kit/terms'
+
+// moved to src/kit/ in K1 (W2); still exported from here so every Lewis file and test imports them as before
+export { TERM_WORDS, coachText, type HowTo }
 
 export type StepId = 'count' | 'place' | 'bond' | 'check' | 'shape' | 'polar' | 'orbitals'
 /** `next` is the label of the button that leads on from the step. The last step's button leads to the next molecule. */
@@ -57,20 +63,8 @@ function eachOuter(p: Problem): string {
 
 // ---------------------------------------------------------------- wrong answers
 
-/** What the panel says after a wrong answer, in three short parts. A wrong answer usually comes
- *  from a wrong idea, so the first part names what the answer is, the second says why that does
- *  not answer the question, and the third hands the question back. Any part but the first can
- *  be empty. */
-export interface Coach {
-  /** The answer named as what it is ("6 is carbon's atomic number."), or the plain fact that it is wrong. */
-  lead: string
-  /** Why that does not answer the question. */
-  why: string
-  /** What to count, look at or do next. */
-  ask: string
-  /** A picture that goes with the words. */
-  show?: CoachShow
-}
+/** What the panel says after a wrong answer, in three short parts (src/kit/coach.ts), with a Lewis picture. */
+export type Coach = KitCoach<CoachShow>
 export type CoachShow =
   /** The atom's electron shells, with the outer shell marked. */
   | { kind: 'shells'; el: El }
@@ -79,9 +73,6 @@ export type CoachShow =
   /** Every atom of the molecule with what it brings to the total: the atoms alone, then each kind's sum, then the total. */
   | { kind: 'tally'; reveal: TallyReveal }
 export type TallyReveal = 'atoms' | 'sums' | 'total'
-
-/** A coach's sentences as one line. */
-export const coachText = (c: Coach) => [c.lead, c.why, c.ask].filter(Boolean).join(' ')
 
 // ---------------------------------------------------------------- step 1: count
 
@@ -383,11 +374,6 @@ export function placeInstruction(p: Problem): string {
 // The steps that are worked on the board say how: which gesture puts an atom down, makes a bond,
 // or changes an electron. The pointing finger on the board acts out the first of them.
 
-/** One way to act on the board, and the gesture it takes. */
-export interface HowTo {
-  gesture: 'drag' | 'tap' | 'swipe'
-  text: string
-}
 /** Said beside the bin while an atom is being carried. */
 export const BIN_WORDS = 'Drop here to take it off'
 const CUT: HowTo = { gesture: 'swipe', text: 'To take a bond back, swipe across its line.' }
@@ -1917,25 +1903,10 @@ export type TermPicture =
   /** A molecule in its 3D shape, with its bond dipoles, its net dipole or one bond angle. */
   | { kind: 'model'; sample: Sample; arrows: 'none' | 'bonds' | 'net'; angle: boolean }
 
-export interface TermCard {
-  id: TermId
-  name: string
-  /** Another name the course or a textbook uses, or how a symbol is said. */
-  also: string | null
-  means: string
-  example: string
-  /** One more thing that is easy to get wrong. */
-  note: string | null
-  picture: TermPicture
-  /** What the picture shows, for a screen reader. */
-  pictureLabel: string
-  related: { id: TermId; name: string }[]
+export interface TermCard extends KitTermCard<TermId, TermPicture> {
   /** The atoms the example gives numbers for, and the molecules it draws. The tests hold these apart from the molecule on screen. */
   about: { els: El[]; samples: Sample[] }
 }
-
-/** The headings inside a card. */
-export const TERM_WORDS = { example: 'Example', note: 'Keep in mind', related: 'Related terms', close: 'Close', opens: 'What this word means' }
 
 interface TermInfo {
   name: string

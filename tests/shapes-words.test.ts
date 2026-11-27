@@ -24,6 +24,7 @@ import {
   knownLine,
   rowLabel,
 } from '../src/modules/lewis/shapes/words'
+import { voiceProblems } from './helpers'
 
 const TABLE: Record<RowKey, { electron: string; molecular: string; angle: string; groups: number; bonded: number; pairs: number }> = {
   '2,0': { electron: 'linear', molecular: 'linear', angle: '180°', groups: 2, bonded: 2, pairs: 0 },
@@ -116,9 +117,7 @@ describe('the wording', () => {
     }
   })
   it('never gives an atom feelings or uses the phrases Sam has banned', () => {
-    // the same pattern as the end of tests/guide.test.ts
-    const banned = /\b(wants?|likes?|happy|prefers?|loves?|hates?|seamless|comprehensive|robust|leverage|delve|showcase|elevate|unlock|not only|not just|more than just|think of|tells a story|simply|just)\b|that's next|let's/i
-    for (const line of lines) expect(line, line).not.toMatch(banned)
+    for (const line of lines) expect(voiceProblems(line), line).toEqual([])
   })
   it('names the atom: no sentence starts with "It"', () => {
     for (const line of lines) expect(line, line).not.toMatch(/(^|\. )It /)
