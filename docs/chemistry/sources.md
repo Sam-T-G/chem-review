@@ -34,6 +34,20 @@ Every rule and number the app shows, with its source. No citations go on screen:
 - SO3 follows D-0005: three S=O and sulfur at 12, one drawing, so no resonance in the app. A course that keeps sulfur at 8 would draw three resonance forms.
 - CO is left out: its drawing puts −1 on carbon, the less electronegative atom, and no page that was read shows it.
 
+### Molecular orbitals (D-0041, D-0042)
+
+`src/chem/mo.ts` and `src/chem/mo-assess.ts` follow OpenStax Chemistry 2e, section 8.4, and Sam's Chem 1A chapter 8 slides (summer 2026, on Sam's machine, not in the repo; cited by slide number, S17 to S33). Worked answers also come from Sam's homework answer page for the OpenStax chapter 8 exercises (`ch8-solutions.html` on Sam's machine, cited as HW and the exercise number). That page is Sam's own answer check, not an instructor key, so it is used as worked answers and never as the only reason for a rule.
+
+- Bond order is half of (bonding electrons minus antibonding electrons) (8.4; the homework page). A bond order of 0 means no stable bond forms (8.4: "a bond order of zero ... a stable bond does not form").
+- Electrons fill the lowest level first, one electron goes into each of a set of equal-energy orbitals before any pairs, and one orbital holds at most 2 electrons with opposite spins (8.4: "Lower-energy orbitals fill first, electrons spread out among degenerate orbitals before pairing, and each orbital can hold a maximum of two electrons with opposite spins"). The single electrons in a set point the same way (chapter 6 key terms, Hund's rule).
+- Paramagnetic means at least one unpaired electron, diamagnetic means every electron is paired (8.4 key terms). The slides name both (S22) without defining them.
+- σ* and π* orbitals have a node between the nuclei (8.4 key terms). Two s orbitals or two end-on p orbitals make σ and σ*, two side-on p orbitals make π and π*, and perpendicular orbitals make nothing (S18, S19, S20; 8.4 Example 8.5). An s orbital and an end-on p orbital make a σ bond (S4); no MO slide draws that pair, so no core screen asks it.
+- n atomic orbitals make n molecular orbitals (8.4: "A total of six molecular orbitals results from the combination of the six atomic p orbitals in two atoms").
+- Ranking: a higher bond order is more stable (S22), a stronger bond (8.4: "a bond between two given atoms becomes stronger as the bond order increases") and a shorter bond (S22). Equal bond orders are a tie (HW Q41a, Q41e).
+- The atom table (`MO_ATOMS`) holds H to Ne typed by hand: the app's element list has no He, Li or Ne (D-0042). Atomic numbers, ground-state configurations and valence counts follow section 6.4, and `tests/mo-engine.test.ts` checks H, Be, B, C, N, O and F against `elements.data.json`. Only the helium, lithium and neon rows rest on the hand typing alone.
+- The expected answers are the 46 species in `tests/mo-pool.ts`, each with its source on the line above it: OpenStax Figures 8.35 and 8.36, Table 8.3 and Examples 8.6 and 8.7; HW Q35, Q36, Q38, Q41, Q47, Q50 and item A; and rows marked D, derived by hand from the rules above. A second session worked all 46 rows again by hand on 2026-11-26 and all agreed (`plan/D-platform/key-check-2026-11-26.md` in the plan folder on Sam's machine).
+- The wrong-idea fixtures in `tests/mo-assess.test.ts` come from the plan's `engine.md` §7.5, and the predicted wrong answers are checked against the learning team's tables (`plan/A-ladder/wrong-ideas.md` §1.5 and §1.6 in the same folder).
+
 ## Conventions
 
 ### Expanded octets (D-0005)
@@ -57,6 +71,17 @@ The repulsion model uses made-up strengths (lone pair to lone pair 2.6, lone pai
 
 The 3D view marks one bond angle with a dotted arc and a label (two for shapes with two different angles). The label's text comes from the shape table, or from the two measured angles, never from the model. The model only decides whether the arc is drawn: an arc shows while its two bonds really are at that angle, so it goes away while a student pulls the model out of shape. When the outer atoms are different elements (formaldehyde), the label and the panel say "about 120°".
 
+### Molecular orbital diagrams (D-0041)
+
+These are the plan's defaults, taken by the lead on 2026-11-26 under Sam's delegation ("make your best judgement on the open questions and begin", D-0037). Sam may still change them.
+
+- Li2 to N2 use the order σ2s, σ*2s, π2p, σ2p, π*2p, σ*2p, and O2 to Ne2 use σ2s, σ*2s, σ2p, π2p, π*2p, σ*2p (S24 "B2 through N2" and "O2 through Ne2"; S23 draws Li2 and Be2 the first way; 8.4: "for atoms with three or fewer electrons in the p orbitals (Li through N) we observe a different pattern"). The switch is one value, `lastMixed` in `DEFAULT_MO_CONVENTION`.
+- An ion uses its own element's diagram: N2 2− goes on N2's, O2 2+ on O2's (S26, S27, S28; 8.4: "Obtain the molecular orbital diagram for a homonuclear diatomic ion by adding or subtracting electrons from the diagram for the neutral molecule").
+- Period 2 diagrams hold the valence 2s and 2p electrons only (S24 to S28 draw nothing else; 8.4: "It is common to omit the core electrons"). H2 and He2 and their ions use the 1s diagram (8.4 Figures 8.35, 8.36).
+- Labels follow the slides: σ2s, σ*2s, σ2p, π2p, π*2p, σ*2p (S24 to S28). The homework and OpenStax write σ2px and (π2py, π2pz); the engine prints either.
+- A configuration lists the occupied levels bottom to top, each with its electron count as a superscript (8.4), so σ2p written before π2p is wrong for N2.
+- The parser takes charges up to 4+ and 4− because S28 asks about C2 4+. The species with hand-checked answers are the charges 2− to 2+ plus C2 4+ (`inCoreScope`), 45 in all.
+
 ## Known gaps
 
 - In the model's seesaw (SF4) the two middle bonds settle about 125° apart, wider than 120° where the textbook says narrower. The "less than 120°" arc is not drawn for that pair, and the panel still gives both angles in words. Fixing it means retuning the three strengths against the 13-shape test (W-006).
@@ -75,3 +100,11 @@ The 3D view marks one bond angle with a dotted arc and a label (two for shapes w
 - O2 is drawn O=O with every electron paired, as a Lewis structure draws it. Its two unpaired electrons are outside what a Lewis structure shows.
 - For two atoms, `ShapeInfo.groups` and `lonePairs` describe one atom (the one that is not hydrogen, or else the less electronegative one). They do not set the geometry, and the hybridization worked from `groups` is that atom's.
 - Molecules with more than one middle atom (ethane, hydrogen peroxide) can be built in free build but have no reference answer and no 3D shape. Odd-electron molecules (NO, NO2) have no reference answer. There are no typed-in formulas (W-007).
+- Molecular orbitals, where the sources stop:
+  - No slide gives the bond order formula, defines paramagnetic or diamagnetic, or draws H2, He2 or Li2 or any 1s level (digest of the chapter 8 slides, section 6). The formula and the 1s diagram come from 8.4 and the homework page.
+  - S17's "If ALL anti-bonding orbitals are filled, the molecule does not bond" is not used: Be2 and C2 4+ have bond order 0 with π*2p and σ*2p empty.
+  - S29 asks which of C2, C2 2+ and C2 4+ has the longest bond, and C2 4+ has bond order 0, so it has no bond. The materials hold no answer. The engine puts a bond order 0 species in `noBond` and the question's design waits on Sam [TBD: Sam's answer to the plan's open question 2].
+  - Ranking by bond order across different elements (HW Q41c: Li2, Be2+, Be2) goes past 8.4's "a bond between two given atoms". The app keeps bond strength across elements as Q41c asks it, and ranks bond length within one element only: `rank` throws on a bond length ranking that mixes elements.
+  - O2 4+ is the one species the parser takes whose magnetism depends on the ion rule: on its own diagram it has 2 unpaired electrons, and on C2's diagram (the same count) it would have none. It is outside `inCoreScope` and kept as a test row only.
+  - B2, Be2 2−, C2 2+ (6 electrons) and C2, N2 2+, B2 2− (8 electrons) change magnetism if the order switch moves. No bond order changes with the switch.
+  - The highest occupied and lowest unoccupied orbitals (S33) are read per orbital: in O2 the π*2p orbitals each hold 1 electron, so π*2p is the highest occupied level and σ*2p the lowest unoccupied one. No slide locates a lowest unoccupied orbital.

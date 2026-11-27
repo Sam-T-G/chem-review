@@ -7,6 +7,9 @@ checks. None of it touches React, React Native or Three.js.
 - `assess.test.ts`, `layout.test.ts`, `problems.test.ts`, `solve.test.ts`, `structure.test.ts`, `vsepr.test.ts`: the engine. Team chem.
 - `exercises.test.ts`: the exercise pool and its sets, every exercise's answers worked by hand, the electron geometry on every problem, molecules of two atoms, and a middle atom the electron count leaves short. Team chem.
 - `polarity.test.ts`: bond and molecular polarity, sigma and pi bonds, hybridization, with the course slides' worked examples as the expected answers. Team chem.
+- `mo-engine.test.ts`: the MO engine: atoms, parsing, the diagrams, every row of the hand key, notation, moves, the hint properties, ranking. Team chem.
+- `mo-assess.test.ts`: the MO checks: every wrong-idea fixture, what each idea predicts against the learning team's tables, and where each fires. Team chem, reviewed by learning.
+- `mo-pool.ts`: shared by the two MO test files: the 46 species worked by hand, each with its source, and the ranking series. The one key the MO module's tables point at.
 - `guide.test.ts`: the guide's step rules and wording, including the scan of every sentence. Team lewis, reviewed by learning.
 - `store.test.ts`: the step flow in the Lewis module's store. Team lewis.
 - `parts-store.test.ts`: where the store meets the shapes quiz and the exercises: which saved ids are kept, which exercise opens first, and Undo after Clear on a finished exercise. Team lewis.

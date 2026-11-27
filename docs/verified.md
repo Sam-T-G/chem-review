@@ -2,6 +2,17 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-11-26: the MO engine (chem session, package E-ENG)
+
+Run in the worktree `chem-review-engine` on the branch `chem/mo-engine`, on top of 21731a8, with the change uncommitted.
+
+- `pnpm exec vitest run mo-engine mo-assess` before the engine bodies: 327 tests, 327 failed (TS1). After: 327 passed, about 2.3 s.
+- The P14 property in `tests/mo-engine.test.ts` runs `nextMove` to the end from every board of 0 to n electrons that `addElectron` can build, for each distinct order and electron count of the 45 core species.
+- A one-off sweep (not kept) called `predicted` and `firesOn` for all 82 ideas, 16 steps and parts, and all 46 key species: no throw.
+- A review by a second session (read-only) found 11 problems and no crash on the key. 12 tests were added for them; 10 failed before the fixes and 339 of 339 pass after (129 in `tests/mo-engine.test.ts`, 210 in `tests/mo-assess.test.ts`).
+- `CI=true pnpm verify` exits 0 after the fixes: typecheck, lint with no warnings, 1327 unit tests in 21 files, `check-repo: ok`, the production web build.
+- Not checked: any browser run (nothing a student can reach changed); the key against the slides by a third session.
+
 ## 2026-11-26: W0 review fixes (lead session)
 
 Run in the worktree `chem-review-mo-hooks` on the branch `lead/mo-hooks`, on top of bd54302, with the change uncommitted.

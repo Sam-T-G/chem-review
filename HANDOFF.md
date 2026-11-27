@@ -2,6 +2,35 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-26 (chem) The MO engine: mo.ts and mo-assess.ts built test first, the hand key, D-0041 and D-0042
+
+Package E-ENG of wave W1 of the MO plan (`plan/D-platform/platform.md` §13 and `engine.md`, plan folder on Sam's machine), on the branch `chem/mo-engine` from `lead/mo-hooks` 21731a8. No screen changes: nothing imports the engine yet.
+
+**Changed**
+- `tests/mo-pool.ts`: the 46 species of `engine.md` §7.1 and the 13 series of §7.3, each with its source on the line above. A second session worked all 46 rows by hand on 2026-11-26 and all matched (`plan/D-platform/key-check-2026-11-26.md`).
+- `tests/mo-engine.test.ts` (129 tests) and `tests/mo-assess.test.ts` (210 tests), written from `engine.md` §5 to §7 before the bodies: 327 of 327 failed first (TS1). A review by a second session found 11 problems; 12 tests were added for them (10 failed first) before the fixes in the second commit.
+- `src/chem/mo.ts`, `src/chem/mo-assess.ts`: every W0 function body. No exported W0 type or signature changed. Added: `MO_ATOMS`, `MO_MAX_CHARGE`, `DEFAULT_MO_CONVENTION` (sources in `docs/chemistry/sources.md`), `candidateFills` (the §6.3 candidate boards, which `mo-assess.ts` and `readFill` share), and the shape of `AtomAssessment`: `{ complete, ideas, have, need, boxes }` (the W0 stub left it `[TBD]`).
+- `docs/chemistry/sources.md`: the MO sources, the MO conventions and the MO gaps. D-0041 (conventions, still `proposed` until Sam confirms) and D-0042 (atom table, `accepted` by the lead) filled in; index rebuilt.
+- `src/chem/AGENTS.md`, `tests/AGENTS.md`, `docs/ownership.json`: the three test files listed and owned; the chem check also runs `mo-assess`.
+
+**Checked.** The entry dated 2026-11-26 "the MO engine" in `docs/verified.md`.
+
+**Choices where `engine.md` was silent or contradicts itself** (each pinned by a test):
+- §7.5 G6 lists "O2 2− written as O2's configuration" as `config-of-wrong-total` alone, but §6.2's `per-orbital-count` rule also matches it (π*2p holds 4 and 2 is its per-orbital number). Following §6.1 (two matching rules both go in `ideas`), the engine names both, ambiguous.
+- §7.5 G7 lists "o2l answered as o2s's order" as `length-backwards`; `more-electrons-stronger` (fewer electrons read as weaker, so longer) gives the same order there, so both are named. A `noBond` member placed in a ranking gives `no-bond-ranked`, and the other ideas are then judged on the bonded members only (so §7.5's s29 row stays `no-bond-ranked` alone).
+- §5.9 step 5 removes "the single whose spin differs from the lower-keyed single"; when that lower single points down, the re-added electron points up and the hint would loop. The engine removes a down single instead (the same answer on §7.5's fixture).
+- P14's "number of moves equals max(surplus, deficit)" is asserted for every board built with `addElectron`; the Pauli and flipped-spin fixtures (direct state) are only required to reach the right fill, since a same-spin pair needs a remove and an add at the right count.
+- §7.2's D1-sensitive list names six core rows; O2⁴⁺ also flips magnetism on the other order (§7.2's convention row), so the test lists seven.
+- `electronChange` returns null when the result is outside `inCoreScope` (M-0012: C2 2+ −1 would name C2 3+), so `one-changes-nothing` fires on every key row but C2 4+ and O2 4+. `chargesForBondOrder` keeps the parser's −4 to +4, as §5.11 says. `chargesForBondOrder` puts + before − on a tie. `predicted` reads 'G4' as 'G4.3' and 'G5' as 'G5.1'; its `rounded` value is the whole number above; `period-2-order-for-1s` predicts 'mixed'. `firesOn` without a step is the union over the idea's steps, so A's G7 Fires-on lists for W-MO-42 and 43 are pinned with step 'G7'. `firesOn` with a whole step ('G3c', 'G4', 'G5') covers all its parts; `predicted` gives one value per idea, so there 'G4' reads as 'G4.3' and 'G5' as 'G5.1'. `parseSpecies` takes one element symbol with its count ('OO', 'O02' are `format`). `assessAttempt` judges G5.1 marks only on the student's own fill once G3 is right, and right marks count as the unpaired number given for G5.2. `assessAttempt.next` is the first wrong part, else the first unanswered core part (G1, G2, G3, G4.1, G4.3, G4.4 at bond order 0, G5.1, G5.2, G6).
+- `checkMagnetism` names `terms-swapped` only when the student's own unpaired count is given and right.
+
+**Asks**
+- Learning (review of `mo-assess.ts`): the two G6 and G7 collisions above; whether A's catalog wants them as cards or wants the rules narrowed.
+- A chem reviewer who did not write this: work the key rows again by hand against the slides (M-0008), per the plan's W1 review line.
+- Sam: D-0041 waits on you (the order switch at N2/O2, ions on their own element's diagram, valence only, "1½" on screen).
+
+**Next.** Review of this branch by a different session, then the lead merges. M-LAYOUT and the MO module build against these exports.
+
 ## 2026-11-26 (lead) W0 review fixes: fact values, lesson titles, decision checks, team checks
 
 Eight findings from the review of W0 (`bd54302`), each fixed as the lead ruled. Nothing a student sees changes.

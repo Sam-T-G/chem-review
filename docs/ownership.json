@@ -10,7 +10,7 @@
       "name": "Chemistry engine",
       "does": "The rules of Lewis structures and VSEPR as plain TypeScript, each with a test written from the textbook.",
       "docs": ["docs/chemistry/sources.md"],
-      "check": "pnpm exec vitest run assess layout polarity problems solve structure vsepr mo-engine"
+      "check": "pnpm exec vitest run assess layout polarity problems solve structure vsepr mo-engine mo-assess"
     },
     "lewis": {
       "name": "Lewis module",
@@ -93,6 +93,9 @@
     { "path": "tests/structure.test.ts", "team": "chem" },
     { "path": "tests/vsepr.test.ts", "team": "chem" },
     { "path": "tests/exercises.test.ts", "team": "chem" },
+    { "path": "tests/mo-engine.test.ts", "team": "chem" },
+    { "path": "tests/mo-assess.test.ts", "team": "chem", "review": ["learning"] },
+    { "path": "tests/mo-pool.ts", "team": "chem" },
     { "path": "src/modules/AGENTS.md", "team": "lead" },
     { "path": "src/modules/CLAUDE.md", "team": "lead" },
     { "path": "src/modules/registry.ts", "team": "shell" },
