@@ -159,8 +159,12 @@ describe('a wrong pick', () => {
       expect(f.said.coach!.ask.length).toBeGreaterThan(0)
     }
   })
-  it('the card begins with what the pick is', () => {
-    for (const f of wrong) expect(f.said.coach!.lead.toLowerCase().startsWith(f.pick.toLowerCase()), f.said.coach!.lead).toBe(true)
+  it('the card begins with what the pick is, or with what the pick is, without its name, where it is the open molecular geometry (M-0026)', () => {
+    for (const f of wrong) {
+      // a counts question asks for the molecular geometry next, so a pick that is its answer is not named
+      if (f.kind === 'counts' && f.ask === 'electron' && f.pick === T(f.key).molecular) expect(f.said.coach!.lead, `${f.key} ${f.pick}`).toBe(`Your pick is the electron geometry for ${T(f.key).bonded} electron groups: the ${T(f.key).bonded} bonded atoms.`)
+      else expect(f.said.coach!.lead.toLowerCase().startsWith(f.pick.toLowerCase()), f.said.coach!.lead).toBe(true)
+    }
   })
   it('holds the answer back before the last try, and gives it on the last try', () => {
     for (const f of wrong) {
@@ -184,10 +188,10 @@ describe('a wrong pick', () => {
         expect(f.said.idea).toBe(f.kind === 'counts' ? 'no-lone-pairs' : 'swapped')
         // a counts question asks for the molecular geometry next, so its card does not name it or
         // say that the pick leaves out the lone pairs (COPY-3): the pick gets the card for the
-        // electron geometry of the bonded atoms alone
+        // electron geometry of the bonded atoms alone, led by what the pick is, without its name (M-0026)
         if (f.kind === 'counts') {
           expect(f.said.idea).toBe('no-lone-pairs')
-          expect(f.said.coach!.lead).toBe(`${f.pick.charAt(0).toUpperCase()}${f.pick.slice(1)} is the electron geometry for ${t.bonded} electron groups.`)
+          expect(f.said.coach!.lead).toBe(`Your pick is the electron geometry for ${t.bonded} electron groups: the ${t.bonded} bonded atoms.`)
         } else {
           expect(f.said.coach!.lead).toMatch(/is the molecular geometry here/)
           expect(f.said.coach!.lead).toContain(`the ${t.bonded} atoms`)
@@ -206,7 +210,9 @@ describe('a wrong pick', () => {
       }
       if (f.ask === 'electron') {
         expect(f.pick).toBe(BY_GROUPS[t.bonded])
-        expect(f.said.coach!.lead).toContain(`for ${t.bonded} electron groups`)
+        // where the pick is the open molecular geometry, the lead says what the pick is without its name (M-0026)
+        if (f.kind === 'counts' && f.pick === t.molecular) expect(f.said.coach!.lead).toBe(`Your pick is the electron geometry for ${t.bonded} electron groups: the ${t.bonded} bonded atoms.`)
+        else expect(f.said.coach!.lead).toContain(`for ${t.bonded} electron groups`)
       }
       expect(f.said.coach!.why).toContain(t.pairs === 1 ? '1 lone pair' : `${t.pairs} lone pairs`)
     }
@@ -444,8 +450,10 @@ describe('the cards and lines the review asked to change', () => {
   it('COPY-3: in a counts question, linear on row 2,3 gets the card for leaving out the lone pairs, with no word on the molecular geometry', () => {
     const s = card('2,3', 'electron', 'counts', 'linear')
     expect(s.idea).toBe('no-lone-pairs')
-    expect(s.coach!.lead).toBe('Linear is the electron geometry for 2 electron groups.')
+    // M-0026: the lead no longer names linear, the molecular geometry still to be asked
+    expect(s.coach!.lead).toBe('Your pick is the electron geometry for 2 electron groups: the 2 bonded atoms.')
     expect(s.text).not.toMatch(/leaves out/)
+    expect(s.text).not.toMatch(/linear/i)
   })
   it('COPY-4: a fallback card says why the pick fails without saying "different"', () => {
     for (const f of wrong.filter((x) => x.said.idea === 'other' && x.ask !== 'angle')) expect(f.said.coach!.why, f.said.text).not.toMatch(/\bdifferent\b/)

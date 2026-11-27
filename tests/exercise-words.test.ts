@@ -16,6 +16,8 @@ import { ALL } from './exercise-pool'
 import { star, voiceProblems } from './helpers'
 
 const NONE: W.Known = new Set()
+/** The structure answered, the geometries and everything after still open (M-0026). */
+const BUILT: W.Known = new Set<PartId>(['valence', 'structure', 'resonance'])
 const EVERY: W.Known = new Set<PartId>(['valence', 'structure', 'resonance', 'eg', 'mg', 'angle', 'bonds', 'net'])
 const GEOMETRIES: Geometry[] = ['linear', 'trigonal planar', 'tetrahedral', 'trigonal bipyramidal', 'octahedral']
 
@@ -75,7 +77,7 @@ function cardsFor(sh: Sheet): Card[] {
   const p = sh.p
   const z = p.formula.reduce((n, [el, k]) => n + ELEMENTS[el].z * k, 0)
   const once = p.formula.reduce((n, [el]) => n + ELEMENTS[el].valence, 0)
-  for (const known of [NONE, EVERY]) {
+  for (const known of [NONE, BUILT, EVERY]) {
     for (const tries of [1, 2, 3]) {
       for (const v of new Set([sh.total + 1, sh.total - 1, z, z - p.charge, once, neutralElectrons(p), neutralElectrons(p) + p.charge, sh.total * 2])) if (v !== sh.total && v > 0) add('valence', String(v), tries, known, W.valenceCoach(sh, v, tries))
       for (const s of boards(sh)) add('structure', null, tries, known, W.structureCoach(sh, s, tries, known))
@@ -217,21 +219,25 @@ describe('what a card gives away', () => {
       }
     }
   })
-  it('never states the answer of another part that is still open', () => {
+  it('never states the answer of another part that is still open, even when it is the student\'s own pick (M-0026)', () => {
+    // the student's pick is let through only for its own part (the test above): a pick that is wrong
+    // there can be another open part's answer (tetrahedral for water's molecular geometry is its electron geometry)
+    const found: string[] = []
     for (const c of cards) {
       const sh = sheetOf(c.p)
       const t = tokens(sh)
       for (const part of Object.keys(t) as PartId[]) {
         if (part === c.part || c.known.has(part)) continue
         for (const re of t[part]) {
-          if (c.pick && re.test(c.pick)) continue
           // a part's own answer on its last try names that part's word, which can be another part's answer too (tetrahedral and tetrahedral)
           if (c.tries >= 3 && t[c.part].some((own) => own.source === re.source)) continue
           if (c.tries >= 3 && ((c.part === 'mg' && part === 'eg' && sh.info.geometry === sh.info.shape) || (c.part === 'eg' && part === 'mg' && sh.info.geometry === sh.info.shape))) continue
-          expect(c.text, `${c.p.id} ${c.part} try ${c.tries} shows ${part}: ${c.text}`).not.toMatch(re)
+          if (re.test(c.text)) found.push(`${c.p.id} ${c.part} "${c.pick}" try ${c.tries} [${[...c.known].join(' ')}] shows ${part}: ${c.text}`)
         }
       }
     }
+    // every card listed at once, so a failure gives the full count
+    expect(found).toEqual([])
   })
   it('names the wrong idea behind the likely wrong answers', () => {
     const sh = sheetOf(ALL.find((p) => p.id === 'PCl3')!)
@@ -470,5 +476,49 @@ describe('round 3 review fixes', () => {
   })
   it('gives a two-atom molecule its bond count on try 2, not the answer (FX-10, FX-11)', () => {
     expect(coachText(W.angleCoach(on('N2'), '180°', 2, NONE))).toBe('180° is an angle between 2 bonds. A nitrogen molecule has only 2 atoms, so 1 bond joins them. A double or triple bond still counts as 1 bond. Pick again.')
+  })
+})
+
+describe('a molecular geometry pick that is the open electron geometry (M-0026, learning review H1)', () => {
+  // the bonded atoms of each electron geometry with no lone pairs, OpenStax Chemistry 2e, 7.6
+  const ATOMS_OF: Record<string, number> = { 'trigonal planar': 3, tetrahedral: 4, 'trigonal bipyramidal': 5, octahedral: 6 }
+  const withPairs = ALL.map(sheetOf).filter((sh) => !sh.diatomic && sh.info.lonePairs > 0)
+  it('is on the 17 molecules with lone pairs on the middle atom', () => {
+    expect(withPairs.map((sh) => sh.p.id).sort()).toEqual(['BrF4-', 'CH3-', 'ClF5', 'H2O', 'H3O+', 'ICl2-', 'ICl3', 'ICl5', 'NF3', 'NH2-', 'O3', 'OF2', 'PCl3', 'PH2-', 'SCl2', 'SeCl4', 'XeF4'].sort())
+  })
+  it('gets a lead with the pick\'s own counts and no word that the pick fits the molecule', () => {
+    for (const sh of withPairs) {
+      for (const known of [NONE, BUILT]) {
+        for (const tries of [1, 2]) {
+          const c = W.shapeCoach(sh, sh.info.geometry as never, tries, known)
+          const n = ATOMS_OF[sh.info.geometry]!
+          expect(c.lead, sh.p.id).toBe(`Your pick is the molecular geometry for ${n} bonded atoms and no lone pairs around the middle atom.`)
+          expect(coachText(c), sh.p.id).not.toMatch(/every place|every corner|all \d+ (places|corners|electron groups)/)
+        }
+      }
+    }
+  })
+  it('no card states the molecule\'s electron group count or matches the pick\'s count to it while the electron geometry part is open', () => {
+    const found: string[] = []
+    for (const p of ALL) {
+      const sh = sheetOf(p)
+      if (sh.diatomic) continue
+      const groups = new RegExp(`\\b${sh.info.groups} electron groups\\b|same number of (places|corners|electron groups)|every place|every corner`)
+      for (const c of cardsFor(sh)) {
+        if (c.known.has('eg') || (c.part === 'eg' && c.tries >= 3)) continue
+        if (groups.test(c.text)) found.push(`${p.id} ${c.part} "${c.pick}" try ${c.tries} [${[...c.known].join(' ')}]: ${c.text}`)
+      }
+    }
+    expect(found).toEqual([])
+  })
+})
+
+describe('the square planar card on a tetrahedral molecule (M-0026, learning review round 2)', () => {
+  it('says the 4 bonds on the middle atom spread as far apart as they can, with no electron group count', () => {
+    const want: Record<string, string> = { CH2Cl2: 'carbon', SiCl4: 'silicon', CCl4: 'carbon', CHCl3: 'carbon' }
+    for (const [id, atom] of Object.entries(want)) {
+      const sh = sheetOf(ALL.find((p) => p.id === id)!)
+      for (const known of [NONE, BUILT]) expect(W.shapeCoach(sh, 'square planar', 1, known).why, id).toBe(`In 3D, the 4 bonds on ${atom} spread as far apart as they can, which is further than 90°.`)
+    }
   })
 })

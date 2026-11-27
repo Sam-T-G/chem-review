@@ -113,6 +113,7 @@
     { "path": "scripts/check-exercise.mjs", "team": "lewis" },
     { "path": "tests/shapes.test.ts", "team": "lewis", "review": ["chem"] },
     { "path": "tests/shapes-words.test.ts", "team": "lewis", "review": ["learning"] },
+    { "path": "tests/shapes-leak.test.ts", "team": "lewis", "review": ["learning"] },
     { "path": "scripts/check-shapes.mjs", "team": "lewis" },
     { "path": "tests/board.test.ts", "team": "lewis", "review": ["design"] },
     { "path": "tests/parts-store.test.ts", "team": "lewis" },

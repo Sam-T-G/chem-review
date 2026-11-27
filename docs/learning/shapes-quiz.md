@@ -37,7 +37,7 @@ Two tries on each part. The first wrong pick gets a card in three parts: what th
 
 | Pick | What the card says |
 |---|---|
-| The molecular geometry for the electron geometry | "Linear is the molecular geometry here: where the 2 atoms around xenon sit." Each lone pair is an electron group too. In a counts question, which asks the molecular geometry next, the pick gets the card for the lone pairs left out: "Linear is the electron geometry for 2 electron groups." |
+| The molecular geometry for the electron geometry | "Linear is the molecular geometry here: where the 2 atoms around xenon sit." Each lone pair is an electron group too. In a counts question, which asks the molecular geometry next, the pick gets the card for the lone pairs left out, led by what the pick is so the open answer is not named (M-0026): "Your pick is the electron geometry for 2 electron groups: the 2 bonded atoms." |
 | The electron geometry for the molecular geometry | "Tetrahedral is the electron geometry here: where all 4 electron groups around nitrogen point, lone pairs included." 1 of the 4 corners holds a lone pair. |
 | The lone pairs left out | "Trigonal planar would be the molecular geometry if nitrogen had no lone pairs." The lone pair takes 1 of the 4 places, so the 3 atoms sit in the other 3. / "Trigonal planar is the electron geometry for 3 electron groups." |
 | The ideal angle where lone pairs make it smaller | "109.5° is the bond angle when all 4 electron groups are bonds." A lone pair pushes harder than a bond. The ask is only "Pick again.", so the card leaves more than one choice for the last try. |
@@ -57,4 +57,5 @@ A known row is saved in the module's list of finished items as `shape:<bonded>,<
 ## Checks
 - `tests/shapes.test.ts`: the 13 rows and examples against the table written by hand, the choices, and the deck (order, a miss returns, known after the rule, every row asked, saved ids).
 - `tests/shapes-words.test.ts`: the wording scan, every card for every row and wrong pick, and the key-term cards that can open during a question.
+- `tests/shapes-leak.test.ts`: every wrong-answer card, for every row, question kind, wrong pick and try, against the answer of every part still open on its screen. The student's own pick counts only for the part it was picked for (M-0026).
 - `scripts/check-shapes.mjs desktop` and `phone`: the same with real pointer, touch and key events.
