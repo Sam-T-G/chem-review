@@ -1,66 +1,131 @@
-// Which problems are finished, per module. Saved on the device (AsyncStorage on iOS and Android,
-// local storage on the web), so it is there the next time the app opens.
+// Which problems are finished, per module, and where a module's student was. Saved on the device (AsyncStorage
+// on iOS and Android, local storage on the web), so it is there the next time the app opens.
 //
-// One shared list per module: the home screen stays mounted while a module is open, so when the
-// module records a finished problem the home screen's card has to hear about it too.
+// One shared store: the home screen stays mounted while a module is open, so when the module records a
+// finished problem the home screen's card has to hear about it too. The rules for reading and writing are in
+// progressStore.ts (D-0040): nothing is written before the saved value has been read.
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 
-const key = (moduleId: string) => `chem-review:progress:${moduleId}`
-const EMPTY: string[] = []
+import { createProgressStore, splitByPrefix, type ListEntry, type PlaceEntry } from './progressStore'
 
-const lists = new Map<string, string[]>()
-const loading = new Map<string, Promise<void>>()
-const listeners = new Set<() => void>()
+const store = createProgressStore(AsyncStorage)
 
-function publish(moduleId: string, ids: string[]) {
-  lists.set(moduleId, ids)
-  for (const fn of listeners) fn()
-}
+const subscribe = store.subscribe
 
-function load(moduleId: string): Promise<void> {
-  let job = loading.get(moduleId)
-  if (!job) {
-    job = AsyncStorage.getItem(key(moduleId))
-      .then((raw) => {
-        const list: unknown = raw ? JSON.parse(raw) : []
-        const saved = Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : []
-        // anything recorded while the saved list was loading is kept
-        publish(moduleId, [...new Set([...saved, ...(lists.get(moduleId) ?? [])])])
-      })
-      .catch(() => publish(moduleId, lists.get(moduleId) ?? []))
-    loading.set(moduleId, job)
-  }
-  return job
-}
-
-function subscribe(fn: () => void): () => void {
-  listeners.add(fn)
-  return () => listeners.delete(fn)
-}
-
-/** Finished problem ids for one module, and a way to record more. `ready` is false until the saved list has loaded. */
+/** Finished problem ids for one module, and a way to record more. `ready` is false until the saved list has
+ *  been read; after a failed read it stays false. */
 export function useProgress(moduleId: string): { ids: string[]; ready: boolean; record: (ids: string[]) => void } {
-  const ids = useSyncExternalStore(
-    subscribe,
-    () => lists.get(moduleId),
-    () => undefined,
-  )
+  const get = () => store.list(moduleId)
+  const entry = useSyncExternalStore(subscribe, get, get)
 
   useEffect(() => {
-    void load(moduleId)
+    void store.load(moduleId)
   }, [moduleId])
 
   const record = useCallback(
     (more: string[]) => {
-      const have = lists.get(moduleId) ?? []
-      const merged = [...new Set([...have, ...more])]
-      if (merged.length === have.length) return
-      publish(moduleId, merged)
-      void AsyncStorage.setItem(key(moduleId), JSON.stringify(merged)).catch(() => {})
+      if (more.length) void store.record(moduleId, more)
     },
     [moduleId],
   )
 
-  return { ids: ids ?? EMPTY, ready: ids !== undefined, record }
+  return { ids: entry.ids, ready: entry.state === 'read', record }
+}
+
+/** The saved lists of several cards, by id, for the home screen: one subscription for any number of cards. */
+export function useProgressIds(ids: readonly string[]): Record<string, ListEntry> {
+  const key = ids.join('\n')
+  const get = () => store.snapshot(ids)
+  const entries = useSyncExternalStore(subscribe, get, get)
+
+  useEffect(() => {
+    for (const id of key ? key.split('\n') : []) void store.load(id)
+  }, [key])
+
+  return useMemo(() => Object.fromEntries((key ? key.split('\n') : []).map((id, i) => [id, entries[i] ?? store.list(id)])), [key, entries])
+}
+
+/** Several saved lists read as one: `start` is every saved id, and `record` files each id under the list whose
+ *  prefix it starts with (the longest prefix wins; one list may have the empty prefix). `ready` is true once
+ *  every list has been read, and `failed` once a read has failed. `retry` reads the failed lists again. */
+export function useProgressLists(lists: readonly { id: string; prefix: string }[]): {
+  ready: boolean
+  failed: boolean
+  /** No list is still loading: each one has been read, or its read failed. */
+  settled: boolean
+  start: string[]
+  record: (ids: string[]) => void
+  retry: () => Promise<void>
+} {
+  const key = lists.map((l) => `${l.id}\t${l.prefix}`).join('\n')
+  const spec = useMemo(
+    () =>
+      (key ? key.split('\n') : []).map((line) => {
+        const [id = '', prefix = ''] = line.split('\t')
+        return { id, prefix }
+      }),
+    [key],
+  )
+  const ids = useMemo(() => spec.map((l) => l.id), [spec])
+  const get = () => store.snapshot(ids)
+  const entries = useSyncExternalStore(subscribe, get, get)
+
+  useEffect(() => {
+    for (const id of ids) void store.load(id)
+  }, [ids])
+
+  const record = useCallback(
+    (more: string[]) => {
+      for (const [id, part] of splitByPrefix(spec, more)) void store.record(id, part)
+    },
+    [spec],
+  )
+  const retry = useCallback(async () => {
+    await Promise.all(ids.map((id) => store.load(id)))
+  }, [ids])
+
+  return useMemo(
+    () => ({
+      ready: entries.every((e) => e.state === 'read'),
+      failed: entries.some((e) => e.state === 'unread'),
+      settled: entries.every((e) => e.state !== 'loading'),
+      start: [...new Set(entries.flatMap((e) => e.ids))],
+      record,
+      retry,
+    }),
+    [entries, record, retry],
+  )
+}
+
+const NO_PLACE: PlaceEntry = { state: 'read', place: null }
+
+/** A module's saved place: any JSON value, or null. The shell does not know its shape; the module checks it.
+ *  With no id there is no place, and the hook is ready at once. */
+export function usePlace(id: string | undefined): {
+  ready: boolean
+  failed: boolean
+  settled: boolean
+  place: unknown
+  savePlace: (place: unknown) => void
+  retry: () => Promise<void>
+} {
+  const get = () => (id === undefined ? NO_PLACE : store.place(id))
+  const entry = useSyncExternalStore(subscribe, get, get)
+
+  useEffect(() => {
+    if (id !== undefined) void store.loadPlace(id)
+  }, [id])
+
+  const savePlace = useCallback(
+    (place: unknown) => {
+      if (id !== undefined) void store.savePlace(id, place)
+    },
+    [id],
+  )
+  const retry = useCallback(async () => {
+    if (id !== undefined) await store.loadPlace(id)
+  }, [id])
+
+  return { ready: entry.state === 'read', failed: entry.state === 'unread', settled: entry.state !== 'loading', place: entry.place, savePlace, retry }
 }

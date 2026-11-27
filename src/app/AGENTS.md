@@ -4,8 +4,8 @@ Every file here is a screen (Expo Router). `_layout.tsx` files define navigators
 
 ## Files
 - `_layout.tsx`: loads the fonts and sets up the stack.
-- `index.tsx`: the home screen. It lists the modules from the registry.
-- `lewis.tsx`: hosts the Lewis module and hands it the saved progress. Its `LewisScreen` is the one screen all three routes of the module use.
+- `index.tsx`: the home screen. It lists the modules from the registry and reads every card's saved list with `useProgressIds`.
+- `lewis.tsx`: hosts the Lewis module inside `ModuleFrame` with its three saved lists. Its `LewisScreen` is the one screen all three routes of the module use.
 - `shapes.tsx`: the Lewis module opened on its shapes quiz.
 - `exercises.tsx`: the Lewis module opened on its exercises.
 - `mo/index.tsx`: the MO module's `/mo` route (the Lessons tab). Its `MoScreen` is the one screen all four MO routes use. The mo team reviews the folder.

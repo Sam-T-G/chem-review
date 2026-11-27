@@ -8,8 +8,6 @@ What is being worked on, what comes next, and what is waiting. The lead orders i
 |---|---|---|---|
 | W-030 | mo, learning, design, chem | The molecular orbital (MO) module: lessons, waves, free build and practice (D-0037) | Built in waves from the plan in `~/Documents/Claude/chem-review-mo-2026-11-25/plan/` on Sam's machine. W0 (hooks) is on branch `lead/mo-hooks`: stubs, owners, decision records D-0037 to D-0047. The card is not in `OPEN` |
 | W-031 | design, lead | The shared web kit in `src/kit/` (D-0038) | The folder and its stubs landed with W0. The lift (K1), the factoring (K2) and the motion kit (K-MOTION) move and write the code, with Lewis frozen and proved unchanged |
-| W-032 | shell | Saved progress reads before it writes, lists by prefix, and a saved place (D-0040) | Today a failed read followed by a record writes over the saved list (`src/shell/progress.ts`). Package P-PROG in W1 |
-| W-033 | shell | The home screen and the registry work for any number of cards | `src/app/index.tsx` holds one `useProgress` call per card, and the shell check expects exactly 3 cards. Package P-PROG in W1 |
 | W-034 | platform | A browser helper library for the checks, and a DOM snapshot tool to prove a refactor changed nothing | Package P-LIB in W1. The kit moves need the snapshot tool first |
 | W-029 | lewis, design | On a phone, the middle atom's δ+ on PCl5 and SF6 (and ClF3's net dipole label once) can land on another atom when the turning model leaves no clear place | Known failure of the tag check at phone size, about 1 run in 3 for those molecules. Shipped open on Sam's word, 2026-11-18. `HANDOFF.md`, the lewis entry of 2026-11-18 |
 
@@ -63,6 +61,8 @@ What is being worked on, what comes next, and what is waiting. The lead orders i
 
 | ID | Team | Item | Notes |
 |---|---|---|---|
+| W-032 | shell | Saved progress reads before it writes, lists by prefix, and a saved place (D-0040) | Built on the branch `shell/progress-and-home` (package P-PROG, W1), waiting for review and the lead's merge: `src/shell/progressStore.ts`, `tests/progress.test.ts`, the Lewis routes and the MO routes inside `ModuleFrame` (M-0022) |
+| W-033 | shell | The home screen and the registry work for any number of cards | Built on the branch `shell/progress-and-home` (P-PROG), waiting for review and merge: one `useProgressIds` call on the home screen, the registry's `mark`, `finished`, `next` and `action`, the card list in `scripts/lib/cards.mjs` checked by `tests/shell-cards.test.ts` |
 | W-023 | lead, shell | Parts of the Lewis module: the contract in `parts.ts`, three routes, three home-screen cards, three saved lists (D-0030, D-0031) | On main on 2026-11-17. Both parts are open: `OPEN_PARTS` in `src/modules/lewis/parts.ts` and `OPEN` in `src/modules/registry.ts` list them. Provisional (D-0031) |
 | W-026 | lewis, design | The 3D model shows either geometry, a two-atom molecule gets a symmetric model, four tabs fit on a phone (D-0036) | On main on 2026-11-17, after a review and the lead's fixes to where the switch is offered (M-0017). Provisional (D-0036). Open: the switch can sit close to a tag or an atom on a phone (`HANDOFF.md`) |
 | W-027 | lewis, learning, design | The shapes quiz (D-0034) | On main and open on 2026-11-17, after two fix rounds from three reviews and a check of each round. Provisional (D-0034) |

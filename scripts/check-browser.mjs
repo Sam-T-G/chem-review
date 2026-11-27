@@ -4,12 +4,14 @@
 //
 // Usage: node scripts/check-browser.mjs [desktop|phone] [first problem index] [how many]
 //        node scripts/check-browser.mjs [desktop|phone] extras   (wrong answers, hints, refused moves, undo, keyboard, free build)
-//        node scripts/check-browser.mjs [desktop|phone] shell    (home screen, the three cards and their routes, the way back, saved progress)
+//        node scripts/check-browser.mjs [desktop|phone] shell    (home screen, every open card and its route, the way back, saved progress, a failed read)
 //        node scripts/check-browser.mjs [desktop|phone] terms    (the highlighted key terms and the card each one opens)
 // Needs the built site served on port 5210 (pnpm web:serve), or MB_URL pointing at one (the live
 // site included: MB_URL=https://sam-t-g.github.io/chem-review).
 // MB_SHOTS=1 saves screenshots to shots/.
 import { chromium } from 'playwright'
+
+import { CARDS, WAITING } from './lib/cards.mjs'
 
 const [size = 'desktop', firstArg = '0', countArg = '99'] = process.argv.slice(2)
 const base = (process.env.MB_URL ?? 'http://localhost:5210').replace(/\/$/, '')
@@ -1537,12 +1539,8 @@ async function terms() {
   await noSideScroll('terms')
 }
 
-/** The three cards on the home screen, as they read now. */
-const CARDS = [
-  { id: 'lewis', title: /Lewis structures and shapes/, route: '/lewis', mode: 'guided', word: 'molecules', page: 'Lewis structures and shapes' },
-  { id: 'shapes', title: /^Shapes quiz/, route: '/shapes', mode: 'shapes', word: 'shapes', page: 'Shapes quiz' },
-  { id: 'exercises', title: /^Exercises/, route: '/exercises', mode: 'exercise', word: 'molecules', page: 'Exercises' },
-]
+// The cards on the home screen are CARDS in scripts/lib/cards.mjs; tests/shell-cards.test.ts keeps that list
+// and the registry's open cards the same.
 const cardLink = (c) => page.getByRole('link', { name: c.title })
 const homeCardText = async (c) => (await cardLink(c).innerText()).replace(/\s+/g, ' ')
 /** Opens a card with a real tap or click, after checking that a press on its middle lands on it. */
@@ -1554,15 +1552,15 @@ async function openCard(c) {
   const hit = await mb(({ x, y, name }) => { const n = document.elementFromPoint(x, y); const a = n?.closest('a'); return a && (a.getAttribute('aria-label') ?? '').startsWith(name) ? '' : `${n?.tagName}.${n?.className}` }, { ...p, name: c.page })
   ok(hit === '', `home: a press on the middle of the ${c.page} card reaches it${hit ? ` (it lands on ${hit})` : ''}`)
   await tapAt(p)
-  await page.waitForFunction(() => !!window.__mb, null, { timeout: 15000 })
+  await page.waitForFunction((h) => !!window[h], c.handle, { timeout: 15000 })
 }
-async function goBack(label) {
+async function goBack(label, handle = '__mb') {
   const b = await page.locator('[data-key="exit"]').boundingBox()
   const p = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
   const hit = await mb(({ x, y }) => { const n = document.elementFromPoint(x, y); return n?.closest('[data-key="exit"]') ? '' : `${n?.tagName}.${n?.className}` }, p)
   ok(hit === '', `${label}: a press on the back button reaches it${hit ? ` (it lands on ${hit})` : ''}`)
   await tapAt(p)
-  await page.waitForFunction(() => !window.__mb, null, { timeout: 10000 })
+  await page.waitForFunction((h) => !window[h], handle, { timeout: 10000 })
   ok(new URL(page.url()).pathname === `${folder}/`, `${label}: the back button returns to the home screen (${page.url()})`)
   ok(await page.locator('.mb-canvas').count() === 0, `${label}: the board is taken down`)
   await page.waitForTimeout(300)
@@ -1573,7 +1571,8 @@ async function shell() {
   await shot('home')
   ok((await page.title()) === 'Chem Review', `home: the page title is Chem Review (${await page.title()})`)
   ok(await page.getByRole('heading', { name: 'Chem Review' }).count() === 1, 'home: the app name is a heading')
-  ok(await page.getByRole('link').count() === 3, `home: three cards, each a link (${await page.getByRole('link').count()})`)
+  ok(await page.getByRole('link').count() === CARDS.length, `home: ${CARDS.length} cards, each a link (${await page.getByRole('link').count()})`)
+  for (const c of WAITING) ok(await cardLink(c).count() === 0, `home: no ${c.page} card while it is not open`)
   const totals = {}
   for (const c of CARDS) {
     ok(await cardLink(c).count() === 1, `home: one ${c.page} card`)
@@ -1600,7 +1599,20 @@ async function shell() {
       ok(vars === '#5a4daa', `module: colors come from the shared tokens (--grape-deep is ${vars})`)
     }
     await noSideScroll(c.id)
-    await goBack(c.id)
+    await goBack(c.id, c.handle)
+  }
+
+  // a built card that is not open yet: its route opens by address, inside the shell's frame
+  for (const c of WAITING) {
+    await page.goto(`${base}${c.route}`, { waitUntil: 'networkidle' })
+    await page.waitForFunction(() => !!document.querySelector('.mo'), null, { timeout: 15000 }).catch(() => {})
+    ok((await page.title()) === c.page, `address ${c.route}: the page title is ${c.page} (${await page.title()})`)
+    ok(await page.locator('.mo').count() === 1, `address ${c.route}: the module's root is on screen once its saved list and place are read`)
+    await noSideScroll(c.id)
+  }
+  if (WAITING.length) {
+    await page.goto(`${base}/`, { waitUntil: 'networkidle' })
+    await page.waitForTimeout(500)
   }
 
   console.log('shell: finish methane, then go back')
@@ -1642,6 +1654,38 @@ async function shell() {
     await goBack(`address ${c.route}`)
   }
   await noSideScroll('home again')
+  await failedRead()
+}
+
+// D-0040, M-0022: while the saved list cannot be read, the module still opens, and a finished problem is kept
+// in memory instead of being written over the saved list. Once a read works again, both are saved.
+async function failedRead() {
+  console.log('shell: a failed read does not wipe the saved list')
+  const KEY = 'chem-review:progress:lewis'
+  const SAVED = ['check-saved-1', 'check-saved-2']
+  await page.addInitScript(() => {
+    const get = Storage.prototype.getItem
+    // the check reads the stored list through the real getter
+    window.__checkRead = (k) => get.call(window.localStorage, k)
+    Storage.prototype.getItem = function (k) {
+      if (this === window.localStorage && k.startsWith('chem-review:progress:') && get.call(window.sessionStorage, 'check-fail-reads') === '1') throw new Error('read refused by the check')
+      return get.call(this, k)
+    }
+  })
+  await mb(({ KEY, SAVED }) => { localStorage.setItem(KEY, JSON.stringify(SAVED)); sessionStorage.setItem('check-fail-reads', '1') }, { KEY, SAVED })
+  await page.goto(`${base}/lewis`, { waitUntil: 'networkidle' })
+  const opened = await page.waitForFunction(() => !!window.__mb, null, { timeout: 15000 }).then(() => true, () => false)
+  ok(opened, 'failed read: the Lewis board still opens when its saved lists cannot be read')
+  if (!opened) return
+  await mb(() => window.__mb.store.markSolved('check-new-1'))
+  await wait(400)
+  const kept = await mb((KEY) => window.__checkRead(KEY), KEY)
+  ok(kept === JSON.stringify(SAVED), `failed read: a finished problem does not write over the saved list (${kept})`)
+  await mb(() => sessionStorage.removeItem('check-fail-reads'))
+  await mb(() => window.__mb.store.markSolved('check-new-2'))
+  await wait(400)
+  const merged = JSON.parse((await mb((KEY) => window.__checkRead(KEY), KEY)) ?? '[]')
+  ok([...SAVED, 'check-new-1', 'check-new-2'].every((id) => merged.includes(id)), `failed read: once a read works, the saved list keeps the old ids and adds both new ones (${JSON.stringify(merged)})`)
 }
 
 if (firstArg === 'shell') {

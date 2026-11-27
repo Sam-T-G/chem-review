@@ -13,6 +13,18 @@ Run in the worktree `chem-review-engine` on the branch `chem/mo-engine`, on top 
 - `CI=true pnpm verify` exits 0 after the fixes: typecheck, lint with no warnings, 1327 unit tests in 21 files, `check-repo: ok`, the production web build.
 - Not checked: any browser run (nothing a student can reach changed); the key against the slides by a third session.
 
+## 2026-11-26: P-PROG, saved progress and the home cards (shell session, W1)
+
+Run in the worktree `chem-review-progress` on the branch `shell/progress-and-home`, on top of 21731a8, with the change uncommitted, under `browser.lock`. The built site was served on port 5222 and the checks run with `MB_URL=http://localhost:5222`.
+
+- Before any change, on the base build: `node scripts/check-browser.mjs desktop shell` 155 passed, 0 failed; `phone shell` 153 passed, 0 failed. Load average 30.8 (`uptime`).
+- `pnpm exec vitest run progress shell-cards` failed before the code existed (the store and `scripts/lib/cards.mjs` missing), then passed. After the review fixes below: 38 tests in 2 files pass; the three tests added for the review's findings failed first.
+- `pnpm verify` exits 0: typecheck, lint, 1026 unit tests in 21 files, `check-repo: ok`, the production web build.
+- After the change, same commands: desktop shell 162 passed, 0 failed; phone shell 160 passed, 0 failed. Load average 41.0 at the start, 15.4 at the end. The new checks: no MO card on home while it is closed; `/mo` by address shows its title and the module's root once the saved list and place are read; and with every read of a saved list refused, the Lewis board still opens, a finished problem writes nothing over the saved list, and once reads work the list holds the two old ids and both new ones. The first run of the new failed-read check failed on the check's own read of the stored list, which went through the refusing getter; the check now reads through the real one.
+- MO card screenshots at both sizes in its three mark states and on a first visit, from a throwaway build with `mo` in `OPEN` (reverted before the commit, never served elsewhere): the marks match the plan's `terms-and-nav.md` §9.2, the two arrows show a gap at 76 px, the next line and button words are as `tests/shell-cards.test.ts` expects, no console errors.
+- A reviewer subagent read `src/shell/progressStore.ts`, `src/shell/progress.ts`, `src/shell/ModuleFrame.tsx` and `src/app/lewis.tsx`. Fixed with a failing test first: a listener's load after a failed read reused the failed read; a write that waited on a read that then failed did not read again (lists and places). Fixed without a unit test (no React in the suite): the frame's one retry now waits until no read is still running; the home and list hooks ignore an empty list of ids. Left as it is: a write that fails is tried again only on the next write.
+- Not checked: the meter's motion on the MO card (no MO lesson can be finished yet); haptics on a phone (W-005); the app on iOS or Android.
+
 ## 2026-11-26: W0 review fixes (lead session)
 
 Run in the worktree `chem-review-mo-hooks` on the branch `lead/mo-hooks`, on top of bd54302, with the change uncommitted.

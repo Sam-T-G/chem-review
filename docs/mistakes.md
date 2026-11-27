@@ -158,3 +158,10 @@ What went wrong, what it cost, and the rule or check that catches it next time. 
 - Cost: one deploy with a label that could still be covered.
 - Prevention: the scene places the δ tags and the net dipole label with `placeTag()`, which tries places in order and takes the first that covers no atom, count, tag or panel. `scripts/check-browser.mjs` (`tagClashes()`) checks every shown δ tag and net dipole label against the atoms, the counts and each other for every polar molecule in step 6 and for free build water on the flat drawing and the 3D shape.
 
+
+## M-0022 A failed read of the saved list let the next finished problem wipe everything saved before
+
+- Date: 2026-11-26. Team: shell. Found by the MO plan's audit (`platform.md` §3.1 on Sam's machine), not by a student.
+- What happened: `load()` in `src/shell/progress.ts` caught a failed `getItem` and published the list it had in memory, which was empty. `useProgress` then reported the list as ready, the Lewis board opened with nothing finished, and the first finished problem was written as the whole list over the stored one. A stored text that was not valid JSON took the same path. A `record` made before the first read landed also wrote only its own ids, and two quick writes had no order between them.
+- Cost: none measured; no student report. A phone that failed one storage read would have lost every finished molecule.
+- Prevention: D-0040. `src/shell/progressStore.ts` writes a list only after a successful read and merges memory into it, retries a failed read before each write, and runs the writes for each list one after another. `tests/progress.test.ts` holds the cases: a read that fails once or twice, a write before the read, two writes back to back, bad JSON, and two lists that never touch each other.

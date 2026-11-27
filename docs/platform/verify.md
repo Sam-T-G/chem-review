@@ -22,7 +22,7 @@ node scripts/check-browser.mjs desktop extras # wrong answers and wrong arrows, 
 node scripts/check-browser.mjs phone extras
 node scripts/check-browser.mjs desktop terms  # the highlighted key terms: every card, how one opens and closes, the keyboard, what each step highlights
 node scripts/check-browser.mjs phone terms
-node scripts/check-browser.mjs desktop shell  # home screen, opening the module, the way back, saved progress
+node scripts/check-browser.mjs desktop shell  # home screen, each card in scripts/lib/cards.mjs, the way back, saved progress, a failed read
 node scripts/check-browser.mjs phone shell
 node scripts/check-board.mjs desktop           # the 3D board's own controls: the switch between the two geometries, a two-atom model, turning the model
 node scripts/check-board.mjs phone

@@ -30,6 +30,35 @@ Package E-ENG of wave W1 of the MO plan (`plan/D-platform/platform.md` §13 and 
 - Sam: D-0041 waits on you (the order switch at N2/O2, ions on their own element's diagram, valence only, "1½" on screen).
 
 **Next.** Review of this branch by a different session, then the lead merges. M-LAYOUT and the MO module build against these exports.
+## 2026-11-26 (shell) Saved progress reads before it writes; the home screen and registry work for any number of cards (P-PROG, W1)
+
+Package P-PROG of wave W1 of the MO plan (`plan/D-platform/platform.md` §13 on Sam's machine), on the branch `shell/progress-and-home` from `21731a8`. The only change a student can meet: a failed read of the saved list no longer lets the next finished problem wipe it (M-0022). The MO card stays out of `OPEN`.
+
+**Changed**
+- `src/shell/progressStore.ts` (new): saved lists and places as plain TypeScript over any storage. States `loading`, `read`, `unread`; nothing is written before a successful read; a write after a failed read reads again first, and a write that waited on a read that failed reads once more; writes per key run one after another; bad JSON reads as empty. The place key `chem-review:place:<id>` is new; list keys and shapes are unchanged (D-0040, filled and accepted per the plan's §11).
+- `src/shell/progress.ts`: hooks over one store on AsyncStorage. `useProgress` keeps its signature. New: `useProgressIds` (home), `useProgressLists` (several lists, ids filed by the longest prefix), `usePlace`.
+- `src/shell/ModuleFrame.tsx`: the stub body is wired: waits for the lists and place, retries once after a failed read (once no read is still running), then opens with what is in memory; `onFeel` is `playFeel` from `src/shell/feel.ts`, which plays all five kinds (`tick` is `Haptics.selectionAsync()`, from the SDK 58 docs). Props unchanged.
+- `src/app/lewis.tsx`: `LewisScreen` renders inside `ModuleFrame` with its three lists. The shell check passed before (desktop 155, phone 153 on the base build) and after, so the plan's condition in §3.4 holds. The route no longer imports `Feel` from `@/modules/lewis/ui`.
+- `src/app/index.tsx`: one `useProgressIds` call for every card. `src/modules/registry.ts`: optional `mark`, `finished`, `next`, `action` on `ModuleInfo`, the MO card's four functions, `ALL_MODULES`, the stale comment fixed. `src/shell/ModuleCard.tsx`: reads them; Lewis cards are unchanged. A card with a `next` line gets the moving meter from the plan's `C-practice/terms-and-nav.md` §9.2. `src/shell/MoMark.tsx` (new): H2's 1s diagram in three states.
+- `scripts/lib/cards.mjs` (new): `CARDS` (open) and `WAITING` (the MO row); `scripts/check-browser.mjs` reads it, waits on each row's handle, opens `/mo` by address, and checks a failed read end to end. `tests/progress.test.ts` and `tests/shell-cards.test.ts` (new), written before the code. `vitest.config.mts`: the `@/` alias from `tsconfig.json`, so a test can import the registry.
+- Docs: D-0040, M-0022, `docs/architecture.md` (contract, saved progress), `docs/roadmap.md` (W-032, W-033 to Done, waiting for merge), `docs/design/look-and-motion.md`, `docs/platform/verify.md`, `docs/ownership.json` (owners, the shell check now runs `progress shell-cards`), the Files lists in `src/shell/`, `src/app/`, `src/modules/`, `tests/`, `scripts/`, and step 3 of "Add a module".
+
+**Checked.** The entry dated 2026-11-26 "P-PROG" in `docs/verified.md`. A reviewer subagent read the store and frame; its five findings and what was done with each are there too.
+
+**Choices made here, where the plan's lines disagreed (P-PROG's)**
+- `mark`: the brief said `'water' | 'mo'`, and `terms-and-nav.md` §9.2 asks for three MO states. `mark` returns `'water' | 'mo-bank' | 'mo-bars' | 'mo-filled'`, still a pure function that names the picture.
+- `platform.md` §4 says the MO meter reads ids "through `parseSaved`", and the import rule lets `src/modules/registry.ts` import only `contract.ts`. The card matches ids against `MO_LESSONS` exactly, which is the grammar's `L<n>` row.
+- `platform.md` §4 says the count text changes on the fill's first frame; `terms-and-nav.md` §9.2 (gate G-03) says it changes and pops when the fill ends. The card follows §9.2. The plan's "starts when the card's entrance ends" only applies on a fresh load, where nothing moves; after a visit the fill starts when the home screen regains focus.
+- `platform.md` §4 names the home hook `useProgressCounts`; it returns each card's ids and read state, since `mark`, `next` and `action` need the ids, so it is `useProgressIds`.
+- `platform.md` §4 has the card test fail when "a row names a card that is not open", and MO "adds one row". The MO row sits in `WAITING`, which the test holds equal to the built, closed cards.
+- The plan names a `voiceProblems()` that does not exist yet; `tests/shell-cards.test.ts` has its own small scan (DOC7 words, dashes, pronouns, superscripts). The `mo-words` scan can replace it.
+
+**Asks**
+- Design: review `src/shell/MoMark.tsx` and the moving meter. Screenshots of the three marks at both sizes came from a throwaway build with `mo` in `OPEN` (not committed). The meter's two curves sit in `src/shell/ModuleCard.tsx` until K-MOTION adds motion tokens to `src/theme/tokens.ts`; the motion has not been seen running, because no MO lesson can be finished yet.
+- Platform: review `scripts/lib/cards.mjs`, the `check-browser.mjs` shell changes and the `vitest.config.mts` alias.
+- Lead: after a failed read, `ModuleFrame` opens after a second read instead of at once, and a write that fails is tried again only on the next record (review finding 5, left as it is).
+
+**Next.** A different session reviews `git diff 21731a8...shell/progress-and-home` and runs the shell check; the lead merges. W4a's `MoModule` gets `solved`, `place` and `onPlace` from this frame.
 
 ## 2026-11-26 (lead) W0 review fixes: fact values, lesson titles, decision checks, team checks
 

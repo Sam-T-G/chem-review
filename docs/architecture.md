@@ -60,9 +60,9 @@ A contract is what one team promises another. Changing one needs the lead and a 
 - It lives in `src/modules/<id>/`, and its top component is `<Name>Module.tsx` with a default export.
 - If it needs canvas, WebGL or CSS, the top component is a DOM component: `'use dom'` on the first line.
 - Its props are plain data or async functions, and they do not change after the module opens. The `Props` interface at the top of `src/modules/lewis/LewisModule.tsx` is the pattern: the mode it opens in, what is already finished, a call for each newly finished item, a call to leave, and a call each time the phone should vibrate (a drop, a bond, a refused move, a finished step).
-- A route file `src/app/<id>.tsx` renders it and passes it `useProgress('<id>')`. A module with more than one tab may keep its routes in a folder: the MO module's four are in `src/app/mo/`, and each renders `MoScreen` from `src/app/mo/index.tsx` with a start tab.
-- `src/shell/ModuleFrame.tsx` is the frame a module route renders: the title, the safe area, the saved lists and place, the way back and the haptics. Its props are fixed; its body is a stub that reads and saves nothing until W-032. The haptic kinds the shell plays are `Feel` in `src/shell/feel.ts`, and a module's `contract.ts` declares the kinds it asks for.
-- An entry in `src/modules/registry.ts` puts it on the home screen.
+- A route file `src/app/<id>.tsx` renders it inside `ModuleFrame` and passes it the saved ids the frame read. A module with more than one tab may keep its routes in a folder: the MO module's four are in `src/app/mo/`, and each renders `MoScreen` from `src/app/mo/index.tsx` with a start tab.
+- `src/shell/ModuleFrame.tsx` is the frame a module route renders: the title, the safe area, the saved lists and place, the way back and the haptics. Its props are fixed. The haptic kinds the shell plays are `Feel` in `src/shell/feel.ts` (`land`, `bond`, `refuse`, `done`, `tick`; `playFeel` plays them on a phone and nothing on the web), and a module's `contract.ts` declares the kinds it asks for.
+- An entry in `src/modules/registry.ts` puts it on the home screen once its id is in `OPEN`. An entry may add `mark`, `finished`, `next` and `action`, pure functions of the card's saved ids that pick the card's picture, its count, the line under the meter and the button word. `src/modules/registry.ts` may import a module's `contract.ts` for them, and no other module file.
 - A module can have more than one card and route. The Lewis module has three: `/lewis` (the guided molecules), `/shapes` (the shapes quiz) and `/exercises`. All three render `LewisScreen` in `src/app/lewis.tsx` with a start mode (D-0031).
 - Anything only a phone can do (its motor, its storage) stays in the shell or the route and reaches the module through a prop.
 
@@ -72,9 +72,14 @@ A part is a mode of the Lewis module with its own panel and its own rules for th
 
 ### Saved progress
 
-`useProgress(moduleId)` in `src/shell/progress.ts` returns the finished problem ids, whether they have loaded, and a function that records more. The ids are saved on the device under the key `chem-review:progress:<moduleId>`. The Lewis module's three cards each have a list (`lewis`, `shapes`, `exercises`). Inside the module they are one list, and an id's prefix says which card it belongs to: none for a guided problem, `shape:` for a row of the shape table, `ex:` for an exercise. A change to the key or to the shape of what is saved loses students' progress, so it needs a decision record first.
+Saved progress lives in `src/shell/progressStore.ts` (plain TypeScript over any storage) and the hooks over it in `src/shell/progress.ts` (D-0040). Each module's finished ids are a JSON list of strings saved on the device under `chem-review:progress:<id>`. A module that keeps a place (where the student was) saves one JSON value under `chem-review:place:<id>`; the shell does not know its shape and the module checks it. A change to a key or to the shape of what is saved loses students' progress, so it needs a decision record first.
 
-The Lewis module also keeps its own copy of the guided list in the browser's storage, under `chem-review:lewis:solved` (`src/modules/lewis/store.ts`). It is a second saved shape, so it stays until a record retires it (W-037). A new module keeps no storage of its own (D-0040, `proposed`).
+- A list or place is `loading`, `read` or `unread` (the read failed), and only `read` is ready. Nothing is written until the saved value has been read: a write asked for earlier waits for the read, a write after a failed read reads again first, and if that read fails too nothing is written and the value stays in memory. Writes to one key land in the order they were made. A list only grows; a place is replaced.
+- `ModuleFrame` (`src/shell/ModuleFrame.tsx`) opens the module once its lists and place are read. After a failed read it reads once more, then opens the module anyway with what is in memory.
+- `useProgressLists(lists)` reads several lists as one and files each id under the list whose prefix it starts with (the longest prefix wins; one list may have the empty prefix). The Lewis module's three cards each have a list (`lewis`, `shapes`, `exercises`): no prefix for a guided problem, `shape:` for a row of the shape table, `ex:` for an exercise. The MO module has one list, `mo`, and one place, `mo`.
+- The home screen reads every card's list with `useProgressIds`. `useProgress(moduleId)` reads one list.
+
+The Lewis module also keeps its own copy of the guided list in the browser's storage, under `chem-review:lewis:solved` (`src/modules/lewis/store.ts`). It is a second saved shape, so it stays until a record retires it (W-037). A new module keeps no storage of its own (D-0040).
 
 ### The engine (D-0004)
 

@@ -28,7 +28,7 @@
       "name": "App shell",
       "does": "Routes, the home screen, saved progress and the list of modules.",
       "docs": ["docs/architecture.md", "docs/platform/expo.md"],
-      "check": "pnpm typecheck && pnpm lint"
+      "check": "pnpm typecheck && pnpm lint && pnpm exec vitest run progress shell-cards"
     },
     "design": {
       "name": "Design system",
@@ -129,6 +129,11 @@
     { "path": "src/app/", "team": "shell" },
     { "path": "src/app/mo/", "team": "shell", "review": ["mo"] },
     { "path": "src/shell/", "team": "shell" },
+    { "path": "src/shell/progressStore.ts", "team": "shell", "review": ["platform"] },
+    { "path": "src/shell/MoMark.tsx", "team": "shell", "review": ["design", "mo"] },
+    { "path": "tests/progress.test.ts", "team": "shell", "review": ["platform"] },
+    { "path": "tests/shell-cards.test.ts", "team": "shell", "review": ["platform"] },
+    { "path": "scripts/lib/cards.mjs", "team": "platform", "review": ["shell"] },
     { "path": "app.json", "team": "shell" },
     { "path": "src/theme/", "team": "design" },
     { "path": "assets/", "team": "design" },

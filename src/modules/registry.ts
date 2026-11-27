@@ -6,6 +6,12 @@ import type { Href } from 'expo-router'
 import { EXERCISES } from '@/chem/exercises'
 import { PROBLEMS } from '@/chem/problems'
 import { ALL_CASES } from '@/chem/vsepr'
+import { MO_LESSONS } from '@/modules/mo/contract'
+
+/** The picture on a card. `water` is the water molecule every Lewis card shows. The MO card shows H2's 1s
+ *  diagram in three states: the two atoms and the two electrons in a bank (`mo-bank`), the same with two empty
+ *  levels (`mo-bars`), and both electrons on the lower level (`mo-filled`). */
+export type CardMark = 'water' | 'mo-bank' | 'mo-bars' | 'mo-filled'
 
 export interface ModuleInfo {
   id: string
@@ -16,6 +22,43 @@ export interface ModuleInfo {
   /** How many problems it has, for the progress line on its card. */
   problems: number
   problemWord: string
+  // The rest are pure functions of the card's saved ids. A card without them shows the water molecule, counts
+  // every saved id, has no next line, and its button says "Open".
+  /** Which picture the card shows. */
+  mark?: (ids: readonly string[]) => CardMark
+  /** How many of `problems` are finished. */
+  finished?: (ids: readonly string[]) => number
+  /** The line under the meter that names what comes next, or null for none. */
+  next?: (ids: readonly string[]) => string | null
+  /** The word on the card's button. */
+  action?: (ids: readonly string[]) => string
+}
+
+// The MO card reads the lesson ids it saves: "L4" is lesson 4 known (the saved id grammar, MO plan
+// platform.md §3.4). Only contract.ts may be imported from the module, so the card matches ids against
+// MO_LESSONS instead of calling the module's own parser.
+const known = (ids: readonly string[], id: string) => ids.includes(id)
+/** Lessons 1 to 14 finished; the ready check (L0) is not counted. */
+export function moFinished(ids: readonly string[]): number {
+  return MO_LESSONS.filter((l) => l.id !== 'L0' && known(ids, l.id)).length
+}
+/** The mark asks lesson 3's question before it shows its answer: no levels until lesson 2 is finished, empty
+ *  levels until lesson 3 is, then H2 filled (plan C-practice terms-and-nav.md §9.2). */
+export function moMark(ids: readonly string[]): CardMark {
+  if (known(ids, 'L3')) return 'mo-filled'
+  if (known(ids, 'L2')) return 'mo-bars'
+  return 'mo-bank'
+}
+/** The lowest-numbered lesson not finished. */
+export function moNext(ids: readonly string[]): string | null {
+  const lesson = MO_LESSONS.find((l) => !known(ids, l.id))
+  if (!lesson) return null
+  if (lesson.id === 'L0') return 'Start with the ready check: valence electrons and orbital boxes for H to Ne.'
+  return `Next: Lesson ${lesson.id.slice(1)}, ${lesson.title}`
+}
+/** "Start" until anything is saved, then "Continue". */
+export function moAction(ids: readonly string[]): string {
+  return ids.length === 0 ? 'Start' : 'Continue'
 }
 
 const ALL: ModuleInfo[] = [
@@ -44,8 +87,8 @@ const ALL: ModuleInfo[] = [
     problemWord: 'molecules',
   },
   {
-    // MO hooks (W0, 2026-11-26): built and closed. The card text is a draft from the MO plan; P-PROG adds the
-    // card's mark, next line and button word. It stays out of OPEN until the MO reviews are fixed (W-030).
+    // Built and closed: it stays out of OPEN until the MO reviews are fixed (W-030). The card text is a
+    // draft from the MO plan (C-practice terms-and-nav.md §9.2).
     id: 'mo',
     route: '/mo',
     title: 'Molecular orbitals',
@@ -53,12 +96,19 @@ const ALL: ModuleInfo[] = [
       'Build molecular orbital (MO) diagrams for two-atom molecules and ions, one skill per lesson: combine the atoms\' orbitals, fill them with electrons, then find the bond order and count the unpaired electrons.',
     problems: 14, // lessons L1 to L14; the ready check L0 is not counted
     problemWord: 'lessons',
+    mark: moMark,
+    finished: moFinished,
+    next: moNext,
+    action: moAction,
   },
 ]
 
-/** The cards a student can open. The shapes quiz and the exercises are built and stay closed until
- *  their review findings are fixed. The Lewis module has the same switch for its tabs
- *  (`OPEN_PARTS` in `src/modules/lewis/parts.ts`): change both together. */
+/** The cards a student can open. A card that is built stays out of this list until its review findings are
+ *  fixed: the MO card does now. The Lewis module has the same switch for its tabs (`OPEN_PARTS` in
+ *  `src/modules/lewis/parts.ts`): change both together. Opening a card also moves its row in
+ *  `scripts/lib/cards.mjs` from WAITING to CARDS (`tests/shell-cards.test.ts` fails until it does). */
 const OPEN: readonly string[] = ['lewis', 'shapes', 'exercises']
 
+/** Every card that is built, open or not. The home screen shows only MODULES. */
+export const ALL_MODULES: readonly ModuleInfo[] = ALL
 export const MODULES: ModuleInfo[] = ALL.filter((m) => OPEN.includes(m.id))

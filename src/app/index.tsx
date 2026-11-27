@@ -7,15 +7,12 @@ import { MODULES } from '@/modules/registry'
 import { ModuleCard } from '@/shell/ModuleCard'
 import { Playground } from '@/shell/Playground'
 import { Sky } from '@/shell/Sky'
-import { useProgress } from '@/shell/progress'
+import { useProgressIds } from '@/shell/progress'
 import { color, font, space } from '@/theme/tokens'
 
 export default function HomeScreen() {
-  // one hook per card
-  const lewis = useProgress('lewis')
-  const shapes = useProgress('shapes')
-  const exercises = useProgress('exercises')
-  const done: Record<string, number> = { lewis: lewis.ids.length, shapes: shapes.ids.length, exercises: exercises.ids.length }
+  // the saved list of every card, read through one subscription
+  const saved = useProgressIds(MODULES.map((m) => m.id))
   // wide screens: the title on the left, the atoms on the right. Phones: the atoms above the title.
   const { width } = useWindowDimensions()
   const wide = width >= 720
@@ -46,7 +43,7 @@ export default function HomeScreen() {
             </Text>
             <View style={styles.list}>
               {MODULES.map((m, i) => (
-                <ModuleCard key={m.id} info={m} done={done[m.id] ?? 0} order={i} />
+                <ModuleCard key={m.id} info={m} ids={saved[m.id]?.ids ?? []} ready={saved[m.id]?.state === 'read'} order={i} />
               ))}
             </View>
           </View>

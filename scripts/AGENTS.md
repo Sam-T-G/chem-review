@@ -9,6 +9,7 @@ Node scripts, run by hand or from `package.json`. They import nothing from `src/
 - `check-board.mjs`: the real-input browser checks of the 3D board's own controls: the four tabs and the back button, the switch between the electron geometry and the molecular geometry, and the 3D model of a molecule of two atoms (D-0036).
 - `check-repo.mjs`: `pnpm check:repo`, the repo's structure rules.
 - `who.mjs`: `pnpm who <path>`, the team, reviewers, rule files, docs and fast check for a path.
+- `lib/cards.mjs`: the home screen's cards as the shell check reads them: `CARDS` (open) and `WAITING` (built, not open). `tests/shell-cards.test.ts` fails when it and the registry differ.
 - `lib/repo.mjs`: the functions behind the two scripts above. `tests/repo.test.ts` tests it.
 - `shot.mjs`: a helper that opens the app in headless Chromium and saves screenshots.
 - `deploy-pages.mjs`: builds the web app for GitHub Pages and replaces the `gh-pages` branch with it. A deploy needs Sam's go-ahead.
