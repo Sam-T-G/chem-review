@@ -387,7 +387,7 @@ export function shapeCoach(sh: Sheet, pick: ShapeName, tries: number, known: Kno
   } else if (info.lonePairs > 0 && pick === classify(info.bonded, 0)?.shape && known.has('structure')) {
     coach = { lead: `${cap(pick)} would be the molecular geometry if ${c} had no lone pairs.`, why: `${cap(c)} has ${pairs(info.lonePairs)}, and each lone pair takes up room around ${c} too.`, ask: placesAsk(sh) }
   } else if (info.shape === 'tetrahedral' && pick === 'square planar') {
-    coach = { lead: 'Square planar is how 4 bonds look in a flat drawing, 90° apart.', why: 'In 3D, 4 bonds around 1 atom spread further apart than 90°.', ask: 'Pick the molecular geometry the atoms make in 3D.' }
+    coach = { lead: 'Square planar is how 4 bonds look in a flat drawing, 90° apart.', why: `In 3D, the 4 bonds on ${c} spread as far apart as they can, which is further than 90°.`, ask: 'Pick the molecular geometry the atoms make in 3D.' }
   } else {
     const lp = list(cases.map((k) => pairs(k.lonePairs)), 'or')
     const why = cases[0]!.bonded !== info.bonded ? `${cap(c)} has ${plural(info.bonded, 'bonded atom')}.` : `The molecular geometries with ${plural(info.bonded, 'bonded atom')} differ in the number of lone pairs on the middle atom.`

@@ -513,3 +513,13 @@ describe('a molecular geometry pick that is the open electron geometry (M-0026, 
     expect(found).toEqual([])
   })
 })
+
+describe('the square planar card on a tetrahedral molecule (M-0026, learning review round 2)', () => {
+  it('says the 4 bonds on the middle atom spread as far apart as they can, with no electron group count', () => {
+    const want: Record<string, string> = { CH2Cl2: 'carbon', SiCl4: 'silicon', CCl4: 'carbon', CHCl3: 'carbon' }
+    for (const [id, atom] of Object.entries(want)) {
+      const sh = sheetOf(ALL.find((p) => p.id === id)!)
+      for (const known of [NONE, BUILT]) expect(W.shapeCoach(sh, 'square planar', 1, known).why, id).toBe(`In 3D, the 4 bonds on ${atom} spread as far apart as they can, which is further than 90°.`)
+    }
+  })
+})
