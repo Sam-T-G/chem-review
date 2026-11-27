@@ -336,8 +336,8 @@ export function geometryCoach(sh: Sheet, pick: Geometry, tries: number, known: K
   let coach: Coach
   if (info.lonePairs > 0 && n === info.bonded) {
     // the pick can be the molecular geometry, open beside this part (linear for 2 bonded atoms and 3
-    // lone pairs), so the lead then says what the student counted without naming it (M-0026)
-    const lead = pick === info.shape ? `You counted ${n} electron groups: the ${n} atoms bonded to ${c}.` : `${cap(pick)} is the electron geometry for ${n} electron groups, the number of atoms bonded to ${c}.`
+    // lone pairs), so the lead then says what the pick is without naming it (M-0026)
+    const lead = pick === info.shape ? `Your pick is the electron geometry for ${n} electron groups: the ${n} atoms bonded to ${c}.` : `${cap(pick)} is the electron geometry for ${n} electron groups, the number of atoms bonded to ${c}.`
     coach = { lead, why: `Each lone pair on ${c} is an electron group too.`, ask: `Count the lone pairs on ${c} as well.` }
   } else if (known.has('structure') && pairSum(sh) !== info.bonded && n === pairSum(sh) + info.lonePairs) {
     coach = { lead: `${cap(pick)} counts each shared pair of a double or triple bond as its own group.`, why: 'A double or triple bond points one way, so the whole bond is 1 electron group.', ask: 'Count each bond once.' }
@@ -378,13 +378,16 @@ export function shapeCoach(sh: Sheet, pick: ShapeName, tries: number, known: Kno
     coach = { lead: `${cap(pick)} is the electron geometry of ${p.name}: where all ${info.groups} electron groups point, lone pairs included.`, why: 'The molecular geometry is named for where the atoms are, and a lone pair is not an atom.', ask: `Pick the molecular geometry for the atoms around ${c} only.` }
   } else if (info.lonePairs > 0 && pick === info.geometry) {
     // the electron geometry part is open beside this one and its answer is the pick, so the lead says
-    // what the pick assumes without naming it (M-0026)
-    const why = `${cap(c)} has ${plural(info.bonded, 'bonded atom')}.`
-    coach = { lead: `Your pick has an atom in every place around ${c} and no lone pairs.`, why, ask: `Count the bonded atoms and the lone pairs on ${c}, then pick again.` }
+    // what the pick is without naming it, and every count in it is the pick's own (M-0026)
+    coach = {
+      lead: `Your pick is the molecular geometry for ${plural(cases[0]!.bonded, 'bonded atom')} and no lone pairs around the middle atom.`,
+      why: `${cap(c)} has ${plural(info.bonded, 'bonded atom')}, and a molecular geometry names where the bonded atoms sit, with any lone pairs left out.`,
+      ask: `Count the bonded atoms and the lone pairs on ${c}, then pick again.`,
+    }
   } else if (info.lonePairs > 0 && pick === classify(info.bonded, 0)?.shape && known.has('structure')) {
     coach = { lead: `${cap(pick)} would be the molecular geometry if ${c} had no lone pairs.`, why: `${cap(c)} has ${pairs(info.lonePairs)}, and each lone pair takes up room around ${c} too.`, ask: placesAsk(sh) }
   } else if (info.shape === 'tetrahedral' && pick === 'square planar') {
-    coach = { lead: 'Square planar is how 4 bonds look in a flat drawing, 90° apart.', why: 'In 3D, 4 electron groups around 1 atom spread further apart than 90°.', ask: 'Pick the molecular geometry the atoms make in 3D.' }
+    coach = { lead: 'Square planar is how 4 bonds look in a flat drawing, 90° apart.', why: 'In 3D, 4 bonds around 1 atom spread further apart than 90°.', ask: 'Pick the molecular geometry the atoms make in 3D.' }
   } else {
     const lp = list(cases.map((k) => pairs(k.lonePairs)), 'or')
     const why = cases[0]!.bonded !== info.bonded ? `${cap(c)} has ${plural(info.bonded, 'bonded atom')}.` : `The molecular geometries with ${plural(info.bonded, 'bonded atom')} differ in the number of lone pairs on the middle atom.`

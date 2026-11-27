@@ -37,7 +37,7 @@ Two tries on each part. The first wrong pick gets a card in three parts: what th
 
 | Pick | What the card says |
 |---|---|
-| The molecular geometry for the electron geometry | "Linear is the molecular geometry here: where the 2 atoms around xenon sit." Each lone pair is an electron group too. In a counts question, which asks the molecular geometry next, the pick gets the card for the lone pairs left out, led by what was counted so the open answer is not named (M-0026): "You counted 2 electron groups: the 2 bonded atoms." |
+| The molecular geometry for the electron geometry | "Linear is the molecular geometry here: where the 2 atoms around xenon sit." Each lone pair is an electron group too. In a counts question, which asks the molecular geometry next, the pick gets the card for the lone pairs left out, led by what the pick is so the open answer is not named (M-0026): "Your pick is the electron geometry for 2 electron groups: the 2 bonded atoms." |
 | The electron geometry for the molecular geometry | "Tetrahedral is the electron geometry here: where all 4 electron groups around nitrogen point, lone pairs included." 1 of the 4 corners holds a lone pair. |
 | The lone pairs left out | "Trigonal planar would be the molecular geometry if nitrogen had no lone pairs." The lone pair takes 1 of the 4 places, so the 3 atoms sit in the other 3. / "Trigonal planar is the electron geometry for 3 electron groups." |
 | The ideal angle where lone pairs make it smaller | "109.5° is the bond angle when all 4 electron groups are bonds." A lone pair pushes harder than a bond. The ask is only "Pick again.", so the card leaves more than one choice for the last try. |

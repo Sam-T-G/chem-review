@@ -479,3 +479,37 @@ describe('round 3 review fixes', () => {
     expect(coachText(W.angleCoach(on('N2'), '180°', 2, NONE))).toBe('180° is an angle between 2 bonds. A nitrogen molecule has only 2 atoms, so 1 bond joins them. A double or triple bond still counts as 1 bond. Pick again.')
   })
 })
+
+describe('a molecular geometry pick that is the open electron geometry (M-0026, learning review H1)', () => {
+  // the bonded atoms of each electron geometry with no lone pairs, OpenStax Chemistry 2e, 7.6
+  const ATOMS_OF: Record<string, number> = { 'trigonal planar': 3, tetrahedral: 4, 'trigonal bipyramidal': 5, octahedral: 6 }
+  const withPairs = ALL.map(sheetOf).filter((sh) => !sh.diatomic && sh.info.lonePairs > 0)
+  it('is on the 17 molecules with lone pairs on the middle atom', () => {
+    expect(withPairs.map((sh) => sh.p.id).sort()).toEqual(['BrF4-', 'CH3-', 'ClF5', 'H2O', 'H3O+', 'ICl2-', 'ICl3', 'ICl5', 'NF3', 'NH2-', 'O3', 'OF2', 'PCl3', 'PH2-', 'SCl2', 'SeCl4', 'XeF4'].sort())
+  })
+  it('gets a lead with the pick\'s own counts and no word that the pick fits the molecule', () => {
+    for (const sh of withPairs) {
+      for (const known of [NONE, BUILT]) {
+        for (const tries of [1, 2]) {
+          const c = W.shapeCoach(sh, sh.info.geometry as never, tries, known)
+          const n = ATOMS_OF[sh.info.geometry]!
+          expect(c.lead, sh.p.id).toBe(`Your pick is the molecular geometry for ${n} bonded atoms and no lone pairs around the middle atom.`)
+          expect(coachText(c), sh.p.id).not.toMatch(/every place|every corner|all \d+ (places|corners|electron groups)/)
+        }
+      }
+    }
+  })
+  it('no card states the molecule\'s electron group count or matches the pick\'s count to it while the electron geometry part is open', () => {
+    const found: string[] = []
+    for (const p of ALL) {
+      const sh = sheetOf(p)
+      if (sh.diatomic) continue
+      const groups = new RegExp(`\\b${sh.info.groups} electron groups\\b|same number of (places|corners|electron groups)|every place|every corner`)
+      for (const c of cardsFor(sh)) {
+        if (c.known.has('eg') || (c.part === 'eg' && c.tries >= 3)) continue
+        if (groups.test(c.text)) found.push(`${p.id} ${c.part} "${c.pick}" try ${c.tries} [${[...c.known].join(' ')}]: ${c.text}`)
+      }
+    }
+    expect(found).toEqual([])
+  })
+})
