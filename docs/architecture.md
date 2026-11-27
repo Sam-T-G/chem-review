@@ -44,7 +44,7 @@ Only the web build and the iOS Simulator have been tried so far (W-003). D-0002 
 | `scripts/` | itself | any |
 
 - A module never imports another module or the shell, so a module team can change any file inside its folder without reading another team's code.
-- The kit imports nothing from `src/modules/`, `src/chem/` or `src/shell/`: it takes data and callbacks. K1 moved the leaf files into it (`font.ts`, `face.ts`, `fx.ts`, `html.ts`, `howto.ts`, and the types of `coach.ts` and `terms.ts`); the rest are stubs until K2 and K-MOTION (W-031, D-0038).
+- The kit imports nothing from `src/modules/`, `src/chem/` or `src/shell/`: it takes data and callbacks. K1 moved the leaf files into it (`font.ts`, `face.ts`, `fx.ts`, `html.ts`, `howto.ts`, and the types of `coach.ts` and `terms.ts`). K2 moved the mount's closures as factories that take the module's elements and callbacks (`createPainter`, `createCue`, `makeTermFinder` and `createRich`, `createTermCard`, `celebrate`, `skyHtml`, `lewisFigure`) and the shared CSS to `kit.css`, which a module loads before its own sheet and names with the `kit` class on its root (`mb kit`). The K-MOTION files are still stubs (W-031, D-0038).
 - The shell reads the list of modules from `src/modules/registry.ts` and imports no other file under `src/modules/`.
 - Scripts import nothing from `src/`. Tests may import anything.
 - By convention, a route imports only its module's top component, the types its props need, and the plain values in the module's `contract.ts` (a file with no imports of its own). The check enforces the folder (`src/modules/`), and a reviewer checks the rest.

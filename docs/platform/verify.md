@@ -56,7 +56,7 @@ for i in 1 2 3 4; do node scripts/lib/browser.mjs --locked node scripts/check-br
 
 ## The ghost check: what leaving text is drawn with (plan `platform.md` §2.4 step 5)
 
-When text leaves a region of the Lewis module, the painter (`deflate` in `src/modules/lewis/ui.ts`) moves it into a closed shadow root and plays `mb-deflate` on it there. `ghostStyles` gives that root a copy of one stylesheet only, the one with `.mb-step` (M-0023). `scripts/check-ghost.mjs` reads every leaving copy and compares it with the text it copies.
+When text leaves a region of the Lewis module, the painter (`deflate` in `src/kit/painter.ts`, K2) moves it into a closed shadow root and plays `mb-deflate` on it there. Since K2, `ghostStyles` gives that root a copy of every style sheet the page can read (before K2, only the one with `.mb-step`, M-0023), and the copy keeps its place among hidden stand-ins for its siblings, the stage's container on the root's copy and the original's layout size. `scripts/check-ghost.mjs` reads every leaving copy and compares it with the text it copies.
 
 ```bash
 pnpm web:build && pnpm exec serve dist -l <port> --no-clipboard           # in another terminal
@@ -73,6 +73,7 @@ MB_URL=... node scripts/check-ghost.mjs take <dir> --break font          # the b
 - Output: `<dir>/<size>/<path>.json` (every copy, each element's copy and original), `index.json`, `failures.txt` (one id per line: `size|path|moment|copy|element|property`, a moment being the last screen and the input count since it) and `failures-said.txt` (each id with the values). It prints counts by size, path and property, problems and paths.
 - `--expect-fail <file>`: the failures listed there do not fail the run, and listed ones that no longer fail are counted as "now passes". K2 passes the baseline's `failures.txt`.
 - `diff` compares every copy and original, property by property, and where each original was read (at rest or at the redraw, under the pointer or not), each copy's region and each path's count of copy hosts. It leaves out the transform, translate, scale, rotate and opacity of an original that had an idle loop running when it was read in both runs, and the `top`, `right`, `bottom` and `left` of a copied piece, which the painter writes inline from where the piece was on screen (two runs differed by 1 px there when the panel's scroll settled).
+- An original that was fading back from `:hover` when it was read at rest (a 0.15 s `background` transition the press started) is compared with its resting copy: the sigma + button and a key-term word at 1360 x 840 fail that way on every build (M-0028), until the rest read waits for the fade.
 - What it does not cover: Safari's engine and a real phone; leaving text on screens the four paths do not reach; how the copy moves after its first frame.
 - The top bar and the strip of checks have no pieces in the painter (`PIECES` in `ui.ts` lists panel, ledger and dock), so nothing leaves them with a copy. Inside an exercise each part keeps its box while it is worked (`data-kv=""`), so the sheet's text only leaves as a whole, when the picker opens.
 

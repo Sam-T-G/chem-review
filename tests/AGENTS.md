@@ -28,6 +28,9 @@ checks. None of it touches React, React Native or Three.js.
 - `browser-lib.test.ts`: the parts of the browser helper library that need no browser: the rAF and WebGL census on a made-up window, the trace counter, the snapshot capture rules (scene exclusions, pseudo-elements, keyframe names) on a fake page, and the snapshot diff. Team platform.
 - `browser-lock.test.ts`: the browser lock and the lock runner against a lock folder in a temp directory: taking, waiting, giving up, never removing another run's lock, the 40 s gap, an exception, SIGTERM. Team platform.
 - `kit-balls.test.ts`: the ball colors in `src/theme/balls.ts`: a ball for every element and every MO atom, the 18 colors the Lewis module had before the move, and the He, Li and Ne placeholder. Team design.
+- `kit-finder.test.ts`: the kit's term finder and rich() (`src/kit/terms.ts`) against the Lewis finder before K2 moved it: every Lewis sentence cut into the same pieces. Team design, reviewed by learning and lewis.
+- `kit-finder.fixture.json.gz`: the pieces that test compares with, recorded on lead/mo-hooks 2081867 from the 8501 sentences the three wording scans collect, with each plain list the panel passes. Never regenerate it from code after 2081867.
+- `kit-painter.test.ts`: the pure parts of the kit painter's leaving copy (`src/kit/painter.ts`): the box a copy is drawn at, from the original's layout size, and the hidden stand-ins that keep its place among its siblings. Team design.
 - `css-scope.test.ts`: every CSS file under `src/` keeps its selectors inside its module's root class (`.mb`, `.kit`, `.mo`) and its keyframe names inside its prefix, and no keyframe name is defined twice. Team platform.
 - `helpers.ts`: shared by the test files. It builds structures with the same moves the app offers, and `voiceProblems()` holds the one pattern of banned words the wording scans use.
 

@@ -2,6 +2,70 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-27 (design) K2 kit factoring: the painter, cue, term finder and rich(), term card, coach, celebrate, sky and the flat Lewis drawing move to src/kit/, the CSS to kit.css, and leaving copies keep their look
+
+Package K2 of wave W3 (plan `D-platform/platform.md` §2.2 to §2.4, §12 and §13 W3; `final/PM-2026-11-27-k1.md` A and E, on Sam's machine), on `design/kit-factor` from `lead/mo-hooks` 2ad3b87. Three build sessions; the third finished step 4 and ran the proofs.
+
+**Changed**
+- 0e1c2e7: `createPainter` in `src/kit/painter.ts`; `ghostStyles` copies every readable sheet and rebuilds when the sheet count changes.
+- 39c3b80: the kit's CSS moves to `src/kit/kit.css` (`.mb` read as `.kit`), loaded before `styles.css`; the Lewis root is `class="mb kit"`.
+- e9f9cd1: `createCue`, `makeTermFinder` and `createRich` with `fb()`, `createTermCard`, `coachHtml`, `celebrate`, `skyHtml`, `lewisFigure` move to `src/kit/`; `tests/kit-finder.test.ts` checks the finder against every Lewis sentence recorded on 2081867.
+- 187efb1 and ed50734: a leaving copy keeps its look. It sits among hidden stand-ins for its old siblings (`.mb-tile:first-child` no longer reaches the Charge tile's copy), its region's copy sits under a root copy that carries the stage's container size (the `@container stage` rules), a piece caught growing in leaves at its layout size (`offsetWidth` and `offsetHeight`), and `:hover` colors and running transitions are written on an element just before a redraw. `layoutBox` and `siblingSlots` are pure and tested in the new `tests/kit-painter.test.ts`.
+- Docs: `docs/architecture.md`, `docs/design/look-and-motion.md`, `docs/platform/verify.md` (the ghost section), `src/modules/lewis/AGENTS.md`, `tests/AGENTS.md`, `docs/ownership.json`, `docs/verified.md`, M-0028.
+
+**Checked.** The K2 entry of 2026-11-27 in `docs/verified.md`: the ghost check (666 baseline failures to 2, both M-0028), the snapshot diff (0 with `--allow kit-class`), `CI=true pnpm verify` (1566 tests), the tests and declaration diffs, every Lewis suite twice with no failure, and 4 phone runs per build (3 of 4 failed on W-029 on each build: base 5 failures, branch 4).
+
+**Equal-specificity pairs (plan §2.3).** Each moved rule that used to win a tie against an earlier Lewis rule on the same kind of property, and now loses it because `kit.css` loads first (75 pairs from a script over 2ad3b87's `styles.css`; none shares an element in the snapshot screens, and `.mb .mb-sel` was measured, see the verified entry). Moved rule over the staying rules it used to beat:
+- `.mb .is-new` over `.mb .mb-bead`, `.mb .mb-sel`
+- `.mb .is-same` over `.mb .mb-bead`
+- `.mb .mb-ball > b` over `.mb .mb-count b`, `.mb .mb-brand b`, `.mb .mb-tile-v b`, `.mb .mb-chk b`
+- `.mb .mb-btn-main:active:not(:disabled)` over `.mb .mb-dock.is-binning [data-key='clear']`
+- `.mb .mb-btn-main:hover:not(:disabled)` over `.mb .mb-dock.is-binning [data-key='clear']`, `.mb .mb-dock.is-bin-hot [data-key='clear']`
+- `.mb .mb-btn-quiet:active:not(:disabled)` over `.mb .mb-dock.is-binning [data-key='clear']`
+- `.mb .mb-btn-quiet:hover:not(:disabled)` over `.mb .mb-dock.is-binning [data-key='clear']`, `.mb .mb-dock.is-bin-hot [data-key='clear']`
+- `.mb .mb-btn-soft:active:not(:disabled)` over `.mb .mb-dock.is-binning [data-key='clear']`
+- `.mb .mb-btn-soft:hover:not(:disabled)` over `.mb .mb-dock.is-binning [data-key='clear']`, `.mb .mb-dock.is-bin-hot [data-key='clear']`
+- `.mb .mb-coach .mb-coach-ask` over `.mb .mb-step > :last-child`
+- `.mb .mb-coach .mb-coach-why` over `.mb .mb-step > :last-child`
+- `.mb .mb-cue-ball.is-on` over `.mb .mb-dipole .is-under`, `.mb .mb-toast.is-on`
+- `.mb .mb-cue-ball` over `.mb .mb-head > *`
+- `.mb .mb-cue-line.is-on` over `.mb .mb-dipole .is-under`, `.mb .mb-toast.is-on`
+- `.mb .mb-cue-line` over `.mb .mb-head > *`
+- `.mb .mb-fb svg` over `.mb .mb-rail-dot svg`
+- `.mb .mb-fb[data-tone='good'] svg` over `.mb .mb-chk .mb-mark svg`, `.mb .mb-icon:disabled svg`
+- `.mb .mb-finger svg` over `.mb .mb-rail-dot svg`, `.mb .mb-shells svg`, `.mb .mb-mark svg`, `.mb .mb-pick-done svg`
+- `.mb .mb-finger.is-on` over `.mb .mb-dipole .is-under`, `.mb .mb-toast.is-on`
+- `.mb .mb-finger` over `.mb .mb-head > *`
+- `.mb .mb-fx .mb-drop` over `.mb .mb-dipole .is-under`
+- `.mb .mb-fx > i:nth-child(3n)` over `.mb .mb-bubbles i:nth-child(1)`, `.mb .mb-bubbles i:nth-child(2)`, `.mb .mb-bubbles i:nth-child(3)`, `.mb .mb-bubbles i:nth-child(4)`, `.mb .mb-key i.is-net`
+- `.mb .mb-fx > i` over `.mb .mb-bubbles i`, `.mb .mb-shells-key i`, `.mb .mb-key i`
+- `.mb .mb-fx` over `.mb .mb-top > *`, `.mb .mb-dock > *`, `.mb .mb-head > *`
+- `.mb .mb-halo.is-on` over `.mb .mb-dipole .is-under`, `.mb .mb-toast.is-on`
+- `.mb .mb-halo` over `.mb .mb-head > *`
+- `.mb .mb-how .mb-hand-cuff` over `.mb .mb-dipole .is-under`, `.mb .mb-dipole .is-ink`
+- `.mb .mb-how .mb-hand-line` over `.mb .mb-dipole .is-under`, `.mb .mb-dipole .is-ink`
+- `.mb .mb-how .mb-hand-skin` over `.mb .mb-dipole .is-under`, `.mb .mb-dipole .is-ink`
+- `.mb .mb-how-mark.is-bond` over `.mb .mb-dipole .is-under`, `.mb .mb-dipole .is-ink`
+- `.mb .mb-term-go:active` over `.mb .mb-shells-key .is-outer`
+- `.mb .mb-term-rel > div` over `.mb .mb-head > div`, `.mb .mb-readout div`, `.mb .mb-head > div`
+- `.mb .mb-term:focus-visible` over `.mb .mb-head :focus-visible`
+- `.mb .mb-term:hover` over `.mb .mb-shells-key .is-inner`, `.mb .mb-shells-key .is-outer`
+- `.mb .mb-term[aria-expanded='true']` over `.mb .mb-shells-key .is-inner`, `.mb .mb-shells-key .is-outer`
+- `.mb .mb-termcard-top h3` over `.mb .mb-picker h3`
+- `.mb .mb-termcard-top` over `.mb .mb-head > *`
+- `.mb .mb-termcard-x:focus-visible` over `.mb .mb-head :focus-visible`
+- `.mb .mb-termcard-x:hover` over `.mb .mb-shells-key .is-inner`, `.mb .mb-shells-key .is-outer`
+- `.mb .mb-termcard.is-in` over `.mb .mb-dock .is-new`
+- `.mb .mb-termcard[data-side='sheet'] .mb-termcard-in` over `.mb .mb-dock.is-binning [data-key='clear']`
+- `.mb .mb-termcard` over `.mb .mb-head > *`
+- `.mb .mb-termscrim` over `.mb .mb-head > *`
+
+**Asks**
+- Sam (W3 phone look, the only real-device look at leaving copies; Safari's engine is outside every proof): open the Lewis module on your phone, advance a step and watch the old text leave; open the shapes quiz, pick wrong, then go on. Before K2 the shapes quiz's leaving text lost its own styles (plain type, no padding) for 0.2 s; it should now look like the text it replaces as it shrinks. The free build's Charge tile, when Clear empties the board, should leave white and narrow, not butter and wide.
+- Platform: M-0028, the ghost check's rest read catches a hover fade at its first frame (two failures at 1360 x 840 on every build). Also, two takes of one build can differ only by a moment's input count when the board path retries an input (seen once on each build); the diff could key copies without the count.
+
+**Next.** Review: a design read of `src/kit/painter.ts` and the CSS order (§2.3), the break test (remove `kit.css` from the copy, see the check fail at every size), and `check-browser.mjs extras` three times at both sizes; then the lead merges and K-MOTION rebases.
+
 ## 2026-11-27 (platform) P-GHOST: the ghost check and the lock runner, and the K2 baseline of leaving copies
 
 Package P-GHOST of wave W3 (plan `D-platform/platform.md` §2.4 step 5 and §13 W3; `final/PM-2026-11-27-k1.md` A and E5, on Sam's machine), on `platform/ghost-check` from `lead/mo-hooks` 2081867. No Lewis file changed.

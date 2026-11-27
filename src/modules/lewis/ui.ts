@@ -24,7 +24,6 @@ import {
   DIPOLE_WORDS,
   HYBRIDS,
   STEPS,
-  TERM_WORDS,
   aimWords,
   angleMarks,
   arrowCaption,
@@ -77,16 +76,22 @@ import {
   type CheckRow,
   type Coach,
   type Hybrid,
-  type LewisMark,
   type Sample,
   type TallyReveal,
   type StepId,
-  type TermCard,
   type TermId,
   type TermPicture,
 } from './guide'
-import { BUBBLES, ICON, ball, esc } from '../../kit/html'
-import { HAND, howBox } from '../../kit/howto'
+import { celebrate as throwPaper } from '../../kit/celebrate'
+import { coachHtml } from '../../kit/coach'
+import { ROUND, actOut, createCue, pose, sized, type CueFrame } from '../../kit/cue'
+import { BUBBLES, ICON, ball, esc, fb as feedback } from '../../kit/html'
+import { howBox } from '../../kit/howto'
+import { f1, grow, lewisFigure as drawLewis, picAtom as kitPicAtom, picBox, picDots, picFrame, type LewisDrawing, type PicBox } from '../../kit/lewis-figure'
+import { createPainter } from '../../kit/painter'
+import { skyHtml } from '../../kit/sky'
+import { createTermCard } from '../../kit/termcard'
+import { createRich } from '../../kit/terms'
 import { BALL } from '../../theme/balls'
 import { cssVars } from '../../theme/tokens'
 import { OPEN_PARTS, PARTS } from './parts'
@@ -111,8 +116,8 @@ export type Feel = 'land' | 'bond' | 'refuse' | 'done'
 // moved to src/kit/ in K1 (W2); still exported from here so every Lewis file and test imports them as before
 export { BUBBLES, ICON, ball, esc, howBox }
 
-export const fb = (text: string | null | undefined, tone: 'info' | 'warn' | 'good') =>
-  text ? `<p class="mb-fb" role="status" data-tone="${tone}">${tone === 'good' ? ICON.check : tone === 'warn' ? ICON.cross : ''}<span>${rich(text)}</span></p>` : ''
+/** A feedback line, with its key terms marked (the line itself is the kit's, src/kit/html.ts). */
+export const fb = (text: string | null | undefined, tone: 'info' | 'warn' | 'good') => feedback(text, tone, rich)
 
 /** An atom's electron shells as rings around its symbol. The inner shells and their electrons
  *  are gray; the outer shell is the colored ring, with its electrons drawn like the ones on the board. */
@@ -161,49 +166,26 @@ function tallyFigure(p: Problem, reveal: TallyReveal): string {
 }
 
 /** A wrong answer explained: what the answer is, why it does not fit, what to do next, and a picture when there is one. */
-export const coach = (c: Coach | null | undefined, p?: Problem): string => {
-  if (!c) return ''
-  const picture = c.show?.kind === 'shells' ? shellsFigure(c.show.el) : c.show?.kind === 'tally' && p ? tallyFigure(p, c.show.reveal) : ''
-  // a card keeps its own list of highlighted terms: a student who is stuck on it finds each word in it
-  const seen = new Set<string>()
-  return `<div class="mb-fb mb-coach" role="status" data-tone="warn">
-    <p class="mb-coach-lead">${ICON.cross}<span>${rich(c.lead, seen)}</span></p>
-    ${c.why ? `<p class="mb-coach-why">${rich(c.why, seen)}</p>` : ''}
-    ${c.ask ? `<p class="mb-coach-ask">${rich(c.ask, seen)}</p>` : ''}
-    ${picture}
-  </div>`
-}
+export const coach = (c: Coach | null | undefined, p?: Problem): string =>
+  // the card is the kit's (src/kit/coach.ts); the pictures of an atom's shells and of a total are this module's
+  c ? coachHtml(c, rich, (show) => (show.kind === 'shells' ? shellsFigure(show.el) : show.kind === 'tally' && p ? tallyFigure(p, show.reveal) : '')) : ''
 
 // ---------------------------------------------------------------- key terms
 
-/** The terms already highlighted on the screen being built, the ones this step leaves plain, and
- *  a running number that gives each highlighted word its own key. */
-let termsSeen = new Set<string>()
-let termsPlain: TermId[] = []
-let termsMade = 0
+/** The kit's rich() over this module's terms. It keeps the terms already highlighted on the screen being
+ *  built, the ones this step leaves plain, and a running number that gives each highlighted word its own key. */
+const richer = createRich<TermId>({ pieces: (text, plain = []) => termPieces(text, plain as TermId[]) })
 /** A sentence as HTML. The first use of each key term on a screen is a button that opens the
  *  term's card. `seen` is the set a card or a list of hints keeps for itself. */
-export function rich(text: string, seen: Set<string> = termsSeen): string {
-  return termPieces(text, termsPlain)
-    .map((piece) => {
-      if (!piece.term || seen.has(piece.term)) return esc(piece.text)
-      seen.add(piece.term)
-      return `<button type="button" class="mb-term" data-term="${piece.term}" data-key="term-${termsMade++}" aria-haspopup="dialog" aria-expanded="false" title="${TERM_WORDS.opens}">${esc(piece.text)}</button>`
-    })
-    .join('')
+export function rich(text: string, seen?: Set<string>): string {
+  return richer(text, seen)
 }
 
-const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`
-const f1 = (n: number) => String(Math.round(n * 10) / 10)
-const signedText = (n: number) => (n > 0 ? `+${n}` : `−${-n}`)
+// The picture helpers (f1, picDots, picBox, grow, picFrame) and the flat Lewis drawing are the kit's
+// (src/kit/lewis-figure.ts). An atom's radius in a picture comes from its period, which only this module reads.
 /** How big an atom is drawn in a card's picture. */
 const picR = (el: El) => (ELEMENTS[el].period === 1 ? 12 : 16)
-const picAtom = (el: El, x: number, y: number, r = picR(el)) =>
-  `<g transform="translate(${f1(x)} ${f1(y)})"><circle class="mb-pic-atom" r="${f1(r)}" fill="${hex(BALL[el].color)}"/><text class="mb-pic-sym" y="${f1(r * 0.36)}" font-size="${f1(r * (el.length > 1 ? 0.86 : 1.02))}" fill="${BALL[el].ink}">${el}</text></g>`
-/** A small round label with a number or a sign in it. */
-const picBadge = (x: number, y: number, text: string, kind: string) => `<g class="mb-pic-badge ${kind}" transform="translate(${f1(x)} ${f1(y)})"><circle r="8.6"/><text y="3.7">${text}</text></g>`
-const picDots = (x: number, y: number, u: { x: number; y: number }) =>
-  `<circle class="mb-pic-dot" cx="${f1(x - u.y * 3.9)}" cy="${f1(y + u.x * 3.9)}" r="2.5"/><circle class="mb-pic-dot" cx="${f1(x + u.y * 3.9)}" cy="${f1(y - u.x * 3.9)}" r="2.5"/>`
+const picAtom = (el: El, x: number, y: number, r = picR(el)) => kitPicAtom(el, x, y, r)
 /** A dipole arrow as the board draws one: a shaft, a head, and a short cross near its tail. */
 function picArrow(x1: number, y1: number, x2: number, y2: number, kind: 'is-bond' | 'is-net'): string {
   const len = Math.hypot(x2 - x1, y2 - y1) || 1
@@ -217,165 +199,13 @@ function picArrow(x1: number, y1: number, x2: number, y2: number, kind: 'is-bond
   const w = head * 0.6
   return `<g class="mb-pic-arrow ${kind}"><path d="M${f1(x1)} ${f1(y1)}L${f1(bx)} ${f1(by)}M${f1(cx - uy * 4.2)} ${f1(cy + ux * 4.2)}L${f1(cx + uy * 4.2)} ${f1(cy - ux * 4.2)}"/><path class="is-head" d="M${f1(x2)} ${f1(y2)}L${f1(bx - uy * w)} ${f1(by + ux * w)}L${f1(bx + uy * w)} ${f1(by - ux * w)}z"/></g>`
 }
-interface PicBox {
-  x0: number
-  x1: number
-  y0: number
-  y1: number
-}
-const picBox = (): PicBox => ({ x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity })
-const grow = (b: PicBox, x: number, y: number, pad: number) => {
-  b.x0 = Math.min(b.x0, x - pad)
-  b.x1 = Math.max(b.x1, x + pad)
-  b.y0 = Math.min(b.y0, y - pad)
-  b.y1 = Math.max(b.y1, y + pad)
-}
-const picFrame = (inner: string, b: PicBox, zoom = 1.2) =>
-  `<svg class="mb-pic-svg" viewBox="${f1(b.x0 - 5)} ${f1(b.y0 - 5)} ${f1(b.x1 - b.x0 + 10)} ${f1(b.y1 - b.y0 + 10)}" width="${Math.round((b.x1 - b.x0 + 10) * zoom)}" height="${Math.round((b.y1 - b.y0 + 10) * zoom)}" aria-hidden="true">${inner}</svg>`
-
-/** One flat Lewis drawing: the middle atom at the origin, each outer atom on a seat around it, and
- *  each lone pair on a seat of its own. A molecule of two atoms lies left to right. */
-function lewisGroup(m: Sample, mark: LewisMark, form: number): { svg: string; box: PicBox } {
+/** A sample's Lewis structure as the kit's drawing takes it: each atom with its radius, and an ion's charge. */
+function lewisData(m: Sample, form: number): LewisDrawing {
   const d = drawingOf(m, form)
-  const dots = mark !== 'lines' && mark !== 'sigma-pi'
-  // a longer bond where something is marked on it
-  const L = mark === 'sigma-pi' ? 104 : mark === 'bond' ? 84 : mark === 'shell' ? 72 : 58
-  const n = d.outer.length
-  const pairs = Math.floor(d.lone / 2)
-  const k = n + pairs
-  const angles = n === 1 ? Array.from({ length: k }, (_, i) => (i * 360) / k) : k === 2 ? [180, 0] : Array.from({ length: k }, (_, i) => 90 + (i * 360) / k)
-  // lone pairs take the top seat first, and seats spread evenly when there are two
-  const loneSeats = n === 1 ? Array.from({ length: pairs }, (_, j) => j + 1) : Array.from({ length: pairs }, (_, j) => Math.round((j * k) / pairs))
-  const atomSeats = angles.map((_, i) => i).filter((i) => !loneSeats.includes(i))
-  const rc = picR(d.center)
-  const box = picBox()
-  grow(box, 0, 0, rc + 2)
-  const dir = (deg: number) => ({ x: Math.cos((deg * Math.PI) / 180), y: -Math.sin((deg * Math.PI) / 180) })
-  const pair = (cx: number, cy: number, r: number, deg: number, ring: boolean) => {
-    const u = dir(deg)
-    const px = cx + u.x * (r + 7)
-    const py = cy + u.y * (r + 7)
-    grow(box, px, py, ring ? 11 : 6.5)
-    return `${ring ? `<ellipse class="mb-pic-ring" cx="${f1(px)}" cy="${f1(py)}" rx="9.6" ry="6.2" transform="rotate(${f1(90 - deg)} ${f1(px)} ${f1(py)})"/>` : ''}${picDots(px, py, u)}`
-  }
-  let back = ''
-  let lines = ''
-  let atoms = picAtom(d.center, 0, 0)
-  let front = ''
-  let groupNo = 0
-  d.outer.forEach((o, i) => {
-    const deg = angles[atomSeats[i]!]!
-    const u = dir(deg)
-    const ro = picR(o.el)
-    const ax = u.x * L
-    const ay = u.y * L
-    grow(box, ax, ay, ro + 2)
-    const gap = mark === 'sigma-pi' ? 11 : 5
-    const from = rc + 1.5
-    const to = L - ro - 1.5
-    const mid = (from + to) / 2
-    // of a double or triple bond's lines, the one in the middle (or the lower one) is the sigma bond
-    const sigmaAt = Math.floor(o.order / 2)
-    for (let b = 0; b < o.order; b++) {
-      const off = (b - (o.order - 1) / 2) * gap
-      const ox = -u.y * off
-      const oy = u.x * off
-      lines += `<line class="mb-pic-bond" x1="${f1(u.x * from + ox)}" y1="${f1(u.y * from + oy)}" x2="${f1(u.x * to + ox)}" y2="${f1(u.y * to + oy)}"/>`
-      if (mark === 'sigma-pi') {
-        const t = mid + (b - (o.order - 1) / 2) * 20
-        front += `<g class="mb-pic-tag" transform="translate(${f1(u.x * t + ox)} ${f1(u.y * t + oy)})"><rect x="-8" y="-8" width="16" height="16" rx="5"/><text y="4.2">${b === sigmaAt ? 'σ' : 'π'}</text></g>`
-      }
-    }
-    if (mark === 'bond') front += `<ellipse class="mb-pic-ring" cx="${f1(u.x * mid)}" cy="${f1(u.y * mid)}" rx="10.5" ry="7" transform="rotate(${f1(90 - deg)} ${f1(u.x * mid)} ${f1(u.y * mid)})"/>`
-    if (mark === 'bond' || mark === 'shell') front += picDots(u.x * mid, u.y * mid, u)
-    if (mark === 'groups') front += picBadge(u.x * mid - u.y * 12, u.y * mid + u.x * 12, String(++groupNo), 'is-count')
-    if (dots) {
-      const p = Math.floor(o.lone / 2)
-      for (let j = 1; j <= p; j++) front += pair(ax, ay, ro, deg + 180 + (j * 360) / (p + 1), mark === 'lone')
-    }
-    atoms += picAtom(o.el, ax, ay)
-    if (mark === 'charges' && o.fc !== 0) {
-      front += picBadge(ax + (ro + 9) * 0.72, ay - (ro + 9) * 0.72, signedText(o.fc), 'is-charge')
-      grow(box, ax + (ro + 9) * 0.72, ay - (ro + 9) * 0.72, 10)
-    }
-  })
-  if (dots) {
-    for (const i of loneSeats) {
-      front += pair(0, 0, rc, angles[i]!, mark === 'lone')
-      if (mark === 'groups') {
-        const u = dir(angles[i]!)
-        front += picBadge(u.x * (rc + 23), u.y * (rc + 23), String(++groupNo), 'is-count')
-        grow(box, u.x * (rc + 23), u.y * (rc + 23), 10)
-      }
-    }
-  }
-  if (mark === 'middle') {
-    back += `<circle class="mb-pic-halo" r="${f1(rc + 6.5)}"/>`
-    grow(box, 0, 0, rc + 9)
-  }
-  if (mark === 'charges' && d.fc !== 0) {
-    front += picBadge((rc + 9) * 0.72, -(rc + 9) * 0.72, signedText(d.fc), 'is-charge')
-    grow(box, (rc + 9) * 0.72, -(rc + 9) * 0.72, 10)
-  }
-  if (mark === 'shell') {
-    // a ring around everything that counts for one atom: its own dots and both electrons of each of its bonds
-    const o = d.outer[0]!
-    const own = d.lone > 0
-    const u = dir(angles[atomSeats[0]!]!)
-    const hx = own ? 0 : u.x * L
-    const hy = own ? 0 : u.y * L
-    const mid = (rc + L - picR(o.el)) / 2
-    const R = (own ? mid : L - mid) + 7.5
-    const count = own ? d.lone + 2 * d.outer.reduce((sum, x) => sum + x.order, 0) : o.lone + 2 * o.order
-    back += `<circle class="mb-pic-shell" cx="${f1(hx)}" cy="${f1(hy)}" r="${f1(R)}"/>`
-    front += picBadge(hx + R * 0.72, hy - R * 0.72, String(count), 'is-count')
-    grow(box, hx, hy, R + 2)
-    grow(box, hx + R * 0.72, hy - R * 0.72, 10)
-  }
-  let svg = back + lines + atoms + front
-  if (mark === 'ion') {
-    const x0 = box.x0 - 5
-    const x1 = box.x1 + 5
-    const y0 = box.y0 - 3
-    const y1 = box.y1 + 3
-    svg += `<path class="mb-pic-bracket" d="M${f1(x0 + 6)} ${f1(y0)}H${f1(x0)}V${f1(y1)}H${f1(x0 + 6)}M${f1(x1 - 6)} ${f1(y0)}H${f1(x1)}V${f1(y1)}H${f1(x1 - 6)}"/><text class="mb-pic-charge" x="${f1(x1 + 4)}" y="${f1(y0 + 9)}">${chargeLabel(m.charge)}</text>`
-    grow(box, x0, y0, 2)
-    grow(box, x1 + 18, y1, 2)
-  }
-  return { svg, box }
+  return { center: d.center, centerR: picR(d.center), lone: d.lone, fc: d.fc, outer: d.outer.map((o) => ({ ...o, r: picR(o.el) })), charge: chargeLabel(m.charge) }
 }
-
 function lewisFigure(pic: Extract<TermPicture, { kind: 'lewis' }>): string {
-  const groups = pic.samples.map((m, i) => lewisGroup(m, pic.mark, pic.forms?.[i] ?? 0))
-  if (pic.mark === 'sigma-pi') {
-    // the labels on the lines are small, so these drawings go one under the other at full size
-    let y = 0
-    let svg = ''
-    for (const g of groups) {
-      svg += `<g transform="translate(${f1(-(g.box.x0 + g.box.x1) / 2)} ${f1(y - g.box.y0)})">${g.svg}</g>`
-      y += g.box.y1 - g.box.y0 + 12
-    }
-    const half = Math.max(...groups.map((g) => (g.box.x1 - g.box.x0) / 2))
-    return picFrame(svg, { x0: -half, x1: half, y0: 0, y1: y - 12 })
-  }
-  const gap = pic.forms ? 36 : 22
-  const top = Math.min(...groups.map((g) => g.box.y0))
-  const bottom = Math.max(...groups.map((g) => g.box.y1))
-  let x = 0
-  let svg = ''
-  groups.forEach((g, i) => {
-    const dx = x - g.box.x0
-    svg += `<g transform="translate(${f1(dx)} 0)">${g.svg}</g>`
-    const caption = pic.captions?.[i]
-    if (caption) svg += `<text class="mb-pic-cap" x="${f1(dx + (g.box.x0 + g.box.x1) / 2)}" y="${f1(bottom + 15)}">${esc(caption)}</text>`
-    x += g.box.x1 - g.box.x0
-    if (i < groups.length - 1) {
-      // two drawings of the same molecule get the double arrow chemists put between resonance structures
-      if (pic.forms) svg += `<text class="mb-pic-swap" x="${f1(x + gap / 2)}" y="${f1((top + bottom) / 2 + 6)}">↔</text>`
-      x += gap
-    }
-  })
-  return picFrame(svg, { x0: 0, x1: x, y0: top, y1: bottom + (pic.captions ? 20 : 0) })
+  return drawLewis({ drawings: pic.samples.map((m, i) => lewisData(m, pic.forms?.[i] ?? 0)), mark: pic.mark, resonance: !!pic.forms, captions: pic.captions })
 }
 
 /** Two bonded atoms with the course table's electronegativity under each. The shared pair sits
@@ -531,18 +361,6 @@ function termPicture(pic: TermPicture, label: string): string {
   const inner =
     pic.kind === 'shells' ? shellsFigure(pic.el) : pic.kind === 'table' ? periodicTable(new Set(pic.els), false) : pic.kind === 'lewis' ? lewisFigure(pic) : pic.kind === 'pair' ? pairFigure(pic) : modelFigure(pic)
   return `<div class="mb-term-pic" data-pic="${pic.kind}" role="img" aria-label="${esc(label)}">${inner}</div>`
-}
-
-/** A term's card: its name, what the word means, an example with a picture, one thing to keep in mind, and the terms next to it. */
-function termCardHtml(c: TermCard): string {
-  return `<div class="mb-termcard-in">
-    <div class="mb-termcard-top"><h3 id="mb-term-name">${esc(c.name)}</h3><button type="button" class="mb-termcard-x" data-term-close data-key="term-close" aria-label="${TERM_WORDS.close}">${ICON.cross}</button></div>
-    ${c.also ? `<p class="mb-term-also">${esc(c.also)}</p>` : ''}
-    <p class="mb-term-means">${esc(c.means)}</p>
-    <section class="mb-term-ex"><h4>${TERM_WORDS.example}</h4>${termPicture(c.picture, c.pictureLabel)}<p>${esc(c.example)}</p></section>
-    ${c.note ? `<section class="mb-term-note"><h4>${TERM_WORDS.note}</h4><p>${esc(c.note)}</p></section>` : ''}
-    ${c.related.length ? `<nav class="mb-term-rel" aria-label="${TERM_WORDS.related}"><h4>${TERM_WORDS.related}</h4><div>${c.related.map((r) => `<button type="button" class="mb-term-go" data-term-go="${r.id}" data-key="term-go-${r.id}">${esc(r.name)}</button>`).join('')}</div></nav>` : ''}
-  </div>`
 }
 
 // ---------------------------------------------------------------- panel pieces
@@ -893,9 +711,7 @@ function freePolar(s: State, complete: boolean, info: ShapeInfo | null): string 
 
 function panel(s: State): string {
   // each screen highlights a term where it first appears
-  termsSeen = new Set()
-  termsPlain = plainTerms(s.mode === 'guided' ? s.step : null, s.mode === 'guided' && !s.shape.pick)
-  termsMade = 0
+  richer.screen(plainTerms(s.mode === 'guided' ? s.step : null, s.mode === 'guided' && !s.shape.pick))
   const part = PARTS[s.mode]
   if (part) return part.panel(s)
   if (s.mode === 'guided' && s.pickerOpen) return `${header(s)}${picker(s)}`
@@ -1117,22 +933,13 @@ const PIECES: Record<string, string> = {
 }
 /** Counter rows sit between pieces (a card can open under one), so they slide with the pieces when the text around them grows or shrinks. */
 const SLIDES_TOO = ', .mb-rows > .mb-row'
-const MARKS = new Set(['is-same', 'is-new'])
-/** What kind of thing an element is. `data-k` names an element that has twins (the count for
- *  carbon, the count for hydrogen) or whose text changes in place (the list of checks). */
-const kindOf = (node: HTMLElement) => node.dataset.k ?? [...node.classList].filter((c) => !MARKS.has(c)).join(' ')
-/** What an element is and what it shows: its kind, its state and its text. `data-kv` stands in
- *  for the text when the value is something else, and an empty `data-kv` marks a box that stays
- *  the same box whatever is inside it (the row of counters, the checklist, a tile). */
-const stamp = (node: HTMLElement) => (node.dataset.kv === '' ? kindOf(node) : `${kindOf(node)}|${node.dataset.state ?? ''}|${node.dataset.kv ?? node.textContent ?? ''}`)
-/** Of the listed elements, the ones that are not inside another one in the list. */
-const outermost = <T extends { node: HTMLElement }>(list: T[]) => list.filter((x) => !list.some((y) => y !== x && y.node.contains(x.node)))
 
 // ---------------------------------------------------------------- mount
 
 /** Put the module on the page inside `root`. Returns a function that takes it down again. */
 export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
-  root.classList.add('mb')
+  // mb is this module's own class, kit the shared kit's (src/kit/kit.css)
+  root.classList.add('mb', 'kit')
   for (const [name, value] of Object.entries(cssVars())) root.style.setProperty(name, value)
   const off = new AbortController()
   const on = { signal: off.signal }
@@ -1142,17 +949,7 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
   let solvedTold = store.getState().solved.length
   root.innerHTML = `
     <section class="mb-stage" aria-label="Board">
-      <div class="mb-sky" aria-hidden="true"><i class="mb-blob"></i><i class="mb-blob"></i><i class="mb-blob"></i>${[
-        [7, 22, 19, 0],
-        [18, 12, 24, -9],
-        [31, 30, 17, -4],
-        [46, 14, 22, -15],
-        [63, 24, 20, -11],
-        [78, 16, 26, -2],
-        [90, 34, 18, -7],
-      ]
-        .map(([x, d, sec, wait]) => `<i class="mb-bub" style="--x:${x}%;--d:${d}px;--t:${sec}s;--w:${wait}s"></i>`)
-        .join('')}</div>
+      ${skyHtml()}
       <div class="mb-canvas-wrap"></div>
       <div class="mb-overlay"></div>
       <div class="mb-top"></div>
@@ -1169,13 +966,18 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
   const regions = { top: q('.mb-top'), ledger: q('.mb-ledger'), checks: q('.mb-checkbar'), dock: q('.mb-dock'), panel: q('.mb-panel') }
   const toastEl = q('.mb-toast')
   const fx = q('.mb-fx')
-  const lastHtml: Record<string, string> = {}
   const opened = performance.now()
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const termEl = q('.mb-termcard')
-  const termScrim = q('.mb-termscrim')
-  /** The key term whose card is open, and the highlighted word it was opened from. */
-  let termOpen: { id: TermId; from: HTMLElement | null } | null = null
+  // the key term's card: placing, opening and closing it is the kit's; which card a word opens is this module's
+  const terms = createTermCard<TermId, TermPicture>({
+    root,
+    panel: regions.panel,
+    card: termEl,
+    scrim: q('.mb-termscrim'),
+    picture: termPicture,
+    home: () => regions.panel.querySelector<HTMLElement>('.mb-step'),
+  })
 
   // The atoms drawn in the panel and the tray look toward the pointer, like the ones on the board.
   let pointerAt: { x: number; y: number } | null = null
@@ -1212,35 +1014,12 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
     aimSoon()
   }, on)
 
-  /** Throw `n` paper pieces up from a point on the page. */
-  const confetti = (x: number, y: number, n: number, spread: number) => {
-    if (calm) return
-    const box = root.getBoundingClientRect()
-    const colors = ['var(--butter)', 'var(--straw)', 'var(--grape)', 'var(--mint-deep)', 'var(--sky-blue)', 'var(--butter-deep)']
-    for (let i = 0; i < n; i++) {
-      const piece = document.createElement('i')
-      const dx = (Math.random() - 0.5) * 2 * spread
-      const up = -(60 + Math.random() * spread * 0.9)
-      piece.style.cssText = `left:${x - box.left}px;top:${y - box.top}px;background:${colors[i % colors.length]};--dx:${dx.toFixed(0)}px;--up:${up.toFixed(0)}px;--down:${(up + 150 + Math.random() * 130).toFixed(0)}px;--rot:${((Math.random() - 0.5) * 900).toFixed(0)}deg;animation-delay:${(Math.random() * 90).toFixed(0)}ms`
-      piece.addEventListener('animationend', () => piece.remove(), { once: true })
-      fx.appendChild(piece)
-    }
-  }
   /** A step was just finished: the atoms hop, paper flies from the button that leads on, and the button bounces. */
   const celebrate = (last: boolean) => {
     opts.onFeel?.('done')
     scene.cheer()
     if (calm) return
-    const next = regions.panel.querySelector<HTMLElement>('.mb-btn-main')
-    if (next) {
-      const r = next.getBoundingClientRect()
-      confetti(r.left + r.width / 2, r.top + 8, last ? 34 : 14, last ? 240 : 130)
-      next.animate([{ scale: '1 1' }, { scale: '1.06 0.9', offset: 0.3 }, { scale: '0.97 1.08', offset: 0.6 }, { scale: '1 1' }], { duration: 520, easing: 'ease-out' })
-    }
-    if (last) {
-      const s = stage.getBoundingClientRect()
-      confetti(s.left + s.width / 2, s.top + s.height * 0.45, 40, Math.min(360, s.width * 0.45))
-    }
+    throwPaper({ layer: fx, origin: root, button: regions.panel.querySelector<HTMLElement>('.mb-btn-main'), stage, last })
   }
 
   /** True when a point on the page is on the bin (the Clear button), with some room around it. */
@@ -1276,7 +1055,7 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
     wrap.innerHTML = '<p class="mb-nogl">This browser could not start 3D graphics. Try the latest Chrome, Safari or Firefox.</p>'
     return () => {
       root.replaceChildren()
-      root.classList.remove('mb')
+      root.classList.remove('mb', 'kit')
     }
   }
 
@@ -1291,24 +1070,9 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
   // question in the panel, and on the board it acts out the drag the step needs. All of it is
   // drawn in the layer over the page, so no control's own styles or animations are touched, and
   // it is placed again on every frame, because the model turns and the panel scrolls.
-  const halos: HTMLElement[] = []
-  const hand = document.createElement('span')
-  hand.className = 'mb-finger'
-  hand.innerHTML = `<svg viewBox="0 0 48 60" aria-hidden="true">${HAND}</svg>`
-  const carried = document.createElement('span')
-  carried.className = 'mb-cue-ball'
-  const trail = document.createElement('span')
-  trail.className = 'mb-cue-line'
-  fx.append(trail, carried, hand)
-  /** The fingertip inside the hand's 38 by 48 box. */
-  const TIP = { x: 17.2, y: 2.6 }
   let cueNow: store.Cue | null = null
   let cueKey = ''
   let cueAt = performance.now()
-  let cueRaf = 0
-  let pressed = false
-  /** For tests: what the layer showed on its last frame. */
-  let cueShown: { halos: { x: number; y: number; w: number; h: number }[]; hand: 'off' | 'point' | 'demo' } = { halos: [], hand: 'off' }
   const radii = new WeakMap<Element, number>()
   const arrived = new WeakSet<Element>()
   /** The cue whose question was last scrolled fully into view, so the panel scrolls once for it and leaves the student's own scrolling alone. */
@@ -1321,69 +1085,33 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
       cueAt = performance.now()
       // a new cue may scroll its question into view again, even when it repeats an earlier one (the next molecule's)
       cueBrought = ''
+      cue.wake()
     }
     cueNow = c
   }
-  /** A glow around a box on the page, in the layer's own coordinates. */
-  const glow = (i: number, left: number, top: number, width: number, height: number, radius: number) => {
-    let el = halos[i]
-    if (!el) {
-      el = document.createElement('span')
-      el.className = 'mb-halo'
-      fx.prepend(el)
-      halos[i] = el
-    }
-    // styles are written only when the box has moved or changed size: most frames nothing has
-    const box = `${left.toFixed(1)},${top.toFixed(1)},${width.toFixed(1)},${height.toFixed(1)},${radius.toFixed(1)}`
-    if (el.dataset.box !== box) {
-      el.dataset.box = box
-      el.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`
-      el.style.width = `${width.toFixed(1)}px`
-      el.style.height = `${height.toFixed(1)}px`
-      el.style.borderRadius = `${radius.toFixed(1)}px`
-    }
-    el.classList.add('is-on')
-    cueShown.halos.push({ x: left, y: top, w: width, h: height })
-  }
-  /** The hand with its fingertip at a point, pointing along `deg` (0 is to the right, 90 is down). */
-  const pointAt = (x: number, y: number, deg: number, how: 'point' | 'demo', scale = 1, opacity = 1) => {
-    const at = `translate(${(x - TIP.x).toFixed(1)}px, ${(y - TIP.y).toFixed(1)}px) rotate(${(deg + 90).toFixed(1)}deg) scale(${scale.toFixed(3)})`
-    if (hand.style.transform !== at) hand.style.transform = at
-    const seen = opacity.toFixed(2)
-    if (hand.style.opacity !== seen) hand.style.opacity = seen
-    hand.classList.toggle('is-poking', how === 'point')
-    cueShown.hand = how
-  }
-  const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
-  /** One round of a drag acted out by the hand, from A to B: it comes down on A, presses, moves to
-   *  B, lets go and fades. `t` is seconds into the round. Returns how far along the way it is, 0 to 1. */
-  const actOut = (t: number, a: { x: number; y: number }, b: { x: number; y: number }, size = 1): number => {
-    const go = t < 0.75 ? 0 : t > 1.95 ? 1 : ease((t - 0.75) / 1.2)
-    const x = a.x + (b.x - a.x) * go
-    const y = a.y + (b.y - a.y) * go
-    const fade = t < 0.3 ? t / 0.3 : t > 2.35 ? Math.max(0, 1 - (t - 2.35) / 0.35) : 1
-    const down = t > 0.45 && t < 2.1
-    // the hand comes in from the lower right, so it never covers what it presses on
-    pointAt(x, y + (t < 0.45 ? (0.45 - t) * 30 : 0), -118, 'demo', size * (down ? 0.9 : 1), fade)
-    return go
-  }
-  /** The hand's size beside an atom drawn with this radius: smaller on a phone, where the atoms are small. */
-  const sized = (r: number) => Math.max(0.62, Math.min(1.25, r / 30))
-  const ROUND = 3.3
 
-  const tickCue = (now: number) => {
-    cueRaf = requestAnimationFrame(tickCue)
-    cueShown = { halos: [], hand: 'off' }
-    const box = root.getBoundingClientRect()
+  /** What the layer shows on this frame, worked out from the cue the store names. `free` is false while
+   *  the student presses or the board moves (src/kit/cue.ts). */
+  const cueFrame = (now: number, box: DOMRect, free: boolean): CueFrame => {
+    const frame: CueFrame = { halos: [], hand: null, carry: null, line: null }
+    /** A glow around a box on the page, in the layer's own coordinates. */
+    const glow = (left: number, top: number, width: number, height: number, radius: number) => frame.halos.push({ left, top, width, height, radius })
+    /** The hand with its fingertip at a point, pointing along `deg` (0 is to the right, 90 is down). */
+    const pointAt = (x: number, y: number, deg: number, how: 'point' | 'demo', scale = 1, opacity = 1) => {
+      frame.hand = pose(x, y, deg, how, scale, opacity)
+    }
+    /** One round of a drag acted out by the hand (actOut in src/kit/cue.ts). Returns how far along the way it is, 0 to 1. */
+    const act = (t: number, a: { x: number; y: number }, b: { x: number; y: number }, size = 1): number => {
+      const r = actOut(t, a, b, size)
+      frame.hand = r.hand
+      return r.go
+    }
     const age = (now - cueAt) / 1000
     const c = cueNow
-    let handOn = false
-    let carry: { x: number; y: number; size: number; el: El } | null = null
-    let line: { a: { x: number; y: number }; b: { x: number; y: number }; go: number } | null = null
     // the hand waits for the new step's text to arrive, and stays away while the student is acting
-    const handFree = age > 0.7 && !pressed && !scene.busy && !termOpen
+    const handFree = age > 0.7 && free && !terms.open()
     const round = calm ? 1.2 : ((age - 0.7) % ROUND + ROUND) % ROUND
-    const circle = (at: { x: number; y: number; r: number }, pad = 7) => glow(cueShown.halos.length, at.x - box.left - at.r - pad, at.y - box.top - at.r - pad, (at.r + pad) * 2, (at.r + pad) * 2, at.r + pad)
+    const circle = (at: { x: number; y: number; r: number }, pad = 7) => glow(at.x - box.left - at.r - pad, at.y - box.top - at.r - pad, (at.r + pad) * 2, (at.r + pad) * 2, at.r + pad)
     const rel = (p: { x: number; y: number }) => ({ x: p.x - box.left, y: p.y - box.top })
     const elOf = (id: string) => store.getState().s.atoms.find((a) => a.id === id)?.el
 
@@ -1421,14 +1149,13 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
       const pad = 5
       const top = Math.max(r.top - pad, view ? view.top + 2 : -Infinity)
       const bottom = Math.min(r.bottom + pad, view ? view.bottom - 2 : Infinity)
-      glow(cueShown.halos.length, r.left - pad - box.left, top - box.top, r.width + pad * 2, bottom - top, radius + pad)
+      glow(r.left - pad - box.left, top - box.top, r.width + pad * 2, bottom - top, radius + pad)
       // The hand points at a control from the left, where there is room beside the panel. On a phone
       // the panel fills the width and the hand would cover the words beside the control: the glow
       // does the job there.
       if (!withHand || !handFree || box.width <= 880 || r.left - pad - box.left <= 34) return true
       const y = Math.min(Math.max(r.top + Math.min(r.height / 2, 24), top + 8), bottom - 8)
       pointAt(r.left - pad - 2 - box.left, y - box.top, 0, 'point')
-      handOn = true
       return true
     }
 
@@ -1445,10 +1172,9 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
           circle(at, 5)
           if (handFree) {
             if (c.demo && !calm) {
-              const go = actOut(round, rel(at), rel(scene.boardOnPage()), sized(at.r))
-              if (round > 0.45 && round < 2.35) carry = { ...rel({ x: at.x + (scene.boardOnPage().x - at.x) * go, y: at.y + (scene.boardOnPage().y - at.y) * go }), size: r.width * 0.86, el: c.el }
+              const go = act(round, rel(at), rel(scene.boardOnPage()), sized(at.r))
+              if (round > 0.45 && round < 2.35) frame.carry = { ...rel({ x: at.x + (scene.boardOnPage().x - at.x) * go, y: at.y + (scene.boardOnPage().y - at.y) * go }), size: r.width * 0.86, el: c.el }
             } else pointAt(at.x - box.left, r.top - 4 - box.top, 90, 'point', sized(at.r))
-            handOn = true
           }
         }
       } else if (c.kind === 'drag' || c.kind === 'arrow') {
@@ -1467,9 +1193,9 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
           if (handFree && !atButton) {
             if (calm) pointAt(a.x + a.r * 0.7 - box.left, a.y + a.r * 0.7 - box.top, -135, 'point', sized(a.r))
             else if (c.kind === 'drag') {
-              const go = actOut(round, rel(a), rel(b), sized(a.r))
+              const go = act(round, rel(a), rel(b), sized(a.r))
               const el = elOf(c.from)
-              if (el && round > 0.45 && round < 2.35) carry = { x: a.x + (b.x - a.x) * go - box.left, y: a.y + (b.y - a.y) * go - box.top, size: a.r * 2, el }
+              if (el && round > 0.45 && round < 2.35) frame.carry = { x: a.x + (b.x - a.x) * go - box.left, y: a.y + (b.y - a.y) * go - box.top, size: a.r * 2, el }
             } else {
               // a bond's arrow: one round from the middle atom out, another one back, so neither way is shown as the answer
               // (on a phone, or with the button out of view, the button's turn is one more arrow)
@@ -1480,10 +1206,9 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
               const uy = (to.y - from.y) / len
               const start = { x: from.x + ux * from.r * 0.5, y: from.y + uy * from.r * 0.5 }
               const end = { x: to.x - ux * to.r * 0.5, y: to.y - uy * to.r * 0.5 }
-              const go = actOut(round, rel(start), rel(end), sized(a.r))
-              if (round > 0.6 && round < 2.6) line = { a: rel(start), b: rel(end), go }
+              const go = act(round, rel(start), rel(end), sized(a.r))
+              if (round > 0.6 && round < 2.6) frame.line = { a: rel(start), b: rel(end), go }
             }
-            handOn = true
           }
         }
       } else if (c.kind === 'atoms' || c.kind === 'aim') {
@@ -1497,215 +1222,37 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
           if (aims.length) {
             // the net dipole: the hand drags from the middle atom to each aim point in turn
             const to = aims[Math.floor((age - 0.7) / ROUND) % aims.length]!
-            const go = actOut(round, rel(first), rel(to), sized(first.r))
-            if (round > 0.6 && round < 2.6) line = { a: rel(first), b: rel(to), go }
+            const go = act(round, rel(first), rel(to), sized(first.r))
+            if (round > 0.6 && round < 2.6) frame.line = { a: rel(first), b: rel(to), go }
           } else pointAt(first.x + first.r * 0.72 - box.left, first.y + first.r * 0.72 - box.top, -135, 'point', sized(first.r))
-          handOn = true
         }
       }
     }
-    for (let i = cueShown.halos.length; i < halos.length; i++) halos[i]!.classList.remove('is-on')
-    hand.classList.toggle('is-on', handOn)
-    if (!handOn) hand.style.opacity = ''
-    carried.classList.toggle('is-on', !!carry)
-    if (carry) {
-      if (carried.dataset.el !== carry.el) {
-        carried.dataset.el = carry.el
-        carried.innerHTML = ball(carry.el)
-      }
-      carried.style.transform = `translate(${(carry.x - 23).toFixed(1)}px, ${(carry.y - 23).toFixed(1)}px) scale(${(carry.size / 46).toFixed(3)})`
-    }
-    trail.classList.toggle('is-on', !!line)
-    if (line) {
-      const dx = line.b.x - line.a.x
-      const dy = line.b.y - line.a.y
-      trail.style.width = `${(Math.hypot(dx, dy) * Math.max(0.02, line.go)).toFixed(1)}px`
-      trail.style.transform = `translate(${line.a.x.toFixed(1)}px, ${(line.a.y - 2.5).toFixed(1)}px) rotate(${((Math.atan2(dy, dx) * 180) / Math.PI).toFixed(1)}deg)`
-    }
+    return frame
   }
-  cueRaf = requestAnimationFrame(tickCue)
-  root.addEventListener('pointerdown', () => (pressed = true), on)
-  window.addEventListener('pointerup', () => (pressed = false), on)
-  window.addEventListener('pointercancel', () => (pressed = false), on)
-  window.addEventListener('blur', () => (pressed = false), on)
-  // a mouse button let go outside the window never sends its pointerup here: the next move shows it is up
-  root.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'mouse' && e.buttons === 0) pressed = false
-  }, on)
+  // the glow, the hand and their loop are the kit's; this module passes false for sleep (platform.md §2.2)
+  const cue = createCue({ root, layer: fx, target: cueFrame, sleep: false, busy: () => scene.busy })
 
-  /** The module's style rules, copied once into a sheet a shadow root can use. Null where the browser can't do that. */
-  let ghostSheet: CSSStyleSheet | null | undefined
-  const ghostStyles = (): CSSStyleSheet | null => {
-    if (ghostSheet !== undefined) return ghostSheet
-    ghostSheet = null
-    try {
-      for (const sheet of Array.from(document.styleSheets)) {
-        let rules = ''
-        try {
-          rules = Array.from(sheet.cssRules, (r) => r.cssText).join('\n')
-        } catch {
-          continue // a sheet from another site can't be read
-        }
-        if (!rules.includes('.mb-step')) continue
-        const copy = new CSSStyleSheet()
-        copy.replaceSync(rules)
-        ghostSheet = copy
-        break
-      }
-    } catch {
-      ghostSheet = null
-    }
-    return ghostSheet
-  }
-  /** Pieces that just left a region. Each one is drawn once more where it was, sags and shrinks
-   *  to nothing, and a few small bubbles burst out of it. The old pieces are moved into a closed
-   *  shadow root for this, so nothing that looks for the page's text (a test, a screen reader,
-   *  this file) can find them. `view` is the part of the region that was on screen. */
-  const deflate = (el: HTMLElement, gone: { node: HTMLElement; rect: DOMRect }[], view: DOMRect) => {
-    const box = root.getBoundingClientRect()
-    const sheet = ghostStyles()
-    if (sheet) {
-      const host = document.createElement('span')
-      host.className = 'mb-ghost'
-      // a picture of text that is already gone: nothing for a screen reader or the keyboard
-      host.setAttribute('aria-hidden', 'true')
-      host.inert = true
-      host.style.cssText = `left:${view.left - box.left}px;top:${view.top - box.top}px;width:${view.width}px;height:${view.height}px`
-      const shadow = host.attachShadow({ mode: 'closed' })
-      shadow.adoptedStyleSheets = [sheet]
-      // An empty copy of each ancestor the piece had, so the same style rules still reach it. The
-      // copies take up the whole picture and draw nothing themselves.
-      const bare = 'position:absolute;left:0;top:0;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;display:block;overflow:visible;min-width:0;min-height:0;max-width:none;max-height:none;animation:none;transform:none;translate:none;scale:none;opacity:1;list-style:none'
-      const shell = (tag: string, cls: string) => {
-        const node = document.createElement(tag)
-        node.className = cls
-        node.style.cssText = bare
-        return node
-      }
-      const top = shell('div', 'mb')
-      shadow.appendChild(top)
-      gone.forEach(({ node, rect }, i) => {
-        const chain: HTMLElement[] = []
-        for (let up = node.parentElement; up; up = up.parentElement) chain.unshift(shell(up.tagName, up.className))
-        chain.unshift(shell(el.tagName, el.className))
-        let at: HTMLElement = top
-        for (const link of chain) {
-          at.appendChild(link)
-          at = link
-        }
-        node.classList.remove('is-new', 'is-same')
-        node.style.cssText += `;position:absolute;margin:0;left:${rect.left - view.left}px;top:${rect.top - view.top}px;width:${rect.width}px;height:${rect.height}px;transform-origin:18% 50%;animation:mb-deflate 0.2s cubic-bezier(0.4, 0, 0.9, 0.6) ${i * 12}ms both`
-        at.appendChild(node)
-      })
-      fx.appendChild(host)
-      window.setTimeout(() => host.remove(), 200 + gone.length * 12 + 80)
-    }
-    // small bubbles burst from each piece as it goes
-    const drop = (css: string, life: number) => {
-      const node = document.createElement('span')
-      node.className = 'mb-drop'
-      node.style.cssText = css
-      fx.appendChild(node)
-      window.setTimeout(() => node.remove(), life)
-    }
-    gone.forEach(({ rect }, i) => {
-      const top = Math.max(rect.top, view.top)
-      const height = Math.min(rect.bottom, view.bottom) - top
-      if (height < 6) return
-      const wait = i * 12 + 80
-      const drops = Math.min(6, 2 + Math.round(rect.width / 130))
-      for (let k = 0; k < drops; k++) {
-        const size = 6 + Math.random() * 9
-        const x = rect.left - box.left + ((k + 0.5) / drops) * rect.width * 0.8 + (Math.random() - 0.5) * 14
-        const y = top - box.top + height * (0.3 + Math.random() * 0.4)
-        drop(`left:${x.toFixed(0)}px;top:${y.toFixed(0)}px;width:${size.toFixed(0)}px;height:${size.toFixed(0)}px;--dx:${((Math.random() - 0.5) * 44).toFixed(0)}px;--dy:${(-12 - Math.random() * 30).toFixed(0)}px;animation-delay:${(wait + Math.random() * 60).toFixed(0)}ms`, wait + 640)
-      }
-    })
-  }
-  /** After a region is redrawn, every piece of it that changed gets the same treatment: what left
-   *  deflates and bursts, and what is new blows up into place, one piece after another. A piece
-   *  whose words changed counts as one that left and one that is new. `all` is a move to another
-   *  step, where the whole step leaves and the whole new step arrives. */
-  const bubbles = (el: HTMLElement, pieces: string, olds: { node: HTMLElement; key: string; rect: DOMRect }[], view: DOMRect, all: boolean) => {
-    const news = [...el.querySelectorAll<HTMLElement>(pieces)].map((node) => ({ node, key: stamp(node) }))
-    const before = new Set(olds.map((c) => c.key))
-    const after = new Set(news.map((c) => c.key))
-    const gone = outermost(olds.filter((c) => all || !after.has(c.key)))
-      .filter((c) => c.rect.height > 0 && c.rect.bottom > view.top && c.rect.top < view.bottom)
-      .slice(0, 8)
-    if (gone.length) deflate(el, gone, view)
-    // the new pieces wait a beat while the old ones go
-    el.style.setProperty('--wait', gone.length ? '0.14s' : '0s')
-    outermost(news.filter((c) => all || !before.has(c.key))).forEach(({ node }, i) => {
-      node.classList.add('is-new')
-      node.style.setProperty('--i', String(Math.min(i, 7)))
-      settle(node)
-    })
-  }
-  /** A piece that is still growing into place has buttons that are moving, and a tap aimed at
-   *  one of them can land on its neighbor. So a piece takes no taps until its entrance has ended. */
-  const settle = (node: HTMLElement) => {
-    if (calm) return
-    node.style.pointerEvents = 'none'
-    const done = (e?: Event) => {
-      if (e && e.target !== node) return // an animation of something inside it
-      node.style.pointerEvents = ''
-      node.removeEventListener('animationend', done)
-      window.clearTimeout(timer)
-    }
-    node.addEventListener('animationend', done)
-    // in case the entrance never runs (the piece is hidden, or the styles have not loaded)
-    const timer = window.setTimeout(done, 1200)
-  }
-  /** Where each thing that can slide is: a piece by what it shows, a counter row by its name. */
-  const places = (el: HTMLElement, pieces: string) => {
-    const at = new Map<string, { node: HTMLElement; top: number }>()
-    for (const node of el.querySelectorAll<HTMLElement>(pieces + SLIDES_TOO)) at.set(node.matches('.mb-row') ? `row:${node.dataset.k}` : stamp(node), { node, top: node.getBoundingClientRect().top })
-    return at
-  }
-  /** Text that stayed but now sits higher or lower (something above it left, arrived or changed
-   *  size) slides to its new place instead of jumping there. */
-  const slide = (el: HTMLElement, pieces: string, was: Map<string, { top: number }>, wait: number) => {
-    for (const [key, now] of places(el, pieces)) {
-      const dy = (was.get(key)?.top ?? now.top) - now.top
-      if (Math.abs(dy) < 1 || Math.abs(dy) > 700 || now.node.classList.contains('is-new')) continue
-      now.node.animate([{ translate: `0 ${dy.toFixed(1)}px` }, { translate: '0 0' }], { duration: 260, delay: wait, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)', fill: 'backwards' })
-    }
-  }
-
-  const paint = (name: keyof typeof regions, html: string, swap = false) => {
-    if (lastHtml[name] === html) return
-    lastHtml[name] = html
-    const el = regions[name]
-    const pieces = calm ? undefined : PIECES[name]
-    const olds = pieces ? [...el.querySelectorAll<HTMLElement>(pieces)].map((node) => ({ node, key: stamp(node), rect: node.getBoundingClientRect() })) : []
-    // the part of the region its pieces show in: the panel's text scrolls inside a smaller box
-    const view = (name === 'panel' ? el.querySelector('.mb-scroll') : null)?.getBoundingClientRect() ?? el.getBoundingClientRect()
-    const was = pieces && !swap ? places(el, pieces) : null
-    const active = document.activeElement instanceof HTMLElement && el.contains(document.activeElement) ? document.activeElement.getAttribute('data-key') : null
-    const scroll = el.querySelector('.mb-scroll')?.scrollTop ?? 0
-    // A redraw rebuilds the whole region, which would replay every pop, rise and shake in it.
-    // Whatever the region already showed is marked is-same, and the styles keep it still, so
-    // only the number or card that changed moves.
-    const shown = new Set<string>()
-    for (const node of el.querySelectorAll<HTMLElement>(ONE_SHOT)) shown.add(stamp(node))
-    // looping motion in the new markup picks up where the old markup's left off (see styles.css)
-    el.style.setProperty('--now', ((performance.now() - opened) / 1000).toFixed(2))
-    el.innerHTML = html
-    for (const node of el.querySelectorAll<HTMLElement>(ONE_SHOT)) if (shown.has(stamp(node))) node.classList.add('is-same')
-    const sc = el.querySelector('.mb-scroll')
-    if (sc) sc.scrollTop = scroll
-    if (pieces) bubbles(el, pieces, olds, view, swap)
-    // the molecule picker inflates as a whole, so it waits the same way
-    if (name === 'panel') for (const list of el.querySelectorAll<HTMLElement>('.mb-picker:not(.is-same)')) settle(list)
-    if (pieces && was) slide(el, pieces, was, el.style.getPropertyValue('--wait') === '0s' ? 0 : 70)
-    if (active) {
-      const again = el.querySelector<HTMLElement>(`[data-key="${active}"]`)
-      if (again && !(again as HTMLButtonElement).disabled) {
-        again.focus({ preventScroll: true })
-        // a redraw while typing keeps the caret at the end of what was typed
-        if (again instanceof HTMLInputElement) again.setSelectionRange(again.value.length, again.value.length)
-      } else if (name === 'dock') {
+  // the text transitions (D-0019): the engine is the kit's, the regions and their pieces are this module's
+  const painter = createPainter({
+    root,
+    fx,
+    regions,
+    pieces: PIECES,
+    oneShot: ONE_SHOT,
+    slidesToo: SLIDES_TOO,
+    rows: '.mb-row',
+    scroller: '.mb-scroll',
+    // the panel's text scrolls inside a smaller box
+    view: (name, el) => (name === 'panel' ? el.querySelector('.mb-scroll') : null),
+    calm,
+    opened,
+    marked: (name, el) => {
+      // the molecule picker inflates as a whole, so it waits the same way
+      if (name === 'panel') for (const list of el.querySelectorAll<HTMLElement>('.mb-picker:not(.is-same)')) painter.settle(list)
+    },
+    focusLost: (name, el) => {
+      if (name === 'dock') {
         // Clear emptied the board and switched itself off: Undo, which brings the atoms back, takes the focus
         el.querySelector<HTMLElement>('[data-key="undo"]:not([disabled])')?.focus({ preventScroll: true })
       } else if (name === 'panel') {
@@ -1715,54 +1262,23 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
         const main = el.querySelector<HTMLElement>('.mb-btn-main:not([disabled])')
         ;(main ?? el.querySelector<HTMLElement>('.mb-step'))?.focus({ preventScroll: true })
       }
-    }
-    if (name === 'panel' && selectTotal) {
-      // a total was just checked and was wrong: put the focus back in the box with the old answer
-      // selected, so the next digits replace it
-      const box = el.querySelector<HTMLInputElement>('#mb-total')
-      if (box) {
-        box.focus({ preventScroll: true })
-        box.select()
+    },
+    painted: (name, el) => {
+      if (name === 'panel' && selectTotal) {
+        // a total was just checked and was wrong: put the focus back in the box with the old answer
+        // selected, so the next digits replace it
+        const box = el.querySelector<HTMLInputElement>('#mb-total')
+        if (box) {
+          box.focus({ preventScroll: true })
+          box.select()
+        }
       }
-    }
-  }
+    },
+  })
+  const paint = painter.paint
 
   // ---- key terms: the card that opens from a highlighted word
 
-  /** The highlighted word the open card belongs to, as it is on the page now. A redraw replaces the button it was opened from. */
-  const termAnchor = () => {
-    if (!termOpen) return null
-    if (termOpen.from && root.contains(termOpen.from)) return termOpen.from
-    return regions.panel.querySelector<HTMLElement>(`.mb-term[data-term="${termOpen.id}"]`)
-  }
-  const markTerms = () => {
-    // the word is marked as open only while the card shows that word's own term (a related term may have taken its place)
-    const anchor = termAnchor()
-    for (const b of root.querySelectorAll<HTMLElement>('.mb-term')) b.setAttribute('aria-expanded', String(b === anchor && b.dataset.term === termOpen?.id))
-  }
-  /** Where the card sits. Beside the panel on a wide screen, level with its word, with a small tip
-   *  that points at the word. On a phone it is a sheet that comes up from the bottom edge. */
-  const placeTerm = () => {
-    if (!termOpen) return
-    const box = root.getBoundingClientRect()
-    const wide = box.width > 880
-    termEl.dataset.side = wide ? 'beside' : 'sheet'
-    termScrim.hidden = wide
-    if (!wide) {
-      termEl.style.left = ''
-      termEl.style.top = ''
-      return
-    }
-    const pr = regions.panel.getBoundingClientRect()
-    const ar = termAnchor()?.getBoundingClientRect()
-    const w = termEl.offsetWidth
-    const h = termEl.offsetHeight
-    const at = ar ? Math.min(Math.max(ar.top + ar.height / 2 - box.top, 24), box.height - 24) : box.height / 2
-    const top = Math.min(Math.max(12, at - 58), Math.max(12, box.height - h - 12))
-    termEl.style.left = `${Math.max(12, pr.left - box.left - w - 16)}px`
-    termEl.style.top = `${top}px`
-    termEl.style.setProperty('--tip', `${Math.min(Math.max(at - top, 26), h - 26)}px`)
-  }
   const showTerm = (id: TermId, from: HTMLElement | null) => {
     const s = store.getState()
     const guided = s.mode === 'guided'
@@ -1770,30 +1286,10 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
     const blocked = PARTS[s.mode]?.blockedTerms?.(s)
     if (blocked?.has(id)) return
     const card = termCard(id, guided ? store.problemOf(s) : null, guided ? s.step : null)
-    termEl.innerHTML = termCardHtml(blocked ? { ...card, related: card.related.filter((r) => !blocked.has(r.id)) } : card)
-    termEl.hidden = false
-    termEl.dataset.term = id
-    termOpen = { id, from }
-    // the card pops each time it opens or moves on to another term
-    termEl.classList.remove('is-in')
-    void termEl.offsetWidth
-    termEl.classList.add('is-in')
-    placeTerm()
-    markTerms()
-    termEl.focus({ preventScroll: true })
+    terms.show(id, blocked ? { ...card, related: card.related.filter((r) => !blocked.has(r.id)) } : card, from)
   }
-  /** Close the card. `refocus` puts the keyboard back on the word the card was opened from. */
-  const hideTerm = (refocus: boolean) => {
-    if (!termOpen) return
-    const back = termAnchor()
-    termOpen = null
-    termEl.hidden = true
-    termScrim.hidden = true
-    termEl.classList.remove('is-in')
-    termEl.replaceChildren()
-    markTerms()
-    if (refocus) (back ?? regions.panel.querySelector<HTMLElement>('.mb-step'))?.focus({ preventScroll: true })
-  }
+  const hideTerm = (refocus: boolean) => terms.hide(refocus)
+  const termAnchor = () => terms.anchor()
 
   let toastTimer = 0
   let toastSeen = 0
@@ -1831,7 +1327,7 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
     const part = PARTS[s.mode]
     const stepKey = part ? `${s.mode}:${part.screen(s)}` : `${s.mode}:${s.problem}:${s.step}`
     // a card belongs to the step it was opened in
-    if (termOpen && lastStep !== null && stepKey !== lastStep) hideTerm(false)
+    if (terms.open() && lastStep !== null && stepKey !== lastStep) hideTerm(false)
     paint('top', topbar(s, !!opts.onExit))
     paint('ledger', ledger(s))
     paint('checks', checkbar(s))
@@ -1841,10 +1337,10 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
     root.dataset.mode = s.mode
     root.dataset.view = s.view
     root.dataset.step = s.mode === 'guided' ? s.step : s.mode
-    if (termOpen) markTerms()
+    if (terms.open()) terms.mark()
 
-    const panelChanged = lastHtml.panel !== lastPanel
-    lastPanel = lastHtml.panel ?? ''
+    const panelChanged = painter.last('panel') !== lastPanel
+    lastPanel = painter.last('panel') ?? ''
     const stepDone = part ? !!part.done?.(s) : s.mode === 'guided' && store.stepDone(s.step, s)
     if (stepKey !== lastStep) {
       lastStep = stepKey
@@ -1926,7 +1422,7 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
     'pointerdown',
     (e) => {
       const target = e.target as HTMLElement
-      if (!termOpen || termEl.contains(target) || target.closest('.mb-term, .mb-termscrim')) return
+      if (!terms.open() || termEl.contains(target) || target.closest('.mb-term, .mb-termscrim')) return
       const word = termAnchor()
       const inCard = termEl.contains(document.activeElement)
       hideTerm(false)
@@ -1942,13 +1438,13 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
     const word = target.closest<HTMLElement>('.mb-term')
     if (word) {
       // a second press on the word closes its card; if the card has moved on to a related term, the press brings the word's own card back
-      if (termOpen && termAnchor() === word && termOpen.id === word.dataset.term) hideTerm(true)
+      if (terms.open() && termAnchor() === word && terms.open()?.id === word.dataset.term) hideTerm(true)
       else showTerm(word.dataset.term as TermId, word)
       return
     }
     const go = target.closest<HTMLElement>('[data-term-go]')
     if (go) {
-      showTerm(go.dataset.termGo as TermId, termOpen?.from ?? null)
+      showTerm(go.dataset.termGo as TermId, terms.open()?.from ?? null)
       return
     }
     if (target.closest('[data-term-close], .mb-termscrim')) {
@@ -2076,7 +1572,7 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
       return
     }
     const s = store.getState()
-    if (e.key === 'Escape' && termOpen) {
+    if (e.key === 'Escape' && terms.open()) {
       hideTerm(true)
       return
     }
@@ -2101,10 +1597,10 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
   regions.dock.addEventListener('animationend', () => measure(), on)
   const ro = new ResizeObserver(() => {
     measure()
-    placeTerm()
+    terms.place()
   })
   // the card stays level with its word while the panel's text scrolls under it
-  regions.panel.addEventListener('scroll', () => placeTerm(), { capture: true, passive: true, signal: off.signal })
+  regions.panel.addEventListener('scroll', () => terms.place(), { capture: true, passive: true, signal: off.signal })
   ro.observe(stage)
   const unsubscribe = store.subscribe(render)
   render(store.getState())
@@ -2121,7 +1617,7 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
     showTerm: (id: string) => showTerm(id as TermId, null),
     /** The key term whose card is open, read from the page: the term, where the card is, and its heading. */
     term: () => {
-      if (!termOpen || termEl.hidden) return null
+      if (!terms.open() || termEl.hidden) return null
       const r = termEl.getBoundingClientRect()
       return { id: termEl.dataset.term, side: termEl.dataset.side, name: termEl.querySelector('h3')?.textContent ?? '', x: r.left, y: r.top, w: r.width, h: r.height }
     },
@@ -2132,14 +1628,15 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
         const r = n.getBoundingClientRect()
         return { x: r.left, y: r.top, w: r.width, h: r.height, opacity: Number(getComputedStyle(n).opacity) }
       }
+      const { hand, carried } = cue
       const h = seen(hand)
       const handSeen = hand.classList.contains('is-on') && h.opacity > 0.5 && h.x + h.w > 0 && h.y + h.h > 0 && h.x < window.innerWidth && h.y < window.innerHeight
       const eyes = carried.classList.contains('is-on') ? carried.querySelector('.mb-eyes') : null
       return {
         // in a part the cue is the part's own
         cue: PARTS[store.getState().mode] ? (PARTS[store.getState().mode]!.cue?.(store.getState()) ?? null) : store.cue(),
-        hand: handSeen ? cueShown.hand : 'off',
-        halos: halos.filter((n) => n.classList.contains('is-on')).map(seen),
+        hand: handSeen ? cue.shown().hand : 'off',
+        halos: cue.halos().filter((n) => n.classList.contains('is-on')).map(seen),
         /** The atom the hand carries: how wide its eyes are drawn, or null when no atom is carried. */
         carriedEyes: eyes ? eyes.getBoundingClientRect().width : null,
       }
@@ -2152,11 +1649,11 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
     unsubscribe()
     ro.disconnect()
     cancelAnimationFrame(aiming)
-    cancelAnimationFrame(cueRaf)
+    cue.stop()
     window.clearTimeout(toastTimer)
     scene.dispose()
     root.replaceChildren()
-    root.classList.remove('mb')
+    root.classList.remove('mb', 'kit')
     const w = window as unknown as { __mb?: unknown }
     if (w.__mb === handle) delete w.__mb
   }

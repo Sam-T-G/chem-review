@@ -1,6 +1,6 @@
 // Small HTML helpers every panel uses: escaping, icons, the speech bubbles and an atom ball. Moved from
-// the Lewis module's ui.ts in K1 (W2) as they were; ball() reads the theme's ball colors. fb() waits for
-// K2: it highlights key terms with the module's rich(), which K2 turns into createRich (terms.ts).
+// the Lewis module's ui.ts in K1 (W2) as they were; ball() reads the theme's ball colors. fb() moved in K2
+// (W3): it highlights key terms with the module's rich() (createRich in terms.ts), passed in.
 import { ballStyle, type BallSym } from '../theme/balls'
 
 // A bond's name ("S–F") must not break across two lines at its dash, so a word joiner follows the dash.
@@ -22,8 +22,6 @@ export const ball = (el: BallSym, extra = '') =>
   `<span class="mb-ball ${extra}" style="${ballStyle(el)};--blink:${((el.charCodeAt(0) * 37 + el.length * 11) % 50) / 10}s" aria-hidden="true"><i class="mb-eyes"></i><b>${el}</b></span>`
 export const BUBBLES = '<span class="mb-bubbles" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
 
-function notBuilt(): never {
-  throw new Error('not built')
-}
-/** A feedback line. Not built yet: K2 moves it with the module's rich() passed in. Lewis keeps its own in ui.ts until then. */
-export const fb = (_text: string | null | undefined, _tone: 'info' | 'warn' | 'good'): string => notBuilt()
+/** A feedback line: a check for a right answer, a cross for a wrong one. `rich` marks the key terms in it; left out, the text is only escaped. */
+export const fb = (text: string | null | undefined, tone: 'info' | 'warn' | 'good', rich: (text: string) => string = esc) =>
+  text ? `<p class="mb-fb" role="status" data-tone="${tone}">${tone === 'good' ? ICON.check : tone === 'warn' ? ICON.cross : ''}<span>${rich(text)}</span></p>` : ''

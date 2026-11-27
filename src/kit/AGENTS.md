@@ -1,30 +1,30 @@
 # src/kit/: the shared web kit for modules (team design)
 
 Web-only pieces that more than one module uses: DOM, CSS and Three.js helpers. The native shell never imports
-this folder. The names were fixed by the MO hooks of 2026-11-26 (W-031). K1 (2026-11-26) moved the files marked
-"moved" below from the Lewis module as they were; every other export throws "not built" until K2 or K-MOTION
-moves or writes it. D-0038 is the record.
+this folder. The names were fixed by the MO hooks of 2026-11-26 (W-031). K1 (2026-11-26) and K2 (2026-11-27)
+moved the pieces marked below from the Lewis module, K2 turning the mount's closures into factories that take
+the module's elements and callbacks. Exports marked K-MOTION still throw "not built". D-0038 is the record.
 
 ## Files
 - `font.ts`: `registerFonts`, the two font families. Moved in K1.
 - `face.ts`: `Face`, the faces on 3D atoms. Moved in K1.
 - `fx.ts`: `Sparks`, `Ripples`, `glowTexture` for a Three.js scene. Moved in K1.
-- `html.ts`: `esc`, `ICON`, `BUBBLES`, `ball`, moved in K1. `fb` waits for K2: it needs the module's `rich()`.
+- `html.ts`: `esc`, `ICON`, `BUBBLES`, `ball` (K1) and `fb`, a feedback line with the module's `rich()` passed in (K2).
 - `howto.ts`: `HowTo`, `HAND`, `GESTURE`, `howBox`: the how-to lines and the pointing hand. Moved in K1.
-- `coach.ts`: `Coach`, `coachText` (moved in K1) and `coachHtml` (K2): the wrong-answer card. Learning reviews it.
-- `terms.ts`: `TermCard`, `TERM_WORDS` (moved in K1), `makeTermFinder`, `createRich` (K2). Learning reviews it.
-- `painter.ts`: `createPainter`, the text transitions (D-0019). K2.
-- `cue.ts`: `createCue`, the glow and the hand on the next action. K2.
-- `termcard.ts`: `createTermCard`, where a term card opens. K2.
-- `celebrate.ts`: `confetti`, `celebrate`. K2.
-- `sky.ts`: the sky blobs and rising bubbles. K2 names its function.
-- `lewis-figure.ts`: `lewisFigure`, `lewisGroup`, the flat Lewis drawing from plain data. K2.
+- `coach.ts`: `Coach`, `coachText` (K1) and `coachHtml` (K2, rich() and the picture passed in): the wrong-answer card. Learning reviews it.
+- `terms.ts`: `TermCard`, `TERM_WORDS` (K1), `makeTermFinder` and `createRich` (K2): one finder and one rich() per module. Learning reviews it.
+- `painter.ts`: `createPainter`, the text transitions (D-0019); a leaving copy gets every readable style sheet. K2.
+- `cue.ts`: `createCue`, the glow and the hand on the next action; the module's `target` says what to show each frame. K2.
+- `termcard.ts`: `termCardHtml`, `createTermCard`: a term card's markup, where it opens, opening and closing. K2.
+- `celebrate.ts`: `confetti`, `celebrate`, from the effects layer and a point. K2.
+- `sky.ts`: `skyHtml`, the sky blobs and rising bubbles. K2.
+- `lewis-figure.ts`: `lewisFigure`, `lewisGroup` and the picture helpers: the flat Lewis drawing from plain data. K2.
 - `motion.ts`: springs, the shared ticker, the motion tiers, `throttleFeel`. K-MOTION.
 - `shot.ts`: one staged moment in four beats. K-MOTION names its exports.
 - `sparks-dom.ts`: a pool of spark elements for bond payoffs. K-MOTION names its exports.
 - `greek.ts`: σ and π as glyph paths. K-MOTION names its exports.
-- `kit.css`: the kit's CSS, every rule under `.kit`. Still a stub: K1 held the CSS move back, because the Lewis
-  copy of leaving text reads one stylesheet only (`ghostStyles` in `src/modules/lewis/ui.ts`; HANDOFF 2026-11-26).
+- `kit.css`: the kit's CSS, every rule under `.kit`, moved in K2. A module loads it before its own sheet and puts
+  `kit` on its root beside its own class (`mb kit`).
 
 ## Read first
 - `docs/architecture.md`, "What may import what".
@@ -42,7 +42,7 @@ moves or writes it. D-0038 is the record.
 
 ## Check your work
 - `pnpm typecheck && pnpm lint`, then `pnpm verify`.
-- K1's move check is `git diff -B -M main --stat`: `font.ts`, `face.ts` and `fx.ts` are W0 stubs, so plain `-M` shows a modify and a delete.
+- A change here runs the Lewis kit proof (`docs/platform/verify.md`, plan `platform.md` §2.4), with the ghost check.
 
 ## Update when you change this
 - A new file here: the list above, and an owners row in `docs/ownership.json` if its reviewers differ.

@@ -5,6 +5,8 @@
 import { useEffect, useRef } from 'react'
 
 import { registerFonts } from '../../kit/font'
+// the kit's sheet first, so this module's own rules win a tie (src/kit/kit.css)
+import '../../kit/kit.css'
 import './styles.css'
 import './shapes/shapes.css'
 import './exercise/exercise.css'

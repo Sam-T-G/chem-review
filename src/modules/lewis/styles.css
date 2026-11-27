@@ -2,19 +2,8 @@
    The board is the loud part and the electrons are the loudest thing on it. Controls are chunky:
    each sits on a darker edge (its "lip") and sinks onto it when pressed. */
 .mb {
-  /* colors (--sky, --grape-deep, ...) are set on this element from src/theme/tokens.ts when the module mounts */
-  --r-s: 12px;
-  --r-m: 18px;
-  --r-l: 30px;
-  --lip: 4px;
-  --shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 10px 28px -12px rgba(74, 58, 140, 0.38);
-  --shadow-lift: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 16px 36px -14px rgba(74, 58, 140, 0.5);
-  --drop: 0 14px 22px -14px rgba(74, 58, 140, 0.6);
-  --font: 'Nunito Variable', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
-  --display: 'Fredoka Variable', 'Nunito Variable', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
-  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-
+  /* the custom properties and the base text are in src/kit/kit.css (.kit); colors (--sky, --grape-deep, ...)
+     are set on this element from src/theme/tokens.ts when the module mounts */
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(370px, 32vw, 452px);
@@ -23,19 +12,7 @@
   overflow: hidden;
   overflow: clip;
   background: radial-gradient(120% 90% at 18% 0%, var(--sky-2) 0%, var(--sky) 55%, #e1e6ff 100%);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 16px;
-  line-height: 1.45;
-  -webkit-font-smoothing: antialiased;
-  -webkit-tap-highlight-color: transparent;
 }
-.mb *, .mb *::before, .mb *::after { box-sizing: border-box; }
-.mb [hidden] { display: none !important; }
-.mb button { font: inherit; color: inherit; }
-.mb :focus-visible { outline: 3px solid var(--grape); outline-offset: 3px; }
-.mb .mb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.mb sub, .mb sup { font-size: 0.62em; line-height: 0; }
 .mb svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Looping motion inside a region that gets redrawn starts from --now (seconds since the module
@@ -43,32 +20,6 @@
 
 /* ---------------------------------------------------------------- stage */
 .mb .mb-stage { position: relative; min-width: 0; min-height: 0; container: stage / inline-size; }
-
-/* soft clouds of color drifting behind the board, and a few bubbles rising through them */
-.mb .mb-sky { position: absolute; inset: 0; overflow: hidden; overflow: clip; pointer-events: none; }
-.mb .mb-sky i { position: absolute; border-radius: 50%; }
-.mb .mb-blob { filter: blur(56px); opacity: 0.7; animation: mb-drift 28s ease-in-out infinite alternate; }
-.mb .mb-blob:nth-child(1) { width: 46%; aspect-ratio: 1; left: -10%; top: -22%; background: var(--sky-rose); }
-.mb .mb-blob:nth-child(2) { width: 52%; aspect-ratio: 1; right: -14%; bottom: -30%; background: var(--sky-blue); animation-duration: 34s; animation-direction: alternate-reverse; }
-.mb .mb-blob:nth-child(3) { width: 30%; aspect-ratio: 1; left: 42%; top: 30%; background: var(--butter-soft); opacity: 0.55; animation-duration: 40s; }
-@keyframes mb-drift { from { translate: -4% -3%; scale: 1; } to { translate: 9% 7%; scale: 1.14; } }
-.mb .mb-bub {
-  bottom: -40px;
-  width: var(--d); height: var(--d); left: var(--x);
-  background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.85) 0 14%, rgba(255, 255, 255, 0.16) 30%);
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.6);
-  opacity: 0;
-  animation: mb-float var(--t) linear infinite;
-  animation-delay: var(--w);
-}
-@keyframes mb-float {
-  0% { translate: 0 0; opacity: 0; }
-  8% { opacity: 0.8; }
-  50% { translate: 26px -52cqh; }
-  92% { opacity: 0.8; }
-  100% { translate: -12px -108cqh; opacity: 0; }
-}
-.mb .mb-sky { container-type: size; }
 
 .mb .mb-canvas-wrap { position: absolute; inset: 0; touch-action: none; overflow: hidden; overflow: clip; }
 .mb .mb-canvas-wrap.is-hot { cursor: grab; }
@@ -267,9 +218,6 @@
 }
 @keyframes mb-glow { 50% { box-shadow: 0 0 0 2px var(--ink), 0 0 0 9px rgba(255, 209, 92, 0); } }
 @keyframes mb-tick { from { scale: 0.7; } }
-/* A redraw rebuilds a whole region of the page. Whatever that region already showed is marked
-   is-same by ui.ts and stays still: only the number or card that changed pops, rises or shakes. */
-.mb .is-same, .mb .mb-row.is-same .mb-ball { animation: none !important; }
 
 .mb .mb-toast {
   margin: 0;
@@ -360,39 +308,6 @@
   font-size: 12.5px; font-weight: 600; line-height: 18px;
 }
 
-/* An atom drawn in the panel or the tray. It has the same ink outline and the same face as the
-   balls on the board: a pale patch above its symbol, with two tall dark eyes set close together.
-   The eyes blink and lean toward the pointer (--lx and --ly, each from -1 to 1, are set from
-   ui.ts). The patch is white laid over the ball's color, as much as FACE_WHITE in src/theme/balls.ts. */
-.mb .mb-ball {
-  position: relative; flex: none;
-  display: grid; place-items: center;
-  width: 46px; height: 46px; border-radius: 50%;
-  font-family: var(--display);
-  font-size: 17px; font-weight: 600;
-  box-shadow: inset -5px -7px 10px -4px rgba(58, 51, 88, 0.22), inset 4px 5px 8px -3px rgba(255, 255, 255, 0.75), 0 0 0 2px var(--ink), 0 6px 10px -5px rgba(58, 51, 88, 0.6);
-}
-.mb .mb-ball > b { font-weight: inherit; line-height: 1; translate: 0 8px; }
-.mb .mb-eyes {
-  position: absolute; left: 50%; top: 14.5%; width: 56%; height: 27%; translate: -50% 0;
-  display: flex; justify-content: center; align-items: center; gap: 13%;
-  border-radius: 44% / 50%;
-  background: rgba(255, 255, 255, 0.72);
-}
-.mb .mb-eyes::before, .mb .mb-eyes::after {
-  content: '';
-  width: 16.5%; height: 70%; border-radius: 999px;
-  /* a small glint near the top of each eye */
-  background: radial-gradient(circle at 62% 24%, #fff 0 1px, transparent 1.5px), var(--ink);
-  translate: calc(var(--lx, 0) * 1.6px) calc(var(--ly, 0) * 0.9px);
-  animation: mb-blink 5.4s infinite;
-  animation-delay: calc(var(--now, 0) * -1s - var(--blink, 0s));
-}
-@keyframes mb-blink { 0%, 94%, 100% { scale: 1 1; } 97% { scale: 1 0.12; } }
-.mb .mb-ball.is-small { width: 30px; height: 30px; font-size: 14px; box-shadow: inset -3px -4px 6px -3px rgba(58, 51, 88, 0.22), inset 3px 3px 5px -2px rgba(255, 255, 255, 0.75), 0 0 0 1.5px var(--ink); }
-.mb .mb-ball.is-small > b { translate: 0 0; }
-.mb .mb-ball.is-small .mb-eyes { display: none; }
-
 .mb .mb-sel {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
   padding: 10px 12px 12px 14px;
@@ -402,88 +317,16 @@
   transform-origin: 50% 100%;
   animation: mb-inflate 0.4s var(--spring) var(--wait, 0s) both;
 }
+/* A selection card that a redraw just added arrives like every other new piece. .is-new used to come after
+   the rule above and win the tie; it now loads first from src/kit/kit.css, so this rule keeps that outcome
+   (K2, platform.md §2.3). */
+.mb .mb-sel.is-new { animation: mb-inflate 0.38s var(--spring) both; animation-delay: calc(var(--wait, 0s) + var(--i, 0) * 30ms); }
 .mb .mb-sel-text { display: grid; line-height: 1.3; min-width: 0; }
 .mb .mb-sel-text b { font-family: var(--display); font-weight: 600; font-size: 17px; }
 .mb .mb-sel-text span { font-size: 13.5px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .mb .mb-sel-acts { display: flex; gap: 6px; flex-wrap: wrap; }
 
-/* Text arrives and leaves like bubbles, the same way everywhere. ui.ts marks each piece that a
-   redraw added or changed (is-new): the piece starts small and see-through, blows up a little
-   past full size and settles, one piece after another. A piece that left is drawn once more in
-   the effects layer (mb-ghost), where it sags and shrinks to nothing (mb-deflate) while a few
-   small bubbles burst out of it (mb-drop). --wait holds the new pieces back while old ones go. */
-.mb .is-new {
-  transform-origin: 12% 50%;
-  animation: mb-inflate 0.38s var(--spring) both;
-  animation-delay: calc(var(--wait, 0s) + var(--i, 0) * 30ms);
-}
 .mb .mb-tile.is-new, .mb .mb-dock .is-new { transform-origin: 50% 70%; }
-@keyframes mb-inflate {
-  0% { opacity: 0; scale: 0.4 0.3; }
-  50% { opacity: 1; scale: 1.05 1.09; }
-  74% { scale: 0.985 0.965; }
-  100% { opacity: 1; scale: 1 1; }
-}
-/* the pieces that left: clipped to the part of the page they were showing in */
-.mb .mb-fx .mb-ghost { position: absolute; display: block; overflow: hidden; overflow: clip; }
-@keyframes mb-deflate {
-  0% { opacity: 1; scale: 1 1; }
-  30% { opacity: 1; scale: 1.04 0.8; }
-  85% { opacity: 0; }
-  100% { opacity: 0; scale: 0.35 0.05; }
-}
-.mb .mb-fx .mb-drop {
-  position: absolute; border-radius: 50%; opacity: 0;
-  background: radial-gradient(circle at 32% 28%, #fff, rgba(255, 255, 255, 0.55) 60%, rgba(116, 103, 194, 0.2));
-  box-shadow: inset 0 0 0 1.4px rgba(116, 103, 194, 0.4);
-  animation: mb-drop 0.5s var(--ease) forwards;
-}
-@keyframes mb-drop {
-  0% { opacity: 0; translate: 0 0; scale: 0.3; }
-  22% { opacity: 1; scale: 1; }
-  78% { opacity: 0.9; scale: 1.1; }
-  100% { opacity: 0; translate: var(--dx) var(--dy); scale: 1.5; }
-}
-
-/* ---------------------------------------------------------------- buttons */
-.mb .mb-btn {
-  position: relative;
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  min-height: 44px; padding: 0 18px;
-  border: 0; border-radius: 999px;
-  font-family: var(--display);
-  font-size: 16px; font-weight: 600; white-space: nowrap;
-  cursor: pointer;
-  transition: translate 0.1s, box-shadow 0.1s, background 0.15s, color 0.15s;
-}
-.mb .mb-btn:disabled { cursor: default; }
-.mb .mb-btn-main {
-  min-height: 52px; margin-bottom: var(--lip);
-  background: var(--grape-deep); color: #fff; font-size: 17.5px;
-  box-shadow: 0 var(--lip) 0 var(--grape-lip), 0 16px 22px -14px rgba(74, 58, 140, 0.9);
-  overflow: hidden; overflow: clip;
-}
-.mb .mb-btn-main:hover:not(:disabled) { background: var(--grape); }
-.mb .mb-btn-main:active:not(:disabled) { translate: 0 var(--lip); box-shadow: 0 0 0 var(--grape-lip), 0 8px 14px -12px rgba(74, 58, 140, 0.9); }
-.mb .mb-btn-main:disabled { background: var(--tint-2); color: var(--ink-dim); box-shadow: 0 var(--lip) 0 var(--paper-lip); }
-.mb .mb-btn-main sub, .mb .mb-btn-main sup { font-weight: 700; }
-/* a band of light crosses the main button every few seconds while it is the thing to press */
-.mb .mb-btn-main:not(:disabled)::after {
-  content: ''; position: absolute; inset: 0 auto 0 0; width: 44px;
-  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.34), transparent);
-  translate: -60px 0; rotate: 0deg;
-  animation: mb-shine 4.6s ease-in-out infinite;
-  animation-delay: calc(var(--now, 0) * -1s);
-}
-@keyframes mb-shine { 0%, 62% { translate: -60px 0; } 100% { translate: 520px 0; } }
-.mb .mb-btn-soft { margin-bottom: 3px; background: var(--tint); box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 1.5px var(--tint-2); color: var(--grape-deep); }
-.mb .mb-btn-soft:hover:not(:disabled) { background: var(--tint-2); }
-.mb .mb-btn-soft:active:not(:disabled) { translate: 0 3px; box-shadow: 0 0 0 var(--paper-lip), inset 0 0 0 1.5px var(--tint-2); }
-.mb .mb-btn-soft:disabled { color: var(--ink-dim); box-shadow: inset 0 0 0 1.5px var(--tint-2); }
-.mb .mb-btn-quiet { margin-bottom: 3px; background: var(--paper); box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 1.5px var(--tint-2); color: var(--ink-2); padding: 0 14px; }
-.mb .mb-btn-quiet:hover:not(:disabled) { background: var(--tint); color: var(--ink); }
-.mb .mb-btn-quiet:active:not(:disabled) { translate: 0 3px; box-shadow: 0 0 0 var(--paper-lip), inset 0 0 0 1.5px var(--tint-2); }
-.mb .mb-btn-quiet:disabled { color: var(--ink-dim); box-shadow: inset 0 0 0 1.5px var(--tint); }
 
 /* ---------------------------------------------------------------- panel */
 .mb .mb-panel {
@@ -578,20 +421,6 @@
 .mb .mb-q { margin: 0 0 10px; font-family: var(--display); font-size: 18.5px; font-weight: 500; line-height: 1.35; max-width: 40ch; }
 .mb .mb-fb + .mb-q, .mb .mb-readout + .mb-q { margin-top: 20px; }
 .mb .mb-try { margin-top: 14px; }
-/* how the board is worked in this step: one line for each gesture, with the pointing hand beside it */
-.mb .mb-how { list-style: none; margin: 0 0 14px; padding: 9px 12px 10px; display: grid; gap: 8px; border-radius: var(--r-m); background: var(--tint); box-shadow: inset 0 0 0 1.5px var(--tint-2); font-weight: 700; font-size: 15px; }
-.mb .mb-how li { display: flex; align-items: flex-start; gap: 9px; }
-.mb .mb-how li span { max-width: 44ch; }
-.mb .mb-how-icon { flex: none; width: 31px; height: 26px; margin-top: 1px; overflow: visible; }
-.mb .mb-how-mark { fill: none; stroke: var(--grape-deep); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
-.mb .mb-how-mark.is-bond { stroke: var(--grape); stroke-width: 6; }
-/* the pointing hand */
-.mb .mb-hand-skin { fill: var(--paper); stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
-.mb .mb-hand-cuff { fill: var(--grape); stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round; }
-.mb .mb-hand-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
-.mb .mb-hand-shine { fill: none; stroke: var(--paper-lip); stroke-width: 2; stroke-linecap: round; }
-.mb .mb-how .mb-hand-skin, .mb .mb-how .mb-hand-cuff { stroke-width: 3.4; }
-.mb .mb-how .mb-hand-line { stroke-width: 2.8; }
 /* how to draw a dipole arrow on the board, with a small arrow in front */
 .mb .mb-draw { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px 10px; border-radius: var(--r-m); background: var(--tint); box-shadow: inset 0 0 0 1.5px var(--tint2); max-width: none; }
 .mb .mb-draw span { max-width: 44ch; }
@@ -601,29 +430,6 @@
 .mb .mb-draw.is-net .mb-draw-icon { stroke: var(--blue-deep); }
 .mb .mb-draw.is-net .mb-draw-icon .is-head { fill: var(--blue-deep); }
 
-.mb .mb-fb {
-  display: flex; gap: 9px; align-items: flex-start;
-  margin: 0 0 14px; padding: 10px 14px 11px;
-  border-radius: var(--r-m);
-  background: var(--tint); color: var(--ink);
-  font-size: 15px; font-weight: 700; line-height: 1.45;
-  transform-origin: 12% 40%;
-  animation: mb-inflate 0.42s var(--spring) both;
-  animation-delay: var(--wait, 0s);
-}
-.mb .mb-fb svg { margin-top: 2px; stroke-width: 2.8; }
-.mb .mb-fb[data-tone='warn'] { background: var(--straw-soft); color: var(--straw-deep); box-shadow: inset 0 0 0 1.5px var(--straw-line); animation: mb-inflate 0.42s var(--spring) var(--wait, 0s) both, mb-no 0.4s var(--ease) calc(var(--wait, 0s) + 0.16s); }
-.mb .mb-fb[data-tone='good'] { background: var(--mint-soft); color: var(--mint-deep); box-shadow: inset 0 0 0 1.5px var(--mint-line); animation: mb-inflate 0.42s var(--spring) both; animation-delay: var(--wait, 0s); }
-.mb .mb-fb[data-tone='good'] svg { padding: 2px; margin: 0 0 0 -2px; width: 22px; height: 22px; border-radius: 50%; background: var(--mint-deep); color: #fff; }
-/* A wrong answer explained in three parts: what the answer is (the line with the cross), why
-   that does not answer the question, and what to do next. A picture of the atom's shells can follow. */
-.mb .mb-coach { display: block; padding: 12px 14px 13px; }
-.mb .mb-coach p { margin: 0; max-width: 44ch; }
-.mb .mb-coach-lead { display: flex; gap: 9px; align-items: flex-start; font-family: var(--display); font-size: 16.5px; font-weight: 600; line-height: 1.35; }
-.mb .mb-coach-lead svg { margin-top: 2px; }
-.mb .mb-coach-why, .mb .mb-coach-ask { padding-left: 27px; }
-.mb .mb-coach .mb-coach-why { margin-top: 6px; color: var(--ink-2); font-weight: 700; }
-.mb .mb-coach .mb-coach-ask { margin-top: 6px; color: var(--ink); font-weight: 800; }
 /* An atom's shells: gray rings and dots for the inner shells, a grape ring with butter electrons for the outer one. */
 .mb .mb-shells { display: flex; align-items: center; gap: 14px; margin: 10px 0 0 27px; }
 .mb .mb-shells svg { width: auto; height: auto; max-width: 46%; stroke: none; stroke-width: 0; }
@@ -652,7 +458,6 @@
 .mb .mb-shells-key i { flex: none; width: 12px; height: 12px; border-radius: 50%; }
 .mb .mb-shells-key .is-inner { background: var(--ink-dim); scale: 0.62; }
 .mb .mb-shells-key .is-outer { background: var(--butter); box-shadow: 0 0 0 1.4px var(--ink); }
-@keyframes mb-no { 0% { translate: 0 0; } 20% { translate: -6px 0; } 45% { translate: 5px 0; } 70% { translate: -3px 0; } 100% { translate: 0 0; } }
 /* a right answer swells and settles; it never fades, so it does not blink */
 @keyframes mb-yes { 0% { scale: 0.9 0.86; } 55% { scale: 1.07 1.1; } 100% { scale: 1 1; } }
 .mb .mb-note { margin: 0 0 12px; padding-left: 14px; border-left: 4px solid var(--tint-2); border-radius: 2px; font-size: 15px; font-weight: 600; color: var(--ink-2); max-width: 46ch; }
@@ -807,48 +612,6 @@
 .mb .mb-pick-done { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--mint-deep); color: #fff; }
 .mb .mb-pick-done svg { width: 14px; height: 14px; stroke-width: 3; }
 
-/* paper pieces thrown when a step or a molecule is finished */
-.mb .mb-fx { position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; overflow: clip; }
-/* Where to look next: a glow around the place of the next action, and the pointing hand. Both are
-   placed by ui.ts on every frame. */
-.mb .mb-halo {
-  position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 0.25s;
-  box-shadow: 0 0 0 2.5px var(--butter-lip), 0 0 0 5.5px var(--butter);
-}
-.mb .mb-halo.is-on { opacity: 1; }
-/* The light around the ring is a second box whose opacity pulses. The shadow itself never changes,
-   so the browser paints it once and only fades it. */
-.mb .mb-halo::after {
-  content: ''; position: absolute; inset: 0; border-radius: inherit;
-  box-shadow: 0 0 22px 11px color-mix(in srgb, var(--butter) 70%, transparent);
-  will-change: opacity; animation: mb-halo 1.5s ease-in-out infinite;
-}
-@keyframes mb-halo { 50% { opacity: 0.35; } }
-.mb .mb-finger { position: absolute; left: 0; top: 0; width: 38px; height: 48px; transform-origin: 17.2px 2.6px; opacity: 0; transition: opacity 0.2s; filter: drop-shadow(0 5px 4px rgba(58, 51, 88, 0.3)); }
-.mb .mb-finger.is-on { opacity: 1; }
-.mb .mb-finger svg { display: block; width: 100%; height: 100%; overflow: visible; }
-/* the hand pokes at what it points at, and a ring spreads from its fingertip */
-.mb .mb-finger.is-poking svg { animation: mb-poke 0.95s ease-in-out infinite; }
-@keyframes mb-poke { 50% { translate: 0 8px; } }
-.mb .mb-finger.is-poking::before {
-  content: ''; position: absolute; left: 17.2px; top: 2.6px; width: 22px; height: 22px; margin: -11px 0 0 -11px;
-  border-radius: 50%; box-shadow: 0 0 0 2.5px var(--butter-lip), 0 0 0 5px var(--butter);
-  animation: mb-tap 0.95s ease-out infinite;
-}
-@keyframes mb-tap { 0%, 35% { scale: 0.2; opacity: 0; } 50% { scale: 0.5; opacity: 1; } 100% { scale: 1.5; opacity: 0; } }
-/* the atom the hand carries while it acts out a drag, and the line it draws while it acts out an arrow */
-.mb .mb-cue-ball { position: absolute; left: 0; top: 0; width: 46px; height: 46px; transform-origin: 23px 23px; opacity: 0; transition: opacity 0.15s; }
-.mb .mb-cue-ball.is-on { opacity: 0.78; }
-.mb .mb-cue-line { position: absolute; left: 0; top: 0; height: 5px; border-radius: 3px; background: var(--grape-deep); box-shadow: 0 0 0 2px var(--paper); transform-origin: 0 2.5px; opacity: 0; transition: opacity 0.15s; }
-.mb .mb-cue-line.is-on { opacity: 0.8; }
-.mb .mb-fx > i { position: absolute; width: 9px; height: 13px; margin: -6px 0 0 -4px; border-radius: 3px; opacity: 0; animation: mb-confetti 1.3s linear forwards; }
-.mb .mb-fx > i:nth-child(3n) { width: 10px; height: 10px; border-radius: 50%; }
-@keyframes mb-confetti {
-  0% { opacity: 1; translate: 0 0; rotate: 0deg; animation-timing-function: cubic-bezier(0.1, 0.7, 0.3, 1); }
-  42% { opacity: 1; translate: calc(var(--dx) * 0.8) var(--up); rotate: calc(var(--rot) * 0.5); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
-  100% { opacity: 0; translate: var(--dx) var(--down); rotate: var(--rot); }
-}
-
 /* ---------------------------------------------------------------- narrower stages */
 /* the module's name sits beside the back button only where it clears the electron counter */
 @container stage (max-width: 1240px) {
@@ -963,64 +726,6 @@
   .mb .mb-head .mb-change { width: 40px; padding: 0; }
 }
 
-/* ---- key terms (D-0027, D-0028) */
-/* a word with a card behind it: marked like a highlighter pen, with a dotted line under it */
-.mb .mb-term {
-  appearance: none; display: inline; margin: 0 -1px; padding: 0 4px 1px; border: 0; border-radius: 7px;
-  font: inherit; color: inherit; letter-spacing: inherit; line-height: inherit; text-align: inherit;
-  background: color-mix(in srgb, var(--blue-deep) 13%, transparent);
-  text-decoration: underline dotted var(--blue-deep); text-decoration-thickness: 1.5px; text-underline-offset: 3px;
-  cursor: pointer; transition: background 0.15s var(--ease), color 0.15s var(--ease);
-}
-.mb .mb-term:hover { background: color-mix(in srgb, var(--blue-deep) 26%, transparent); }
-.mb .mb-term[aria-expanded='true'] { background: var(--blue-deep); color: #fff; text-decoration-color: transparent; }
-.mb .mb-term:focus-visible { outline: 2.5px solid var(--blue-deep); outline-offset: 2px; }
-/* the card: beside the panel on a wide screen, a sheet from the bottom edge on a phone */
-.mb .mb-termscrim { position: absolute; inset: 0; z-index: 7; background: color-mix(in srgb, var(--ink) 36%, transparent); }
-.mb .mb-termcard { position: absolute; z-index: 8; width: 356px; max-width: calc(100% - 24px); outline: none; filter: drop-shadow(0 16px 20px rgba(74, 58, 140, 0.34)); }
-.mb .mb-termcard.is-in { transform-origin: 100% var(--tip, 78px); animation: mb-inflate 0.32s var(--spring) both; }
-.mb .mb-termcard-in { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 18px; border-radius: 24px; background: var(--paper); box-shadow: 0 6px 0 var(--paper-lip); }
-.mb .mb-termcard[data-side='beside']::after { content: ''; position: absolute; right: -8px; top: calc(var(--tip, 78px) - 9px); width: 18px; height: 18px; border-radius: 0 5px 0 0; rotate: 45deg; background: var(--paper); }
-.mb .mb-termcard[data-side='sheet'] { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none; filter: none; }
-.mb .mb-termcard[data-side='sheet'].is-in { animation: mb-sheet 0.3s var(--ease) both; }
-.mb .mb-termcard[data-side='sheet'] .mb-termcard-in { max-height: 80dvh; padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); border-radius: 26px 26px 0 0; box-shadow: 0 -10px 30px -12px rgba(74, 58, 140, 0.5); }
-@keyframes mb-sheet { from { translate: 0 100%; } }
-.mb .mb-termcard-top { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 -18px 12px; padding: 13px 12px 12px 18px; background: var(--blue-deep); color: #fff; }
-.mb .mb-termcard-top h3 { margin: 0; font-family: var(--display); font-size: 21px; font-weight: 600; line-height: 1.2; }
-.mb .mb-termcard-x { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.2); color: #fff; cursor: pointer; }
-.mb .mb-termcard-x:hover { background: rgba(255, 255, 255, 0.34); }
-.mb .mb-termcard-x:focus-visible { outline-color: #fff; outline-offset: 2px; }
-.mb .mb-termcard p { margin: 0; }
-.mb .mb-term-also { margin-bottom: 6px !important; font-size: 13.5px; font-weight: 800; color: var(--blue-deep); }
-.mb .mb-term-means { font-size: 16px; font-weight: 700; line-height: 1.45; }
-.mb .mb-termcard h4 { margin: 0 0 7px; font-size: 12.5px; font-weight: 900; letter-spacing: 0.02em; color: var(--ink-2); }
-.mb .mb-term-ex { margin-top: 14px; padding: 11px 13px 13px; border-radius: var(--r-m); background: var(--tint); box-shadow: inset 0 0 0 1.5px var(--tint-2); }
-.mb .mb-term-ex p { font-size: 15px; font-weight: 700; }
-.mb .mb-term-pic { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; margin: 2px 0 11px; padding: 10px 8px; border-radius: var(--r-s); background: var(--paper); }
-.mb .mb-term-note { margin-top: 10px; padding: 11px 13px 12px; border-radius: var(--r-m); background: var(--butter-soft); box-shadow: inset 0 0 0 1.5px var(--butter-line); }
-.mb .mb-term-note h4 { color: #5c4a12; }
-.mb .mb-term-note p { font-size: 15px; font-weight: 700; }
-.mb .mb-term-rel { margin-top: 14px; }
-.mb .mb-term-rel > div { display: flex; flex-wrap: wrap; gap: 8px; }
-.mb .mb-term-go { min-height: 36px; margin-bottom: 3px; padding: 0 13px; border: 0; border-radius: 12px; background: var(--blue-soft); box-shadow: 0 3px 0 var(--sky-blue); font-family: var(--display); font-size: 14.5px; font-weight: 500; color: var(--blue-deep); cursor: pointer; }
-.mb .mb-term-go:active { translate: 0 3px; box-shadow: 0 0 0 var(--sky-blue); }
-/* the pictures inside a card */
-.mb .mb-pic-svg { width: auto; height: auto; max-width: 100%; stroke: none; stroke-width: 0; overflow: visible; }
-.mb .mb-pic-svg text { stroke: none; font-family: var(--display); font-weight: 600; text-anchor: middle; }
-.mb .mb-pic-atom { stroke: var(--ink); stroke-width: 1.8; }
-.mb .mb-pic-bond { stroke: var(--ink); stroke-width: 2.6; }
-.mb .mb-pic-dot { fill: var(--butter); stroke: var(--ink); stroke-width: 1.3; }
-.mb .mb-pic-ring { fill: color-mix(in srgb, var(--blue-deep) 13%, transparent); stroke: var(--blue-deep); stroke-width: 1.8; }
-.mb .mb-pic-halo, .mb .mb-pic-shell { fill: color-mix(in srgb, var(--blue-deep) 9%, transparent); stroke: var(--blue-deep); stroke-width: 2; stroke-dasharray: 5 4; }
-.mb .mb-pic-badge circle { fill: var(--blue-deep); stroke: var(--paper); stroke-width: 1.5; }
-.mb .mb-pic-badge text { fill: #fff; font-size: 10.5px; }
-.mb .mb-pic-badge.is-charge circle { fill: var(--ink); }
-.mb .mb-pic-bracket { fill: none; stroke: var(--ink); stroke-width: 2.2; }
-.mb .mb-pic-charge { fill: var(--ink); font-size: 16px; text-anchor: start !important; }
-.mb .mb-pic-cap { fill: var(--ink-2); font-family: var(--font) !important; font-size: 11px; font-weight: 800 !important; }
-.mb .mb-pic-swap { fill: var(--ink-2); font-size: 22px; }
-.mb .mb-pic-tag rect { fill: var(--paper); stroke: var(--blue-deep); stroke-width: 1.3; }
-.mb .mb-pic-tag text { fill: var(--blue-deep); font-size: 13px; }
 .mb .mb-pic-num { fill: var(--ink); font-size: 16px; }
 .mb .mb-pic-delta { fill: var(--grape-deep); font-size: 13.5px; }
 .mb .mb-pic-sum { fill: var(--ink); font-size: 13.5px; font-weight: 500 !important; }
@@ -1037,5 +742,4 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mb *, .mb *::before, .mb *::after { animation: none !important; transition-duration: 0.01ms !important; }
-  .mb .mb-bub { display: none; }
 }

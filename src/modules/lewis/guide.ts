@@ -13,7 +13,7 @@ import { addElectron, atomById, bondsOf, removeElectron, share, shellCount, type
 import { ALL_SHAPES, MEASURED_ANGLE, centerDomains, classify, shapeCases, type Geometry, type ShapeInfo, type ShapeName } from '../../chem/vsepr'
 import { coachText, type Coach as KitCoach } from '../../kit/coach'
 import type { HowTo } from '../../kit/howto'
-import { TERM_WORDS, type TermCard as KitTermCard } from '../../kit/terms'
+import { TERM_WORDS, makeTermFinder, type TermCard as KitTermCard } from '../../kit/terms'
 
 // moved to src/kit/ in K1 (W2); still exported from here so every Lewis file and test imports them as before
 export { TERM_WORDS, coachText, type HowTo }
@@ -1976,6 +1976,8 @@ export function plainTerms(step: StepId | null, namesOpen = false): TermId[] {
   return step === 'shape' && namesOpen ? [...after, ...ALL_SHAPES.map((name): TermId => `shape:${name}`)] : after
 }
 
+/** The words that name each key term, and the one place a match is not the term: "bond" as a verb, and
+ *  "cancel" outside a sentence about dipoles. The finder itself is the kit's (src/kit/terms.ts). */
 const TERM_FINDER = (() => {
   const escaped = (text: string) => text.replace(/[\\^$*+?.()|[\]{}]/g, '\\$&')
   const list: { id: TermId; match: string }[] = [
@@ -1983,32 +1985,19 @@ const TERM_FINDER = (() => {
     ...[...ALL_SHAPES].sort((a, b) => b.length - a.length).map((name) => ({ id: `shape:${name}` as TermId, match: escaped(name) })),
     ...BASE_TERMS.map((id) => ({ id, match: TERMS[id].match })),
   ]
-  return { ids: list.map((x) => x.id), re: new RegExp(`(?<![\\p{L}\\d])(?:${list.map((x) => `(${x.match})`).join('|')})(?![\\p{L}\\d])`, 'giu') }
+  return makeTermFinder<TermId>(list, (id, words, text, at) => {
+    // "Bond each hydrogen atom to carbon" and "the atom it should bond to" are the verb: the term is the noun
+    const verb = id === 'bond' && (words !== words.toLowerCase() || /\b(?:should|could|can|will|must|to) $/i.test(text.slice(0, at)))
+    // lone pairs' pushes cancel too: the card is about dipoles, so the word opens it only in a sentence about dipoles or arrows
+    const other = id === 'cancel' && !/dipole|arrow/i.test(text)
+    return verb || other
+  })
 })()
 
 /** A sentence cut into plain text and the key terms in it. Every use of a term is returned; the
  *  panel highlights the first one on a screen. */
 export function termPieces(text: string, plain: TermId[] = []): { text: string; term: TermId | null }[] {
-  const out: { text: string; term: TermId | null }[] = []
-  const push = (part: string, term: TermId | null) => {
-    if (!part) return
-    const last = out[out.length - 1]
-    if (last && last.term === null && term === null) last.text += part
-    else out.push({ text: part, term })
-  }
-  let at = 0
-  for (const m of text.matchAll(TERM_FINDER.re)) {
-    const id = TERM_FINDER.ids[m.slice(1).findIndex((g) => g !== undefined)]!
-    push(text.slice(at, m.index), null)
-    // "Bond each hydrogen atom to carbon" and "the atom it should bond to" are the verb: the term is the noun
-    const verb = id === 'bond' && (m[0] !== m[0].toLowerCase() || /\b(?:should|could|can|will|must|to) $/i.test(text.slice(0, m.index)))
-    // lone pairs' pushes cancel too: the card is about dipoles, so the word opens it only in a sentence about dipoles or arrows
-    const other = id === 'cancel' && !/dipole|arrow/i.test(text)
-    push(m[0], plain.includes(id) || verb || other ? null : id)
-    at = m.index + m[0].length
-  }
-  push(text.slice(at), null)
-  return out
+  return TERM_FINDER.pieces(text, plain)
 }
 
 // ---- which example a card uses
