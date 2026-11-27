@@ -2,6 +2,15 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-11-27: atom ground-state strings leave out empty subshells (chem session, OQ-A-06)
+
+Run in the worktree `chem-review-eng-fix` on the branch `chem/atom-strings` from `lead/mo-hooks` 2081867.
+
+- Tests first. The changed and added assertions in `tests/mo-engine.test.ts` (P13) and `tests/mo-assess.test.ts` (G6 `checkConfig` and G6 `predicted`) were run before the fix: 3 failed for the intended reason (Li gave `1s² 2s¹ 2p⁰`, `predicted(Li2, 'G6')['atom-config']` gave `1s² 2s¹ 2p⁰`, and Li2's `1s² 2s¹ 2p⁰` gave `matchesAtom: false`), 337 passed. After the fix all 340 in those two files pass.
+- `CI=true pnpm verify` exits 0: 1544 tests in 27 files (1543 before, plus one new test), lint clean, `check-repo: ok`, web build written.
+- Strings after the fix: H `1s¹`, He `1s²`, Li `1s² 2s¹`, Be `1s² 2s²`, B `1s² 2s² 2p¹`, C `1s² 2s² 2p²`, N `1s² 2s² 2p³`, O `1s² 2s² 2p⁴`, F `1s² 2s² 2p⁵`, Ne `1s² 2s² 2p⁶`. Only Li and Be changed.
+- Readers of the string, found with `rg atomConfigText`: only `mo-assess.ts` G6 `predicted` (`atom-config`). `checkConfig` never reads it; it compares chips with `atomTerms`, which already dropped zero terms. That comparison now also drops atomic terms written with a 0, so `1s² 2s¹ 2p⁰` for Li2 is the atom's own (`matchesAtom: true`). `core-listed` and `empty-listed` work on molecular terms only and are unchanged (the O2 `(σ*2p)⁰` row still gives `empty-listed`).
+- Not checked: any screen. No UI reads `atomConfigText` yet; M-FOUND's L0 boxes (W4b) will be the first.
 ## 2026-11-27: the ghost check waits out the hover fade and keys copies without the input count (platform session, M-0028)
 
 Run in the worktree `chem-review-ghost-timing` on `platform/ghost-timing` from `lead/mo-hooks` 2ad3b87. The build under test is K2's tip, `design/kit-factor` fd8bb61, from a detached scratch worktree with its own frozen install and `expo export -p web` (worktree removed after). Served on port 5377; every browser run through `node scripts/lib/browser.mjs --locked`, one at a time. Logs and takes are in the session scratchpad (`ghost-timing/`), not in the repo.

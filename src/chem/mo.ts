@@ -834,14 +834,12 @@ export function atomGroundFill(el: MoAtom): AtomFill {
   }
   return out
 }
-/** '1s² 2s² 2p⁴'. Every subshell of the boxes is written, zero included ('2p⁰' while filling). */
+/** '1s² 2s² 2p⁴', Li '1s² 2s¹'. A subshell holding no electrons is left out, never written '2p⁰' (OQ-A-06);
+ *  boxes with nothing in them give ''. */
 export function atomConfigText(f: AtomFill): string {
-  const parts: string[] = []
-  if (f['1s'] !== undefined) parts.push(`1s${sup(f['1s'].length)}`)
-  if (f['2s'] !== undefined) parts.push(`2s${sup(f['2s'].length)}`)
-  const p = (['2p-x', '2p-y', '2p-z'] as const).filter((b) => f[b] !== undefined)
-  if (p.length > 0) parts.push(`2p${sup(p.reduce((s, b) => s + f[b]!.length, 0))}`)
-  return parts.join(' ')
+  const n = (b: AtomBox) => f[b]?.length ?? 0
+  const terms: [string, number][] = [['1s', n('1s')], ['2s', n('2s')], ['2p', n('2p-x') + n('2p-y') + n('2p-z')]]
+  return terms.filter(([, k]) => k > 0).map(([l, k]) => `${l}${sup(k)}`).join(' ')
 }
 export function atomUnpaired(el: MoAtom): number {
   return Object.values(atomGroundFill(el)).filter((v) => v?.length === 1).length

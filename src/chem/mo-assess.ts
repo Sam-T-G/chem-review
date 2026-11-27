@@ -577,7 +577,9 @@ export function checkConfig(s: MoSpecies, answer: readonly ConfigChipTerm[]): Ch
   const f = factsOf(s)
   const R = f.ref.config
   if (sameTerms(answer, R)) return RIGHT
-  if (answer.some((t) => t.level === '1s' || t.level === '2s' || t.level === '2p')) return wrong(['atom-config'], { matchesAtom: sameTerms(answer, atomTerms(f.el)) })
+  const atomic = (t: ConfigChipTerm) => t.level === '1s' || t.level === '2s' || t.level === '2p'
+  // an atomic term written with a 0 ('2p⁰') adds nothing, so it is dropped before comparing with the atom (OQ-A-06)
+  if (answer.some(atomic)) return wrong(['atom-config'], { matchesAtom: sameTerms(answer.filter((t) => !atomic(t) || t.count > 0), atomTerms(f.el)) })
   const a = answer as readonly ConfigTerm[]
   const ideas: MoIdea[] = []
   const facts: Record<string, FactValue> = {}

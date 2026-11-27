@@ -103,6 +103,20 @@ Package P-GHOST of wave W3 (plan `D-platform/platform.md` §2.4 step 5 and §13 
 
 
 **Next.** Review (platform rules, a design read of `check-ghost.mjs`), then the lead merges.
+## 2026-11-27 (chem) Atom ground-state strings leave out empty subshells: Li is 1s² 2s¹, not 1s² 2s¹ 2p⁰ (OQ-A-06)
+
+Follow-up from BUILD-LOG and OQ-A-06 in `PM-2026-11-27-words.md`, on `chem/atom-strings` from `lead/mo-hooks` 2081867. String output only, no type change.
+
+**Changed**
+- `atomConfigText` in `src/chem/mo.ts` writes only subshells that hold electrons. Li `1s² 2s¹` and Be `1s² 2s²` (were `... 2p⁰`); every other atom is unchanged. Empty boxes give `''`.
+- `checkConfig` in `src/chem/mo-assess.ts`: a student who types the atom's config with a written empty subshell (`1s² 2s¹ 2p⁰` for Li2) still gets `atom-config` with `matchesAtom: true`. I chose to accept it as equal, without a separate note: `2p⁰` adds no electrons and says the same thing as `1s² 2s¹`, so it is not a second mistake, and the card the student needs is still the atom-config one. A 0 on a subshell the atom fills (`1s² 2s⁰ 2p²` for Be2) or a 0 on a molecular term next to atomic terms is still not the atom's own.
+- Tests: `tests/mo-engine.test.ts` P13 pins the new Li and Be strings, the empty-2p live line (`1s² 2s²`, was `1s² 2s² 2p⁰`) and three more partial fills; `tests/mo-assess.test.ts` adds the `2p⁰` check and pins `predicted(..., 'G6')['atom-config']` for eight species.
+
+**Checked.** The 2026-11-27 OQ-A-06 entry in `docs/verified.md`: 3 tests failed before the fix, `CI=true pnpm verify` exits 0 after (1544 tests).
+
+**Asks.** MO team (M-FOUND, L0 boxes in W4b): the live line under the boxes now leaves 2p out until an electron is placed in it. Lead: close the BUILD-LOG follow-up.
+
+**Next.** Review and merge into `lead/mo-hooks`.
 
 ## 2026-11-27 (design) K1 kit lift: the Lewis leaf files and types move to src/kit/ and the ball colors to src/theme/balls.ts; the CSS move is held
 

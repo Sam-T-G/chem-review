@@ -646,11 +646,16 @@ describe('one atom\'s boxes', () => {
     expect(atomBoxes('H')).toEqual(['1s'])
     expect(atomBoxes('He')).toEqual(['1s'])
     expect(atomBoxes('O')).toEqual(['1s', '2s', '2p-x', '2p-y', '2p-z'])
-    const want: Record<MoAtom, string> = { H: '1s¹', He: '1s²', Li: '1s² 2s¹ 2p⁰', Be: '1s² 2s² 2p⁰', B: '1s² 2s² 2p¹', C: '1s² 2s² 2p²', N: '1s² 2s² 2p³', O: '1s² 2s² 2p⁴', F: '1s² 2s² 2p⁵', Ne: '1s² 2s² 2p⁶' }
+    // OQ-A-06 (PM-2026-11-27-words): an empty subshell is not written, so Li is '1s² 2s¹' (OS 6.4 writes it that way)
+    const want: Record<MoAtom, string> = { H: '1s¹', He: '1s²', Li: '1s² 2s¹', Be: '1s² 2s²', B: '1s² 2s² 2p¹', C: '1s² 2s² 2p²', N: '1s² 2s² 2p³', O: '1s² 2s² 2p⁴', F: '1s² 2s² 2p⁵', Ne: '1s² 2s² 2p⁶' }
     for (const el of Object.keys(want) as MoAtom[]) expect(atomConfigText(atomGroundFill(el)), el).toBe(want[el])
     expect(atomGroundFill('C')).toEqual({ '1s': ['up', 'down'], '2s': ['up', 'down'], '2p-x': ['up'], '2p-y': ['up'], '2p-z': [] })
-    // A's live line writes 2p⁰ while the boxes are empty
-    expect(atomConfigText({ '1s': ['up', 'down'], '2s': ['up', 'down'], '2p-x': [], '2p-y': [], '2p-z': [] })).toBe('1s² 2s² 2p⁰')
+    // A's live line leaves 2p out while its boxes are empty (OQ-A-06), and writes it once one electron is in
+    expect(atomConfigText({ '1s': ['up', 'down'], '2s': ['up', 'down'], '2p-x': [], '2p-y': [], '2p-z': [] })).toBe('1s² 2s²')
+    expect(atomConfigText({ '1s': ['up', 'down'], '2s': [], '2p-x': [], '2p-y': [], '2p-z': [] })).toBe('1s²')
+    expect(atomConfigText({ '1s': ['up', 'down'], '2s': ['up'], '2p-x': [], '2p-y': ['up'], '2p-z': [] })).toBe('1s² 2s¹ 2p¹')
+    expect(atomConfigText({ '1s': [], '2s': [], '2p-x': [], '2p-y': [], '2p-z': [] })).toBe('')
+    for (const el of Object.keys(want) as MoAtom[]) expect(atomConfigText(atomGroundFill(el)), el).not.toMatch(/⁰/)
   })
   it('counts the unpaired electrons of each atom', () => {
     // OS 6.4 ground states: H 1, Li 1, Be 0, B 1, C 2, N 3, O 2, F 1, He 0, Ne 0 (engine.md §6.2 unpaired-atom)

@@ -464,6 +464,20 @@ describe('G6 configuration (checkConfig)', () => {
     const b = checkConfig(S('O2'), chips('(σ2s)² 2p⁴'))
     expect(!b.right && b.facts?.matchesAtom).toBe(false)
   })
+  it('an atom\'s empty subshell written with a 0 still counts as the atom\'s own (OQ-A-06)', () => {
+    // '1s² 2s¹ 2p⁰' says the same thing as Li's '1s² 2s¹': 2p⁰ adds no electron, so it is not a second wrong idea
+    for (const [id, text] of [['Li2', '1s² 2s¹ 2p⁰'], ['Be2', '1s² 2s² 2p⁰'], ['Li2', '1s² 2s¹']] as const) {
+      const w = checkConfig(S(id), chips(text))
+      expect(said(w), `${id} ${text}`).toEqual(is('atom-config'))
+      expect(!w.right && w.facts?.matchesAtom, `${id} ${text}`).toBe(true)
+    }
+    // a 0 on a subshell that holds electrons in the atom is still not the atom's own
+    const c = checkConfig(S('Be2'), chips('1s² 2s⁰ 2p²'))
+    expect(!c.right && c.facts?.matchesAtom).toBe(false)
+    // a 0 on a molecular term next to atomic terms is not the atom's configuration
+    const d = checkConfig(S('Li2'), chips('(σ2s)⁰ 1s² 2s¹'))
+    expect(!d.right && d.facts?.matchesAtom).toBe(false)
+  })
   it('takes O2 written right', () => {
     expect(checkConfig(S('O2'), chips('(σ2s)²(σ*2s)²(σ2p)²(π2p)⁴(π*2p)²'))).toEqual({ right: true })
   })
@@ -665,6 +679,9 @@ describe('what each idea predicts (predicted), pinned against A\'s §1.6 tables'
     // engine.md §6.1: star-before-partner moves the lowest starred term in front of its partner
     expect(predicted(S('O2'), 'G6')['star-before-partner']).toBe('(σ*2s)²(σ2s)²(σ2p)²(π2p)⁴(π*2p)²')
     expect(predicted(S('O2'), 'G6')['capacity-superscript']).toBe('(σ2s)²(σ*2s)²(σ2p)²(π2p)⁴(π*2p)⁴')
+    // atom-config predicts the atom's own string, with no empty subshell (OQ-A-06)
+    const atom: Record<string, string> = { H2: '1s¹', He2: '1s²', Li2: '1s² 2s¹', Be2: '1s² 2s²', B2: '1s² 2s² 2p¹', N2: '1s² 2s² 2p³', O2: '1s² 2s² 2p⁴', Ne2: '1s² 2s² 2p⁶' }
+    for (const [id, text] of Object.entries(atom)) expect(predicted(S(id), 'G6')['atom-config'], id).toBe(text)
   })
   it('G3: candidate boards by boardKey', () => {
     // engine.md §7.5: O2 has no bonding-first entry (its candidate is the right fill); N2 holds pi-one-orbital
