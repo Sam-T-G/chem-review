@@ -68,7 +68,7 @@ Entries in `HANDOFF.md` are not checked for order. When two branches each add an
 
 ## CI
 
-`.github/workflows/verify.yml` runs `pnpm verify` on every pull request and on every push to main. It has never run: it runs for the first time on the first push that includes it (W-012). The browser checks are not in CI yet.
+`.github/workflows/verify.yml` runs `pnpm verify` on every pull request and on every push to main. It has passed on the pushes to main of 2026-11-18 (`gh run list`, read 2026-11-26). The browser checks are not in CI yet (W-012).
 
 ## What no check covers
 

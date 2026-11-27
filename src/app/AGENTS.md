@@ -8,6 +8,10 @@ Every file here is a screen (Expo Router). `_layout.tsx` files define navigators
 - `lewis.tsx`: hosts the Lewis module and hands it the saved progress. Its `LewisScreen` is the one screen all three routes of the module use.
 - `shapes.tsx`: the Lewis module opened on its shapes quiz.
 - `exercises.tsx`: the Lewis module opened on its exercises.
+- `mo/index.tsx`: the MO module's `/mo` route (the Lessons tab). Its `MoScreen` is the one screen all four MO routes use. The mo team reviews the folder.
+- `mo/waves.tsx`: the MO module opened on its Waves tab.
+- `mo/build.tsx`: the MO module opened on its Free build tab.
+- `mo/practice.tsx`: the MO module opened on its Practice tab.
 
 ## Read first
 - `docs/architecture.md`, "A module": what a route gives a module.
@@ -16,7 +20,7 @@ Every file here is a screen (Expo Router). `_layout.tsx` files define navigators
 
 ## Rules
 - A1 Only routes and layouts live here. Components, hooks and helpers go in `src/shell/`.
-- A2 A module's route is `src/app/<id>.tsx`. It waits for the saved progress, renders the module's top component, and passes it `useProgress('<id>')`.
+- A2 A module's route is `src/app/<id>.tsx`, or a folder `src/app/<id>/` when the module has a route per tab (MO). It waits for the saved progress, renders the module's top component, and passes it the saved ids. A new module's route renders inside `ModuleFrame` (`src/shell/ModuleFrame.tsx`).
 - A3 A route imports its module's top component and that component's types, and nothing else from the module. (`docs/architecture.md`)
 - A4 A module's props never change after it opens. In the native apps every changed prop is sent across to the web view again. [D-0003]
 - A5 Each screen sets its own title and description.

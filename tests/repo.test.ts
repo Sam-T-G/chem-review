@@ -207,6 +207,27 @@ describe('ownership', () => {
     expect(who(openRepo(fixture()), 'tools/build.sh')).toBeNull()
   })
 
+  it('gives a module team the decisions every module follows, and no other team', () => {
+    const json = config((c) => {
+      ;(c.teams as Record<string, unknown>).mo = { name: 'MO module', does: 'Orbitals.', docs: [], check: 'pnpm typecheck' }
+      c.owners.push({ path: 'src/modules/mo/', team: 'mo' })
+      c.moduleDecisions = ['D-0002']
+    })
+    const files = {
+      'docs/ownership.json': json,
+      'src/modules/mo/x.ts': 'export {}\n',
+      'docs/decisions/0002-faces.md': decision('D-0002', 'accepted').replace('Teams: chem', 'Teams: lead').replace('plain TypeScript', 'one look'),
+      'docs/decisions/0003-gone.md': decision('D-0003', 'rejected').replace('Teams: chem', 'Teams: mo'),
+    }
+    const repo = openRepo(fixture(files))
+    // a path that does not exist yet still gets its owner's decisions
+    expect(who(repo, 'src/modules/mo/ui/mount.ts')?.decisions.map((d: { id: string }) => d.id)).toEqual(['D-0002'])
+    expect(who(repo, 'src/chem/solve.ts')?.decisions.map((d: { id: string }) => d.id)).toEqual(['D-0001'])
+    expect(problems(fixture(files))).toEqual([])
+    const bad = config((c) => (c.moduleDecisions = 'D-0002' as never))
+    expect(problems(fixture({ 'docs/ownership.json': bad }))[0]?.message).toContain('"moduleDecisions"')
+  })
+
   it("adds the owning team's rules for a file that sits outside that team's folders", () => {
     const json = config((c) => c.owners.push({ path: 'tests/', team: 'chem' }))
     const found = who(openRepo(fixture({ 'docs/ownership.json': json, 'tests/solve.test.ts': 'export {}\n' })), 'tests/solve.test.ts')

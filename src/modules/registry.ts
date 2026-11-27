@@ -43,6 +43,17 @@ const ALL: ModuleInfo[] = [
     problems: EXERCISES.length,
     problemWord: 'molecules',
   },
+  {
+    // MO hooks (W0, 2026-11-26): built and closed. The card text is a draft from the MO plan; P-PROG adds the
+    // card's mark, next line and button word. It stays out of OPEN until the MO reviews are fixed (W-030).
+    id: 'mo',
+    route: '/mo',
+    title: 'Molecular orbitals',
+    summary:
+      'Build molecular orbital (MO) diagrams for two-atom molecules and ions, one skill per lesson: combine the atoms\' orbitals, fill them with electrons, then find the bond order and count the unpaired electrons.',
+    problems: 14, // lessons L1 to L14; the ready check L0 is not counted
+    problemWord: 'lessons',
+  },
 ]
 
 /** The cards a student can open. The shapes quiz and the exercises are built and stay closed until

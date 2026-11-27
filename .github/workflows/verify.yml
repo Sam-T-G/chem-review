@@ -1,7 +1,7 @@
 # Runs the check a person runs before calling a change done: pnpm verify
 # (typecheck, lint, unit tests, repo checks, production web build).
-# This workflow has never run. It runs for the first time on the first push that includes it
-# (docs/roadmap.md, W-012). The browser checks are not in it yet.
+# It has passed on the pushes to main of 2026-11-18 (gh run list, read 2026-11-26).
+# The browser checks are not in it yet (docs/roadmap.md, W-012).
 name: verify
 
 on:

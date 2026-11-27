@@ -6,12 +6,13 @@ the list of modules from `registry.ts`.
 ## Files
 - `registry.ts`: every module the app offers, with its id, route, title, summary and problem count. Team shell.
 - `lewis/`: the Lewis structures and shapes module. It has its own `AGENTS.md`.
+- `mo/`: the molecular orbital module, being built (W-030). It has its own `AGENTS.md`.
 
 ## Read first
 - `docs/architecture.md`, "Contracts": what a module promises the shell.
 
 ## Rules
-- MD1 A module imports from its own folder, `src/chem/` and `src/theme/`, and nothing else in `src/`. It never imports another module or the shell. (`docs/architecture.md`)
+- MD1 A module imports from its own folder, `src/chem/`, `src/theme/` and `src/kit/`, and nothing else in `src/`. It never imports another module or the shell. (`docs/architecture.md`)
 - MD2 A module that needs canvas, WebGL or CSS has a DOM component on top: `'use dom'` on the first line, and a default export. [D-0003]
 - MD3 Its props are plain data or async functions, and they do not change after the module opens. [D-0003]
 - MD4 Chemistry rules go in `src/chem/`, where every module can use them. A module only decides when a move is allowed in its flow and what to say.
@@ -21,7 +22,8 @@ the list of modules from `registry.ts`.
 ## Add a module
 1. Build it under `src/modules/<id>/`, with an `AGENTS.md` and a `CLAUDE.md` (template in `docs/AGENTS.md`).
 2. Add a route file `src/app/<id>.tsx` that renders it and passes `useProgress('<id>')`.
-3. Add an entry to `registry.ts`. The home screen picks it up.
+3. Add an entry to `registry.ts`, and a `useProgress` call for its card in `src/app/index.tsx`: the home screen
+   holds one call per card until W-033. The card shows when its id is in `OPEN` in `registry.ts`.
 4. In `docs/ownership.json`, add a team for the module, its paths under "owners" and its folder under "scopes". Add the team to `docs/org.md`.
 5. Add its browser checks to `scripts/check-browser.mjs`, with the platform team.
 

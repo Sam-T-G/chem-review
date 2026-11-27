@@ -9,6 +9,8 @@ React Native components and hooks that the routes in `src/app/` use. Native UI o
 - `Playground.tsx`: the four floating atoms at the top of the home screen.
 - `Sky.tsx`: the bubbles that rise behind the home screen.
 - `progress.ts`: `useProgress(moduleId)`, the finished problems per module, saved on the device.
+- `ModuleFrame.tsx`: the frame a module route renders: title, safe area, saved lists and place, the way back, haptics. Its props are fixed; the body is a stub until W-032.
+- `feel.ts`: `Feel`, the haptic kinds the shell plays. The player lands with W-032.
 
 ## Read first
 - `docs/architecture.md`: "What may import what" and "Saved progress".

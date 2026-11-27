@@ -9,6 +9,7 @@ src/app/                  routes (Expo Router): the home screen and one route pe
 src/shell/                native pieces of the home screen, and saved progress              shell
 src/modules/registry.ts   the list of modules the home screen shows                         shell
 src/modules/<id>/         one module, built with web tech                                   that module's team
+src/kit/                  web pieces that more than one module uses (DOM, CSS, Three.js)    design
 src/chem/                 the chemistry engine                                              chem
 src/theme/                colors, radii, spacing, font names                                design
 ```
@@ -34,7 +35,8 @@ Only the web build and the iOS Simulator have been tried so far (W-003). D-0002 
 |---|---|---|
 | `src/chem/` | itself | none |
 | `src/theme/` | itself | none |
-| `src/modules/<id>/` | itself, `src/chem/`, `src/theme/` | any |
+| `src/kit/` | itself, `src/theme/` | `three`, `expo-asset` |
+| `src/modules/<id>/` | itself, `src/chem/`, `src/theme/`, `src/kit/` | any |
 | `src/modules/registry.ts` | `src/chem/` | `expo-router` |
 | `src/shell/` | itself, `src/theme/`, `src/chem/`, `src/modules/registry.ts`, `assets/` | any |
 | `src/app/` | itself, `src/shell/`, `src/theme/`, `src/modules/`, `assets/` | any |
@@ -42,6 +44,7 @@ Only the web build and the iOS Simulator have been tried so far (W-003). D-0002 
 | `scripts/` | itself | any |
 
 - A module never imports another module or the shell, so a module team can change any file inside its folder without reading another team's code.
+- The kit imports nothing from `src/modules/`, `src/chem/` or `src/shell/`: it takes data and callbacks. Every file in it is a stub until the kit waves of W-031 (D-0038).
 - The shell reads the list of modules from `src/modules/registry.ts` and imports no other file under `src/modules/`.
 - Scripts import nothing from `src/`. Tests may import anything.
 - By convention, a route imports only its module's top component, the types its props need, and the plain values in the module's `contract.ts` (a file with no imports of its own). The check enforces the folder (`src/modules/`), and a reviewer checks the rest.
@@ -57,7 +60,8 @@ A contract is what one team promises another. Changing one needs the lead and a 
 - It lives in `src/modules/<id>/`, and its top component is `<Name>Module.tsx` with a default export.
 - If it needs canvas, WebGL or CSS, the top component is a DOM component: `'use dom'` on the first line.
 - Its props are plain data or async functions, and they do not change after the module opens. The `Props` interface at the top of `src/modules/lewis/LewisModule.tsx` is the pattern: the mode it opens in, what is already finished, a call for each newly finished item, a call to leave, and a call each time the phone should vibrate (a drop, a bond, a refused move, a finished step).
-- A route file `src/app/<id>.tsx` renders it and passes it `useProgress('<id>')`.
+- A route file `src/app/<id>.tsx` renders it and passes it `useProgress('<id>')`. A module with more than one tab may keep its routes in a folder: the MO module's four are in `src/app/mo/`, and each renders `MoScreen` from `src/app/mo/index.tsx` with a start tab.
+- `src/shell/ModuleFrame.tsx` is the frame a module route renders: the title, the safe area, the saved lists and place, the way back and the haptics. Its props are fixed; its body is a stub that reads and saves nothing until W-032. The haptic kinds the shell plays are `Feel` in `src/shell/feel.ts`, and a module's `contract.ts` declares the kinds it asks for.
 - An entry in `src/modules/registry.ts` puts it on the home screen.
 - A module can have more than one card and route. The Lewis module has three: `/lewis` (the guided molecules), `/shapes` (the shapes quiz) and `/exercises`. All three render `LewisScreen` in `src/app/lewis.tsx` with a start mode (D-0031).
 - Anything only a phone can do (its motor, its storage) stays in the shell or the route and reaches the module through a prop.
@@ -69,6 +73,8 @@ A part is a mode of the Lewis module with its own panel and its own rules for th
 ### Saved progress
 
 `useProgress(moduleId)` in `src/shell/progress.ts` returns the finished problem ids, whether they have loaded, and a function that records more. The ids are saved on the device under the key `chem-review:progress:<moduleId>`. The Lewis module's three cards each have a list (`lewis`, `shapes`, `exercises`). Inside the module they are one list, and an id's prefix says which card it belongs to: none for a guided problem, `shape:` for a row of the shape table, `ex:` for an exercise. A change to the key or to the shape of what is saved loses students' progress, so it needs a decision record first.
+
+The Lewis module also keeps its own copy of the guided list in the browser's storage, under `chem-review:lewis:solved` (`src/modules/lewis/store.ts`). It is a second saved shape, so it stays until a record retires it (W-037). A new module keeps no storage of its own (D-0040, `proposed`).
 
 ### The engine (D-0004)
 

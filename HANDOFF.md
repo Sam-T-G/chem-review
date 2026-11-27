@@ -2,6 +2,35 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-26 (lead) MO hooks: stubs, owners and decision records for the MO module (W0)
+
+Sam wrote on 2026-11-26: "make your best judgement on the open questions and begin" (D-0037). This is wave W0 of the MO plan (`~/Documents/Claude/chem-review-mo-2026-11-25/plan/D-platform/platform.md` §13 on Sam's machine), the way `be3fa65` started the parallel build of 2026-11-17: contracts and stubs first, so the W1 packages start from one base. Nothing a student sees changes. The MO card is in `src/modules/registry.ts` and not in `OPEN`.
+
+**Changed**
+- `src/chem/mo.ts`, `src/chem/mo-assess.ts`: the engine's types as the plan's `engine.md` §4 and §6.1 name them (`MoSpecies`, `MoOrder`, `LevelId`, `OrbitalKey`, `Diagram`, `DiagramLevel`, `Fill`, `FilledDiagram`, `FillIssue`, `Check`, `MoIdea` with its 82 ids; bond order a plain number), and every §5 and §6 function with its final signature, throwing "not built". The atom table, `MO_MAX_CHARGE` and `DEFAULT_MO_CONVENTION` are left for E-ENG: they are chemistry facts and need their sources in the same change (C3).
+- `src/kit/`: a new scope (team design, lewis and mo review). One stub file per planned kit file, with the export names the plan gives; files whose exports the plan does not name (`shot.ts`, `sparks-dom.ts`, `greek.ts`, `sky.ts`) are empty modules.
+- `src/modules/mo/`: a new scope (team mo): `MoModule.tsx` (`'use dom'`, the props, an empty root `class="mo kit"`), `contract.ts` (tabs, saved list and place ids, saved id prefixes, `Feel`), `AGENTS.md`.
+- `src/app/mo/`: the four routes, each rendering `MoScreen` with a start tab. `src/shell/ModuleFrame.tsx` (the frame's props, with a stub body that reads and saves nothing) and `src/shell/feel.ts` (the `Feel` type with `tick`).
+- `docs/ownership.json`: team mo, the two scopes, owners for every new path, the kit's import rule, and `moduleDecisions`. `scripts/lib/repo.mjs`: `who()` adds the `moduleDecisions` records for a team that owns a `src/modules/<id>/` folder, with a test in `tests/repo.test.ts` written first.
+- Decision records D-0037 (accepted, Sam's words) and D-0038 to D-0047 (skeletons, `proposed`).
+- Docs: `docs/org.md`, `docs/architecture.md`, `docs/roadmap.md` (W-030 to W-037, the W-012 note), `docs/README.md`, `docs/learning/mo-steps.md` (a skeleton, so team mo's docs list resolves), the Files lists in `src/app/`, `src/shell/`, `src/chem/` and `src/modules/`, MD1 and step 3 in `src/modules/AGENTS.md`, the CI lines in `docs/platform/verify.md` and `.github/workflows/verify.yml` (`gh run list` shows `verify` passing on the 2026-11-18 pushes).
+
+**Checked.** The entry dated 2026-11-26 in `docs/verified.md`: `pnpm verify` exit 0, `pnpm check:repo` ok, `pnpm who src/modules/mo/ui/mount.ts` prints team mo and the module decisions. No browser run: nothing a student can reach changed.
+
+**Choices the plan left open, made here (the lead's).**
+- Owners and scopes are added only for paths that exist now: `check:repo` fails an owner row or a scope whose path is missing. Each package adds the rows for the files it creates (the MO test files, `src/modules/mo/practice/` and the other subfolders, the scripts).
+- `moduleDecisions` lists D-0003, D-0010 to D-0013, D-0015, D-0017 to D-0019 and D-0024 to D-0028. The plan named seven and left the rest open.
+- `MoModule` takes `place` and `onPlace` beside the Lewis props, because `MoScreen` passes the saved place in (plan §6.4).
+- `AtomAssessment` has no shape in the engine plan; the stub gives it `complete` and `ideas`, marked `[TBD]` for E-ENG.
+- The route titles and descriptions are drafts. Only "Molecular orbitals" and the card summary come from the plan.
+
+**Asks**
+- E-ENG (chem): fill `src/chem/mo.ts` and `src/chem/mo-assess.ts`, set `AtomAssessment`, add the atom table with its sources, D-0041 and D-0042.
+- P-PROG (shell): fill `ModuleFrame.tsx`, `feel.ts` and the progress fix (D-0040); the stale "stay closed" comment in `src/modules/registry.ts` is yours.
+- Sam: D-0038 and D-0041 rest on defaults the lead took under your delegation. Say if any should change.
+
+**Next step.** A different session reviews this diff against the plan's §13 W0. Then W1: P-PROG, E-ENG and P-LIB in parallel.
+
 ## 2026-11-18 (lewis) δ tags and the net dipole label stay off the atoms, the electron counts and each other
 
 Sam wrote on 2026-11-17: "look at other fixes we can make and undertake". The phone screenshots after af57d17 showed two cases of one bug: on ClF3 the moved net dipole label sat under an F atom and its δ− tag (M-0021), and on the flat drawing each δ tag sat on its atom's electron count (from the entry below, `shots/desktop-free-water.png`).

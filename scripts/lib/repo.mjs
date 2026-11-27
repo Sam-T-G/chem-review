@@ -137,7 +137,11 @@ export function scopeChain(config, path) {
     .map(agentsPath)
 }
 
-/** Everything `pnpm who <path>` prints for one path, or null when no team owns it. */
+/** A module team owns a module's folder (src/modules/<id>/). */
+const isModuleTeam = (config, team) => config.owners.some((entry) => entry.team === team && /^src\/modules\/[^/]+\/$/.test(entry.path))
+
+/** Everything `pnpm who <path>` prints for one path, or null when no team owns it. A module team also gets the
+ *  decisions under "moduleDecisions": accepted records are frozen, so a new module team cannot be added to them. */
 export function who(repo, path) {
   const clean = path.replace(/^\.\//, '').replace(/\/$/, '')
   const isDir = repo.files.some((f) => f.startsWith(`${clean}/`))
@@ -147,8 +151,9 @@ export function who(repo, path) {
   // A file its team owns outside the team's own folders (a test, a script) follows that team's rules too.
   const teamDirs = repo.config.scopes.map((scope) => scope.dir).filter((dir) => dir !== '' && ownerOf(repo.config, `${dir}/`)?.team === entry.team)
   const teamRules = teamDirs.some((dir) => under(clean, dir)) ? [] : teamDirs.map(agentsPath)
+  const forModules = new Set(isModuleTeam(repo.config, entry.team) ? (repo.config.moduleDecisions ?? []) : [])
   const decisions = readDecisions(repo)
-    .filter((d) => d.teams.includes(entry.team) && d.status !== 'superseded' && d.status !== 'rejected')
+    .filter((d) => (d.teams.includes(entry.team) || forModules.has(d.id)) && d.status !== 'superseded' && d.status !== 'rejected')
     .map((d) => ({ id: d.id, status: d.status, title: d.title, file: d.file }))
   return {
     path: clean,
@@ -172,7 +177,7 @@ function checkConfig(repo) {
   if (!config || typeof config !== 'object' || Array.isArray(config)) return [{ code: 'CONFIG', file: 'docs/ownership.json', message: 'must be a JSON object' }]
   if (!config.teams || typeof config.teams !== 'object' || Array.isArray(config.teams)) bad('needs "teams": an object from team id to { name, does, docs, check }')
   for (const key of ['scopes', 'owners', 'imports']) if (!Array.isArray(config[key])) bad(`needs "${key}": a list`)
-  for (const key of ['importExceptions', 'reviewByContent']) if (config[key] !== undefined && !Array.isArray(config[key])) bad(`"${key}" must be a list`)
+  for (const key of ['importExceptions', 'reviewByContent', 'moduleDecisions']) if (config[key] !== undefined && !Array.isArray(config[key])) bad(`"${key}" must be a list`)
   if (out.length > 0) return out
 
   const teams = Object.keys(config.teams)

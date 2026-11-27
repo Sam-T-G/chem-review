@@ -10,9 +10,10 @@ Sam                 product owner
    ├─ product teams build what a student uses
    │  ├─ chem       the chemistry engine            src/chem/
    │  ├─ lewis      the Lewis module                src/modules/lewis/
+   │  ├─ mo         the molecular orbital module    src/modules/mo/
    │  └─ shell      routes, home screen, progress   src/app/, src/shell/
    ├─ craft teams   own a standard and review the product teams against it
-   │  ├─ design     how it looks and moves          src/theme/, docs/design/
+   │  ├─ design     how it looks and moves          src/theme/, src/kit/, docs/design/
    │  └─ learning   what a student reads and in what order   docs/learning/
    └─ platform      checks, build, scripts, CI, hosting      scripts/, tests/, config
 ```
@@ -24,10 +25,11 @@ Each new module gets a new product team named after the module.
 | Team | Owns | Reviews |
 |---|---|---|
 | lead | The root files, `docs/` outside the team folders, and `src/modules/AGENTS.md` with its `CLAUDE.md` (the contract every module follows) | Any change that crosses a boundary in `docs/architecture.md`, and every merge into main |
-| chem | `src/chem/`, its six test files, `scripts/gen-elements.mjs`, `docs/chemistry/` | Any chemistry fact, number or rule, wherever it appears |
-| lewis | `src/modules/lewis/`, `tests/guide.test.ts`, `tests/store.test.ts` | |
+| chem | `src/chem/` (learning reviews `src/chem/mo.ts` and `src/chem/mo-assess.ts`), its six test files, `scripts/gen-elements.mjs`, `docs/chemistry/` | Any chemistry fact, number or rule, wherever it appears |
+| lewis | `src/modules/lewis/`, `tests/guide.test.ts`, `tests/store.test.ts` | Any change in `src/kit/` |
+| mo | `src/modules/mo/`, and its test and check files as they land | Any change in `src/kit/`, and the MO routes in `src/app/mo/` |
 | shell | `src/app/`, `src/shell/`, `src/modules/registry.ts`, `app.json` | A new module's route and its registry entry |
-| design | `src/theme/`, `assets/`, `scripts/make-icons.mjs`, `docs/design/` | Anything a student sees, and anything that moves |
+| design | `src/theme/`, `src/kit/` (the web pieces modules share; lewis and mo review every change there, and learning also reviews `src/kit/coach.ts` and `src/kit/terms.ts`), `assets/`, `scripts/make-icons.mjs`, `docs/design/` | Anything a student sees, and anything that moves |
 | learning | `docs/learning/` | Anything a student reads, the problem list and its order |
 | platform | `scripts/`, `tests/` outside the team test files, `src/types/`, the config files (`app.config.js` among them), `.github/`, `docs/platform/`, `docs/verified.md` | A new package, script, config or check |
 

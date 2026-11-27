@@ -15,6 +15,8 @@ from React, the DOM, Three.js, modules or screens.
 - `orbitals.ts`: counts sigma and pi bonds, and gives the hybridization for a number of electron groups.
 - `layout2d.ts`: where things sit in the flat drawing. Geometry only.
 - `problems.ts`: the guided problems in teaching order. Learning design reviews changes to it.
+- `mo.ts`: the molecular orbital engine: species, diagrams, fill, bond order, magnetism, configurations, ranking. Stubs that throw "not built" until W1 (W-030); the types are fixed. Learning reviews it.
+- `mo-assess.ts`: the MO checks and the wrong ideas they name. Stubs until W1, like `mo.ts`. Learning reviews it.
 - `exercises.ts`: the exercise pool in its sets (the class worksheet first), the finished Lewis structure of any problem, and whether it has resonance. Learning design reviews changes to it.
 
 ## Read first

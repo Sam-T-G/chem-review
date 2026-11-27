@@ -33,6 +33,7 @@ Every kind of knowledge about this repo has one home. Put a thing in its home an
 | [learning/wrong-answers.md](learning/wrong-answers.md) | What each wrong answer is taken for, and what the student is told | learning |
 | [learning/exercises.md](learning/exercises.md) | The exercises: the parts of the sheet, what is held back, the next-molecule rule, what is saved | learning |
 | [learning/shapes-quiz.md](learning/shapes-quiz.md) | The shapes quiz: the series, the question kinds, the rule for "known", what is saved | learning |
+| [learning/mo-steps.md](learning/mo-steps.md) | The MO module: its lessons, steps, practice and map, filled in as each package lands (W-030) | learning |
 | [design/look-and-motion.md](design/look-and-motion.md) | The palette, the type, the atoms' faces, what moves and when | design |
 | [platform/verify.md](platform/verify.md) | Every check, what it proves, and what each failure code means | platform |
 | [platform/expo.md](platform/expo.md) | Rules for Expo, pnpm and builds | platform |
