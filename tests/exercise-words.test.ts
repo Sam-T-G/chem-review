@@ -16,6 +16,8 @@ import { ALL } from './exercise-pool'
 import { star } from './helpers'
 
 const NONE: W.Known = new Set()
+/** The structure answered, the geometries and everything after still open (M-0026). */
+const BUILT: W.Known = new Set<PartId>(['valence', 'structure', 'resonance'])
 const EVERY: W.Known = new Set<PartId>(['valence', 'structure', 'resonance', 'eg', 'mg', 'angle', 'bonds', 'net'])
 const GEOMETRIES: Geometry[] = ['linear', 'trigonal planar', 'tetrahedral', 'trigonal bipyramidal', 'octahedral']
 
@@ -75,7 +77,7 @@ function cardsFor(sh: Sheet): Card[] {
   const p = sh.p
   const z = p.formula.reduce((n, [el, k]) => n + ELEMENTS[el].z * k, 0)
   const once = p.formula.reduce((n, [el]) => n + ELEMENTS[el].valence, 0)
-  for (const known of [NONE, EVERY]) {
+  for (const known of [NONE, BUILT, EVERY]) {
     for (const tries of [1, 2, 3]) {
       for (const v of new Set([sh.total + 1, sh.total - 1, z, z - p.charge, once, neutralElectrons(p), neutralElectrons(p) + p.charge, sh.total * 2])) if (v !== sh.total && v > 0) add('valence', String(v), tries, known, W.valenceCoach(sh, v, tries))
       for (const s of boards(sh)) add('structure', null, tries, known, W.structureCoach(sh, s, tries, known))
@@ -218,21 +220,25 @@ describe('what a card gives away', () => {
       }
     }
   })
-  it('never states the answer of another part that is still open', () => {
+  it('never states the answer of another part that is still open, even when it is the student\'s own pick (M-0026)', () => {
+    // the student's pick is let through only for its own part (the test above): a pick that is wrong
+    // there can be another open part's answer (tetrahedral for water's molecular geometry is its electron geometry)
+    const found: string[] = []
     for (const c of cards) {
       const sh = sheetOf(c.p)
       const t = tokens(sh)
       for (const part of Object.keys(t) as PartId[]) {
         if (part === c.part || c.known.has(part)) continue
         for (const re of t[part]) {
-          if (c.pick && re.test(c.pick)) continue
           // a part's own answer on its last try names that part's word, which can be another part's answer too (tetrahedral and tetrahedral)
           if (c.tries >= 3 && t[c.part].some((own) => own.source === re.source)) continue
           if (c.tries >= 3 && ((c.part === 'mg' && part === 'eg' && sh.info.geometry === sh.info.shape) || (c.part === 'eg' && part === 'mg' && sh.info.geometry === sh.info.shape))) continue
-          expect(c.text, `${c.p.id} ${c.part} try ${c.tries} shows ${part}: ${c.text}`).not.toMatch(re)
+          if (re.test(c.text)) found.push(`${c.p.id} ${c.part} "${c.pick}" try ${c.tries} [${[...c.known].join(' ')}] shows ${part}: ${c.text}`)
         }
       }
     }
+    // every card listed at once, so a failure gives the full count
+    expect(found).toEqual([])
   })
   it('names the wrong idea behind the likely wrong answers', () => {
     const sh = sheetOf(ALL.find((p) => p.id === 'PCl3')!)
