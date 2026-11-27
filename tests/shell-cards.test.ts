@@ -52,6 +52,9 @@ describe('the MO card', () => {
   const EMPTY: string[] = []
   const TO_L3 = ['L0', 'L1', 'L2', 'L3', 'L2:h2', 'L3:h2']
   const EVERY = MO_LESSONS.map((l) => l.id)
+  // w.home.next.first and w.home.next.all (MO plan words-draft.md part C)
+  const READY = 'Start with the ready check: valence electrons and orbital boxes for H to Ne.'
+  const ALL_DONE = 'All 14 lessons finished. Practice has every molecule and ion now.'
 
   it('is built and stays closed', () => {
     expect(mo).toBeDefined()
@@ -78,11 +81,38 @@ describe('the MO card', () => {
   })
 
   it('names the lowest-numbered lesson that is not finished', () => {
-    expect(mo.next(EMPTY)).toBe('Start with the ready check: valence electrons and orbital boxes for H to Ne.')
+    expect(mo.next(EMPTY)).toBe(READY)
     expect(mo.next(['L0'])).toBe('Next: Lesson 1, In phase or out of phase')
     expect(mo.next(TO_L3)).toBe('Next: Lesson 4, Bond order')
     expect(mo.next(['L0', 'L1', 'L2', 'L3', 'L5'])).toBe('Next: Lesson 4, Bond order')
-    expect(mo.next(EVERY)).toBeNull()
+    expect(mo.next(EVERY)).toBe(ALL_DONE)
+  })
+
+  // OQ-C-01 (MO plan PM-2026-11-27-words.md): the ready check never blocks, so its line shows only on a true
+  // first visit, when no lesson id is saved at all.
+  it('shows the ready check line only while no lesson id is saved', () => {
+    expect(mo.next(EMPTY)).toBe(READY)
+    // ids that are not lesson ids leave the student on a first visit
+    expect(mo.next(['x:o2-p2', 'q:o2'])).toBe(READY)
+  })
+
+  it('names the lowest unfinished of lessons 1 to 14 once any lesson id is saved, even with no ready check', () => {
+    expect(mo.next(['L3'])).toBe('Next: Lesson 1, In phase or out of phase')
+    expect(mo.next(['L0', 'L1'])).toBe('Next: Lesson 2, The 1s diagram')
+    expect(mo.next(['L1', 'L2', 'L3', 'L4'])).toBe('Next: Lesson 5, Unpaired electrons')
+    // a species finished inside a lesson is a lesson id saved, and that lesson is not finished
+    expect(mo.next(['L3:h2'])).toBe('Next: Lesson 1, In phase or out of phase')
+    for (const ids of [['L3'], ['L0', 'L1'], ['L3:h2'], EVERY.filter((id) => id !== 'L0').slice(0, 5)]) {
+      expect(mo.next(ids), ids.join(',')).not.toBe(READY)
+    }
+  })
+
+  it('says every lesson is finished once lessons 1 to 14 are, with or without the ready check', () => {
+    const L1_TO_L14 = EVERY.filter((id) => id !== 'L0')
+    expect(L1_TO_L14).toHaveLength(14)
+    expect(mo.next(L1_TO_L14)).toBe(ALL_DONE)
+    expect(mo.next(EVERY)).toBe(ALL_DONE)
+    expect(mo.action(L1_TO_L14)).toBe('Continue')
   })
 
   it('says Start on a first visit and Continue after', () => {
@@ -93,7 +123,7 @@ describe('the MO card', () => {
 
   it('every line the card can show follows the wording rules', () => {
     const lines = new Set<string>()
-    for (const ids of [EMPTY, ['L0', 'L1'], TO_L3, EVERY, ...EVERY.map((_, i) => EVERY.slice(0, i))]) {
+    for (const ids of [EMPTY, ['L0', 'L1'], ['L3'], TO_L3, EVERY, ...EVERY.map((_, i) => EVERY.slice(0, i))]) {
       const next = mo.next(ids)
       if (next) lines.add(next)
       lines.add(mo.action(ids))

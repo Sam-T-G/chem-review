@@ -49,11 +49,19 @@ export function moMark(ids: readonly string[]): CardMark {
   if (known(ids, 'L2')) return 'mo-bars'
   return 'mo-bank'
 }
-/** The lowest-numbered lesson not finished. */
-export function moNext(ids: readonly string[]): string | null {
-  const lesson = MO_LESSONS.find((l) => !known(ids, l.id))
-  if (!lesson) return null
-  if (lesson.id === 'L0') return 'Start with the ready check: valence electrons and orbital boxes for H to Ne.'
+/** A lesson id: a lesson known ("L4") or a species finished inside one ("L4:he2-p1"). */
+const LESSON_ID = /^L\d+(:|$)/
+/** The card's next line (plan C-practice words-draft.md w.home.next*, OQ-C-01). The ready check never blocks,
+ *  so its line shows only on a first visit, while no lesson id is saved. After that the line names the
+ *  lowest-numbered of lessons 1 to 14 not finished, even if L0 is missing (a student who opened Lesson 3
+ *  first). A "Practice again" lesson coming first is session state the saved ids do not hold; the module's
+ *  own lesson map shows it. */
+export function moNext(ids: readonly string[]): string {
+  if (!ids.some((id) => LESSON_ID.test(id))) {
+    return 'Start with the ready check: valence electrons and orbital boxes for H to Ne.'
+  }
+  const lesson = MO_LESSONS.find((l) => l.id !== 'L0' && !known(ids, l.id))
+  if (!lesson) return 'All 14 lessons finished. Practice has every molecule and ion now.'
   return `Next: Lesson ${lesson.id.slice(1)}, ${lesson.title}`
 }
 /** "Start" until anything is saved, then "Continue". */

@@ -2,6 +2,15 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-11-27: moNext, the MO card's next line (shell session, P-PROG fix)
+
+Run in the worktree `chem-review-moNext` on the branch `shell/monext-fix` (from `2081867`).
+
+- Test first: `tests/shell-cards.test.ts` with the three new tests and the changed `next(EVERY)` assertion, run on the old `moNext`: 3 failed, 10 passed (the changed assertion's test and the some-saved and all-saved tests). Failures: `next(EVERY)` gave `null` (now expects the all-finished line), `next(['L3'])` and `next(L1 to L14)` gave the ready check line. The nothing-saved test passed on the old code, which already handled that case.
+- After the fix: `CI=true pnpm verify` exits 0: 1546 tests in 27 files (1543 plus 3), lint clean, `check-repo: ok`, web export built.
+- Lines per case: `[]` and `['x:o2-p2', 'q:o2']` give "Start with the ready check: valence electrons and orbital boxes for H to Ne."; `['L3']` and `['L3:h2']` give "Next: Lesson 1, In phase or out of phase"; `['L0', 'L1']` gives "Next: Lesson 2, The 1s diagram"; L1 to L14 with or without L0 give "All 14 lessons finished. Practice has every molecule and ion now." Every line goes through the card test's wording scan.
+- Home: `src/app/index.tsx` renders only `MODULES`, and `mo` is not in `OPEN` (the test "is built and stays closed" passes), so no home screen shows these lines. No browser check was run, since nothing on home changes.
+- Not checked: the lines on a rendered card (the card is closed until W6, D8).
 ## 2026-11-27: atom ground-state strings leave out empty subshells (chem session, OQ-A-06)
 
 Run in the worktree `chem-review-eng-fix` on the branch `chem/atom-strings` from `lead/mo-hooks` 2081867.

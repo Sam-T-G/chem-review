@@ -117,6 +117,21 @@ Follow-up from BUILD-LOG and OQ-A-06 in `PM-2026-11-27-words.md`, on `chem/atom-
 **Asks.** MO team (M-FOUND, L0 boxes in W4b): the live line under the boxes now leaves 2p out until an electron is placed in it. Lead: close the BUILD-LOG follow-up.
 
 **Next.** Review and merge into `lead/mo-hooks`.
+## 2026-11-27 (shell) The MO card's next line: the ready check only on a first visit, a line when every lesson is finished (P-PROG fix: moNext)
+
+Fix package for OQ-C-01 (MO plan `plan/final/PM-2026-11-27-words.md`, accepted), on the branch `shell/monext-fix` from `2081867`. The MO card is still closed, so no student sees the change.
+
+**Changed**
+- `src/modules/registry.ts` `moNext`: the ready check line (words-draft `w.home.next.first`) shows only while no lesson id (`L<n>` or `L<n>:<moKey>`) is saved. Once any is saved, the line names the lowest-numbered of lessons 1 to 14 not finished (`w.home.next`), even if `L0` is missing. With lessons 1 to 14 finished it returns `w.home.next.all`, "All 14 lessons finished. Practice has every molecule and ion now.", where it returned `null`. Its return type is now `string`. Ids like `x:`, `q:` or `L0-review:` do not count as a lesson id.
+- `tests/shell-cards.test.ts`, written first: three new tests (nothing saved, some saved, all saved). The two with saved ids failed on the old `moNext`; the nothing-saved one passed on the old code too, because the old code already showed the ready check line on an empty list. The old assertion `mo.next(EVERY)` is `null` now expects the all-finished line (a stricter check, set by the PM's decision). The wording scan also runs on `['L3']`.
+
+**Checked.** `docs/verified.md`, entry 2026-11-27 "moNext".
+
+**Left out, for the MO module (W4a or later)**
+- The proposed default's "A Practice again lesson in memory still comes first for that visit" is not in `moNext`: `moNext` sees only saved ids, and Practice again is session state. The module's own lesson map shows it (PM decision on OQ-C-01).
+- The plan's BUILD-LOG follow-up row for this fix lives outside the repo; the lead marks it done there.
+
+**Next.** A different session reviews `git diff 2081867...shell/monext-fix`; the lead merges.
 
 ## 2026-11-27 (design) K1 kit lift: the Lewis leaf files and types move to src/kit/ and the ball colors to src/theme/balls.ts; the CSS move is held
 
