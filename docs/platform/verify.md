@@ -38,9 +38,47 @@ MB_SHOTS=1 node scripts/check-browser.mjs ... # also saves screenshots to shots/
 - The checks find things by `data-key`, `data-act`, `data-tray`, `data-term` and the `.mb-*` class names. Restyle freely and keep those names.
 - Stop the server and close any browser you opened when you are done.
 
+## The browser lock and the lock runner (M-0024)
+
+One browser run at a time on Sam's machine (M-0007). The lock is a folder, `~/Documents/Claude/chem-review-review-modes-2026-11-17/browser.lock`: `mkdir` takes it, and the run that took it writes an `owner` file inside with its own token. Only that run removes it, and a bare `rmdir` from anyone else fails on the file instead of removing it. `scripts/lib/lock.mjs` holds the code; `scripts/lib/browser.mjs` re-exports it (`takeLock`, `withLock`, `ownsLock`) and adds the runner.
+
+```bash
+node scripts/lib/browser.mjs --locked <command> [args ...]    # take the lock, run the command, give it back, wait 40 s, exit with the command's code
+for i in 1 2 3 4; do node scripts/lib/browser.mjs --locked node scripts/check-browser.mjs phone; done
+```
+
+- Shell loops of browser runs use the runner. Never write your own `mkdir`/`rmdir` loop (M-0024).
+- It tries every 30 s for up to 30 min, gives the lock back on exit, Ctrl-C, SIGTERM or a crash, and waits 40 s after giving it back before it exits, so a loop cannot take the lock straight back (the other runs retry every 30 s). A run stopped with Ctrl-C or SIGTERM skips the wait; a second signal stops it at once.
+- The command sees `MB_LOCK_HELD`, so a script inside it that takes the lock itself (`snap-dom.mjs`, `evidence.mjs`, `check-ghost.mjs`) does not wait on its own parent. The four Lewis check scripts take no lock of their own, so run them through the runner.
+- In a script: `await withLock(async () => { ... })` gives the lock back when the function throws, and a second `withLock` in the same process waits the 40 s first.
+- A lock left by a run that was killed with `kill -9` keeps its `owner` file. When the 30 min run out, the message says whether the pid in it is still running; remove the folder (`rm -r`) by hand only when it is not. Nothing removes it on its own.
+- `tests/browser-lock.test.ts` runs all of it against a lock folder in a temp directory (`MB_LOCK_PATH`, and `MB_LOCK_GAP_MS`, `MB_LOCK_EVERY_MS`, `MB_LOCK_MAX_MS` for short waits).
+
+## The ghost check: what leaving text is drawn with (plan `platform.md` §2.4 step 5)
+
+When text leaves a region of the Lewis module, the painter (`deflate` in `src/modules/lewis/ui.ts`) moves it into a closed shadow root and plays `mb-deflate` on it there. `ghostStyles` gives that root a copy of one stylesheet only, the one with `.mb-step` (M-0023). `scripts/check-ghost.mjs` reads every leaving copy and compares it with the text it copies.
+
+```bash
+pnpm web:build && pnpm exec serve dist -l <port> --no-clipboard           # in another terminal
+MB_URL=http://localhost:<port> node scripts/lib/browser.mjs --locked node scripts/check-ghost.mjs take <dir>            # 1360x840, 390x664, 320x568
+MB_URL=http://localhost:<port> node scripts/lib/browser.mjs --locked node scripts/check-ghost.mjs take <dir> --expect-fail <baseline dir>/failures.txt
+node scripts/check-ghost.mjs diff <dir a> <dir b>                        # two runs of one build give 0; a branch against its baseline lists every change
+MB_URL=... node scripts/check-ghost.mjs take <dir> --break font          # the break test: blanks --font on every copy, the run must fail
+```
+
+- Motion on, real input only, `Math.random` and `Date.now` seeded as in `snap-dom.mjs`. Four paths, each in a fresh browser: `board` (methane from the count step to the end of step 7 with a wrong count and the "outer atoms" card, `scripts/lib/lewis-path.mjs`), `free` (free build with three atoms, then Clear), `shapes` (the quiz: a wrong pick shows a coach card, the next pick replaces it), `exercise` (the first exercise: a wrong valence total, the right one, then Change molecule).
+- The original: the page's `innerHTML` setter is wrapped in the check's browser, and before every press, tap, drag and key (before its hit test) the script waits for the regions' entrances to end, moves the mouse to the top left corner (desktop) and reads every element of the five painter regions (top, ledger, checks, dock, panel). An element made by the input itself is read when the region is redrawn, just before its markup is replaced; if it was under the pointer then, the failure says so.
+- The copy: a `debugger` statement in the check's own observer pauses the page the moment a copy's host is attached, the CDP Animation domain sets the playback rate to 0, and the copy is found in the closed shadow root with `DOM.getDocument` (`pierce: true`) and read with `getComputedStyle` over `PROPS` (`scripts/lib/snap.mjs`), the custom properties `--font`, `--display`, `--ease` and every `--r-*` the root resolves, and the layout size (`offsetWidth` and `offsetHeight`, before transforms). Then the page goes on.
+- Pass rule: for each copied element, font, color, background, border, padding and layout size equal the original's; the piece's `animation-name` is `mb-deflate`; no custom property is empty; and each path makes copies from the regions it must (`board`: panel and dock, `free`: ledger, `shapes` and `exercise`: panel). A missing region is a failure with the id `<size>|<path>|coverage|<region>`.
+- Output: `<dir>/<size>/<path>.json` (every copy, each element's copy and original), `index.json`, `failures.txt` (one id per line: `size|path|moment|copy|element|property`, a moment being the last screen and the input count since it) and `failures-said.txt` (each id with the values). It prints counts by size, path and property, problems and paths.
+- `--expect-fail <file>`: the failures listed there do not fail the run, and listed ones that no longer fail are counted as "now passes". K2 passes the baseline's `failures.txt`.
+- `diff` compares every copy and original, property by property, and where each original was read (at rest or at the redraw, under the pointer or not), each copy's region and each path's count of copy hosts. It leaves out the transform, translate, scale, rotate and opacity of an original that had an idle loop running when it was read in both runs, and the `top`, `right`, `bottom` and `left` of a copied piece, which the painter writes inline from where the piece was on screen (two runs differed by 1 px there when the panel's scroll settled).
+- What it does not cover: Safari's engine and a real phone; leaving text on screens the four paths do not reach; how the copy moves after its first frame.
+- The top bar and the strip of checks have no pieces in the painter (`PIECES` in `ui.ts` lists panel, ledger and dock), so nothing leaves them with a copy. Inside an exercise each part keeps its box while it is worked (`data-kv=""`), so the sheet's text only leaves as a whole, when the picker opens.
+
 ## Snapshot, design evidence and the browser helper library (W-034)
 
-New browser scripts build on `scripts/lib/browser.mjs`. It takes the shared browser lock (a folder on Sam's machine, `~/Documents/Claude/chem-review-review-modes-2026-11-17/browser.lock`: mkdir to take it, rmdir to give it back, a wait of 30 s between tries for up to 20 min), opens headless Chromium at a named size (`desktop` is 1360 x 840; the phone sizes are the DESIGN-SPEC §6.2 heights, any `WIDTHxHEIGHT`, all with touch), and sends every press, tap and drag through `Input.dispatchMouseEvent` or `Input.dispatchTouchEvent` after `document.elementFromPoint` at that point lands in the target. A press the hit test refuses stops the run with what was under the point. It calls `Page.bringToFront` and `Emulation.setFocusEmulationEnabled` first, or a headless page's animations stand still. The four Lewis check scripts do not use it yet (W-035).
+New browser scripts build on `scripts/lib/browser.mjs`. It takes the shared browser lock (below), opens headless Chromium at a named size (`desktop` is 1360 x 840; the phone sizes are the DESIGN-SPEC §6.2 heights, any `WIDTHxHEIGHT`, all with touch), and sends every press, tap and drag through `Input.dispatchMouseEvent` or `Input.dispatchTouchEvent` after `document.elementFromPoint` at that point lands in the target. A press the hit test refuses stops the run with what was under the point. It calls `Page.bringToFront` and `Emulation.setFocusEmulationEnabled` first, or a headless page's animations stand still. The four Lewis check scripts do not use it yet (W-035).
 
 ```bash
 pnpm web:build && pnpm exec serve dist -l <port> --no-clipboard     # in another terminal

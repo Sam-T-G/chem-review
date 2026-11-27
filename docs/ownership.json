@@ -137,6 +137,7 @@
     { "path": "tests/shell-cards.test.ts", "team": "shell", "review": ["platform"] },
     { "path": "tests/kit-balls.test.ts", "team": "design" },
     { "path": "scripts/lib/cards.mjs", "team": "platform", "review": ["shell"] },
+    { "path": "scripts/check-ghost.mjs", "team": "platform", "review": ["design"] },
     { "path": "app.json", "team": "shell" },
     { "path": "src/theme/", "team": "design" },
     { "path": "assets/", "team": "design" },

@@ -13,10 +13,12 @@ Node scripts, run by hand or from `package.json`. They import nothing from `src/
 - `lib/repo.mjs`: the functions behind the two scripts above. `tests/repo.test.ts` tests it.
 - `snap-dom.mjs`: the DOM and computed-style snapshot of the Lewis module's screens (`take`), and the diff of two snapshots (`diff`), for proving a refactor changed nothing a student sees.
 - `evidence.mjs`: the design evidence capture: screenshots, frame strips, real-input timings and the census of a plan of screens, into `evidence/<package>/<run>/` with `index.json` (git ignores `evidence/`).
-- `lib/browser.mjs`: the browser helper library: the browser lock, launch at a named size, real mouse and touch input with a hit test before every press, the census and trace readers, the timing probes.
+- `check-ghost.mjs`: the ghost check: every leaving copy of Lewis text, read through CDP with motion on, against the text it copies, at 1360 x 840, 390 x 664 and 320 x 568 (`take`, `diff`, `--expect-fail`, `--break font`). Review by design.
+- `lib/lock.mjs`: the browser lock: take it with an owner file, give back only our own, wait 40 s before taking it again, `withLock`. `tests/browser-lock.test.ts` tests it.
+- `lib/browser.mjs`: the browser helper library: the browser lock and the lock runner (`--locked <command>`), launch at a named size, real mouse and touch input with a hit test before every press, the census and trace readers, the timing probes.
 - `lib/census.mjs`: the rAF and WebGL census wrappers that run in the page, and the summaries and trace counter that read them. `tests/browser-lib.test.ts` tests it.
 - `lib/snap.mjs`: the snapshot capture and its diff. `tests/browser-lib.test.ts` tests the diff.
-- `lib/lewis-path.mjs`: real-input paths through the Lewis module's screens, shared by `snap-dom.mjs` and `evidence.mjs`.
+- `lib/lewis-path.mjs`: real-input paths through the Lewis module's screens, shared by `snap-dom.mjs`, `evidence.mjs` and `check-ghost.mjs`.
 - `shot.mjs`: a helper that opens the app in headless Chromium and saves screenshots.
 - `deploy-pages.mjs`: builds the web app for GitHub Pages and replaces the `gh-pages` branch with it. A deploy needs Sam's go-ahead.
 - `gen-elements.mjs`: writes `src/chem/elements.data.json` from Valence's data. Team chem.

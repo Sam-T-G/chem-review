@@ -7,18 +7,26 @@
 // says `document.elementFromPoint` at that point lands in the target. Nothing here calls `.click()`
 // or `.focus()` on an element (D-0013). Frame times from the headless software renderer are only
 // compared run against run, never read as phone speed.
-import { mkdirSync, rmdirSync } from 'node:fs'
-import { homedir, loadavg } from 'node:os'
-import { join } from 'node:path'
+//
+// Run as a command, it is the lock runner (PM-2026-11-27-k1 E5): it takes the browser lock, runs the
+// command, gives the lock back (also on Ctrl-C, SIGTERM or a crash), then waits 40 s before it exits,
+// so a shell loop of runs leaves a gap for other sessions (M-0024). The command it runs sees
+// MB_LOCK_HELD, so a script inside it that takes the lock itself (snap-dom.mjs, evidence.mjs) does not
+// wait on its parent. Exit code: the command's.
+//
+//   node scripts/lib/browser.mjs --locked <command> [args ...]
+import { spawn } from 'node:child_process'
+import { constants, loadavg } from 'node:os'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { chromium } from 'playwright'
 
 import { countTrace, installCensus, summarizeRaf, summarizeWebgl } from './census.mjs'
+import { HELD_ENV, LOCK, LOCK_TIMES, ownsLock, releaseLockAt, takeLock, withLock } from './lock.mjs'
 
 export { countTrace, installCensus, summarizeRaf, summarizeWebgl }
-
-/** The one browser lock shared by every session on this machine (one browser run at a time, M-0007). */
-export const LOCK = join(homedir(), 'Documents/Claude/chem-review-review-modes-2026-11-17/browser.lock')
+export { HELD_ENV, LOCK, LOCK_TIMES, ownsLock, releaseLockAt, takeLock, withLock }
 
 /** The screen sizes the checks run at: desktop, and the phone heights of DESIGN-SPEC §6.2. A size is
  *  a name here or any `WIDTHxHEIGHT`; every size but desktop takes touch input. */
@@ -42,31 +50,17 @@ export const baseUrl = () => (process.env.MB_URL ?? 'http://localhost:5210').rep
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-let held = false
-/** Takes the browser lock, waiting `every` ms between tries for up to `max` ms. Never removes another run's lock. */
-export async function acquireLock({ every = 30_000, max = 20 * 60_000, log = console.log } = {}) {
-  const start = Date.now()
-  for (;;) {
-    try {
-      mkdirSync(LOCK)
-      held = true
-      const free = () => releaseLock()
-      process.once('exit', free)
-      for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { free(); process.exit(130) })
-      return
-    } catch (e) {
-      if (e.code !== 'EEXIST') throw e
-    }
-    if (Date.now() - start > max) throw new Error(`browser.lock is still held after ${Math.round(max / 60000)} min (${LOCK}): another session is running a browser; wait for it, never remove its lock`)
-    log(`browser.lock is held by another run; trying again in ${Math.round(every / 1000)} s`)
-    await sleep(every)
-  }
+let release = null
+/** Takes the browser lock (lock.mjs `takeLock`, with its 30 s retry), unless the lock runner that started this process already holds it. */
+export async function acquireLock({ every = LOCK_TIMES.every, max = LOCK_TIMES.max, log = console.log } = {}) {
+  if (process.env[HELD_ENV] === LOCK) return
+  release = await takeLock({ every, max, log })
+  for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { releaseLock(); process.exit(sig === 'SIGINT' ? 130 : 143) })
 }
 /** Gives the lock back, if this process took it. */
 export function releaseLock() {
-  if (!held) return
-  held = false
-  try { rmdirSync(LOCK) } catch { /* already gone */ }
+  release?.()
+  release = null
 }
 
 /** Runs in the page: the timing probes. Their frame callbacks carry the `probe` tag, so the census leaves them out. */
@@ -270,13 +264,17 @@ export class Session {
     if (after) await this.wait(after)
   }
 
-  /** Drags from `from` to `to` in `steps` moves, after the hit test says `from` lands in `sel`. `during` runs before the release. */
-  async drag(from, to, sel, { steps = 14, hold = 0, during = null, after = 520 } = {}) {
+  /** Drags from `from` to `to` in `steps` moves per leg, after the hit test says `from` lands in `sel`. `via` lists points
+   *  the drag passes first, each one leg (a finger that starts upward on a tray that scrolls sideways). `during` runs before the release. */
+  async drag(from, to, sel, { steps = 14, hold = 0, during = null, after = 520, via = [] } = {}) {
     const hit = await this.hitTest(from, sel)
     if (!hit.ok) throw new PressError(`a drag from ${Math.round(from.x)}, ${Math.round(from.y)} would start on ${hit.at}, not ${sel}`)
-    const at = (i) => ({ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps })
     await this.down(from)
-    for (let i = 1; i <= steps; i++) { await this.move(at(i)); await this.wait(this.touch ? 12 : 8) }
+    let a = from
+    for (const b of [...via, to]) {
+      for (let i = 1; i <= steps; i++) { await this.move({ x: a.x + ((b.x - a.x) * i) / steps, y: a.y + ((b.y - a.y) * i) / steps }); await this.wait(this.touch ? 12 : 8) }
+      a = b
+    }
     if (hold) await this.wait(hold)
     if (during) await during()
     await this.up(to)
@@ -369,3 +367,49 @@ export class PressError extends Error {}
 
 /** The load average, to record beside any timing (M-0007). */
 export const loadAverage = () => loadavg().map((n) => Math.round(n * 10) / 10)
+
+/** The lock runner: `node scripts/lib/browser.mjs --locked <command> [args ...]`. MB_LOCK_GAP_MS, MB_LOCK_EVERY_MS and MB_LOCK_MAX_MS change the waits (the tests). */
+async function runLocked(argv) {
+  const gap = Number(process.env.MB_LOCK_GAP_MS ?? LOCK_TIMES.gap)
+  const every = Number(process.env.MB_LOCK_EVERY_MS ?? LOCK_TIMES.every)
+  const max = Number(process.env.MB_LOCK_MAX_MS ?? LOCK_TIMES.max)
+  let child = null
+  let running = false
+  let stopped = null
+  const quit = (sig) => { releaseLockAt(LOCK); process.exit(128 + constants.signals[sig]) }
+  const onSignal = (sig) => {
+    if (stopped) return quit(sig) // a second signal, or one during the gap: stop now
+    stopped = sig
+    if (!running) return quit(sig)
+    // Ctrl-C in a terminal reaches the command too: give it a second to stop on its own before passing the signal on
+    if (sig === 'SIGINT') setTimeout(() => { if (running) child.kill(sig) }, 1000).unref()
+    else child.kill(sig)
+  }
+  process.on('SIGINT', onSignal)
+  process.on('SIGTERM', onSignal)
+  let code = 1
+  try {
+    const free = await takeLock({ every, max, gap })
+    try {
+      code = await new Promise((done) => {
+        child = spawn(argv[0], argv.slice(1), { stdio: 'inherit', env: { ...process.env, [HELD_ENV]: LOCK } })
+        running = true
+        child.on('error', (e) => { running = false; console.log(`lock runner: could not start ${argv[0]}: ${e.message}`); done(127) })
+        child.on('exit', (c, sig) => { running = false; done(c ?? 128 + (constants.signals[sig] ?? 0)) })
+      })
+    } finally {
+      free()
+    }
+  } catch (e) {
+    console.log(`lock runner: ${e.message}`)
+    return 1
+  }
+  // the gap: a loop that calls the runner again cannot take the lock straight back (M-0024); a stopped run skips it
+  if (gap > 0 && !stopped) await new Promise((r) => setTimeout(r, gap))
+  return code
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv[2] === '--locked') {
+  if (!process.argv[3]) { console.log('usage: node scripts/lib/browser.mjs --locked <command> [args ...]'); process.exit(2) }
+  process.exit(await runLocked(process.argv.slice(3)))
+}

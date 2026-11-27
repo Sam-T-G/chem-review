@@ -2,6 +2,30 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-27 (platform) P-GHOST: the ghost check and the lock runner, and the K2 baseline of leaving copies
+
+Package P-GHOST of wave W3 (plan `D-platform/platform.md` §2.4 step 5 and §13 W3; `final/PM-2026-11-27-k1.md` A and E5, on Sam's machine), on `platform/ghost-check` from `lead/mo-hooks` 2081867. No Lewis file changed.
+
+**Changed**
+- `scripts/lib/lock.mjs` (new) and `scripts/lib/browser.mjs`: the browser lock takes the folder with an owner file and removes only its own; `withLock(fn)`; the runner `node scripts/lib/browser.mjs --locked <command>` gives the lock back on exit, Ctrl-C, SIGTERM or a crash and waits 40 s before it exits (M-0024); the limit is now 30 min. A command run under it sees `MB_LOCK_HELD`, so `snap-dom.mjs` and `evidence.mjs` do not wait on it. `Session.drag` takes `via` points. New `tests/browser-lock.test.ts` (11 tests). When the wait runs out, the message says whether the pid in the owner file still runs; nothing removes a lock on its own.
+- `scripts/check-ghost.mjs` (new, `pnpm check:ghost`, owned by platform, reviewed by design): reads every leaving copy in the closed shadow root through CDP with motion on and compares it with its original; `take`, `diff`, `--expect-fail`, `--break font`, `--shots`. How it reads and what it compares: `docs/platform/verify.md`.
+- `scripts/lib/lewis-path.mjs` (M-0027): `fromTray` waits for the chip to take a press and, where the tray scrolls sideways, starts upward; `freeThree` uses points inside the board's area where the old points fall outside it. This answers the K1 reviewer's free-build failure at 390 x 664: it was the script, not the layout.
+- Docs: `docs/platform/verify.md` (the lock runner, the ghost check), `docs/verified.md`, `docs/mistakes.md` (M-0027, and M-0024 marked done), `scripts/AGENTS.md`, `tests/AGENTS.md`, `docs/ownership.json`.
+
+**Checked.** The 2026-11-27 P-GHOST entry in `docs/verified.md`: two baseline runs at 1360 x 840, 390 x 664 and 320 x 568 that diff to 0, the break test, the lock tests, and `snap-dom.mjs` against the K1 reviewer's snapshot (0 differences, so the path change moves nothing in existing snapshots).
+
+**What the baseline shows** (the K2 builder starts here)
+- The board's copies (panel and dock) match their originals except 2 at 1360 x 840 that lose a background (a readout word, the sigma + button; cause not traced). The shapes quiz and the exercise copies lose their `shapes.css` and `exercise.css` rules at every size (PM A [TBD], confirmed). The free-build Charge tile's copy picks up `.mb-tile:first-child` (it is the only child of its copied ledger). A piece that leaves while still growing in is drawn at its scaled box. These are all on the 666-line `failures.txt` of baseline run D.
+- The top bar and the strip of checks never make a copy: the painter gives them no pieces (`PIECES` in `ui.ts`). An exercise's parts leave only when the picker opens. The plan's "one leaving moment per painter region" cannot hold for top and checks while that is so.
+
+**Asks**
+- Lead: land this on `lead/mo-hooks` before K2 branches. Keep the baseline run's `failures.txt` with K2's handoff (it is in this session's scratchpad, `ghost/run-d/failures.txt`, not in the repo); or K2 retakes it on the `lead/mo-hooks` tip with the same command.
+- Lead: decide whether the plan's moment list drops top and checks, or K2's painter gives them pieces.
+- Design (K2): run `check-ghost.mjs take <dir> --expect-fail <baseline>/failures.txt` after each checkpoint; the shapes and exercise ids should turn to "now passes". The `:first-child` and scaled-box failures come from how `deflate` copies the piece (no siblings, the box taken from the scaled rect), not from the sheets.
+
+
+**Next.** Review (platform rules, a design read of `check-ghost.mjs`), then the lead merges.
+
 ## 2026-11-27 (design) K1 kit lift: the Lewis leaf files and types move to src/kit/ and the ball colors to src/theme/balls.ts; the CSS move is held
 
 Package K1 of wave W2 (plan `D-platform/platform.md` §2.2 K1 rows, §13 W2, on Sam's machine), on `design/kit-lift` from `lead/mo-hooks` ef0a971.

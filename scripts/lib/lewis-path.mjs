@@ -157,16 +157,33 @@ export async function waterPolarTerm(b, at) {
   await at('water-polar-term')
 }
 
+/** Drags an atom from the tray. Where the tray scrolls, a finger first goes 24 px straight up: where the free-build tray is wider than
+ *  the screen (390 x 664 and narrower) it scrolls sideways (the chips are touch-action: pan-x), so a drag that starts
+ *  more sideways than up scrolls the tray and the browser cancels the drag, for a student too. */
+export async function fromTray(b, el, to) {
+  // a chip that is still growing in takes no taps: wait until a press at its middle lands in it
+  const from = await b.aim(`[data-tray="${el}"]`)
+  // only where the tray scrolls: elsewhere the straight drag keeps the snapshots taken before this change (M-0027)
+  const scrolls = b.touch && (await b.eval(() => { const t = document.querySelector('.mb-tray'); return !!t && t.scrollWidth > t.clientWidth + 1 }))
+  await b.drag(from, to, `[data-tray="${el}"]`, { via: scrolls ? [{ x: from.x, y: from.y - 24 }] : [] })
+}
+
 /** Free build with oxygen, a hydrogen bonded to it and a hydrogen on its own. */
 export async function freeThree(b, at) {
   await open(b, '/lewis')
   await b.press('[data-key="mode-free"]')
+  // the points the path has always used, from the canvas's box, where they fall on the board; on a short phone
+  // (390 x 664, 320 x 568) they fall outside the part of the board that takes atoms, so points inside it are used
   const box = await b.page.locator(BOARD).boundingBox()
-  const mid = { x: box.x + box.width / 2, y: box.y + box.height * 0.52 }
-  await b.drag(await b.centerOf('[data-tray="O"]'), mid, '[data-tray="O"]')
+  const on = (await points(b)).board.px
+  const inside = (p) => p.x > on.x && p.x < on.x + on.w && p.y > on.y && p.y < on.y + on.h
+  const pick = (p, alt) => (inside(p) ? p : alt)
+  const mid = pick({ x: box.x + box.width / 2, y: box.y + box.height * 0.52 }, { x: on.x + on.w / 2, y: on.y + on.h * 0.52 })
+  await fromTray(b, 'O', mid)
+  if (!(await state(b)).atoms.length) throw new Error('free build: the oxygen dragged from the tray did not land on the board')
   const o = (await state(b)).atoms[0].id
-  await b.drag(await b.centerOf('[data-tray="H"]'), await atomPoint(b, o), '[data-tray="H"]')
-  await b.drag(await b.centerOf('[data-tray="H"]'), { x: mid.x + (b.touch ? 90 : 190), y: mid.y - 20 }, '[data-tray="H"]')
+  await fromTray(b, 'H', await atomPoint(b, o))
+  await fromTray(b, 'H', pick({ x: mid.x + (b.touch ? 90 : 190), y: mid.y - 20 }, { x: on.x + on.w * 0.88, y: on.y + on.h * 0.3 }))
   const st = await state(b)
   if (st.atoms.length !== 3) throw new Error(`free build has ${st.atoms.length} atoms after three drags, not 3`)
   await rest(b)
