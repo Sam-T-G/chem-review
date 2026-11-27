@@ -335,7 +335,10 @@ export function geometryCoach(sh: Sheet, pick: Geometry, tries: number, known: K
   }
   let coach: Coach
   if (info.lonePairs > 0 && n === info.bonded) {
-    coach = { lead: `${cap(pick)} is the electron geometry for ${n} electron groups, the number of atoms bonded to ${c}.`, why: `Each lone pair on ${c} is an electron group too.`, ask: `Count the lone pairs on ${c} as well.` }
+    // the pick can be the molecular geometry, open beside this part (linear for 2 bonded atoms and 3
+    // lone pairs), so the lead then says what the student counted without naming it (M-0026)
+    const lead = pick === info.shape ? `You counted ${n} electron groups: the ${n} atoms bonded to ${c}.` : `${cap(pick)} is the electron geometry for ${n} electron groups, the number of atoms bonded to ${c}.`
+    coach = { lead, why: `Each lone pair on ${c} is an electron group too.`, ask: `Count the lone pairs on ${c} as well.` }
   } else if (known.has('structure') && pairSum(sh) !== info.bonded && n === pairSum(sh) + info.lonePairs) {
     coach = { lead: `${cap(pick)} counts each shared pair of a double or triple bond as its own group.`, why: 'A double or triple bond points one way, so the whole bond is 1 electron group.', ask: 'Count each bond once.' }
   } else {

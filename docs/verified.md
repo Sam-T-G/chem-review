@@ -2,6 +2,15 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-11-27: no wrong-answer card names an open answer in the shapes quiz or the exercises (builder session, team lewis)
+
+Run in the worktree `chem-review-shapes-leak` on the branch `lewis/shapes-open-leak` from main b4160fc, with the change uncommitted, under `browser.lock` (one run at a time on the machine). Load average 11 to 20 at the end (`uptime`).
+
+- `tests/shapes-leak.test.ts` (new) on b4160fc's words, before the fix: 2 of 4 tests failed. The shapes quiz's sweep found row 2,3's counts card for "linear" on try 1 and try 2 (held back) naming the open molecular geometry. The exercises' sweep found ICl2-'s electron geometry card for "linear" on try 1 and try 2, with no parts answered and with the structure answered (6 cards). Nothing else failed in either sweep.
+- After the fix: `pnpm exec vitest run` 991 tests in 20 files pass, `shapes-leak` included. `CI=true pnpm verify` exits 0.
+- Browser, real input, against a fresh `expo export` of the fixed tree served on port 5250: `check-shapes.mjs` desktop 167 and 142 passed, phone 163 and 163 passed; `check-exercise.mjs` desktop 99 and 99, phone 99 and 99; 0 failed in each of the 8 runs.
+- Not checked: the browser checks deal questions at random, so they did not necessarily show row 2,3's counts question; the unit sweep covers every row, kind, pick and try. A real phone (W-003), Safari's engine (W-012).
+
 ## 2026-11-18: δ tags and the net dipole label stay off the atoms, the electron counts, the dock and each other (build session, team lewis)
 
 Run in the main checkout on `main` at 2628bd1 with the change uncommitted, under `browser.lock` (one run at a time on the machine). Load average 2 to 13 (`uptime`).

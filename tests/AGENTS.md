@@ -18,6 +18,7 @@ checks. None of it touches React, React Native or Three.js.
 - `exercise-pool.ts`: shared by the exercise tests: the 20 worksheet molecules and 8 of two atoms, with their answers worked by hand.
 - `shapes.test.ts`: the shapes quiz's 13 rows, example molecules, choices and deck, with the shape table written by hand from OpenStax 2e, 7.6. Team lewis, reviewed by chem.
 - `shapes-words.test.ts`: the shapes quiz's wording scan, every wrong-answer card against the table, and the key-term cards that can open during a question. Team lewis, reviewed by learning.
+- `shapes-leak.test.ts`: no wrong-answer card of the shapes quiz, and no electron geometry card of the exercises, names the answer of a part still open on its screen (M-0026). Team lewis, reviewed by learning.
 - `repo.test.ts`: the repo checks, against made-up repos in a temp folder. Team platform.
 - `helpers.ts`: shared by the test files. It builds structures with the same moves the app offers.
 

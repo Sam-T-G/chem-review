@@ -2,6 +2,27 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-27 (lewis) No wrong-answer card names an answer that is still open (M-0026)
+
+A freeze exception approved by the PM (`PM-2026-11-27-k1.md` section C in the MO plan folder). Branch `lewis/shapes-open-leak` from main b4160fc, worktree `chem-review-shapes-leak`.
+
+**Changed**
+- `src/modules/lewis/shapes/words.ts` `electronSaid`: in a counts question for 2 bonded atoms and 3 lone pairs, an electron geometry pick of "linear" was told "Linear is the electron geometry for 2 electron groups." while the molecular part, whose answer is linear, was still open. The lead is now "You counted 2 electron groups: the 2 bonded atoms." The why and the ask are unchanged. It applies only where the pick is the row's molecular geometry (row 2,3, counts question).
+- `src/modules/lewis/exercise/words.ts` `geometryCoach`: the same card for ICl2- ("Linear is the electron geometry for 2 electron groups, the number of atoms bonded to iodine.") with the molecular part open beside it. The lead is now "You counted 2 electron groups: the 2 atoms bonded to iodine."
+- `tests/shapes-leak.test.ts` (new): every shapes quiz card (row, kind, wrong pick, try, held back or not) and every exercise electron geometry card (molecule, wrong pick, try, three sets of answered parts) against the answer of every part still open on its screen, with `check-shapes.mjs`'s answer patterns. The student's pick is let through only for its own part.
+- `tests/shapes-words.test.ts`: four assertions that pinned the old lead ("the card begins with what the pick is", the swapped-names test, the lone-pairs-left-out test, COPY-3) now pin the new lead for that one case, and COPY-3 also checks the card has no "linear". The other cases are held as before. Learning reviews this (TS2).
+- Docs: M-0026, `docs/learning/shapes-quiz.md`, `tests/AGENTS.md`, `docs/ownership.json`, `docs/verified.md`.
+
+**Checked.** The entry dated 2026-11-27 in `docs/verified.md`: the new test failed on b4160fc on exactly the 8 leaking cards and passes after; `CI=true pnpm verify` exits 0; `check-shapes.mjs` and `check-exercise.mjs` twice at each size, 0 failed.
+
+**Asks.**
+- Sam: push main and `pnpm pages:deploy` for the shapes-quiz leak fix. Nothing is pushed or deployed.
+- learning: review the two new leads and the four changed assertions in `tests/shapes-words.test.ts`.
+- lewis (not fixed here, outside this fix's scope): in the exercises the molecular geometry card has the mirror case. A molecular geometry pick that is the electron geometry gets a card that names it while the electron geometry part, whose answer it is, is open beside it. For water: "Tetrahedral is the molecular geometry for 4 bonded atoms and no lone pairs around the middle atom. Oxygen has 2 bonded atoms. ..." A throwaway sweep of `shapeCoach` (tries 1 and 2, with nothing answered or with the structure answered) found 68 such cards on 17 molecules: H2O PCl3 CH3- SCl2 SeCl4 ICl5 ICl2- ICl3 O3 XeF4 PH2- NF3 OF2 H3O+ NH2- BrF4- ClF5. `tests/exercise-words.test.ts` lets them through because it skips any answer that is the student's own pick. The fix would extend `tests/shapes-leak.test.ts` to `shapeCoach` and give those cards a lead like the one above.
+- lead: merge main into `lead/mo-hooks` only after K2 lands, then rerun `pnpm verify` and `check-shapes.mjs` at both sizes (PM-2026-11-27-k1 C).
+
+**Next step.** Sam's word on the deploy, and the learning review.
+
 ## 2026-11-18 (lewis) δ tags and the net dipole label stay off the atoms, the electron counts and each other
 
 Sam wrote on 2026-11-17: "look at other fixes we can make and undertake". The phone screenshots after af57d17 showed two cases of one bug: on ClF3 the moved net dipole label sat under an F atom and its δ− tag (M-0021), and on the flat drawing each δ tag sat on its atom's electron count (from the entry below, `shots/desktop-free-water.png`).

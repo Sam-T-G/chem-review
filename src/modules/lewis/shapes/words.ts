@@ -156,7 +156,10 @@ function electronSaid(row: ShapeInfo, who: string, pick: string, model: boolean)
     })
   }
   if (lp > 0 && pick === GEOMETRIES[row.bonded - 2]) {
-    return said('no-lone-pairs', { lead: `${p} is the electron geometry for ${row.bonded} electron groups.`, why: `${cap(who)} also has ${pairsText(lp)}, and each lone pair is an electron group too.`, ask: again })
+    // in a counts question the pick can be the molecular geometry still to be asked (linear on 2
+    // bonded atoms and 3 lone pairs), so the lead says what the student counted without naming it (M-0026)
+    const lead = pick === row.shape ? `You counted ${row.bonded} electron groups: the ${bondedText(row.bonded)}.` : `${p} is the electron geometry for ${row.bonded} electron groups.`
+    return said('no-lone-pairs', { lead, why: `${cap(who)} also has ${pairsText(lp)}, and each lone pair is an electron group too.`, ask: again })
   }
   const n = GEOMETRIES.indexOf(pick as never) + 2
   return said('other', {
