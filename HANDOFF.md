@@ -2,6 +2,26 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-26 (lead) W0 review fixes: fact values, lesson titles, decision checks, team checks
+
+Eight findings from the review of W0 (`bd54302`), each fixed as the lead ruled. Nothing a student sees changes.
+
+**Changed**
+- `src/chem/mo-assess.ts`: `FactValue` (number, string, boolean, a list of keys, or a map of numbers or strings per idea), and `Check.facts` is `Readonly<Record<string, FactValue>>`. The plan's `engine.md` §6.1 named facts that a plain `number | string` could not hold (`levelRight`, `above`, per-idea `box`). `engine.md` got the same type and a line in its last changes section.
+- `src/modules/mo/contract.ts`: `MO_LESSONS`, the 15 lessons L0 to L14 with their titles from the plan's `final/MO-PLAN.md` §3 headings; L14 is "Every step on your own" from `A-ladder/ladder.md` MO-L14. `docs/ownership.json` and `docs/architecture.md` let `src/modules/registry.ts` import `src/modules/mo/contract.ts` and no other MO file. That is a second entry in the existing registry row, because `check:repo` uses the first of two rules with the same "from".
+- `scripts/lib/repo.mjs`: every `moduleDecisions` id must match a record at `docs/decisions/NNNN-*.md`, or `check:repo` reports `CONFIG`. Two failing cases were written first in `tests/repo.test.ts` (an id with no record, an id without the `D-` form). The `CONFIG` row in `docs/platform/verify.md` says so.
+- `docs/ownership.json`: the chem check runs `mo-engine` too; the mo check is `pnpm typecheck && pnpm lint` until the first MO test file lands, and `src/modules/mo/AGENTS.md` says to switch it to the plan's `platform.md` §9 list then.
+- D-0038 and D-0043: the "Decided by" lines say what the lead took under Sam's delegation and what waits for Sam. Index rebuilt with `pnpm docs:index`.
+- `src/modules/AGENTS.md` step 2: the route renders the module inside `ModuleFrame` (A2 in `src/app/AGENTS.md`) and does not call `useProgress`. `src/kit/AGENTS.md`: K1's move check is `git diff -B -M main --stat`, since `font.ts`, `face.ts` and `fx.ts` already exist as stubs. The plan's `platform.md` K1 done line says the same.
+
+**Checked.** The entry dated 2026-11-26 "W0 review fixes" in `docs/verified.md`.
+
+**Asks**
+- E-ENG (chem): the plan names the engine test `tests/mo-engine.test.ts` (`engine.md` §2), and the chem check now runs it.
+- Sam: D-0043's card and names come from plan cluster C and wait for you.
+
+**Next.** W1 packages start from this commit.
+
 ## 2026-11-26 (lead) MO hooks: stubs, owners and decision records for the MO module (W0)
 
 Sam wrote on 2026-11-26: "make your best judgement on the open questions and begin" (D-0037). This is wave W0 of the MO plan (`~/Documents/Claude/chem-review-mo-2026-11-25/plan/D-platform/platform.md` §13 on Sam's machine), the way `be3fa65` started the parallel build of 2026-11-17: contracts and stubs first, so the W1 packages start from one base. Nothing a student sees changes. The MO card is in `src/modules/registry.ts` and not in `OPEN`.

@@ -2,7 +2,7 @@
 
 - Status: proposed
 - Date: 2026-11-26
-- Decided by: Lead (the card and the names are Sam's, from the plan's cluster C)
+- Decided by: Lead; card and names proposed by plan cluster C, waiting for Sam.
 - Teams: lead, mo, shell, platform
 
 ## Context

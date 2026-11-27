@@ -21,7 +21,9 @@ the list of modules from `registry.ts`.
 
 ## Add a module
 1. Build it under `src/modules/<id>/`, with an `AGENTS.md` and a `CLAUDE.md` (template in `docs/AGENTS.md`).
-2. Add a route file `src/app/<id>.tsx` that renders it and passes `useProgress('<id>')`.
+2. Add a route file `src/app/<id>.tsx` (or a folder `src/app/<id>/`, one route per tab) that renders the module
+   inside `ModuleFrame` (`src/shell/ModuleFrame.tsx`), which reads the saved progress once P-PROG (W1) wires it.
+   The route does not call `useProgress` itself (`src/app/AGENTS.md`, A2).
 3. Add an entry to `registry.ts`, and a `useProgress` call for its card in `src/app/index.tsx`: the home screen
    holds one call per card until W-033. The card shows when its id is in `OPEN` in `registry.ts`.
 4. In `docs/ownership.json`, add a team for the module, its paths under "owners" and its folder under "scopes". Add the team to `docs/org.md`.

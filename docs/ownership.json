@@ -10,7 +10,7 @@
       "name": "Chemistry engine",
       "does": "The rules of Lewis structures and VSEPR as plain TypeScript, each with a test written from the textbook.",
       "docs": ["docs/chemistry/sources.md"],
-      "check": "pnpm exec vitest run assess layout polarity problems solve structure vsepr"
+      "check": "pnpm exec vitest run assess layout polarity problems solve structure vsepr mo-engine"
     },
     "lewis": {
       "name": "Lewis module",
@@ -22,7 +22,7 @@
       "name": "MO module",
       "does": "The molecular orbital module: the energy diagram, the guided steps, free build, practice and its state.",
       "docs": ["docs/learning/mo-steps.md", "docs/learning/wrong-answers.md", "docs/design/look-and-motion.md"],
-      "check": "pnpm exec vitest run mo-flow mo-words mo-termcards mo-diagram mo-items mo-deck mo-exercise mo-motion mo-color mo-imports mo-saved"
+      "check": "pnpm typecheck && pnpm lint"
     },
     "shell": {
       "name": "App shell",
@@ -158,7 +158,7 @@
     { "from": "src/theme/", "internal": ["src/theme/"], "packages": [] },
     { "from": "src/kit/", "internal": ["src/kit/", "src/theme/"], "packages": ["three", "expo-asset"] },
     { "from": "src/modules/*/", "internal": ["{self}", "src/chem/", "src/theme/", "src/kit/"], "packages": "any" },
-    { "from": "src/modules/registry.ts", "internal": ["src/chem/"], "packages": ["expo-router"] },
+    { "from": "src/modules/registry.ts", "internal": ["src/chem/", "src/modules/mo/contract.ts"], "packages": ["expo-router"] },
     { "from": "src/shell/", "internal": ["src/shell/", "src/theme/", "src/chem/", "src/modules/registry.ts", "assets/"], "packages": "any" },
     { "from": "src/app/", "internal": ["src/app/", "src/shell/", "src/theme/", "src/modules/", "assets/"], "packages": "any" },
     { "from": "src/types/", "internal": [], "packages": "any" },

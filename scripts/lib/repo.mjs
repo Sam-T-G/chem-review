@@ -208,6 +208,12 @@ function checkConfig(repo) {
     if (typeof r?.team !== 'string' || typeof r?.when !== 'string') bad('every "reviewByContent" entry needs "team" and "when"')
     else if (!teams.includes(r.team)) bad(`"reviewByContent" names "${r.team}", which is not a team`)
   }
+  // Each id must name a record on disk: D-0041 needs docs/decisions/0041-<name>.md.
+  const recordNumbers = new Set(repo.files.map((f) => DECISION_FILE.exec(f)?.[1]).filter(Boolean))
+  for (const id of config.moduleDecisions ?? []) {
+    const number = typeof id === 'string' ? /^D-(\d{4})$/.exec(id)?.[1] : undefined
+    if (!number || !recordNumbers.has(number)) bad(`"moduleDecisions" names ${id}, which has no record at docs/decisions/NNNN-*.md`)
+  }
   return out
 }
 

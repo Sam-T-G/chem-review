@@ -152,6 +152,8 @@ describe('the ownership file', () => {
       [config((c) => c.teams.chem.docs.push('docs/gone.md')), 'docs/gone.md, which does not exist'],
       [config((c) => c.scopes.push({ dir: 'src/gone', files: true })), 'scope "src/gone" does not exist'],
       [config((c) => c.reviewByContent.push({ team: 'growth', when: 'always' })), '"reviewByContent" names "growth"'],
+      [config((c) => (c.moduleDecisions = ['D-0001', 'D-0009'])), '"moduleDecisions" names D-0009'],
+      [config((c) => (c.moduleDecisions = ['0001'])), '"moduleDecisions" names 0001'],
     ]
     for (const [json, message] of cases) {
       const found = problems(fixture({ 'docs/ownership.json': json }))

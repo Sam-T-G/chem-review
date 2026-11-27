@@ -37,7 +37,7 @@ Only the web build and the iOS Simulator have been tried so far (W-003). D-0002 
 | `src/theme/` | itself | none |
 | `src/kit/` | itself, `src/theme/` | `three`, `expo-asset` |
 | `src/modules/<id>/` | itself, `src/chem/`, `src/theme/`, `src/kit/` | any |
-| `src/modules/registry.ts` | `src/chem/` | `expo-router` |
+| `src/modules/registry.ts` | `src/chem/`, `src/modules/mo/contract.ts` (no other MO file) | `expo-router` |
 | `src/shell/` | itself, `src/theme/`, `src/chem/`, `src/modules/registry.ts`, `assets/` | any |
 | `src/app/` | itself, `src/shell/`, `src/theme/`, `src/modules/`, `assets/` | any |
 | `src/types/` | nothing in the repo | any |

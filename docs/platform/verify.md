@@ -44,7 +44,7 @@ Part of `pnpm verify`. It reads `docs/ownership.json` and prints one line per pr
 
 | Code | It means | Fix |
 |---|---|---|
-| `CONFIG` | `docs/ownership.json` is missing, broken, lacks a field, or names a team, doc or path that does not exist. It is reported alone, because every other check reads that file | Fix the entry |
+| `CONFIG` | `docs/ownership.json` is missing, broken, lacks a field, or names a team, doc, path or decision record (`moduleDecisions`) that does not exist. It is reported alone, because every other check reads that file | Fix the entry |
 | `DEPS-LINK` | `node_modules` is a link to another folder (M-0003) | Delete the link and run `CI=true pnpm install --frozen-lockfile < /dev/null` |
 | `OWNER` | A file has no owning team | Add its path to "owners" |
 | `SCOPE` | A scope has no `AGENTS.md`, one lacks a required section, or an `AGENTS.md` sits in a folder that is not listed under "scopes" | Write the file from the template in `docs/AGENTS.md`, or list the folder |

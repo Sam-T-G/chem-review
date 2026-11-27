@@ -2,6 +2,15 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-11-26: W0 review fixes (lead session)
+
+Run in the worktree `chem-review-mo-hooks` on the branch `lead/mo-hooks`, on top of bd54302, with the change uncommitted.
+
+- `pnpm exec vitest run repo` failed on the two new `moduleDecisions` cases before the fix in `scripts/lib/repo.mjs` and passed after it.
+- `pnpm verify` exits 0: typecheck, lint, 988 unit tests in 19 files, `check-repo: ok`, the production web build.
+- `pnpm who src/modules/mo/ui/mount.ts` exits 0 and prints the mo check `pnpm typecheck && pnpm lint`, which exits 0.
+- Not checked: any browser run. Nothing a student can reach changed.
+
 ## 2026-11-26: the MO hooks (lead session, W0)
 
 Run in the worktree `chem-review-mo-hooks` on the branch `lead/mo-hooks`, on top of b4160fc, with the change uncommitted.

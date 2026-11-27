@@ -2,7 +2,7 @@
 
 - Status: proposed
 - Date: 2026-11-26
-- Decided by: Lead, after Sam's OK to touch the Lewis module (plan question Q1)
+- Decided by: Lead, taking the Q1 default under Sam's 2026-11-26 delegation ("make your best judgement on the open questions and begin"); Sam may still change it.
 - Teams: lead, design, lewis, mo
 
 ## Context

@@ -40,6 +40,7 @@ function throws "not built" until K1, K2 or K-MOTION moves or writes it. D-0038 
 
 ## Check your work
 - `pnpm typecheck && pnpm lint`, then `pnpm verify`.
+- K1's move check is `git diff -B -M main --stat`: `font.ts`, `face.ts` and `fx.ts` are W0 stubs, so plain `-M` shows a modify and a delete.
 
 ## Update when you change this
 - A new file here: the list above, and an owners row in `docs/ownership.json` if its reviewers differ.

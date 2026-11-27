@@ -7,8 +7,9 @@ orbitals, fill them, then read the bond order and the unpaired electrons (D-0037
 ## Files
 - `MoModule.tsx`: the top component, a DOM component (`'use dom'`). Its props are the contract with the route.
   Renders an empty root until W4a mounts the module.
-- `contract.ts`: the tab names, the saved list and place ids, the saved id prefixes and the haptic kinds. No
-  imports, so a route may read it. Frozen at W0; a change goes through the lead.
+- `contract.ts`: the tab names, the lessons and their titles (`MO_LESSONS`), the saved list and place ids, the
+  saved id prefixes and the haptic kinds. No imports, so a route and `src/modules/registry.ts` may read it.
+  Frozen at W0; a change goes through the lead.
 
 ## Read first
 - `docs/learning/mo-steps.md`: the lessons and the steps, as they land.
@@ -39,6 +40,8 @@ orbitals, fill them, then read the bond order and the unpaired electrons (D-0037
 ## Check your work
 - `pnpm typecheck && pnpm lint` while there are no MO tests yet, then `pnpm verify`.
 - Once its tests exist: the team check that `pnpm who src/modules/mo` prints.
+- The mo team check in `docs/ownership.json` is `pnpm typecheck && pnpm lint` until the first MO test file lands.
+  That change switches it to the vitest filter list in the plan's platform.md §9.
 
 ## Update when you change this
 - A new file here: the list above, and an owners row in `docs/ownership.json` when its reviewers differ.

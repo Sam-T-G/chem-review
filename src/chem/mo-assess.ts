@@ -112,7 +112,8 @@ export type MoIdea =
   | 'p-before-s'
   | 'skipped-1s'
 
-export type Check = { right: true } | { right: false; ideas: readonly MoIdea[]; ambiguous: boolean; facts?: Record<string, number | string> }
+export type FactValue = number | string | boolean | readonly string[] | Readonly<Record<string, number | string>>
+export type Check = { right: true } | { right: false; ideas: readonly MoIdea[]; ambiguous: boolean; facts?: Readonly<Record<string, FactValue>> }
 
 export type FillIssue =
   | { kind: 'on-atoms'; count: number; idea: 'left-on-atoms' }
