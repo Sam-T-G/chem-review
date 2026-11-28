@@ -56,6 +56,25 @@ describe('takeLock and withLock', () => {
     expect(existsSync(join(lock, 'owner'))).toBe(true)
   })
 
+  it('names the command the holder runs and how long it has held the lock when the wait runs out (M-0033)', async () => {
+    mkdirSync(lock)
+    const taken = new Date(Date.now() - 12 * 60_000).toISOString()
+    writeFileSync(join(lock, 'owner'), `${process.pid} token\nTaken ${taken} by pid ${process.pid}: scripts/lib/browser.mjs --locked node scripts/check-mo.mjs found\n`)
+    const err = await takeLock(fast({ max: 60 })).catch((e: Error) => e)
+    expect(String(err)).toContain(`pid ${process.pid} holds it and is still running`)
+    expect(String(err)).toContain('node scripts/check-mo.mjs found')
+    expect(String(err)).toMatch(/held it for 12 min/)
+  })
+
+  it('names the holder in its first wait line', async () => {
+    mkdirSync(lock)
+    writeFileSync(join(lock, 'owner'), `${process.pid} token\nTaken ${new Date().toISOString()} by pid ${process.pid}: node scripts/check-browser.mjs phone\n`)
+    const lines: string[] = []
+    await takeLock(fast({ max: 60, log: (l: string) => lines.push(l) })).catch(() => {})
+    expect(lines[0]).toContain(`pid ${process.pid}`)
+    expect(lines[0]).toContain('node scripts/check-browser.mjs phone')
+  })
+
   it('never removes a lock it did not make', async () => {
     const release = await takeLock(fast())
     // someone removed ours by hand and another run took the folder
@@ -120,6 +139,63 @@ describe('the --locked runner', () => {
     expect(r.code).toBe(1)
     expect(r.out).toMatch(/still held/)
     expect(existsSync(lock)).toBe(true)
+  }, 15000)
+
+  // M-0033: the runner reports from the M-FOUND build were runs still inside the 40 s gap, which printed nothing.
+  // These pin what the runner promises: the lock goes the moment the command exits, never held through the gap,
+  // the runner exits on the command's 'exit' (a grandchild that keeps stdout open does not hold it), and it says so.
+  it('exits after the gap even when a grandchild keeps stdout open, with the command\'s exit code', async () => {
+    const pidFile = join(dir, 'grandchild.pid')
+    // the command starts a grandchild that inherits stdout and lives 8 s, then exits 7 at once
+    const cmd = `const g=require('child_process').spawn(process.execPath,['-e','setTimeout(()=>{},8000)'],{stdio:'inherit'});require('fs').writeFileSync(${JSON.stringify(pidFile)},String(g.pid));g.unref();process.exit(7)`
+    const { child, done } = runner([process.execPath, '-e', cmd])
+    let closed = 0
+    const t0 = Date.now()
+    child.on('close', () => (closed = Date.now() - t0))
+    try {
+      const r = await done
+      expect(r.code).toBe(7)
+      expect(r.ms).toBeLessThan(300 + 3000)
+      expect(existsSync(lock)).toBe(false)
+      // the pipe is still open: only the grandchild holds it now, and the runner did not wait for it
+      expect(closed).toBe(0)
+    } finally {
+      try { process.kill(Number(readFileSync(pidFile, 'utf8')), 'SIGKILL') } catch { /* gone */ }
+    }
+  }, 15000)
+
+  it('gives the lock back within 1 s of the command\'s exit and holds nothing through the gap', async () => {
+    const mark = join(dir, 'exited')
+    const cmd = `require('fs').writeFileSync(${JSON.stringify(mark)},String(Date.now()));process.exit(0)`
+    const { done } = runner([process.execPath, '-e', cmd], { MB_LOCK_GAP_MS: '2500' })
+    let seen = false
+    let freed = 0
+    const watch = setInterval(() => {
+      const held = existsSync(lock)
+      if (held) seen = true
+      else if (seen && !freed) freed = Date.now()
+    }, 5)
+    const r = await done
+    const exitedAt = Date.now()
+    clearInterval(watch)
+    expect(seen).toBe(true)
+    expect(freed).toBeGreaterThan(0)
+    const childExit = Number(readFileSync(mark, 'utf8'))
+    expect(freed - childExit).toBeLessThan(1000)
+    // the runner was still in its gap, lock-free, for most of the 2.5 s
+    expect(exitedAt - freed).toBeGreaterThan(2000)
+    expect(r.code).toBe(0)
+    expect(r.out).toMatch(/gave the lock back; waiting 2\.5 s/)
+  }, 15000)
+
+  it('gives the lock back when it is stopped with SIGHUP', async () => {
+    const { child, done } = runner([process.execPath, '-e', 'setTimeout(() => {}, 20000)'])
+    for (let i = 0; i < 100 && !existsSync(lock); i++) await new Promise((r) => setTimeout(r, 30))
+    expect(existsSync(lock)).toBe(true)
+    child.kill('SIGHUP')
+    const r = await done
+    expect(r.code).not.toBe(0)
+    expect(existsSync(lock)).toBe(false)
   }, 15000)
 
   it('gives the lock back when it is stopped with SIGTERM', async () => {

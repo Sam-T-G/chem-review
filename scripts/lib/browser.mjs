@@ -9,7 +9,8 @@
 // compared run against run, never read as phone speed.
 //
 // Run as a command, it is the lock runner (PM-2026-11-27-k1 E5): it takes the browser lock, runs the
-// command, gives the lock back (also on Ctrl-C, SIGTERM or a crash), then waits 40 s before it exits,
+// command, gives the lock back the moment the command exits (also on Ctrl-C, SIGTERM, SIGHUP or a crash),
+// says so, then waits 40 s before it exits without the lock,
 // so a shell loop of runs leaves a gap for other sessions (M-0024). The command it runs sees
 // MB_LOCK_HELD, so a script inside it that takes the lock itself (snap-dom.mjs, evidence.mjs) does not
 // wait on its parent. Exit code: the command's.
@@ -23,10 +24,10 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
 import { countTrace, installCensus, summarizeRaf, summarizeWebgl } from './census.mjs'
-import { HELD_ENV, LOCK, LOCK_TIMES, ownsLock, releaseLockAt, takeLock, withLock } from './lock.mjs'
+import { HELD_ENV, LOCK, LOCK_TIMES, ownsLock, releaseLockAt, STOP_SIGNALS, takeLock, withLock } from './lock.mjs'
 
 export { countTrace, installCensus, summarizeRaf, summarizeWebgl }
-export { HELD_ENV, LOCK, LOCK_TIMES, ownsLock, releaseLockAt, takeLock, withLock }
+export { HELD_ENV, LOCK, LOCK_TIMES, ownsLock, releaseLockAt, STOP_SIGNALS, takeLock, withLock }
 
 /** The screen sizes the checks run at: desktop, and the phone heights of DESIGN-SPEC §6.2. A size is
  *  a name here or any `WIDTHxHEIGHT`; every size but desktop takes touch input. */
@@ -55,7 +56,7 @@ let release = null
 export async function acquireLock({ every = LOCK_TIMES.every, max = LOCK_TIMES.max, log = console.log } = {}) {
   if (process.env[HELD_ENV] === LOCK) return
   release = await takeLock({ every, max, log })
-  for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { releaseLock(); process.exit(sig === 'SIGINT' ? 130 : 143) })
+  for (const sig of STOP_SIGNALS) process.once(sig, () => { releaseLock(); process.exit(128 + constants.signals[sig]) })
 }
 /** Gives the lock back, if this process took it. */
 export function releaseLock() {
@@ -385,11 +386,12 @@ async function runLocked(argv) {
     if (sig === 'SIGINT') setTimeout(() => { if (running) child.kill(sig) }, 1000).unref()
     else child.kill(sig)
   }
-  process.on('SIGINT', onSignal)
-  process.on('SIGTERM', onSignal)
+  for (const sig of STOP_SIGNALS) process.on(sig, onSignal)
   let code = 1
   try {
     const free = await takeLock({ every, max, gap })
+    // the lock goes back on the command's 'exit', never 'close': a grandchild that inherited stdout (a server, a
+    // browser helper) can keep the pipes open long after the command is gone, and the runner does not wait for it
     try {
       code = await new Promise((done) => {
         child = spawn(argv[0], argv.slice(1), { stdio: 'inherit', env: { ...process.env, [HELD_ENV]: LOCK } })
@@ -404,8 +406,12 @@ async function runLocked(argv) {
     console.log(`lock runner: ${e.message}`)
     return 1
   }
-  // the gap: a loop that calls the runner again cannot take the lock straight back (M-0024); a stopped run skips it
-  if (gap > 0 && !stopped) await new Promise((r) => setTimeout(r, gap))
+  // the gap: a loop that calls the runner again cannot take the lock straight back (M-0024); a stopped run skips it.
+  // Said out loud, because a silent 40 s after the command's summary reads as a hang (M-0033).
+  if (gap > 0 && !stopped) {
+    console.log(`lock runner: gave the lock back; waiting ${gap / 1000} s before exiting so a loop of runs leaves room for others (exit code ${code})`)
+    await new Promise((r) => setTimeout(r, gap))
+  }
   return code
 }
 

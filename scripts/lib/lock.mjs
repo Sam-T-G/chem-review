@@ -9,7 +9,7 @@
 // tests/browser-lock.test.ts runs it against a lock folder of its own.
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { constants, homedir } from 'node:os'
 import { join } from 'node:path'
 
 /** The one browser lock shared by every session on this machine. `MB_LOCK_PATH` points it somewhere else (the tests). */
@@ -45,13 +45,15 @@ export async function takeLock({ path = LOCK, every = LOCK_TIMES.every, max = LO
   const since = lastRelease.get(path)
   if (since !== undefined && Date.now() - since < gap) await sleep(gap - (Date.now() - since))
   const start = Date.now()
+  let waits = 0
   for (;;) {
     try {
       mkdirSync(path)
     } catch (e) {
       if (e.code !== 'EEXIST') throw e
       if (Date.now() - start >= max) throw new Error(`the browser lock is still held after ${Math.round(max / 60000)} min (${path}): ${holder(path)}`)
-      log(`browser.lock is held by another run; trying again in ${Math.round(every / 1000)} s`)
+      // the first line names the holder; later ones stay short (one every 30 s)
+      log(`browser.lock is held by another run${waits++ === 0 ? ` (${holder(path)})` : ''}; trying again in ${Math.round(every / 1000)} s`)
       await sleep(every)
       continue
     }
@@ -68,16 +70,29 @@ export async function takeLock({ path = LOCK, every = LOCK_TIMES.every, max = LO
   }
 }
 
-/** Who holds the lock, for the message when the wait runs out. A run that was killed with kill -9 leaves its lock behind. */
+/**
+ * Who holds the lock, for the first wait line and the message when the wait runs out: the pid, whether it still
+ * runs, how long it has held the lock and the command it runs (the owner file's second line). A run that was
+ * killed with kill -9 leaves its lock behind.
+ */
 function holder(path) {
   let pid = null
-  try { pid = Number(readFileSync(join(path, 'owner'), 'utf8').split(' ')[0]) } catch { /* a lock with no owner file: a bare mkdir */ }
+  let what = ''
+  try {
+    const [first, second = ''] = readFileSync(join(path, 'owner'), 'utf8').split('\n')
+    pid = Number(first.split(' ')[0])
+    const m = /^Taken (\S+) by pid \d+: (.*)$/.exec(second)
+    if (m) {
+      const mins = Math.floor((Date.now() - Date.parse(m[1])) / 60_000)
+      what = ` (held it for ${Number.isFinite(mins) ? mins : '?'} min, running: ${m[2]})`
+    }
+  } catch { /* a lock with no owner file: a bare mkdir */ }
   if (!pid) return 'another session holds it (no owner file); wait for it, never remove its lock'
   let alive = true
   try { process.kill(pid, 0) } catch (e) { alive = e.code === 'EPERM' }
   return alive
-    ? `pid ${pid} holds it and is still running; wait for it, never remove its lock`
-    : `pid ${pid} holds it and is no longer running: its run was killed; check \`ps -p ${pid}\`, then remove the folder by hand (rm -r)`
+    ? `pid ${pid} holds it and is still running${what}; wait for it, never remove its lock`
+    : `pid ${pid} holds it and is no longer running${what}: its run was killed; check \`ps -p ${pid}\`, then remove the folder by hand (rm -r)`
 }
 
 /** Gives back the lock at `path` if this process made it. A lock folder this process did not make is left alone. */
@@ -92,7 +107,11 @@ export function releaseLockAt(path = LOCK) {
   return true
 }
 
-/** Gives back every lock this process holds. Runs on exit, on SIGINT and SIGTERM. */
+/** The signals the lock code gives the lock back on. SIGHUP too: a closed terminal or a stopped agent shell sends it,
+ *  and by default it kills the process without the exit handler, leaving the lock behind (M-0033). */
+export const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP']
+
+/** Gives back every lock this process holds. Runs on exit, on SIGINT, SIGTERM and SIGHUP. */
 export function releaseAll() {
   for (const path of [...mine.keys()]) releaseLockAt(path)
 }
@@ -104,14 +123,12 @@ process.on('exit', releaseAll)
  */
 export async function withLock(fn, opts = {}) {
   const release = await takeLock(opts)
-  const onSignal = (sig) => { release(); process.exit(sig === 'SIGINT' ? 130 : 143) }
-  process.once('SIGINT', onSignal)
-  process.once('SIGTERM', onSignal)
+  const onSignal = (sig) => { release(); process.exit(128 + constants.signals[sig]) }
+  for (const sig of STOP_SIGNALS) process.once(sig, onSignal)
   try {
     return await fn()
   } finally {
-    process.off('SIGINT', onSignal)
-    process.off('SIGTERM', onSignal)
+    for (const sig of STOP_SIGNALS) process.off(sig, onSignal)
     release()
   }
 }
