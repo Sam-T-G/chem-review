@@ -1,6 +1,7 @@
-// The kit cue in Still (src/kit/cue.ts; DESIGN-SPEC §6.4, §7.3): with reduced motion or fx-still on the root, the
+// The kit cue (src/kit/cue.ts; DESIGN-SPEC §6.3, §6.4, §7.3). In Still (reduced motion or fx-still on the root) the
 // glow and the hand are drawn with no requestAnimationFrame loop, and drawn again only when something says the
-// picture changed. Runs on a fake clock with a small fake DOM (the suite runs in plain Node).
+// picture changed. With motion on (M-0032) the same events draw it, and it follows per frame only while something
+// moves, then stops. Runs on a fake clock with a small fake DOM (the suite runs in plain Node).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createCue, pose, type CueFrame } from '../src/kit/cue'
@@ -119,21 +120,21 @@ const glowAt = (x: number, again?: number): CueFrame => ({
 /** Runs the microtasks the cue queued. */
 const flush = () => vi.advanceTimersByTimeAsync(0)
 
-function setup({ still = 'class' as 'class' | 'reduced', sleep = true, frame = (): CueFrame => glowAt(10) } = {}) {
+function setup({ still = 'class' as 'class' | 'reduced', frame = (): CueFrame => glowAt(10) } = {}) {
   const root = new FakeEl()
   const layer = new FakeEl()
   root.append(layer)
   if (still === 'class') root.classList.add('fx-still')
   else reduced = true
   const target = vi.fn((_now: number, _box: DOMRect, _free: boolean) => frame())
-  const cue = createCue({ root: root as unknown as HTMLElement, layer: layer as unknown as HTMLElement, target, sleep })
+  const cue = createCue({ root: root as unknown as HTMLElement, layer: layer as unknown as HTMLElement, target })
   return { root, layer, target, cue }
 }
 
 describe('createCue in Still', () => {
-  for (const sleep of [true, false]) {
-    it(`asks for no frame while a target glows, and draws the static glow and the hand's end pose (sleep ${sleep})`, async () => {
-      const { cue, target } = setup({ sleep })
+  for (const still of ['class', 'reduced'] as const) {
+    it(`asks for no frame while a target glows, and draws the static glow and the hand's end pose (${still})`, async () => {
+      const { cue, target } = setup({ still })
       await flush()
       expect(raf).not.toHaveBeenCalled()
       expect(cue.shown()).toEqual({ halos: [{ x: 10, y: 20, w: 100, h: 40 }], hand: 'point' })
@@ -150,7 +151,7 @@ describe('createCue in Still', () => {
   }
 
   it('runs no loop under reduced motion with no fx-still class (the Lewis module)', async () => {
-    const { cue, target } = setup({ still: 'reduced', sleep: false })
+    const { cue, target } = setup({ still: 'reduced' })
     await flush()
     await vi.advanceTimersByTimeAsync(5_000)
     expect(raf).not.toHaveBeenCalled()
@@ -233,34 +234,177 @@ describe('createCue in Still', () => {
   })
 })
 
-describe('createCue with motion on', () => {
-  it('still runs its frame loop (the Lewis module passes sleep false)', () => {
+describe('createCue with motion on (M-0032)', () => {
+  /** The frame callbacks asked for and not yet run or cancelled. */
+  let pending: Map<number, (t: number) => void>
+  let now = 0
+  let animations: { playState: string; effect: { target: unknown; getComputedTiming: () => { endTime: number } } }[]
+  beforeEach(() => {
+    pending = new Map()
+    let id = 0
+    raf.mockImplementation((fn: (t: number) => void) => {
+      pending.set(++id, fn)
+      return id
+    })
+    vi.stubGlobal('cancelAnimationFrame', vi.fn((n: number) => pending.delete(n)))
+    animations = []
+  })
+  /** Runs the frame callbacks the cue asked for, as the browser does once per frame, then its microtasks. */
+  const frame = async () => {
+    now += 16
+    const due = [...pending.values()]
+    pending.clear()
+    for (const fn of due) fn(now)
+    await flush()
+  }
+  function motionSetup(frameOf: () => CueFrame, busy?: () => boolean) {
     const root = new FakeEl()
     const layer = new FakeEl()
     root.append(layer)
-    const target = vi.fn(() => glowAt(10))
-    const cue = createCue({ root: root as unknown as HTMLElement, layer: layer as unknown as HTMLElement, target, sleep: false })
+    Object.assign(root, { getAnimations: () => animations })
+    const target = vi.fn((_now: number, _box: DOMRect, _free: boolean) => frameOf())
+    const cue = createCue({ root: root as unknown as HTMLElement, layer: layer as unknown as HTMLElement, target, busy })
+    return { root, layer, target, cue }
+  }
+
+  it('with a static glowing target asks for no frame after the first draw', async () => {
+    const { cue, target } = motionSetup(() => glowAt(10))
     expect(raf).toHaveBeenCalledTimes(1)
-    const tick = raf.mock.calls[0]![0] as (t: number) => void
-    tick(16)
-    expect(raf).toHaveBeenCalledTimes(2)
+    await frame()
+    expect(cue.shown()).toEqual({ halos: [{ x: 10, y: 20, w: 100, h: 40 }], hand: 'point' })
     expect(target).toHaveBeenCalledTimes(1)
+    expect(pending.size).toBe(0)
+    // ten seconds with nothing changing: no frame asked for, and the target is not asked again
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(raf).toHaveBeenCalledTimes(1)
+    expect(target).toHaveBeenCalledTimes(1)
+    // a wake that changes nothing draws once and asks for no frame
+    cue.wake()
+    await flush()
+    expect(target).toHaveBeenCalledTimes(2)
+    expect(pending.size).toBe(0)
+    // a running glow pulse (infinite, in the layer) and an infinite animation elsewhere keep no loop going
+    animations.push({ playState: 'running', effect: { target: cue.halos()[0], getComputedTiming: () => ({ endTime: 1000 }) } })
+    animations.push({ playState: 'running', effect: { target: new FakeEl(), getComputedTiming: () => ({ endTime: Infinity }) } })
+    cue.wake()
+    await flush()
+    expect(pending.size).toBe(0)
+    cue.stop()
+  })
+
+  it('follows a moving target per frame and stops on the first frame where nothing moved', async () => {
+    let x = 10
+    const { cue, target } = motionSetup(() => glowAt(x))
+    await frame()
+    expect(pending.size).toBe(0)
+    // the target moves on three frames after a wake: the cue follows each and stops after the last
+    x = 20
+    cue.wake()
+    await flush()
+    expect(cue.shown().halos[0]!.x).toBe(20)
+    expect(pending.size).toBe(1)
+    for (const to of [30, 40]) {
+      x = to
+      await frame()
+      expect(cue.shown().halos[0]!.x).toBe(to)
+      expect(pending.size).toBe(1)
+    }
+    await frame()
+    expect(pending.size).toBe(0)
+    const calls = target.mock.calls.length
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(target).toHaveBeenCalledTimes(calls)
+    cue.stop()
+  })
+
+  it('keeps following while motion is busy, an animation runs on the page, or the pointer carries something', async () => {
+    let busy = false
+    const { cue, root } = motionSetup(() => glowAt(10), () => busy)
+    await frame()
+    expect(pending.size).toBe(0)
+
+    // motion.busy: a frame every frame though the glow has not moved, then one more frame once it ends
+    busy = true
+    cue.wake()
+    await flush()
+    for (let i = 0; i < 5; i++) {
+      expect(pending.size).toBe(1)
+      await frame()
+    }
+    busy = false
+    await frame()
+    expect(pending.size).toBe(0)
+
+    // a finite transition running in the root: followed until it ends
+    const running = { playState: 'running', effect: { target: new FakeEl(), getComputedTiming: () => ({ endTime: 300 }) } }
+    animations.push(running)
+    root.fire('transitionrun')
+    await flush()
+    for (let i = 0; i < 3; i++) {
+      expect(pending.size).toBe(1)
+      await frame()
+    }
+    running.playState = 'finished'
+    await frame()
+    expect(pending.size).toBe(0)
+
+    // a press alone asks for one draw; carrying (moving while pressed) follows until the pointer is let go
+    root.fire('pointerdown')
+    await flush()
+    expect(pending.size).toBe(0)
+    win.fire('pointermove', { pointerType: 'touch', buttons: 1 })
+    await flush()
+    for (let i = 0; i < 3; i++) {
+      expect(pending.size).toBe(1)
+      await frame()
+    }
+    win.fire('pointerup')
+    await frame()
+    await frame()
+    expect(pending.size).toBe(0)
+    cue.stop()
+  })
+
+  it('follows a hand that acts out a drag on its own, and stops when the frame has no acted-out drag', async () => {
+    let acting = true
+    const { cue } = motionSetup(() => (acting ? { ...glowAt(10), hand: pose(60, 70, -118, 'demo') } : glowAt(10)))
+    await frame()
+    for (let i = 0; i < 5; i++) {
+      expect(pending.size).toBe(1)
+      await frame()
+    }
+    acting = false
+    await frame()
+    await frame()
+    expect(pending.size).toBe(0)
+    cue.stop()
+  })
+
+  it('draws again after a frame\'s `again` wait with no loop in between', async () => {
+    let n = 0
+    const { cue, target } = motionSetup(() => (n++ === 0 ? { halos: [], hand: null, carry: null, line: null, again: 700 } : glowAt(10)))
+    await frame()
+    expect(pending.size).toBe(0)
+    await vi.advanceTimersByTimeAsync(700)
+    expect(target).toHaveBeenCalledTimes(2)
+    expect(cue.shown().hand).toBe('point')
+    // the glow came on: one frame to see that nothing moves, then none
+    await frame()
+    expect(pending.size).toBe(0)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(target).toHaveBeenCalledTimes(3)
     cue.stop()
   })
 
   it('stops the loop when fx-still is put on the root, and draws without one from then on', async () => {
-    const root = new FakeEl()
-    const layer = new FakeEl()
-    root.append(layer)
-    const target = vi.fn(() => glowAt(10))
-    const cue = createCue({ root: root as unknown as HTMLElement, layer: layer as unknown as HTMLElement, target, sleep: true })
+    const { cue, root } = motionSetup(() => glowAt(10), () => true)
     expect(raf).toHaveBeenCalledTimes(1)
     root.classList.add('fx-still')
     // the class watch (the second observer made) hears the change
     observers[1]!.saw(root)
     await flush()
-    const tick = raf.mock.calls[0]![0] as (t: number) => void
-    tick(16)
+    expect(pending.size).toBe(0)
+    await frame()
     expect(raf).toHaveBeenCalledTimes(1)
     expect(cue.shown().hand).toBe('point')
     cue.stop()

@@ -1170,7 +1170,8 @@ export function createBoard(ctx: PartCtx): BoardApi {
     const since = now - stepOpened
     if (!free || since < ms('handFree')) {
       demo(null, null)
-      return { halos, hand: null, carry: null, line: null }
+      // the hand's wait ends on its own: the kit runs no loop at rest, so name when (M-0032)
+      return { halos, hand: null, carry: null, line: null, ...(since < ms('handFree') ? { again: ms('handFree') - since + 5 } : {}) }
     }
     const round = demoRound(view.order, S().board, seedOf(view.key))
     const b = bankBallPoint()

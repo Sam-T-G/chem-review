@@ -1,11 +1,14 @@
 // The glow and the pointing hand on the next action (D-0024, D-0026). Moved from the Lewis module's ui.ts
 // in K2 (W3). The kit owns the layer's elements (the glows, the hand, the atom it carries, the line it
-// draws), the loop that places them on every frame, and the pose of a pointing or dragging hand. The
+// draws), the drawing that places them, and the pose of a pointing or dragging hand. The
 // module's `target` says, on each frame, what glows and where the hand is, from the module's own state.
 // All of it is drawn in the layer over the page, so no control's own styles or animations are touched.
-// In Still (reduced motion, or `fx-still` on the root; DESIGN-SPEC §6.4) there is no loop: the layer is drawn
-// again only when something tells it the picture may have changed (`wake()`, a press, a resize or scroll, a
-// change in the root's DOM or size, a font load, the time a frame's `again` names).
+// No tier runs a loop at rest (DESIGN-SPEC §6.3, §6.4): the layer is drawn again only when something tells it the
+// picture may have changed (`wake()`, a press, a resize or scroll, a change in the root's DOM or size, a font load,
+// a transition or animation that starts or ends, the time a frame's `again` names). With motion on it then follows
+// per frame while something moves (`busy()`, a transition or animation that will end, the pointer carrying
+// something, a hand acting out a drag) and stops on the first frame where nothing has moved (M-0032). In Still
+// (reduced motion, or `fx-still` on the root) it never follows (M-0029).
 import { ball } from './html'
 import { HAND } from './howto'
 import type { BallSym } from '../theme/balls'
@@ -34,8 +37,8 @@ export interface CueFrame {
   hand: CuePose | null
   carry: { x: number; y: number; size: number; el: BallSym } | null
   line: { a: { x: number; y: number }; b: { x: number; y: number }; go: number } | null
-  /** Still only: this frame changes on its own after this many ms (a wait in the module's rule, such as the
-   *  hand's wait after a step opens), so the layer is drawn once more then. Left out: nothing changes on its own. */
+  /** This frame changes on its own after this many ms (a wait in the module's rule, such as the hand's wait
+   *  after a step opens), so the layer is drawn once more then. Left out: nothing changes on its own. */
   again?: number
 }
 
@@ -66,11 +69,7 @@ export interface CueOptions {
   layer: HTMLElement
   /** What to show on this frame. `box` is the root's box; `free` is false while the student presses or `busy()` is true. */
   target: (now: number, box: DOMRect, free: boolean) => CueFrame
-  /** True: the loop stops asking for frames while nothing glows and the hand is hidden, and while the page
-   *  is hidden; `wake()`, a resize and a scroll start it again. False: a frame every frame. In Still there is
-   *  no loop either way. */
-  sleep: boolean
-  /** While true, the hand waits (the board is moving). */
+  /** While true, the hand waits (the board is moving), and with motion on the cue follows per frame. */
   busy?: () => boolean
 }
 
@@ -81,8 +80,8 @@ export interface Cue {
   carried: HTMLElement
   /** The glow elements made so far. */
   halos: () => HTMLElement[]
-  /** The target changed (or, in Still, what it is drawn from moved): with `sleep`, start the loop again; in
-   *  Still, draw the layer once. */
+  /** The target changed, or what it is drawn from moved: draw the layer once (and with motion on, follow it
+   *  per frame while something moves). */
   wake: () => void
   /** Stop the loop and the listeners. */
   stop: () => void
@@ -162,24 +161,58 @@ export function createCue(o: CueOptions): Cue {
     return f
   }
 
-  // ---- Still: no loop. The layer is drawn once per change, after the code that made the change has run.
+  // ---- No loop at rest, in every tier (M-0029 for Still, M-0032 for Full and Lite). The layer is drawn once per
+  // change, after the code that made the change has run. With motion on, the cue then follows per frame only while
+  // something moves, and stops on the first frame where nothing has.
   const reduce = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
   const isStill = () => root.classList.contains('fx-still') || !!reduce?.matches
   let still = false
   let queued = false
   let later: ReturnType<typeof setTimeout> | undefined
-  const drawStill = () => {
-    queued = false
-    if (stopped || !still || document.hidden) return
+  /** What the last frame drew, to tell whether the next one moved anything. Null before the first. */
+  let last: string | null = null
+  /** The student moved the pointer while pressing: an atom, an electron or the model may be on the move. */
+  let carrying = false
+  const where = (f: CueFrame) => JSON.stringify([f.halos, f.hand, f.carry, f.line])
+  /** The frame acts out a drag over time (the demo hand, the atom it carries, the line it draws). */
+  const acting = (f: CueFrame) => f.hand?.how === 'demo' || !!f.carry || !!f.line
+  /** A transition or animation that will end runs on the root, inside it, or on one of its ancestors. The
+   *  glow's pulse and the hand's poke run in the layer and never end, and neither counts. */
+  const animating = () => {
+    if (typeof root.getAnimations !== 'function') return false
+    const list = root.getAnimations({ subtree: true })
+    for (let up = root.parentElement; up; up = up.parentElement) list.push(...up.getAnimations())
+    return list.some((a) => {
+      if (a.playState !== 'running') return false
+      const t = (a.effect as KeyframeEffect | null)?.target
+      if (t && layer.contains(t)) return false
+      return Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)
+    })
+  }
+  const follow = () => {
+    if (!raf && !stopped && !still && !document.hidden) raf = requestAnimationFrame(tick)
+  }
+  /** Draws one frame, and asks for the next only while something moves (never in Still). */
+  const drawAt = (now: number) => {
     clearTimeout(later)
     later = undefined
-    const f = draw(performance.now())
-    if (f.again !== undefined && Number.isFinite(f.again) && f.again >= 0) later = setTimeout(drawStill, f.again)
+    const f = draw(now)
+    const key = where(f)
+    const moved = last !== null && key !== last
+    last = key
+    if (f.again !== undefined && Number.isFinite(f.again) && f.again >= 0) later = setTimeout(drawSoon, f.again)
+    if (!still && (moved || acting(f) || carrying || !!o.busy?.() || animating())) follow()
   }
-  const drawSoon = () => {
+  const drawQueued = () => {
+    queued = false
+    if (stopped || document.hidden) return
+    setMode()
+    drawAt(performance.now())
+  }
+  function drawSoon() {
     if (queued || stopped) return
     queued = true
-    queueMicrotask(drawStill)
+    queueMicrotask(drawQueued)
   }
   // what the module draws on can change without telling: the root's DOM (text painted in, a control
   // switched on), its size, a font arriving. Changes inside the layer are the cue's own and are left out.
@@ -190,17 +223,12 @@ export function createCue(o: CueOptions): Cue {
     : null
   const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(() => drawSoon()) : null
 
-  const tick = (now: number) => {
-    if (setMode()) {
-      raf = 0
-      return
-    }
-    raf = o.sleep ? 0 : requestAnimationFrame(tick)
-    const f = draw(now)
-    // asleep: a frame with something on it asks for the next one, and an empty one lets the loop stop
-    if (o.sleep && !document.hidden && (f.halos.length || f.hand || f.carry || f.line)) raf = requestAnimationFrame(tick)
+  function tick(now: number) {
+    raf = 0
+    if (stopped || setMode() || document.hidden) return
+    drawAt(now)
   }
-  /** Reads the mode and, when it has changed, switches between the loop and Still. True in Still. */
+  /** Reads the mode and, when it has changed, switches between Still and motion. True in Still. */
   function setMode(): boolean {
     const now = isStill()
     if (now === still) return still
@@ -208,33 +236,26 @@ export function createCue(o: CueOptions): Cue {
     if (still) {
       cancelAnimationFrame(raf)
       raf = 0
-      watch?.observe(root, { subtree: true, childList: true, attributes: true, characterData: true })
-      sizes?.observe(root)
-      drawSoon()
-    } else {
-      watch?.disconnect()
-      sizes?.disconnect()
-      clearTimeout(later)
-      later = undefined
-      if (!raf && !document.hidden) raf = requestAnimationFrame(tick)
     }
+    drawSoon()
     return still
   }
+  /** The target changed, or what it is drawn from moved: draw once, and with motion on follow while it moves. */
   const wake = () => {
-    if (setMode()) drawSoon()
-    else if (!raf && !document.hidden) raf = requestAnimationFrame(tick)
+    setMode()
+    drawSoon()
   }
-  /** Something the frame is drawn from may have moved: in Still draw once; asleep, wake the loop. */
-  const moved = () => {
-    if (setMode()) drawSoon()
-    else if (o.sleep) wake()
-  }
-  /** The press changed: only Still needs telling, since the loop reads it on its next frame. */
+  /** The press changed: draw once, so the hand waits or comes back. */
   const pressSet = (down: boolean) => {
     pressed = down
-    if (still) drawSoon()
+    if (!down) carrying = false
+    drawSoon()
   }
-  if (!setMode()) raf = requestAnimationFrame(tick)
+  watch?.observe(root, { subtree: true, childList: true, attributes: true, characterData: true })
+  sizes?.observe(root)
+  still = isStill()
+  if (still) drawSoon()
+  else raf = requestAnimationFrame(tick)
   root.addEventListener('pointerdown', () => pressSet(true), on)
   window.addEventListener('pointerup', () => pressSet(false), on)
   window.addEventListener('pointercancel', () => pressSet(false), on)
@@ -243,21 +264,24 @@ export function createCue(o: CueOptions): Cue {
   root.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'mouse' && e.buttons === 0 && pressed) pressSet(false)
   }, on)
-  window.addEventListener('resize', moved, on)
-  window.addEventListener('scroll', moved, { capture: true, passive: true, signal: off.signal })
-  document.addEventListener('visibilitychange', moved, on)
+  // moving while pressing carries something (an electron, an atom, the model's turn): follow it
+  window.addEventListener('pointermove', (e) => {
+    if (!pressed || (e.pointerType === 'mouse' && e.buttons === 0)) return
+    carrying = true
+    if (!still) follow()
+  }, on)
+  window.addEventListener('resize', wake, on)
+  window.addEventListener('scroll', wake, { capture: true, passive: true, signal: off.signal })
+  document.addEventListener('visibilitychange', wake, on)
   // Still turns on or off: reduced motion is switched in the system settings, or the root's fx-* class changes
   reduce?.addEventListener?.('change', () => wake(), on)
   const modeWatch = typeof MutationObserver === 'function' ? new MutationObserver(() => isStill() !== still && wake()) : null
   modeWatch?.observe(root, { attributes: true, attributeFilter: ['class'] })
-  // in Still: a font arriving moves the text, and with it the controls the glow is around; a transition or
-  // animation that ends has left something where it stays
-  const settled = () => {
-    if (still) drawSoon()
-  }
-  document.fonts?.addEventListener?.('loadingdone', settled, on)
-  root.addEventListener('transitionend', settled, on)
-  root.addEventListener('animationend', settled, on)
+  // a font arriving moves the text, and with it the controls the glow is around; a transition or animation that
+  // starts may move them (with motion on the cue follows it while it runs), and one that ends has left something
+  // where it stays
+  document.fonts?.addEventListener?.('loadingdone', drawSoon, on)
+  for (const type of ['transitionrun', 'animationstart', 'transitionend', 'transitioncancel', 'animationend', 'animationcancel']) root.addEventListener(type, drawSoon, on)
   return {
     shown: () => shown,
     hand,

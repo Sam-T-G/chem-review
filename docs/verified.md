@@ -2,6 +2,18 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-11-28: the kit cue runs no frame loop at rest with motion on (design session, cue-idle, M-0032)
+
+On `design/cue-idle` from 8047b91. Builds exported to the session's scratch folder and served on ports 5340 (8047b91) and 5341 (branch); every browser run through `scripts/lib/browser.mjs --locked`.
+- `tests/kit-cue.test.ts` (fake clock): 12 tests pass. Five new motion-on tests fail on 8047b91's `cue.ts`: a static glow asks for no frame after the first draw; a moving target is followed per frame and the loop stops on the first frame with no move; `busy()`, a finite animation and a carry keep it going; an acted-out drag keeps it going; an `again` wait draws with no loop.
+- `check-mo.mjs motion` on the branch (1360 x 840 and 390 x 664, Full, Lite, Still): 203 passed, 0 failed; "no rAF loop at idle" passes in every tier.
+- The same G4.2 idle with a glow on (scratch probe: `?cue=probe`, the back button marked, the cue woken through `__mo.store`), 2 s census: 8047b91 runs the cue's loop at about 60 frames/s in Full and Lite at both sizes (8 failures); the branch runs 0 loops in every tier and size. When the marked button slides 120 px by a CSS transition, the glow stays on it (0 px off in every sample in Full and Lite), and no loop runs after the slide ends.
+- `snap-dom.mjs` take on 8047b91 and on the branch, diff with no allowances: 28 screens each, 0 differences.
+- `check-ghost.mjs take` on the branch: 209 copies, 0 failures, 0 problems.
+- `check-browser.mjs` on the branch: desktop 1568/0, extras 419/0, terms 89/0, shell 162/0; phone 1529/1 (SF6: W-029, the known phone baseline), extras 319/0, terms 81/0, shell 160/0.
+- Lewis census (scratch script, /lewis 3 s after load, glow on): under reduced motion only the scene's `frame` loop runs, on both builds. With motion on, 8047b91 runs the cue's loop beside it (6 frames/s at 1360 x 840 and 15 at 390 x 844 on the software renderer); the branch runs 1 cue frame in 6 s (a frame that followed a draw), with no finite animation running.
+- Not covered: frame rate on a real device, and the Lewis glow beside a turning 3D model at full speed. The Lewis suites check the glow's position at each step, not frame by frame.
+
 ## 2026-11-27: the term card's close, Still, no-word placement and 44 px phone buttons (design session, termcard-polish)
 
 On `design/termcard-polish` from 863032e. Builds exported to the session's scratch folder and served on ports 5330 (863032e) and 5331 (branch); every browser run through `scripts/lib/browser.mjs --locked`.

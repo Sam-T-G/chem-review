@@ -229,6 +229,12 @@ What went wrong, what it cost, and the rule or check that catches it next time. 
 - Cost: one rebuild and one more locked run.
 - Prevention: each close has keyframes of its own (`mb-sheet-out`, `mb-dim-out`), and `tests/kit-termcard.test.ts` fails if a close rule reuses an entrance's keyframes. A motion check that seeks paused animations also samples the same motion at full speed, frame by frame from the press (`liveClose` in the session's frames script, `docs/verified.md`).
 
+## M-0032 The kit cue kept a frame loop running in Full and Lite while anything glowed
+
+- Date: 2026-11-28. Team: design. Found against MO's board checks: DESIGN-SPEC §6.3 frame budget and check-mo `motion` "no rAF loop at idle" in G4.2 with the panel's stepper glowing.
+- What happened: M-0029 took the loop out of Still only. With motion on, `createCue` still asked for a frame every frame while a glow or the hand was on (`sleep: true`, MO) or always (`sleep: false`, Lewis), though a resting glow is drawn once and its pulse and the hand's poke are CSS animations. The `motion` idle census passed only because no part's cue glowed in G4.2 yet.
+- Cost: a kit fix before the panel's stepper cue lands.
+- Prevention: the cue draws on events in every tier (the M-0029 list, plus transitions and animations that start) and follows per frame only while `busy()`, a finite transition or animation, a carry or an acted-out drag runs, stopping on the first frame where nothing moved; `sleep` is gone. `tests/kit-cue.test.ts` fails when a static glow asks for a frame after the first draw with motion on, or when a moving target is not followed per frame. The diagram board's hand wait names its end with `again`. Proof runs in `docs/verified.md`.
 ## M-0033 Lock runners looked hung after their command finished, and runs gave up after 30 min waiting for the lock
 
 - Date: 2026-11-28. Team: platform. Reported by the M-FOUND build session (three runners it killed by hand); the 30 min give-ups came from several W4b sessions the same night.

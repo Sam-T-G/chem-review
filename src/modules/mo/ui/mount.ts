@@ -1,6 +1,6 @@
 // mount(root, opts): the MO module on a page (plan platform.md §6.2). It builds the regions and the three part hosts,
 // writes the token and timing custom properties on the root (cssVars() first, or the kit's .mo-spark has no
-// background; BUILD-LOG 2026-11-27), wires the kit painter, the kit cue with sleep on, the kit term card, the motion
+// background; BUILD-LOG 2026-11-27), wires the kit painter, the kit cue (no loop at rest), the kit term card, the motion
 // kit (tier class, shared ticker), the shot director with its haptics and skip, throttleFeel, the safe-area probe
 // (platform.md §5) and the test handle `window.__mo`, then mounts each part of ui/parts.ts with one PartCtx (plug.ts)
 // and asks the parts for the handle's readers. Generic: W4b packages fill their part files, never this one.
@@ -151,9 +151,9 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
     const halo = { left: r.left - box.left - 5, top: r.top - box.top - 5, width: r.width + 10, height: r.height + 10, radius: 12 }
     return { halos: [halo], hand: pose(r.left - box.left + r.width / 2, r.bottom - box.top + 6, -90, 'point'), carry: null, line: null }
   }
-  // the glow and the hand: the kit's, with sleep on, so the loop stops while nothing glows (DS §6.3 "Cue loop");
-  // in Still the kit runs no loop at all (DS §6.4)
-  const cue = createCue({ root, layer: fxLayer, target: (now, box, free) => ask(parts, (p) => p.cueFrame?.(now, box, free)) ?? (cueProbe ? probeFrame(box) : NOTHING), sleep: true, busy })
+  // the glow and the hand: the kit's, drawn on changes with no loop at rest in any tier, and followed per frame
+  // only while something moves (DS §6.3 "Cue loop", §6.4; M-0032)
+  const cue = createCue({ root, layer: fxLayer, target: (now, box, free) => ask(parts, (p) => p.cueFrame?.(now, box, free)) ?? (cueProbe ? probeFrame(box) : NOTHING), busy })
 
   // the text transitions (D-0019)
   const painter = createPainter<Region>({
