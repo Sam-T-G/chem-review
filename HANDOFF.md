@@ -18,6 +18,50 @@ Fix package after the W3 director pass (`plan/reviews/w3-director.md` on Sam's m
 **Asks.** Lead: `check:orb` still runs by hand (director m3); wiring it into design's check is yours. W4b: pass the sentence's weight to `orbHtml` where it is not 700.
 
 **Next.** Design looks at the drawn σ and π on a phone at the W4b look.
+## 2026-11-27 (mo) W4a round 2 rulings: import rule, haptics follow the event in Still, skip on the panel, shared-file rule
+
+Review `plan/reviews/w4a.md` "Round 2" and the lead's rulings (BUILD-LOG 2026-11-27 "W4a review r2"), on `mo/hooks`.
+- `tests/mo-imports.test.ts`: `foundations/` may import `diagram/` (R2-B1); a type-only import of `contract`, `actions`, `flow` or `words` is allowed from any MO file (R2-M1); value imports keep their boundaries. New tests: a value import across a boundary fails, a type-only one passes.
+- Haptics (R2-M2): `feelsAt(pick, at, variant, context)` fires an end frame's row haptics at its end beat. In Still, H9 fires `done` and H-BOND `bond`. The contexts `third-miss`, `last-miss`, `filled-in` and `reopened` fire nothing in any tier. `ShotPlayer.play` takes the place's `context`. `ShotResult` is unchanged. The round 1 test that asserted Still fired nothing is replaced by this ruling's tests.
+- The skip also listens on the panel (DS §5.1, R2-m1).
+- Checked: `CI=true pnpm verify` exits 0 (2122 tests); `check-mo.mjs phone` through the lock runner 273 passed, 0 failed.
+- `src/modules/mo/AGENTS.md`: MO11 says review and ownership keep the part-file rule; the table names the shared files each package appends to (one marked section per package) and puts M-DIAG's dock code in `diagram/` (R2-m2, R2-m3).
+
+## 2026-11-27 (mo) W4a fix round 1: plug-in API and generic mount, widened State, data-cue grammar, shot haptics, flow.ts against the ladder
+
+Review `plan/reviews/w4a.md` (fix first: 6 blockers, 8 majors, 17 minors) with the lead's rulings, on `mo/hooks`.
+
+**Changed**
+- a03e023, flow.ts against ladder.md: L6 worked F1-P1 and F1-P2, faded F1-P3 (B3); `phasesOf` from non-empty pools and per L0 set (B4); `Clean = { steps, items }` with L10's O2 G5.1 and G5.2 plus items (B5); L13's series written out with the four Q50 pairs (M5); L9's diagram coverage only on the three-way pick, no spiral (M6); X1's filled-in H5 (M8); `ShotRule.step` as text; L0 sets, item variants, L14 pool, X1 CN- and held O2, B2, X2 title, RETURN_AFTER.both, REFRESHER.reopenStreak, combine3d contexts, L14 gate as `part: 'lead'`, GATE_H9 once (minors 4 to 13). Ten new tests, each failing on the old data. The fixture is unchanged, and mo-flow still matches all 128 places in three tiers.
+- 821e86b, State (B2): `Ask` (step, item, screen) and `askKey`; `Answer` by kind; `StepRecord.parts` (G4.2's boxes); `Board.owner` per electron, `selected`, `bank`; `atom` (L0 boxes); `history`; `draft`; `predictions`; `ladder` per set; `entry`, `member`, `screen`, `move`; new actions `setDraft`, `predict`, `commitPrediction`, `openScreen`, `selectOrbital`, `placeAtomElectron`, `removeAtomElectron`.
+- a1144bd: `plug.ts` (B1: `definePart`, `Part`, `PartCtx`, hosts `board`, `screen`, `sheet`); five part stubs in their packages' files and `ui/parts.ts`; `ui/mount.ts` made generic, with the readers delegating to the parts and the skip wired; the data-cue grammar in contract.ts (B6); `ShotRow.feel` (M1) and `ui/director.ts`, which fires them and stops the shot, its jobs, holds, tweens and haptics on leave (minor 1); `terms.ts` stub (M2); `OWN_WORDS` with the reworded aria rows, `w.shape3d.howto` and the mount's three aria labels, waiting on learning (M3, minor 15); DiagramReport label boxes and copies (M4); scans for block-body setTimeout, `animate(kf, n)` and rgb()/hsl() (M7); `tests/mo-plug.test.ts`, `tests/mo-imports.test.ts` (minor 14).
+- Docs: `src/modules/mo/AGENTS.md` (W4b table), `contract.ts` freeze list, `tests/AGENTS.md`, `docs/architecture.md`, `docs/ownership.json`, `docs/verified.md`.
+
+**Asks**
+- Lead: H-BOND's `done` at C0 + 500 is a haptic in the review and DS §5.2, but board-and-sim.md §9.1 (the owner) says it is the handle's test flag and not the `done` haptic. I followed the owner: H-BOND fires `bond` at C0 only.
+- Lead: platform.md §6.1 says diagram/ imports "engine types", but M-LAYOUT's landed svg.ts calls `levelText` and reads theme colors. mo-imports enforces the MD1 boundary (engine, kit, theme) instead.
+- Learning: review `OWN_WORDS` in words.ts (7 rows). The five HELD rows stay M-GUIDED's.
+
+## 2026-11-27 (mo) W4a MO hooks: flow.ts, the shot table and shotVersion, timing.ts, the store, words.ts over the reviewed draft, the mount and window.__mo, check-mo; W4a contracts frozen
+
+Package W4a (plan `D-platform/platform.md` §6, §7, §9.1, §9.2, §13 W4a; `final/MO-PLAN.md` §5.3; `final/PM-2026-11-27-shots.md`), on `mo/hooks` from `lead/mo-hooks` 134a7d6, worktree `chem-review-mo-w4a`.
+
+**Changed**
+- 7448f0e: `flow.ts` (ladder.md §1 to §3 as data: lessons, L-to-K, step states, pools, streaks, coverage predicates, each lesson's `ShotRule` list and the module-wide list), `ui/shots.ts` (24 rows with beats, owning section and `lite`; `shotVersion(ask, place, tier)`), `timing.ts` (platform.md §6.1's list, each with its section; `--mo-*`), `store.ts`, `actions.ts` (frozen `State` and action names; the step rules throw "not built" until W4b). `tests/mo-flow.test.ts`; `tests/mo-shot-places.json` and its notes copied unchanged from the plan.
+- 62bd3de: `words.ts` (`text`, `html`, `markup`, `plural`, `slotsOf`, `lessonTitle`, `stub`, `HELD`) over the reviewed draft, kept row for row in `words-found.ts`, `words-steps.ts`, `words-nav.ts`; nine rows held back because the scan fails them (below). `tests/mo-words.test.ts`.
+- b65d480: `ui/mount.ts`, `MoModule.tsx`, `mo.css`; the W4a contract list in `contract.ts` and `src/modules/mo/AGENTS.md`; `tests/mo-motion.test.ts`, `tests/mo-color.test.ts`; `scripts/check-mo.mjs`; owners and the mo check in `docs/ownership.json`.
+- Docs: `docs/architecture.md` (the MO names the checks use), `docs/verified.md`, `tests/AGENTS.md`, `scripts/AGENTS.md`.
+
+**Checked.** See the W4a entry in `docs/verified.md`: `CI=true pnpm verify`, mo-flow against all 128 fixture places in three tiers, `check-mo.mjs desktop` and `phone` at every DS §6.2 size in Full, Lite and Still, and check-ghost on Lewis.
+
+**Asks**
+- Lead: the H2.combine3d short is 1250 ms in `board-and-sim.md` §8.5 and DS §5.1 caps a short at 900 ms. Kept as the owner wrote it, listed in `OVER_CAP` in `ui/shots.ts`, and `mo-motion` allows only that row over the cap. Pick one.
+- Lead: S-15's filled-in rule sits in the lists of L2 to L8, not module-wide as platform.md §6.1's table writes it, since S-15 says "before L9" and the fixture's `MW-filled-in-L9` expects the end frame.
+- Lead: the S-8 short-form rule and a new period 1 rule (no H5 on a 1s pick, fixture `L9-indep-H2-G2-1s`) sit first in every lesson list that names `H5.pick` (L9 to L12, L14), not only L9 and L14.
+- Learning (W4b M-GUIDED): reword the nine `HELD` rows in `words.ts`: three with "(s)" (the copy review asks for plurals in code), two with "like" (`voiceProblems`), four with "next" in body copy.
+- Design: `H9.chips` has no pop length in terms-and-nav.md §9.5; its row is 0 ms with a `tbd` note.
+
+**Next.** W4b packages build on the frozen contracts. `data-cue` names freeze with W4b's `cue.ts`.
 
 ## 2026-11-27 (design) K2 kit factoring: the painter, cue, term finder and rich(), term card, coach, celebrate, sky and the flat Lewis drawing move to src/kit/, the CSS to kit.css, and leaving copies keep their look
 

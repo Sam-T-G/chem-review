@@ -1,52 +1,60 @@
 # src/modules/mo/: the molecular orbital module (team mo)
 
-A student builds the MO energy diagram of a two-atom molecule or ion one skill at a time: combine the atoms'
-orbitals, fill them, then read the bond order and the unpaired electrons (D-0037). The module is being built
-(W-030). Its card is not in `OPEN` in `src/modules/registry.ts`, so students cannot reach it from home.
+A student builds the MO diagram of a two-atom molecule or ion one skill at a time (D-0037). Being built (W-030); its
+card is not in `OPEN` in `src/modules/registry.ts`, so students cannot reach it from home.
 
 ## Files
-- `MoModule.tsx`: the top component, a DOM component (`'use dom'`). Its props are the contract with the route.
-  Renders an empty root until W4a mounts the module.
-- `contract.ts`: the tab names, the lessons and their titles (`MO_LESSONS`), the saved list and place ids, the
-  saved id prefixes and the haptic kinds. No imports, so a route and `src/modules/registry.ts` may read it.
-  Frozen at W0; a change goes through the lead.
-- `diagram/layout.ts`: the engine's diagram and the screen frame in, the diagram's coordinates out: the row pitch
-  rule, the columns, rows, bars, labels, axis, correlation lines, zones, order box and the G2 pictures. Pure.
-- `diagram/svg.ts`: the still SVG of the diagram (and of a G2 picture) from those coordinates, one `data-row` group
-  per row; nothing in it moves (D-0044). Pure.
+- `MoModule.tsx`: the top component (`'use dom'`): kit.css, then mo.css, then `ui/mount.ts`.
+- `contract.ts`: tabs, lessons, saved ids, haptic kinds, the data-cue names and the list of frozen contracts. No imports.
+- `flow.ts`: the ladder as data (ladder.md §1 to §3) and each lesson's `ShotRule` list. Pure; imports only the engine.
+- `timing.ts`: every one-off duration with its DESIGN-SPEC section, written on the root as `--mo-*`. Imports nothing.
+- `store.ts`, `actions.ts`: `createStore()`, one per mount; `State`, `Answer`, `Ask` and each action, state -> state.
+- `words.ts`: `text()`, `html()`, `markup()`, `plural()` and the tables: `OWN_WORDS`, `HELD`.
+- `words-found.ts`, `words-steps.ts`, `words-nav.ts`: the reviewed draft row for row (Parts A, B1, B2, C §1 to §4).
+- `terms.ts`: the term table, finder, cards and `termsPart` (a W4a stub with empty tables until M-TERMS).
+- `plug.ts`: the plug-in API: `definePart`, `Part`, `PartCtx`, hosts, regions and the handle's report shapes.
+- `ui/parts.ts`, `ui/mount.ts`, `ui/director.ts`: the parts in order; the generic mount and `window.__mo`; the shot player.
+- `ui/shots.ts`: the shot rows (beats, section, `lite`, `feel`) and `shotVersion()`. The one place for beat times.
+- `ui/panel.ts`, `diagram/part.ts`, `foundations/part.ts`, `orbital3d/part.ts`: the parts of M-GUIDED, M-DIAG, M-FOUND, M-3D.
+- `mo.css`: the root grid, the regions and the hosts, every rule under `.mo`.
+- `diagram/layout.ts`, `diagram/svg.ts`: the diagram's coordinates from the engine's diagram, and its still SVG. Pure.
 
-## Read first
-- `docs/learning/mo-steps.md`: the lessons and the steps, as they land.
-- `docs/learning/wrong-answers.md` and `docs/design/look-and-motion.md`.
-- `src/modules/AGENTS.md`: the rules every module follows.
-- `src/kit/AGENTS.md`: the shared pieces this module builds on.
+## Frozen at W4a (a change goes through the lead; contract.ts lists each with its file)
+`State`, `Answer`, `Ask` and the action names; `plug.ts` whole; regions `top ledger checks dock panel` (the dock
+moves to the panel seam on a phone, name kept) and hosts `board screen sheet` (`data-region`, `data-host`);
+`MoHandle`; `ShotRow` with `feel`; `ShotRule` and `ShotContext`; the data-cue grammar; words.ts and terms.ts names.
+
+| W4b package | Part file and host | Readers it answers | State fields it writes | data-cue names it puts on elements | Shared files it appends to |
+|---|---|---|---|---|---|
+| M-DIAG | `diagram/part.ts`, `board`; the dock code lives in `diagram/` (not `ui/dock.ts`) and paints `ctx.regions.dock` | `diagram()` (levels, label boxes, copies) | `board` (placed, owner, selected, bank, marks), `history`, `view.highlight` | `slot:`, `level:`, `bank`, `box:`, `strip:`, groups `slots`, `levels`, `boxes` | `actions.ts` bodies (board moves, undo, clear, fillForMe), `mo.css`, `check-mo.mjs`, `mo-flow.test.ts` |
+| M-GUIDED | `ui/panel.ts`, none (paints `panel`, `checks`, `ledger`) | `cue()`, `cueFrame()`, `checks()` | `step`, `move`, `answers`, `draft`, `predictions`, `masked`, `ladder`, `queue`, `lastWrong`, `hints`, `refresher`, `entry`, `species`, `member` | `next`, `check`, `ask`, `stepper:`, `choice:`, `chip:`, `sup:`, `well`, `backspace`, `card:`, groups `choices`, `cards` | `actions.ts` bodies (answer, hints, next, queue, sort, marks), `check-mo.mjs`, `mo-flow.test.ts` |
+| M-FOUND | `foundations/part.ts`, `screen` | `cue()`, `cueFrame()` on its screens | `screen`, `atom`, `answers` (item and screen asks), `predictions` | `tray`, `flip`, `label:`, `axis:`, `p:`, `atombox:`, `wave:b`, `atom:right`, `see-3d`, groups `labels`, `axes`, `ps`, `atomboxes` | `actions.ts` bodies (openScreen, atom boxes), `check-mo.mjs`, `mo-flow.test.ts` |
+| M-3D | `orbital3d/part.ts`, `sheet` | `shape()` | `view.shape` | `name:` | `mo.css`, `check-mo.mjs` |
+| M-TERMS | `terms.ts`, none | `showTerm()`, `termPicture()` | `view.term` | none (words carry `data-term`) | `check-mo.mjs` |
 
 ## Rules
-- MO1 Every sentence a student reads sits in `words.ts` (and `practice/words.ts`) as pure functions, with a test
-  that scans the wording. (MD5)
-- MO2 Chemistry is decided in `src/chem/mo.ts` and `src/chem/mo-assess.ts`: whether a fill breaks a rule, the
-  bond order, the unpaired count, the configuration. The module decides when a move is allowed and what to say.
-  It names the idea the engine returns and detects none itself. (MD4)
-- MO3 The module keeps no storage of its own: no `localStorage`, no `AsyncStorage`. It gets the saved ids and
-  the place in its props and reports through `onSolved` and `onPlace`.
-- MO4 Every rule in the module's CSS starts with `.mo`, every class is `mo-*` and every keyframe `mo-*`. The root
-  is `class="mo kit"` and never `mb`, because the Lewis rules on `.mb` would restyle every SVG inside it.
-- MO5 The `data-*` names and the `window.__mo` handle are a contract with the browser checks. Restyle freely and
-  keep them. [D-0013]
+- MO1 Every sentence a student reads sits in `words.ts` (and `practice/words.ts`), scanned by `tests/mo-words.test.ts`.
+- MO2 Chemistry is decided in `src/chem/mo.ts` and `mo-assess.ts`; the module decides when a move is allowed and what
+  to say, and names the idea the engine returns. (MD4)
+- MO3 No storage of its own (`mo-flow`): saved ids and the place come in props. MO4 CSS under `.mo`, names `mo-*`, never `mb`.
+- MO5 The `data-*` names and `window.__mo` are a contract with the browser checks. Keep them. [D-0013]
 - MO6 A key-term card never works the species on screen. Its example is another molecule. [D-0028]
-- MO7 While a prediction is open, the readouts that carry its answer are left out of the DOM, not hidden by CSS,
-  and nothing that moves on its own gives the answer away.
-- MO8 Every duration, curve and distance comes from the `motion` tokens or the module's timing file. [D-0038]
-- MO9 MO builds on three provisional records: D-0017 (the three-part card), D-0026 (glow, hand, check strip) and
-  D-0028 (term cards). D-0038 records the go-ahead: the lead took that default on 2026-11-26 under Sam's
-  delegation, and Sam may still change it. A change to any of the three goes to Sam first (R8).
+- MO7 While a prediction is open, answer readouts are left out of the DOM, and no idle motion gives the answer away.
+- MO8 Durations, curves and colors come from the tokens, `timing.ts` or `ui/shots.ts` (`mo-motion`, `mo-color`). [D-0038]
+- MO9 D-0017, D-0026 and D-0028 are provisional (D-0038). A change to any goes to Sam first (R8).
+- MO10 A shot place's expected version is typed by hand in `tests/mo-shot-places.json`, never computed from code.
+- MO11 A W4b package fills its own part file and never edits `ui/mount.ts`, `ui/parts.ts` or `plug.ts`; review and the
+  owners in `docs/ownership.json` keep this (`mo-imports` checks imports, not edits). In the shared files of the table
+  each package appends its own section, marked with its name, and leaves the others' sections as they are.
+
+## Read first
+- `docs/learning/mo-steps.md`, `docs/learning/wrong-answers.md`, `docs/design/look-and-motion.md`, `src/kit/AGENTS.md`.
 
 ## Check your work
-- The team check that `pnpm who src/modules/mo` prints (the MO vitest files by name; each new MO test file adds
-  its name there), then `pnpm verify`.
+- `pnpm exec vitest run mo-diagram mo-flow mo-motion mo-color mo-words mo-plug mo-imports`, then `pnpm verify`.
+- Browser: `node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs desktop` and `phone`.
 
 ## Update when you change this
-- A new file here: the list above, and an owners row in `docs/ownership.json` when its reviewers differ.
-- A new subfolder with rules of its own: its `AGENTS.md`, its `CLAUDE.md` and a scope in `docs/ownership.json`.
-- What a route passes the module: `contract.ts` and `docs/architecture.md`, with the lead.
+- A new file: the list above, and an owners row in `docs/ownership.json` when its reviewers differ.
+- A frozen contract or what a route passes: `contract.ts` and `docs/architecture.md`, with the lead.
 - The steps or the words: `docs/learning/mo-steps.md`, with learning as reviewer.

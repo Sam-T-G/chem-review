@@ -1,0 +1,128 @@
+// The MO module's one-off durations in ms: every DESIGN-SPEC (DS) value that is neither a `motion.t` key in
+// src/theme/tokens.ts nor a shot beat (the beats live in ui/shots.ts). Each constant names the section that
+// owns its number. Imports nothing, so any module file may import it (plan platform.md §6.1 "The timing file").
+// The mount writes each value on the module root as a `--mo-<name>` custom property, so mo.css and the
+// practice CSS read var(--mo-*) and never a raw time. The `mo-motion` scan (tests/mo-motion.test.ts) makes this
+// file and ui/shots.ts the only places a raw duration may sit (gate M1, KIT5).
+// W4a (2026-11-27): the starting list of platform.md §6.1, value for value.
+
+/** One duration and the section that owns it. */
+export type Timing = { readonly ms: number; readonly ds: string }
+
+const t = (ms: number, ds: string): Timing => ({ ms, ds })
+
+export const TIMING = {
+  // Landing (DS §4.2 steps 2 to 5)
+  dropMin: t(90, 'DS §4.2 step 2'),
+  dropMax: t(160, 'DS §4.2 step 2'),
+  arcMin: t(220, 'DS §4.2 step 2'),
+  arcMax: t(340, 'DS §4.2 step 2'),
+  impact: t(40, 'DS §4.2 step 3'),
+  grow: t(220, 'DS §4.2 step 4'),
+  dip: t(60, 'DS §4.2 step 5'),
+  ripple: t(320, 'DS §4.2 step 5'),
+
+  // Pair, refusal, coach (DS §4.3, §4.4, §4.6)
+  puff: t(280, 'DS §4.3'),
+  refuseLift: t(80, 'DS §4.4'),
+  refuseStill: t(600, 'DS §4.4 (reduced motion: the overlay shows for 600 ms)'),
+  coachCard: t(160, 'DS §4.6'),
+  coachPicture: t(400, 'DS §4.6'),
+  coachPulse: t(1500, 'DS §4.6'),
+
+  // G3 (DS §4.7, gate n2; board-and-sim.md §13.2 for bankDone)
+  bankLift: t(80, 'DS §4.7'),
+  bankArc: t(240, 'DS §4.7'),
+  bankPop: t(240, 'DS §4.7'),
+  /** The stagger is min(st.item, bankSpread / (n - 1)). */
+  bankSpread: t(300, 'DS §4.7'),
+  /** Desktop: the last bank ball lands by this time. */
+  bankDone: t(680, 'DS §4.7; board-and-sim.md §13.2'),
+  /** Lite's straight bank moves. */
+  bankLite: t(160, 'DS §4.7'),
+  verdictDelay: t(150, 'DS §4.7 (gate n2)'),
+  verdictStep: t(90, 'DS §4.7 (gate n2)'),
+  rightHopAfter: t(120, 'DS §4.7 (gate n2)'),
+  rightNextAfter: t(200, 'DS §4.7 (gate n2)'),
+  wrongRingsAfter: t(120, 'DS §4.7 (gate n2)'),
+  wrongCardAfter: t(120, 'DS §4.7 (gate n2)'),
+
+  // G2 and G4 to G7 (DS §4.7, §4.8; board-and-sim.md §2.8, §2.10, §3.4, §7, §9.2; RULINGS X-M4, X-M10, gate n2)
+  /** Each of a wrong G2 pick's two strawDeep blinks, in and out (240 ms in all). */
+  pickBlink: t(60, 'board-and-sim.md §2.8; DS §5.2 H5'),
+  /** Fly-to-tally: each copy's arc. */
+  flyArc: t(240, 'board-and-sim.md §7 (RULINGS X-M4)'),
+  /** Fly-to-tally stagger: min(flyGapMax, flySpread / (n - 1)); the last copy lands by flySpread + flyArc. */
+  flySpread: t(160, 'board-and-sim.md §7 (RULINGS X-M4)'),
+  flyGapMax: t(80, 'board-and-sim.md §7 (RULINGS X-M4)'),
+  unmark: t(160, 'DS §4.8 G5.1 row'),
+  g6Flight: t(240, 'DS §4.8 G6 row'),
+  g6WorkedFly: t(360, 'DS §4.8 G6 row'),
+  workedLift: t(80, 'DS §4.8 "Worked move"'),
+  workedMax: t(600, 'DS §4.8 "Worked move"'),
+  nextIgnore: t(250, 'DS §4.8 "Worked move" (Enter twice makes one move)'),
+  speciesOut: t(300, 'DS §4.8 "Species to species"'),
+  speciesOutStep: t(30, 'DS §4.8 "Species to species"'),
+  /** Clear: each arrow's arc on `move`, clearStep apart top down, ending under clearMax. */
+  clearStep: t(25, 'DS §4.8 Clear row; board-and-sim.md §3.4'),
+  clearArc: t(240, 'DS §4.8 Clear row; board-and-sim.md §3.4'),
+  clearMax: t(700, 'DS §4.8 Clear row; board-and-sim.md §3.4'),
+  /** A 2- species' charge batch: 2 balls drop from the badge, bankArc, st.item apart (60 + 240). */
+  chargeAddMinus: t(300, 'board-and-sim.md §2.10'),
+  /** A 2+ species' charge batch: 2 balls lift, arc to the badge, st.item apart (60 + 80 + 240). */
+  chargeAddPlus: t(380, 'board-and-sim.md §2.10'),
+  fillForMe: t(180, 'DS §4.8 "Fill for me"'),
+  fillForMeLite: t(90, 'DS §4.8 "Fill for me"'),
+  /** The step-group clock: FLIP on HTML boxes and the snapshot crossfade (platform.md §7, gate m2). */
+  foldFlip: t(320, 'DS §4.8 "Step-group change"; board-and-sim.md §2.2 (RULINGS X-M1)'),
+  /** H7.magnet starts at G5.2's payoff + 440. */
+  magnetAfter: t(440, 'board-and-sim.md §9.2 (RULINGS X-M10)'),
+  /** A wrong G5.2 pick shows the magnet's end frame at the card's + 160. */
+  magnetWrongEnd: t(160, 'board-and-sim.md §9.2 (RULINGS X-M10)'),
+
+  // Lesson level (DS §4.9, §4.10, gate n2)
+  streakFill: t(320, 'DS §4.9'),
+  /** S3 starts 300 ms after S2. */
+  streakAfter: t(300, 'DS §4.10'),
+  missStep: t(80, 'DS §4.9'),
+  phaseHop: t(200, 'DS §4.9'),
+  lockLine: t(6000, 'DS §4.9'),
+
+  // Foundations (DS §5.2 H2 edits, gate n2)
+  /** Each half of the sign flip's coin turn (2 x 130). */
+  signFlip: t(130, 'DS §5.2 H2 edits'),
+
+  // Idle (DS §3 "Electron glow", §4.11)
+  glowPulse: t(2400, 'DS §3 "Electron glow"'),
+  bob: t(3200, 'DS §4.11'),
+  bobPhase: t(370, 'DS §4.11'),
+  waveBreath: t(2800, 'DS §4.11'),
+
+  // Haptics (DS §4.10): passed to throttleFeel
+  feelGap: t(100, 'DS §4.10'),
+
+  // 3D card (DS §6.1 rule 10, P §7; platform.md §7; board-and-sim.md §8.1, §8.2, §8.8)
+  sheetSlide: t(320, 'board-and-sim.md §8.2'),
+  diagramShift: t(250, 'board-and-sim.md §8.2'),
+  hoverWarm: t(120, 'platform.md §7 "Load"'),
+  hoverPreview: t(250, 'board-and-sim.md §8.1'),
+  previewClose: t(400, 'board-and-sim.md §8.1'),
+  idleWarm: t(2000, 'platform.md §7 "Load"'),
+  slowTurnAfter: t(2500, 'board-and-sim.md §8.5; platform.md §7 "Cost and tiers"'),
+  closedDispose: t(60000, 'board-and-sim.md §8.8; platform.md §7 "Context loss and dispose"'),
+  hiddenDispose: t(30000, 'board-and-sim.md §8.8; platform.md §7 "Context loss and dispose"'),
+} as const satisfies Record<string, Timing>
+
+export type TimingName = keyof typeof TIMING
+
+/** The value in ms. */
+export function ms(name: TimingName): number {
+  return TIMING[name].ms
+}
+
+/** `--mo-<kebab name>` for each constant, as the mount writes them on the root. */
+export function timingVars(): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [name, v] of Object.entries(TIMING)) out[`--mo-${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`] = `${v.ms}ms`
+  return out
+}

@@ -56,6 +56,7 @@
     "snap:dom": "node scripts/snap-dom.mjs",
     "check:ghost": "node scripts/check-ghost.mjs",
     "check:orb": "node scripts/check-orb.mjs",
+    "check:mo": "node scripts/check-mo.mjs",
     "evidence": "node scripts/evidence.mjs",
     "who": "node scripts/who.mjs",
     "docs:index": "node scripts/check-repo.mjs --write-index",

@@ -2,9 +2,16 @@
 // The molecular orbital (MO) module as one component, written with web tech like the Lewis module. On the
 // web it renders in place; in the iOS and Android apps Expo runs it inside a web view, and the props below
 // cross over to it as plain data and async calls.
-// W0 hooks (2026-11-26): the props are the contract; the module renders an empty root. W4a mounts the
-// module here (registerFonts from the kit, kit.css then mo.css, and mount()).
+// W0 hooks (2026-11-26): the props are the contract. W4a (2026-11-27): registerFonts from the kit, kit.css then
+// mo.css, and mount(), following src/modules/lewis/LewisModule.tsx.
+import { useEffect, useRef } from 'react'
+
+import { registerFonts } from '../../kit/font'
+// the kit's sheet first, so this module's own rules win a tie (src/kit/kit.css)
+import '../../kit/kit.css'
+import './mo.css'
 import type { Feel, Mode } from './contract'
+import { mount } from './ui/mount'
 
 interface Props {
   /** The tab the module opens in. */
@@ -24,6 +31,29 @@ interface Props {
   dom?: import('expo/dom').DOMProps
 }
 
-export default function MoModule(_props: Props) {
-  return <div className="mo kit" />
+export default function MoModule({ start, solved, onSolved, place, onPlace, onExit, onFeel }: Props) {
+  const root = useRef<HTMLDivElement>(null)
+  // the latest callbacks, without remounting the module when the parent re-renders
+  const calls = useRef({ onSolved, onPlace, onExit, onFeel })
+  useEffect(() => {
+    calls.current = { onSolved, onPlace, onExit, onFeel }
+  })
+  // props are frozen at mount (MD3)
+  const first = useRef({ start, solved, place })
+
+  useEffect(() => {
+    if (!root.current) return
+    registerFonts()
+    return mount(root.current, {
+      start: first.current.start,
+      solved: first.current.solved,
+      place: first.current.place,
+      onSolved: (ids) => void calls.current.onSolved(ids),
+      onPlace: (p) => void calls.current.onPlace(p),
+      onExit: () => void calls.current.onExit(),
+      onFeel: (kind) => void calls.current.onFeel(kind),
+    })
+  }, [])
+
+  return <div ref={root} />
 }

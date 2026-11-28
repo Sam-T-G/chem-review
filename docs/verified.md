@@ -2,6 +2,25 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-11-27: W4a fix round 1 (builder session, team mo)
+
+On `mo/hooks` at a1144bd, under `browser.lock`, load average 4.8 to 8 (printed by `check-mo.mjs`).
+- `CI=true pnpm verify` exits 0: 2119 tests in 38 files, check-repo ok, web export done. mo-flow matches all 128 fixture places in three tiers. Ten new flow tests failed on the pre-fix flow.ts and pass after. In mo-plug, a planted director without its job stop fails the leave test.
+- Haptics on a fake clock: H4 and H7.magnet fire none, H9 fires one `done` at C, L14's chain fires exactly one `done` at 1860 ms (H10's C), H-BOND fires one `bond` at C0, and H6.order fires `bond` on O2+ and nothing on N2+.
+- Browser against a fresh export on port 5225: `check-mo.mjs desktop` 41 passed, 0 failed; `phone` 273 passed, 0 failed (every DS §6.2 size, Full, Lite and Still, now also the three hosts, the five parts in order and the report shapes); `check-ghost.mjs take` 209 copies, 0 failures.
+- Not checked: any part's real content (stubs until W4b), a real phone, Safari.
+
+## 2026-11-27: W4a MO hooks, the shot places, the scans and /mo at every size and tier (builder session, team mo)
+
+Run in the worktree `chem-review-mo-w4a` on `mo/hooks` (from `lead/mo-hooks` 134a7d6) at b65d480 plus the docs commit, under `browser.lock`. Load average 7.6 to 21 during the browser runs (printed by `check-mo.mjs`).
+
+- `CI=true pnpm verify` exits 0: 2084 tests in 36 files, check-repo ok, web export done. MO files: `mo-flow` 399, `mo-motion` 15, `mo-color` 5, `mo-words` 16, `mo-diagram` 142.
+- `mo-flow`: `shotVersion` equals all 128 entries of `tests/mo-shot-places.json` in Full, Lite and Still (384 cases), with `flow.ts` written from ladder.md's rows before the fixture was read. A planted change (L12's student H6.leave from none to short) failed 9 cases. Every version `shotVersion` returns over every lesson, phase, context, shot part and tier has a beat table.
+- `mo-motion` and `mo-color`: each scanner is tested on planted strings (a raw `duration: 300`, an `'opacity 300ms'` template, `setTimeout(go, 250)`, a `height` keyframe, a hex color, butter on an unpaired selector) and finds nothing in `src/modules/mo/`.
+- Browser, real input, against `expo export` served on port 5225: `check-mo.mjs desktop` 32 passed, 0 failed (1360 x 840 in Full, Lite, Still, and /mo with its saved reads refused); `check-mo.mjs phone` 210 passed, 0 failed (390 x 664, 390 x 763, 390 x 844, 375 x 667, 375 x 548, 320 x 568, 844 x 340, each in Full, Lite and Still). At every size: the root is `mo kit fx-<tier>`, `__mo.fx()` is the pinned tier and not provisional, `--paper`, `--butter`, `--t-fade` and `--mo-feel-gap` are on the root, no sideways scroll, no console error, the safe-area probe reads 0 on all four sides. Still: `getAnimations()` empty and the rAF loop census 0, 1 s after load. Full: a real press or tap on the back button goes home and removes `__mo`.
+- `check-ghost.mjs take` on the same build (Lewis untouched): 209 copies at 1360 x 840, 390 x 664 and 320 x 568, 0 failures, 0 problems.
+- Looked at: screenshots of /mo at 1360 x 840 and 390 x 664 (the top bar, the empty board and the lesson list).
+- Not checked: any lesson screen (none exists until W4b), a real phone (W-003), Safari's engine (W-012), the provisional tier decision (every run pinned its tier).
 ## 2026-11-27: W3 kit polish, σ and π drawn in sentences (design session, W3 director D1, m1, m2)
 
 Run in the worktree `chem-review-kit-polish` on `design/kit-polish`, from `lead/mo-hooks` 134a7d6.

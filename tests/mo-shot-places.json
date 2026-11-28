@@ -1,0 +1,4169 @@
+{
+ "_about": "Hand-typed expected shot per place for the MO module (tests/mo-flow and T-SHOT-VERSION). Typed from ladder.md section 3 Shots rows, DESIGN-SPEC section 5.1/5.2, platform.md section 6.1 'The Shots data', RULINGS. Never generated from flow.ts or shotVersion. Each entry's source key is explained in mo-shot-places-notes.md.",
+ "_shape": {
+  "ask": "the shot (and part, where the place names one) the place asks shotVersion for; null part = no part named",
+  "lesson/phase/context/species/step": "the place; null = not named. Context names are platform.md section 6.1's list",
+  "expect": "per tier: { play: shot id or null, part, version: full|short|end, cuts: none|lite, then?: same shape }. Still always gives version 'end' and has no cuts field (PM-2026-11-27-shots S-7); the test compares play, part and version in Still. play null means nothing plays in any tier",
+  "part": "'main' is the main film of a shot that has one (H7, H9); null for a shot with no parts (H4, H10, H-BOND). H1, H2 and H8 have no main: every place names its part (H1 add/cancel; H2 bloom/node/zero/combine3d; H8 rank/length; PM-2026-11-27-shots S-1)",
+  "waits": "present where the placement is settled but the shot's content waits on a source Sam's DECISIONS keep open (Q36, Q37, Q41, Q57); see notes",
+  "context/contexts": "adds 'last-miss': the wrong answer that ends an item's tries and hands over the answer (G5.2's first-pick-final wrong, G4.4 and G7.2 second try); R5 gives it the end frame (PM-2026-11-27-shots S-5)"
+ },
+ "liteRule": "DS 5.1 (RULINGS X-M2 + X-M3): Lite turns a 'full' place into the part's lite value and gives cuts 'lite'; short and end places keep their version with cuts 'lite'. Still gives 'end'. Lite values: H1 end; H2 parts short; H3.forms full; H3.apart full; H4 full; H5.morph full; H5.pick short; H5.swap short; H6.leave short; H6.order short; H7 main full; H7.magnet short; H8 rank/length short; H9 main/chips/again/lead full; H10 full; H-BOND short",
+ "entries": [
+  {
+   "id": "L0-gate",
+   "lesson": "L0",
+   "phase": null,
+   "context": "gate",
+   "species": null,
+   "step": null,
+   "event": "all three item sets close",
+   "ask": {
+    "shot": "H9",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-L0"
+  },
+  {
+   "id": "L1-worked-F1-1",
+   "lesson": "L1",
+   "phase": "worked",
+   "context": "step",
+   "species": null,
+   "step": "F1-1",
+   "event": "waves add (payoff)",
+   "ask": {
+    "shot": "H1",
+    "part": "add"
+   },
+   "expect": {
+    "full": {
+     "play": "H1",
+     "part": "add",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H1",
+     "part": "add",
+     "version": "end",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H1",
+     "part": "add",
+     "version": "end"
+    }
+   },
+   "src": "S-L1"
+  },
+  {
+   "id": "L1-worked-F1-2",
+   "lesson": "L1",
+   "phase": "worked",
+   "context": "step",
+   "species": null,
+   "step": "F1-2",
+   "event": "waves cancel (payoff)",
+   "ask": {
+    "shot": "H1",
+    "part": "cancel"
+   },
+   "expect": {
+    "full": {
+     "play": "H1",
+     "part": "cancel",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H1",
+     "part": "cancel",
+     "version": "end",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H1",
+     "part": "cancel",
+     "version": "end"
+    }
+   },
+   "src": "S-L1"
+  },
+  {
+   "id": "L1-faded-F1-4",
+   "lesson": "L1",
+   "phase": "faded",
+   "context": "step",
+   "species": null,
+   "step": "F1-4",
+   "event": "bloom",
+   "ask": {
+    "shot": "H2",
+    "part": "bloom"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "bloom",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "bloom",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "bloom",
+     "version": "end"
+    }
+   },
+   "src": "S-L1"
+  },
+  {
+   "id": "L1-faded-F1-5",
+   "lesson": "L1",
+   "phase": "faded",
+   "context": "step",
+   "species": null,
+   "step": "F1-5",
+   "event": "node",
+   "ask": {
+    "shot": "H2",
+    "part": "node"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "node",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "node",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "node",
+     "version": "end"
+    }
+   },
+   "src": "S-L1"
+  },
+  {
+   "id": "L1-indep-F1-I",
+   "lesson": "L1",
+   "phase": "independent",
+   "context": "step",
+   "species": null,
+   "step": "F1-I",
+   "event": "picture reveal on a bonding item (after Q1)",
+   "ask": {
+    "shot": "H2",
+    "part": "bloom"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "bloom",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "bloom",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "bloom",
+     "version": "end"
+    }
+   },
+   "src": "S-L1"
+  },
+  {
+   "id": "L1-indep-F1-I-node",
+   "lesson": "L1",
+   "phase": "independent",
+   "context": "step",
+   "species": null,
+   "step": "F1-I",
+   "event": "picture reveal on an antibonding item (after the Q2 node tap)",
+   "ask": {
+    "shot": "H2",
+    "part": "node"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "node",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "node",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "node",
+     "version": "end"
+    }
+   },
+   "src": "S-L1"
+  },
+  {
+   "id": "L1-gate",
+   "lesson": "L1",
+   "phase": null,
+   "context": "gate",
+   "species": null,
+   "step": null,
+   "event": "gate closes",
+   "ask": {
+    "shot": "H9",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-GATE"
+  },
+  {
+   "id": "L2-gate",
+   "lesson": "L2",
+   "phase": null,
+   "context": "gate",
+   "species": null,
+   "step": null,
+   "event": "gate closes",
+   "ask": {
+    "shot": "H9",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-L2"
+  },
+  {
+   "id": "L3-worked-F2-4-H2",
+   "lesson": "L3",
+   "phase": "worked",
+   "context": "step",
+   "species": "H2",
+   "step": "G3",
+   "event": "fill checked right (F2-4)",
+   "ask": {
+    "shot": "H3",
+    "part": "forms"
+   },
+   "expect": {
+    "full": {
+     "play": "H3",
+     "part": "forms",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H3",
+     "part": "forms",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H3",
+     "part": "forms",
+     "version": "end"
+    }
+   },
+   "src": "S-L3"
+  },
+  {
+   "id": "L3-faded-F2-5-He2",
+   "lesson": "L3",
+   "phase": "faded",
+   "context": "step",
+   "species": "He2",
+   "step": "G3",
+   "event": "fill checked right (F2-5)",
+   "ask": {
+    "shot": "H3",
+    "part": "apart"
+   },
+   "expect": {
+    "full": {
+     "play": "H3",
+     "part": "apart",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H3",
+     "part": "apart",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H3",
+     "part": "apart",
+     "version": "end"
+    }
+   },
+   "src": "S-L3"
+  },
+  {
+   "id": "L3-indep-H2minus",
+   "lesson": "L3",
+   "phase": "independent",
+   "context": "step",
+   "species": "H2-",
+   "step": "G3",
+   "event": "fill checked right",
+   "ask": {
+    "shot": "H3",
+    "part": "forms"
+   },
+   "expect": {
+    "full": {
+     "play": null
+    },
+    "lite": {
+     "play": null
+    },
+    "still": {
+     "play": null
+    }
+   },
+   "src": "S-L3"
+  },
+  {
+   "id": "L3-indep-spiral-He2",
+   "lesson": "L3",
+   "phase": "independent",
+   "context": "spiral",
+   "species": "He2",
+   "step": "G3",
+   "event": "fill checked right",
+   "ask": {
+    "shot": "H3",
+    "part": "apart"
+   },
+   "expect": {
+    "full": {
+     "play": null
+    },
+    "lite": {
+     "play": null
+    },
+    "still": {
+     "play": null
+    }
+   },
+   "src": "S-L3"
+  },
+  {
+   "id": "L3-gate",
+   "lesson": "L3",
+   "phase": null,
+   "context": "gate",
+   "species": null,
+   "step": null,
+   "event": "gate closes",
+   "ask": {
+    "shot": "H9",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-GATE"
+  },
+  {
+   "id": "L4-worked-H2-G4.3",
+   "lesson": "L4",
+   "phase": "worked",
+   "context": "step",
+   "species": "H2",
+   "step": "G4.3",
+   "event": "right",
+   "ask": {
+    "shot": "H-BOND",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-L4"
+  },
+  {
+   "id": "L4-faded-H2plus-G4.3",
+   "lesson": "L4",
+   "phase": "faded",
+   "context": "step",
+   "species": "H2+",
+   "step": "G4.3",
+   "event": "right",
+   "ask": {
+    "shot": "H-BOND",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-L4"
+  },
+  {
+   "id": "L4-indep-H2minus-G4.3",
+   "lesson": "L4",
+   "phase": "independent",
+   "context": "step",
+   "species": "H2-",
+   "step": "G4.3",
+   "event": "right",
+   "ask": {
+    "shot": "H-BOND",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-L4"
+  },
+  {
+   "id": "L4-indep-He2-G4.4",
+   "lesson": "L4",
+   "phase": "independent",
+   "context": "step",
+   "species": "He2",
+   "step": "G4.4",
+   "event": "right",
+   "ask": {
+    "shot": "H3",
+    "part": "apart"
+   },
+   "expect": {
+    "full": {
+     "play": "H3",
+     "part": "apart",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H3",
+     "part": "apart",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H3",
+     "part": "apart",
+     "version": "end"
+    }
+   },
+   "src": "S-L4"
+  },
+  {
+   "id": "L4-spiral-H2-G4.3",
+   "lesson": "L4",
+   "phase": "independent",
+   "context": "spiral",
+   "species": "H2",
+   "step": "G4.3",
+   "event": "right",
+   "ask": {
+    "shot": "H-BOND",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-R5"
+  },
+  {
+   "id": "L4-gate",
+   "lesson": "L4",
+   "phase": null,
+   "context": "gate",
+   "species": null,
+   "step": null,
+   "event": "gate closes",
+   "ask": {
+    "shot": "H9",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-GATE"
+  },
+  {
+   "id": "L5-worked-H2-G4.3",
+   "lesson": "L5",
+   "phase": "worked",
+   "context": "step",
+   "species": "H2",
+   "step": "G4.3",
+   "event": "right",
+   "ask": {
+    "shot": "H-BOND",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-L5"
+  },
+  {
+   "id": "L5-indep-He2-G4.4",
+   "lesson": "L5",
+   "phase": "independent",
+   "context": "step",
+   "species": "He2",
+   "step": "G4.4",
+   "event": "right",
+   "ask": {
+    "shot": "H3",
+    "part": "apart"
+   },
+   "expect": {
+    "full": {
+     "play": "H3",
+     "part": "apart",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H3",
+     "part": "apart",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H3",
+     "part": "apart",
+     "version": "end"
+    }
+   },
+   "src": "S-L5"
+  },
+  {
+   "id": "L5-worked-H2-G5.2",
+   "lesson": "L5",
+   "phase": "worked",
+   "context": "step",
+   "species": "H2",
+   "step": "G5.2",
+   "event": "right",
+   "ask": {
+    "shot": "H7",
+    "part": "magnet"
+   },
+   "expect": {
+    "full": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "end"
+    }
+   },
+   "src": "S-MAG",
+   "waits": "Q36: the magnet's look and lines wait on the OS 8.4 source; placement and version are settled (PM-2026-11-27-shots S-3). If Sam drops the magnet, every H7.magnet entry turns to play null."
+  },
+  {
+   "id": "L5-faded-H2plus-G5.2",
+   "lesson": "L5",
+   "phase": "faded",
+   "context": "step",
+   "species": "H2+",
+   "step": "G5.2",
+   "event": "right",
+   "ask": {
+    "shot": "H7",
+    "part": "magnet"
+   },
+   "expect": {
+    "full": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "end"
+    }
+   },
+   "src": "S-MAG",
+   "waits": "Q36: the magnet's look and lines wait on the OS 8.4 source; placement and version are settled (PM-2026-11-27-shots S-3). If Sam drops the magnet, every H7.magnet entry turns to play null."
+  },
+  {
+   "id": "L5-indep-He2plus-G5.2",
+   "lesson": "L5",
+   "phase": "independent",
+   "context": "step",
+   "species": "He2+",
+   "step": "G5.2",
+   "event": "right",
+   "ask": {
+    "shot": "H7",
+    "part": "magnet"
+   },
+   "expect": {
+    "full": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "end"
+    }
+   },
+   "src": "S-MAG",
+   "waits": "Q36: the magnet's look and lines wait on the OS 8.4 source; placement and version are settled (PM-2026-11-27-shots S-3). If Sam drops the magnet, every H7.magnet entry turns to play null."
+  },
+  {
+   "id": "L5-indep-He2plus-G5.2-wrong",
+   "lesson": "L5",
+   "phase": "independent",
+   "context": "last-miss",
+   "species": "He2+",
+   "step": "G5.2",
+   "event": "wrong pick (first pick final): end frame at the card +160",
+   "ask": {
+    "shot": "H7",
+    "part": "magnet"
+   },
+   "expect": {
+    "full": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "end",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "end",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "end"
+    }
+   },
+   "src": "S-MAG",
+   "waits": "Q36: the magnet's look and lines wait on the OS 8.4 source; placement and version are settled (PM-2026-11-27-shots S-3). If Sam drops the magnet, every H7.magnet entry turns to play null."
+  },
+  {
+   "id": "L5-gate",
+   "lesson": "L5",
+   "phase": null,
+   "context": "gate",
+   "species": null,
+   "step": null,
+   "event": "gate closes",
+   "ask": {
+    "shot": "H9",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-GATE"
+  },
+  {
+   "id": "L6-worked-F1-P1-reveal",
+   "lesson": "L6",
+   "phase": "worked",
+   "context": "step",
+   "species": null,
+   "step": "F1-P1",
+   "event": "first reveal, same sign facing, on the flat view",
+   "ask": {
+    "shot": "H2",
+    "part": "bloom"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "bloom",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "bloom",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "bloom",
+     "version": "end"
+    }
+   },
+   "src": "S-L6"
+  },
+  {
+   "id": "L6-worked-F1-P1-flip-reveal",
+   "lesson": "L6",
+   "phase": "worked",
+   "context": "step",
+   "species": null,
+   "step": "F1-P1",
+   "event": "second reveal, one sign flipped, on the flat view",
+   "ask": {
+    "shot": "H2",
+    "part": "node"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "node",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "node",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "node",
+     "version": "end"
+    }
+   },
+   "src": "S-L6"
+  },
+  {
+   "id": "L6-faded-F1-P3a-reveal",
+   "lesson": "L6",
+   "phase": "faded",
+   "context": "step",
+   "species": null,
+   "step": "F1-P3a",
+   "event": "reveal on the flat view",
+   "ask": {
+    "shot": "H2",
+    "part": "bloom"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "bloom",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "bloom",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "bloom",
+     "version": "end"
+    }
+   },
+   "src": "S-L6"
+  },
+  {
+   "id": "L6-faded-F1-P3b-reveal",
+   "lesson": "L6",
+   "phase": "faded",
+   "context": "step",
+   "species": null,
+   "step": "F1-P3b",
+   "event": "reveal, (b) no orbital: its own 700 ms short",
+   "ask": {
+    "shot": "H2",
+    "part": "zero"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "zero",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "zero",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "zero",
+     "version": "end"
+    }
+   },
+   "src": "S-L6"
+  },
+  {
+   "id": "L6-faded-F1-P3c-reveal",
+   "lesson": "L6",
+   "phase": "faded",
+   "context": "step",
+   "species": null,
+   "step": "F1-P3c",
+   "event": "reveal on the flat view",
+   "ask": {
+    "shot": "H2",
+    "part": "node"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "node",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "node",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "node",
+     "version": "end"
+    }
+   },
+   "src": "S-L6"
+  },
+  {
+   "id": "L6-indep-p-pair-bloom",
+   "lesson": "L6",
+   "phase": "independent",
+   "context": "step",
+   "species": null,
+   "step": "item('p-pair')",
+   "event": "pick on a sigma 2p or pi 2p picture (right or wrong)",
+   "ask": {
+    "shot": "H2",
+    "part": "bloom"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "bloom",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "bloom",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "bloom",
+     "version": "end"
+    }
+   },
+   "src": "PM-SHOTS"
+  },
+  {
+   "id": "L6-indep-p-pair-node",
+   "lesson": "L6",
+   "phase": "independent",
+   "context": "step",
+   "species": null,
+   "step": "item('p-pair')",
+   "event": "pick on a sigma* 2p or pi* 2p picture (right or wrong)",
+   "ask": {
+    "shot": "H2",
+    "part": "node"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "node",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "node",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "node",
+     "version": "end"
+    }
+   },
+   "src": "PM-SHOTS"
+  },
+  {
+   "id": "L6-indep-p-pair-zero",
+   "lesson": "L6",
+   "phase": "independent",
+   "context": "step",
+   "species": null,
+   "step": "item('p-pair')",
+   "event": "pick on a 'they don't combine' picture (right or wrong)",
+   "ask": {
+    "shot": "H2",
+    "part": "zero"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "zero",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "zero",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "zero",
+     "version": "end"
+    }
+   },
+   "src": "PM-SHOTS"
+  },
+  {
+   "id": "L6-worked-3d",
+   "lesson": "L6",
+   "phase": "worked",
+   "context": "step",
+   "species": null,
+   "step": "F1-P1",
+   "event": "See it in 3D after a reveal",
+   "ask": {
+    "shot": "H2",
+    "part": "combine3d"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "combine3d",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "combine3d",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "combine3d",
+     "version": "end"
+    }
+   },
+   "src": "S-L6"
+  },
+  {
+   "id": "L6-faded-3d",
+   "lesson": "L6",
+   "phase": "faded",
+   "context": "step",
+   "species": null,
+   "step": "F1-P3a",
+   "event": "See it in 3D after a reveal",
+   "ask": {
+    "shot": "H2",
+    "part": "combine3d"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "combine3d",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "combine3d",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "combine3d",
+     "version": "end"
+    }
+   },
+   "src": "S-L6"
+  },
+  {
+   "id": "L6-play-again",
+   "lesson": "L6",
+   "phase": null,
+   "context": "play-again",
+   "species": null,
+   "step": null,
+   "event": "Play again on the 3D card",
+   "ask": {
+    "shot": "H2",
+    "part": "combine3d"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "combine3d",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "combine3d",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "combine3d",
+     "version": "end"
+    }
+   },
+   "src": "S-L6"
+  },
+  {
+   "id": "L6-worked-end-H4",
+   "lesson": "L6",
+   "phase": "worked",
+   "context": "step",
+   "species": null,
+   "step": null,
+   "event": "end of the worked phase",
+   "ask": {
+    "shot": "H4",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H4",
+     "part": null,
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H4",
+     "part": null,
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H4",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-L6"
+  },
+  {
+   "id": "L6-gate",
+   "lesson": "L6",
+   "phase": null,
+   "context": "gate",
+   "species": null,
+   "step": null,
+   "event": "gate closes",
+   "ask": {
+    "shot": "H9",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-GATE"
+  },
+  {
+   "id": "L7-faded-Be2-G4.4",
+   "lesson": "L7",
+   "phase": "faded",
+   "context": "step",
+   "species": "Be2",
+   "step": "G4.4",
+   "event": "right",
+   "ask": {
+    "shot": "H3",
+    "part": "apart"
+   },
+   "expect": {
+    "full": {
+     "play": "H3",
+     "part": "apart",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H3",
+     "part": "apart",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H3",
+     "part": "apart",
+     "version": "end"
+    }
+   },
+   "src": "S-L7"
+  },
+  {
+   "id": "L7-spiral-He2-G4.4",
+   "lesson": "L7",
+   "phase": "independent",
+   "context": "spiral",
+   "species": "He2",
+   "step": "G4.4",
+   "event": "right",
+   "ask": {
+    "shot": "H3",
+    "part": "apart"
+   },
+   "expect": {
+    "full": {
+     "play": "H3",
+     "part": "apart",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H3",
+     "part": "apart",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H3",
+     "part": "apart",
+     "version": "end"
+    }
+   },
+   "src": "S-L7"
+  },
+  {
+   "id": "L7-worked-Li2-G4.3",
+   "lesson": "L7",
+   "phase": "worked",
+   "context": "step",
+   "species": "Li2",
+   "step": "G4.3",
+   "event": "right",
+   "ask": {
+    "shot": "H-BOND",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-L7"
+  },
+  {
+   "id": "L7-indep-Li2plus-G4.3",
+   "lesson": "L7",
+   "phase": "independent",
+   "context": "step",
+   "species": "Li2+",
+   "step": "G4.3",
+   "event": "right on an ion filled directly (no G3c): H-BOND, no swap",
+   "ask": {
+    "shot": "H-BOND",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-L7"
+  },
+  {
+   "id": "L7-worked-Li2-G2-filled-in",
+   "lesson": "L7",
+   "phase": "worked",
+   "context": "filled-in",
+   "species": "Li2",
+   "step": "G2",
+   "event": "G2 filled in: the mixed-order diagram draws in (DS 4.8), no pick",
+   "ask": {
+    "shot": "H5",
+    "part": "pick"
+   },
+   "expect": {
+    "full": {
+     "play": null
+    },
+    "lite": {
+     "play": null
+    },
+    "still": {
+     "play": null
+    }
+   },
+   "src": "S-G2FORM"
+  },
+  {
+   "id": "L7-faded-Be2-G5.2",
+   "lesson": "L7",
+   "phase": "faded",
+   "context": "step",
+   "species": "Be2",
+   "step": "G5.2",
+   "event": "right",
+   "ask": {
+    "shot": "H7",
+    "part": "magnet"
+   },
+   "expect": {
+    "full": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "end"
+    }
+   },
+   "src": "S-MAG",
+   "waits": "Q36: the magnet's look and lines wait on the OS 8.4 source; placement and version are settled (PM-2026-11-27-shots S-3). If Sam drops the magnet, every H7.magnet entry turns to play null."
+  },
+  {
+   "id": "L7-gate",
+   "lesson": "L7",
+   "phase": null,
+   "context": "gate",
+   "species": null,
+   "step": null,
+   "event": "gate closes",
+   "ask": {
+    "shot": "H9",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-GATE"
+  },
+  {
+   "id": "L8-worked-B2-G4.3",
+   "lesson": "L8",
+   "phase": "worked",
+   "context": "step",
+   "species": "B2",
+   "step": "G4.3",
+   "event": "right",
+   "ask": {
+    "shot": "H-BOND",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-L8"
+  },
+  {
+   "id": "L8-worked-B2-G2-filled-in",
+   "lesson": "L8",
+   "phase": "worked",
+   "context": "filled-in",
+   "species": "B2",
+   "step": "G2",
+   "event": "G2 filled in: the mixed-order diagram draws in (DS 4.8), no pick",
+   "ask": {
+    "shot": "H5",
+    "part": "pick"
+   },
+   "expect": {
+    "full": {
+     "play": null
+    },
+    "lite": {
+     "play": null
+    },
+    "still": {
+     "play": null
+    }
+   },
+   "src": "S-G2FORM"
+  },
+  {
+   "id": "L8-gate",
+   "lesson": "L8",
+   "phase": null,
+   "context": "gate",
+   "species": null,
+   "step": null,
+   "event": "gate closes",
+   "ask": {
+    "shot": "H9",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-GATE"
+  },
+  {
+   "id": "L9-worked-F2-G2",
+   "lesson": "L9",
+   "phase": "worked",
+   "context": "step",
+   "species": "F2",
+   "step": "G2",
+   "event": "worked F2 (N2's diagram turns into O2's)",
+   "ask": {
+    "shot": "H5",
+    "part": "morph"
+   },
+   "expect": {
+    "full": {
+     "play": "H5",
+     "part": "morph",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H5",
+     "part": "morph",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H5",
+     "part": "morph",
+     "version": "end"
+    }
+   },
+   "src": "S-L9"
+  },
+  {
+   "id": "L9-faded-Ne2-G2",
+   "lesson": "L9",
+   "phase": "faded",
+   "context": "step",
+   "species": "Ne2",
+   "step": "G2",
+   "event": "right pick",
+   "ask": {
+    "shot": "H5",
+    "part": "pick"
+   },
+   "expect": {
+    "full": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H5",
+     "part": "pick",
+     "version": "end"
+    }
+   },
+   "src": "S-L9"
+  },
+  {
+   "id": "L9-indep-N2-G2",
+   "lesson": "L9",
+   "phase": "independent",
+   "context": "step",
+   "species": "N2",
+   "step": "G2",
+   "event": "right pick",
+   "ask": {
+    "shot": "H5",
+    "part": "pick"
+   },
+   "expect": {
+    "full": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H5",
+     "part": "pick",
+     "version": "end"
+    }
+   },
+   "src": "S-L9"
+  },
+  {
+   "id": "L9-indep-F2-G2",
+   "lesson": "L9",
+   "phase": "independent",
+   "context": "step",
+   "species": "F2",
+   "step": "G2",
+   "event": "right pick",
+   "ask": {
+    "shot": "H5",
+    "part": "pick"
+   },
+   "expect": {
+    "full": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H5",
+     "part": "pick",
+     "version": "end"
+    }
+   },
+   "src": "S-L9"
+  },
+  {
+   "id": "L9-indep-B2-G2",
+   "lesson": "L9",
+   "phase": "independent",
+   "context": "step",
+   "species": "B2",
+   "step": "G2",
+   "event": "right pick",
+   "ask": {
+    "shot": "H5",
+    "part": "pick"
+   },
+   "expect": {
+    "full": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H5",
+     "part": "pick",
+     "version": "end"
+    }
+   },
+   "src": "S-L9"
+  },
+  {
+   "id": "L9-indep-C2-G2",
+   "lesson": "L9",
+   "phase": "independent",
+   "context": "step",
+   "species": "C2",
+   "step": "G2",
+   "event": "right pick",
+   "ask": {
+    "shot": "H5",
+    "part": "pick"
+   },
+   "expect": {
+    "full": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H5",
+     "part": "pick",
+     "version": "end"
+    }
+   },
+   "src": "S-L9"
+  },
+  {
+   "id": "L9-indep-H2-G2-1s",
+   "lesson": "L9",
+   "phase": "independent",
+   "context": "step",
+   "species": "H2",
+   "step": "G2",
+   "event": "right pick on the 1s diagram (draw-in, no H5)",
+   "ask": {
+    "shot": "H5",
+    "part": "pick"
+   },
+   "expect": {
+    "full": {
+     "play": null
+    },
+    "lite": {
+     "play": null
+    },
+    "still": {
+     "play": null
+    }
+   },
+   "src": "S-L9"
+  },
+  {
+   "id": "L9-spiral-C2-2plus-G2",
+   "lesson": "L9",
+   "phase": "independent",
+   "context": "spiral",
+   "species": "C2 2+",
+   "step": "G2",
+   "event": "right pick",
+   "ask": {
+    "shot": "H5",
+    "part": "pick"
+   },
+   "expect": {
+    "full": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H5",
+     "part": "pick",
+     "version": "end"
+    }
+   },
+   "src": "S-L9"
+  },
+  {
+   "id": "L9-spiral-Li2-G2-shortform",
+   "lesson": "L9",
+   "phase": "independent",
+   "context": "spiral",
+   "species": "Li2",
+   "step": "G2",
+   "event": "short-form G2 ('1s diagram or period 2 diagram'): draw-in, no H5",
+   "ask": {
+    "shot": "H5",
+    "part": "pick"
+   },
+   "expect": {
+    "full": {
+     "play": null
+    },
+    "lite": {
+     "play": null
+    },
+    "still": {
+     "play": null
+    }
+   },
+   "src": "S-G2FORM"
+  },
+  {
+   "id": "L9-faded-Ne2-G4.4",
+   "lesson": "L9",
+   "phase": "faded",
+   "context": "step",
+   "species": "Ne2",
+   "step": "G4.4",
+   "event": "right",
+   "ask": {
+    "shot": "H3",
+    "part": "apart"
+   },
+   "expect": {
+    "full": {
+     "play": "H3",
+     "part": "apart",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H3",
+     "part": "apart",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H3",
+     "part": "apart",
+     "version": "end"
+    }
+   },
+   "src": "S-L9"
+  },
+  {
+   "id": "L9-indep-N2-G4.3",
+   "lesson": "L9",
+   "phase": "independent",
+   "context": "step",
+   "species": "N2",
+   "step": "G4.3",
+   "event": "right",
+   "ask": {
+    "shot": "H-BOND",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-L9"
+  },
+  {
+   "id": "L9-gate",
+   "lesson": "L9",
+   "phase": null,
+   "context": "gate",
+   "species": null,
+   "step": null,
+   "event": "gate closes",
+   "ask": {
+    "shot": "H9",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-GATE"
+  },
+  {
+   "id": "L10-O2-G2",
+   "lesson": "L10",
+   "phase": "faded",
+   "context": "step",
+   "species": "O2",
+   "step": "G2",
+   "event": "right pick",
+   "ask": {
+    "shot": "H5",
+    "part": "pick"
+   },
+   "expect": {
+    "full": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H5",
+     "part": "pick",
+     "version": "end"
+    }
+   },
+   "src": "S-L10"
+  },
+  {
+   "id": "L10-O2-G4.3",
+   "lesson": "L10",
+   "phase": "faded",
+   "context": "step",
+   "species": "O2",
+   "step": "G4.3",
+   "event": "right",
+   "ask": {
+    "shot": "H-BOND",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-L10"
+  },
+  {
+   "id": "L10-O2-G5.1-end",
+   "lesson": "L10",
+   "phase": "faded",
+   "context": "step",
+   "species": "O2",
+   "step": "G5.1",
+   "event": "end of G5.1, marks right",
+   "ask": {
+    "shot": "H7",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H7",
+     "part": "main",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H7",
+     "part": "main",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H7",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-L10"
+  },
+  {
+   "id": "L10-O2-G5.2",
+   "lesson": "L10",
+   "phase": "faded",
+   "context": "step",
+   "species": "O2",
+   "step": "G5.2",
+   "event": "right",
+   "ask": {
+    "shot": "H7",
+    "part": "magnet"
+   },
+   "expect": {
+    "full": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "end"
+    }
+   },
+   "src": "S-MAG10",
+   "waits": "Q36: the magnet's look and lines wait on the OS 8.4 source; placement and version are settled (PM-2026-11-27-shots S-3). If Sam drops the magnet, every H7.magnet entry turns to play null."
+  },
+  {
+   "id": "L10-indep-F2-2plus-G2",
+   "lesson": "L10",
+   "phase": "independent",
+   "context": "step",
+   "species": "F2 2+",
+   "step": "G2",
+   "event": "right pick",
+   "ask": {
+    "shot": "H5",
+    "part": "pick"
+   },
+   "expect": {
+    "full": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H5",
+     "part": "pick",
+     "version": "end"
+    }
+   },
+   "src": "S-H5ROW"
+  },
+  {
+   "id": "L10-gate",
+   "lesson": "L10",
+   "phase": null,
+   "context": "gate",
+   "species": null,
+   "step": null,
+   "event": "one pass done",
+   "ask": {
+    "shot": "H9",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-GATE"
+  },
+  {
+   "id": "L11-faded-Be2-G4.4",
+   "lesson": "L11",
+   "phase": "faded",
+   "context": "step",
+   "species": "Be2",
+   "step": "G4.4",
+   "event": "right",
+   "ask": {
+    "shot": "H3",
+    "part": "apart"
+   },
+   "expect": {
+    "full": {
+     "play": "H3",
+     "part": "apart",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H3",
+     "part": "apart",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H3",
+     "part": "apart",
+     "version": "end"
+    }
+   },
+   "src": "S-L11"
+  },
+  {
+   "id": "L11-indep-N2-G2",
+   "lesson": "L11",
+   "phase": "independent",
+   "context": "step",
+   "species": "N2",
+   "step": "G2",
+   "event": "right pick",
+   "ask": {
+    "shot": "H5",
+    "part": "pick"
+   },
+   "expect": {
+    "full": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H5",
+     "part": "pick",
+     "version": "end"
+    }
+   },
+   "src": "S-L11"
+  },
+  {
+   "id": "L11-worked-H2minus-G4.3",
+   "lesson": "L11",
+   "phase": "worked",
+   "context": "step",
+   "species": "H2-",
+   "step": "G4.3",
+   "event": "right",
+   "ask": {
+    "shot": "H-BOND",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-L11"
+  },
+  {
+   "id": "L11-gate",
+   "lesson": "L11",
+   "phase": null,
+   "context": "gate",
+   "species": null,
+   "step": null,
+   "event": "gate closes",
+   "ask": {
+    "shot": "H9",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-GATE"
+  },
+  {
+   "id": "L12-worked-O2plus-G3c",
+   "lesson": "L12",
+   "phase": "worked",
+   "context": "step",
+   "species": "O2+",
+   "step": "G3c",
+   "event": "app's worked removal",
+   "ask": {
+    "shot": "H6",
+    "part": "leave"
+   },
+   "expect": {
+    "full": {
+     "play": "H6",
+     "part": "leave",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H6",
+     "part": "leave",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H6",
+     "part": "leave",
+     "version": "end"
+    }
+   },
+   "src": "S-L12"
+  },
+  {
+   "id": "L12-faded-N2plus-G3c",
+   "lesson": "L12",
+   "phase": "faded",
+   "context": "step",
+   "species": "N2+",
+   "step": "G3c",
+   "event": "student's removal (move film, then verdict film)",
+   "ask": {
+    "shot": "H6",
+    "part": "leave"
+   },
+   "expect": {
+    "full": {
+     "play": null
+    },
+    "lite": {
+     "play": null
+    },
+    "still": {
+     "play": null
+    }
+   },
+   "src": "S-L12"
+  },
+  {
+   "id": "L12-indep-O2-2plus-G3c",
+   "lesson": "L12",
+   "phase": "independent",
+   "context": "step",
+   "species": "O2 2+",
+   "step": "G3c",
+   "event": "student's removal",
+   "ask": {
+    "shot": "H6",
+    "part": "leave"
+   },
+   "expect": {
+    "full": {
+     "play": null
+    },
+    "lite": {
+     "play": null
+    },
+    "still": {
+     "play": null
+    }
+   },
+   "src": "S-L12"
+  },
+  {
+   "id": "L12-indep-C2plus-G3c",
+   "lesson": "L12",
+   "phase": "independent",
+   "context": "step",
+   "species": "C2+",
+   "step": "G3c",
+   "event": "student's removal",
+   "ask": {
+    "shot": "H6",
+    "part": "leave"
+   },
+   "expect": {
+    "full": {
+     "play": null
+    },
+    "lite": {
+     "play": null
+    },
+    "still": {
+     "play": null
+    }
+   },
+   "src": "S-L12"
+  },
+  {
+   "id": "L12-worked-O2plus-G4.3",
+   "lesson": "L12",
+   "phase": "worked",
+   "context": "step",
+   "species": "O2+",
+   "step": "G4.3",
+   "event": "right on an ion reached through G3c (caller asks H6.order)",
+   "ask": {
+    "shot": "H6",
+    "part": "order"
+   },
+   "expect": {
+    "full": {
+     "play": "H6",
+     "part": "order",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H6",
+     "part": "order",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H6",
+     "part": "order",
+     "version": "end"
+    }
+   },
+   "src": "S-L12"
+  },
+  {
+   "id": "L12-faded-N2plus-G4.3",
+   "lesson": "L12",
+   "phase": "faded",
+   "context": "step",
+   "species": "N2+",
+   "step": "G4.3",
+   "event": "right on an ion reached through G3c (caller asks H6.order)",
+   "ask": {
+    "shot": "H6",
+    "part": "order"
+   },
+   "expect": {
+    "full": {
+     "play": "H6",
+     "part": "order",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H6",
+     "part": "order",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H6",
+     "part": "order",
+     "version": "end"
+    }
+   },
+   "src": "S-L12"
+  },
+  {
+   "id": "L12-indep-O2-2plus-G4.3",
+   "lesson": "L12",
+   "phase": "independent",
+   "context": "step",
+   "species": "O2 2+",
+   "step": "G4.3",
+   "event": "right on an ion reached through G3c (caller asks H6.order)",
+   "ask": {
+    "shot": "H6",
+    "part": "order"
+   },
+   "expect": {
+    "full": {
+     "play": "H6",
+     "part": "order",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H6",
+     "part": "order",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H6",
+     "part": "order",
+     "version": "end"
+    }
+   },
+   "src": "S-L12"
+  },
+  {
+   "id": "L12-indep-N2minus-G4.3",
+   "lesson": "L12",
+   "phase": "independent",
+   "context": "step",
+   "species": "N2-",
+   "step": "G4.3",
+   "event": "right on an ion reached through G3c (caller asks H6.order)",
+   "ask": {
+    "shot": "H6",
+    "part": "order"
+   },
+   "expect": {
+    "full": {
+     "play": "H6",
+     "part": "order",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H6",
+     "part": "order",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H6",
+     "part": "order",
+     "version": "end"
+    }
+   },
+   "src": "S-L12"
+  },
+  {
+   "id": "L12-worked-O2plus-G2",
+   "lesson": "L12",
+   "phase": "worked",
+   "context": "step",
+   "species": "O2+",
+   "step": "G2",
+   "event": "right pick",
+   "ask": {
+    "shot": "H5",
+    "part": "pick"
+   },
+   "expect": {
+    "full": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H5",
+     "part": "pick",
+     "version": "end"
+    }
+   },
+   "src": "S-L12"
+  },
+  {
+   "id": "L12-gate",
+   "lesson": "L12",
+   "phase": null,
+   "context": "gate",
+   "species": null,
+   "step": null,
+   "event": "gate closes",
+   "ask": {
+    "shot": "H9",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-GATE"
+  },
+  {
+   "id": "L13-worked-C2series-G7.1",
+   "lesson": "L13",
+   "phase": "worked",
+   "context": "step",
+   "species": "C2, C2 2+, C2 4+",
+   "step": "G7.1",
+   "event": "right",
+   "ask": {
+    "shot": "H8",
+    "part": "rank"
+   },
+   "expect": {
+    "full": {
+     "play": "H8",
+     "part": "rank",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H8",
+     "part": "rank",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H8",
+     "part": "rank",
+     "version": "end"
+    }
+   },
+   "src": "S-L13"
+  },
+  {
+   "id": "L13-worked-C2series-G7.2",
+   "lesson": "L13",
+   "phase": "worked",
+   "context": "step",
+   "species": "C2, C2 2+, C2 4+",
+   "step": "G7.2",
+   "event": "right (a or d)",
+   "ask": {
+    "shot": "H8",
+    "part": "length"
+   },
+   "expect": {
+    "full": {
+     "play": "H8",
+     "part": "length",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H8",
+     "part": "length",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H8",
+     "part": "length",
+     "version": "end"
+    }
+   },
+   "src": "S-L13"
+  },
+  {
+   "id": "L13-faded-O2series-G7.1",
+   "lesson": "L13",
+   "phase": "faded",
+   "context": "step",
+   "species": "O2 2+, O2, O2 2-",
+   "step": "G7.1",
+   "event": "right",
+   "ask": {
+    "shot": "H8",
+    "part": "rank"
+   },
+   "expect": {
+    "full": {
+     "play": "H8",
+     "part": "rank",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H8",
+     "part": "rank",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H8",
+     "part": "rank",
+     "version": "end"
+    }
+   },
+   "src": "S-L13"
+  },
+  {
+   "id": "L13-faded-O2series-G7.2",
+   "lesson": "L13",
+   "phase": "faded",
+   "context": "step",
+   "species": "O2 2+, O2, O2 2-",
+   "step": "G7.2",
+   "event": "right (a or d)",
+   "ask": {
+    "shot": "H8",
+    "part": "length"
+   },
+   "expect": {
+    "full": {
+     "play": "H8",
+     "part": "length",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H8",
+     "part": "length",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H8",
+     "part": "length",
+     "version": "end"
+    }
+   },
+   "src": "S-L13"
+  },
+  {
+   "id": "L13-indep-F2series-G7.1",
+   "lesson": "L13",
+   "phase": "independent",
+   "context": "step",
+   "species": "F2 series",
+   "step": "G7.1",
+   "event": "right",
+   "ask": {
+    "shot": "H8",
+    "part": "rank"
+   },
+   "expect": {
+    "full": {
+     "play": "H8",
+     "part": "rank",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H8",
+     "part": "rank",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H8",
+     "part": "rank",
+     "version": "end"
+    }
+   },
+   "src": "S-L13"
+  },
+  {
+   "id": "L13-indep-N2series-G7.2",
+   "lesson": "L13",
+   "phase": "independent",
+   "context": "step",
+   "species": "N2 series",
+   "step": "G7.2",
+   "event": "right (a or d)",
+   "ask": {
+    "shot": "H8",
+    "part": "length"
+   },
+   "expect": {
+    "full": {
+     "play": "H8",
+     "part": "length",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H8",
+     "part": "length",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H8",
+     "part": "length",
+     "version": "end"
+    }
+   },
+   "src": "S-L13"
+  },
+  {
+   "id": "L13-worked-C2-4plus-BO0",
+   "lesson": "L13",
+   "phase": "worked",
+   "context": "step",
+   "species": "C2 4+",
+   "step": "G7.1",
+   "event": "bond order 0 member",
+   "ask": {
+    "shot": "H3",
+    "part": "apart"
+   },
+   "expect": {
+    "full": {
+     "play": "H3",
+     "part": "apart",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H3",
+     "part": "apart",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H3",
+     "part": "apart",
+     "version": "end"
+    }
+   },
+   "src": "S-L13"
+  },
+  {
+   "id": "L13-indep-Be2-G4.4",
+   "lesson": "L13",
+   "phase": "independent",
+   "context": "step",
+   "species": "Be2",
+   "step": "G4.4",
+   "event": "right (member run)",
+   "ask": {
+    "shot": "H3",
+    "part": "apart"
+   },
+   "expect": {
+    "full": {
+     "play": "H3",
+     "part": "apart",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H3",
+     "part": "apart",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H3",
+     "part": "apart",
+     "version": "end"
+    }
+   },
+   "src": "S-L13"
+  },
+  {
+   "id": "L13-indep-member-G4.3",
+   "lesson": "L13",
+   "phase": "independent",
+   "context": "step",
+   "species": "N2",
+   "step": "G4.3",
+   "event": "right (member run)",
+   "ask": {
+    "shot": "H-BOND",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-R5"
+  },
+  {
+   "id": "L13-faded-O2-G5.1-end",
+   "lesson": "L13",
+   "phase": "faded",
+   "context": "step",
+   "species": "O2",
+   "step": "G5.1",
+   "event": "end of G5.1 on O2",
+   "ask": {
+    "shot": "H7",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": null
+    },
+    "lite": {
+     "play": null
+    },
+    "still": {
+     "play": null
+    }
+   },
+   "src": "S-ONCE"
+  },
+  {
+   "id": "L13-gate",
+   "lesson": "L13",
+   "phase": null,
+   "context": "gate",
+   "species": null,
+   "step": null,
+   "event": "series closes the gate",
+   "ask": {
+    "shot": "H9",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-GATE"
+  },
+  {
+   "id": "L14-3d",
+   "lesson": "L14",
+   "phase": "independent",
+   "context": "step",
+   "species": "N2",
+   "step": null,
+   "event": "3D view from a level's label",
+   "ask": {
+    "shot": "H2",
+    "part": "combine3d"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "combine3d",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "combine3d",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "combine3d",
+     "version": "end"
+    }
+   },
+   "src": "S-L14"
+  },
+  {
+   "id": "L14-He2-G4.4",
+   "lesson": "L14",
+   "phase": "independent",
+   "context": "step",
+   "species": "He2",
+   "step": "G4.4",
+   "event": "right",
+   "ask": {
+    "shot": "H3",
+    "part": "apart"
+   },
+   "expect": {
+    "full": {
+     "play": "H3",
+     "part": "apart",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H3",
+     "part": "apart",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H3",
+     "part": "apart",
+     "version": "end"
+    }
+   },
+   "src": "S-L14"
+  },
+  {
+   "id": "L14-N2-G2",
+   "lesson": "L14",
+   "phase": "independent",
+   "context": "step",
+   "species": "N2",
+   "step": "G2",
+   "event": "right pick",
+   "ask": {
+    "shot": "H5",
+    "part": "pick"
+   },
+   "expect": {
+    "full": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H5",
+     "part": "pick",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H5",
+     "part": "pick",
+     "version": "end"
+    }
+   },
+   "src": "S-L14"
+  },
+  {
+   "id": "L14-O2plus-G3c",
+   "lesson": "L14",
+   "phase": "independent",
+   "context": "step",
+   "species": "O2+",
+   "step": "G3c",
+   "event": "student's removal",
+   "ask": {
+    "shot": "H6",
+    "part": "leave"
+   },
+   "expect": {
+    "full": {
+     "play": null
+    },
+    "lite": {
+     "play": null
+    },
+    "still": {
+     "play": null
+    }
+   },
+   "src": "S-L14"
+  },
+  {
+   "id": "L14-O2plus-G4.3",
+   "lesson": "L14",
+   "phase": "independent",
+   "context": "step",
+   "species": "O2+",
+   "step": "G4.3",
+   "event": "right on an ion",
+   "ask": {
+    "shot": "H6",
+    "part": "order"
+   },
+   "expect": {
+    "full": {
+     "play": "H6",
+     "part": "order",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H6",
+     "part": "order",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H6",
+     "part": "order",
+     "version": "end"
+    }
+   },
+   "src": "S-L14"
+  },
+  {
+   "id": "L14-N2-G4.3",
+   "lesson": "L14",
+   "phase": "independent",
+   "context": "step",
+   "species": "N2",
+   "step": "G4.3",
+   "event": "right",
+   "ask": {
+    "shot": "H-BOND",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-L14"
+  },
+  {
+   "id": "L14-N2-G5.2",
+   "lesson": "L14",
+   "phase": "independent",
+   "context": "step",
+   "species": "N2",
+   "step": "G5.2",
+   "event": "right",
+   "ask": {
+    "shot": "H7",
+    "part": "magnet"
+   },
+   "expect": {
+    "full": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "end"
+    }
+   },
+   "src": "S-L14",
+   "waits": "Q36: the magnet's look and lines wait on the OS 8.4 source; placement and version are settled (PM-2026-11-27-shots S-3). If Sam drops the magnet, every H7.magnet entry turns to play null."
+  },
+  {
+   "id": "L14-N2-G5.2-wrong",
+   "lesson": "L14",
+   "phase": "independent",
+   "context": "last-miss",
+   "species": "N2",
+   "step": "G5.2",
+   "event": "wrong pick (first pick final): end frame at the card +160",
+   "ask": {
+    "shot": "H7",
+    "part": "magnet"
+   },
+   "expect": {
+    "full": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "end",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "end",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "end"
+    }
+   },
+   "src": "S-L14",
+   "waits": "Q36: the magnet's look and lines wait on the OS 8.4 source; placement and version are settled (PM-2026-11-27-shots S-3). If Sam drops the magnet, every H7.magnet entry turns to play null."
+  },
+  {
+   "id": "L14-series-G7.1",
+   "lesson": "L14",
+   "phase": "independent",
+   "context": "step",
+   "species": "series",
+   "step": "G7.1",
+   "event": "right",
+   "ask": {
+    "shot": "H8",
+    "part": "rank"
+   },
+   "expect": {
+    "full": {
+     "play": "H8",
+     "part": "rank",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H8",
+     "part": "rank",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H8",
+     "part": "rank",
+     "version": "end"
+    }
+   },
+   "src": "S-L14"
+  },
+  {
+   "id": "L14-series-G7.2",
+   "lesson": "L14",
+   "phase": "independent",
+   "context": "step",
+   "species": "series",
+   "step": "G7.2",
+   "event": "right (a or d)",
+   "ask": {
+    "shot": "H8",
+    "part": "length"
+   },
+   "expect": {
+    "full": {
+     "play": "H8",
+     "part": "length",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H8",
+     "part": "length",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H8",
+     "part": "length",
+     "version": "end"
+    }
+   },
+   "src": "S-L14"
+  },
+  {
+   "id": "L14-O2-G5.1-end",
+   "lesson": "L14",
+   "phase": "independent",
+   "context": "step",
+   "species": "O2",
+   "step": "G5.1",
+   "event": "end of G5.1 on O2",
+   "ask": {
+    "shot": "H7",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": null
+    },
+    "lite": {
+     "play": null
+    },
+    "still": {
+     "play": null
+    }
+   },
+   "src": "S-L14"
+  },
+  {
+   "id": "L14-H4",
+   "lesson": "L14",
+   "phase": "independent",
+   "context": "step",
+   "species": null,
+   "step": null,
+   "event": "any item",
+   "ask": {
+    "shot": "H4",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": null
+    },
+    "lite": {
+     "play": null
+    },
+    "still": {
+     "play": null
+    }
+   },
+   "src": "S-L14"
+  },
+  {
+   "id": "L14-H10-item",
+   "lesson": "L14",
+   "phase": "independent",
+   "context": "step",
+   "species": null,
+   "step": null,
+   "event": "any item",
+   "ask": {
+    "shot": "H10",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": null
+    },
+    "lite": {
+     "play": null
+    },
+    "still": {
+     "play": null
+    }
+   },
+   "src": "S-L14"
+  },
+  {
+   "id": "L14-gate",
+   "lesson": "L14",
+   "phase": null,
+   "context": "gate",
+   "species": null,
+   "step": null,
+   "event": "gate closes",
+   "ask": {
+    "shot": "H9",
+    "part": "lead"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "lead",
+     "version": "full",
+     "cuts": "none",
+     "then": {
+      "play": "H10",
+      "part": null,
+      "version": "full",
+      "cuts": "none"
+     }
+    },
+    "lite": {
+     "play": "H9",
+     "part": "lead",
+     "version": "full",
+     "cuts": "lite",
+     "then": {
+      "play": "H10",
+      "part": null,
+      "version": "full",
+      "cuts": "lite"
+     }
+    },
+    "still": {
+     "play": "H9",
+     "part": "lead",
+     "version": "end",
+     "then": {
+      "play": "H10",
+      "part": null,
+      "version": "end"
+     }
+    }
+   },
+   "src": "S-L14GATE"
+  },
+  {
+   "id": "L14-reopened-gate",
+   "lesson": "L14",
+   "phase": null,
+   "context": "reopened",
+   "species": null,
+   "step": null,
+   "event": "finished L14 reopened",
+   "ask": {
+    "shot": "H9",
+    "part": "lead"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "lead",
+     "version": "end",
+     "cuts": "none",
+     "then": {
+      "play": "H10",
+      "part": null,
+      "version": "end",
+      "cuts": "none"
+     }
+    },
+    "lite": {
+     "play": "H9",
+     "part": "lead",
+     "version": "end",
+     "cuts": "lite",
+     "then": {
+      "play": "H10",
+      "part": null,
+      "version": "end",
+      "cuts": "lite"
+     }
+    },
+    "still": {
+     "play": "H9",
+     "part": "lead",
+     "version": "end",
+     "then": {
+      "play": "H10",
+      "part": null,
+      "version": "end"
+     }
+    }
+   },
+   "src": "S-L14GATE"
+  },
+  {
+   "id": "X1-gate",
+   "lesson": "X1",
+   "phase": null,
+   "context": "gate",
+   "species": null,
+   "step": null,
+   "event": "gate closes",
+   "ask": {
+    "shot": "H9",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-X"
+  },
+  {
+   "id": "X2-gate",
+   "lesson": "X2",
+   "phase": null,
+   "context": "gate",
+   "species": null,
+   "step": null,
+   "event": "gate closes",
+   "ask": {
+    "shot": "H9",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "main",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-X"
+  },
+  {
+   "id": "MW-placement",
+   "lesson": "L4",
+   "phase": null,
+   "context": "placement",
+   "species": null,
+   "step": null,
+   "event": "lesson marked known by a placement probe",
+   "ask": {
+    "shot": "H9",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "chips",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "chips",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "chips",
+     "version": "end"
+    }
+   },
+   "src": "S-H9MW"
+  },
+  {
+   "id": "MW-done-before",
+   "lesson": "L4",
+   "phase": null,
+   "context": "done-before",
+   "species": null,
+   "step": null,
+   "event": "lesson marked known after I've done this before",
+   "ask": {
+    "shot": "H9",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "chips",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "chips",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "chips",
+     "version": "end"
+    }
+   },
+   "src": "S-H9MW"
+  },
+  {
+   "id": "MW-practice-again",
+   "lesson": "L4",
+   "phase": null,
+   "context": "practice-again",
+   "species": null,
+   "step": null,
+   "event": "Practice again lesson finished again",
+   "ask": {
+    "shot": "H9",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "again",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "again",
+     "version": "full",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "again",
+     "version": "end"
+    }
+   },
+   "src": "S-H9MW"
+  },
+  {
+   "id": "MW-reopened-H9",
+   "lesson": "L4",
+   "phase": null,
+   "context": "reopened",
+   "species": null,
+   "step": null,
+   "event": "finished lesson reopened",
+   "ask": {
+    "shot": "H9",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H9",
+     "part": "main",
+     "version": "end",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H9",
+     "part": "main",
+     "version": "end",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H9",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-H9MW"
+  },
+  {
+   "id": "MW-reopened-L4-G4.3",
+   "lesson": "L4",
+   "phase": null,
+   "context": "reopened",
+   "species": "H2",
+   "step": "G4.3",
+   "event": "right in a reopened lesson",
+   "ask": {
+    "shot": "H-BOND",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-R5"
+  },
+  {
+   "id": "MW-reopened-L6-H4",
+   "lesson": "L6",
+   "phase": null,
+   "context": "reopened",
+   "species": null,
+   "step": null,
+   "event": "finished L6 reopened",
+   "ask": {
+    "shot": "H4",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H4",
+     "part": null,
+     "version": "end",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H4",
+     "part": null,
+     "version": "end",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H4",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-ONCE"
+  },
+  {
+   "id": "MW-reopened-L10-H7",
+   "lesson": "L10",
+   "phase": null,
+   "context": "reopened",
+   "species": "O2",
+   "step": "G5.1",
+   "event": "finished L10 reopened",
+   "ask": {
+    "shot": "H7",
+    "part": "main"
+   },
+   "expect": {
+    "full": {
+     "play": "H7",
+     "part": "main",
+     "version": "end",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H7",
+     "part": "main",
+     "version": "end",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H7",
+     "part": "main",
+     "version": "end"
+    }
+   },
+   "src": "S-ONCE"
+  },
+  {
+   "id": "MW-practice-HBOND",
+   "lesson": null,
+   "phase": null,
+   "context": "practice",
+   "species": null,
+   "step": "G4.3",
+   "event": "right on a practice sheet",
+   "ask": {
+    "shot": "H-BOND",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-R5"
+  },
+  {
+   "id": "MW-quiz-H5",
+   "lesson": null,
+   "phase": null,
+   "context": "quiz",
+   "species": null,
+   "step": "G2",
+   "event": "right pick in the quiz",
+   "ask": {
+    "shot": "H5",
+    "part": "pick"
+   },
+   "expect": {
+    "full": {
+     "play": "H5",
+     "part": "pick",
+     "version": "end",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H5",
+     "part": "pick",
+     "version": "end",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H5",
+     "part": "pick",
+     "version": "end"
+    }
+   },
+   "src": "S-R5"
+  },
+  {
+   "id": "MW-third-miss-L4",
+   "lesson": "L4",
+   "phase": "independent",
+   "context": "third-miss",
+   "species": "He2+",
+   "step": "G4.3",
+   "event": "answer given on the third miss",
+   "ask": {
+    "shot": "H-BOND",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-R5"
+  },
+  {
+   "id": "MW-filled-in-L9",
+   "lesson": "L9",
+   "phase": "independent",
+   "context": "filled-in",
+   "species": "N2",
+   "step": "G2",
+   "event": "step filled in by the app",
+   "ask": {
+    "shot": "H5",
+    "part": "pick"
+   },
+   "expect": {
+    "full": {
+     "play": "H5",
+     "part": "pick",
+     "version": "end",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H5",
+     "part": "pick",
+     "version": "end",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H5",
+     "part": "pick",
+     "version": "end"
+    }
+   },
+   "src": "S-R5"
+  },
+  {
+   "id": "MW-free-swap",
+   "lesson": null,
+   "phase": null,
+   "context": "free",
+   "species": null,
+   "step": null,
+   "event": "what-if switch from a stacked diagram (Q52 default: kept, opened after L9)",
+   "ask": {
+    "shot": "H5",
+    "part": "swap"
+   },
+   "expect": {
+    "full": {
+     "play": "H5",
+     "part": "swap",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H5",
+     "part": "swap",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H5",
+     "part": "swap",
+     "version": "end"
+    }
+   },
+   "src": "S-FREE"
+  },
+  {
+   "id": "MW-free-HBOND",
+   "lesson": null,
+   "phase": null,
+   "context": "free",
+   "species": null,
+   "step": "G4.3",
+   "event": "bond order right in free build",
+   "ask": {
+    "shot": "H-BOND",
+    "part": null
+   },
+   "expect": {
+    "full": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H-BOND",
+     "part": null,
+     "version": "end"
+    }
+   },
+   "src": "S-R5"
+  },
+  {
+   "id": "MW-waves-H2",
+   "lesson": null,
+   "phase": null,
+   "context": "waves",
+   "species": null,
+   "step": null,
+   "event": "Waves tab combine, same sign",
+   "ask": {
+    "shot": "H2",
+    "part": "bloom"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "bloom",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "bloom",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "bloom",
+     "version": "end"
+    }
+   },
+   "src": "S-L1"
+  },
+  {
+   "id": "MW-waves-H2-node",
+   "lesson": null,
+   "phase": null,
+   "context": "waves",
+   "species": null,
+   "step": null,
+   "event": "Waves tab combine, opposite signs",
+   "ask": {
+    "shot": "H2",
+    "part": "node"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "node",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "node",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "node",
+     "version": "end"
+    }
+   },
+   "src": "S-L1"
+  },
+  {
+   "id": "MW-3d-L10",
+   "lesson": "L10",
+   "phase": null,
+   "context": "step",
+   "species": "O2",
+   "step": null,
+   "event": "3D card opened in a G step",
+   "ask": {
+    "shot": "H2",
+    "part": "combine3d"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "combine3d",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "combine3d",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "combine3d",
+     "version": "end"
+    }
+   },
+   "src": "S-3D"
+  },
+  {
+   "id": "MW-play-again-L10",
+   "lesson": "L10",
+   "phase": null,
+   "context": "play-again",
+   "species": "O2",
+   "step": null,
+   "event": "Play again on the 3D card",
+   "ask": {
+    "shot": "H2",
+    "part": "combine3d"
+   },
+   "expect": {
+    "full": {
+     "play": "H2",
+     "part": "combine3d",
+     "version": "full",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H2",
+     "part": "combine3d",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H2",
+     "part": "combine3d",
+     "version": "end"
+    }
+   },
+   "src": "S-3D"
+  },
+  {
+   "id": "MW-magnet-not-once-L13",
+   "lesson": "L13",
+   "phase": "independent",
+   "context": "step",
+   "species": "O2",
+   "step": "G5.2",
+   "event": "right (magnet not caught by the play-once rule)",
+   "ask": {
+    "shot": "H7",
+    "part": "magnet"
+   },
+   "expect": {
+    "full": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "short",
+     "cuts": "none"
+    },
+    "lite": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "short",
+     "cuts": "lite"
+    },
+    "still": {
+     "play": "H7",
+     "part": "magnet",
+     "version": "end"
+    }
+   },
+   "src": "S-ONCE",
+   "waits": "Q36: the magnet's look and lines wait on the OS 8.4 source; placement and version are settled (PM-2026-11-27-shots S-3). If Sam drops the magnet, every H7.magnet entry turns to play null."
+  }
+ ]
+}

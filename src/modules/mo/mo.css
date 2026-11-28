@@ -1,0 +1,142 @@
+/* The MO module's base CSS (W4a): the root and its regions. Every rule starts with .mo and every class and keyframe
+   is mo-* (MO4, tests/css-scope.test.ts). Colors are the token variables cssVars() writes on the root; times come
+   from var(--t-*), var(--st-*) or var(--mo-*) (timing.ts), never a raw value (tests/mo-motion.test.ts). The board,
+   the panel's steps and the map fill these regions in W4b and W5 (plan platform.md §6.1, DS §6.1). */
+
+.mo {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'top top' 'board panel';
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--sky);
+  color: var(--ink);
+}
+
+.mo .mo-top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 54px;
+  padding: max(8px, env(safe-area-inset-top)) 12px 8px;
+}
+
+.mo .mo-back {
+  min-height: 44px;
+  padding: 0 14px;
+}
+
+.mo .mo-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 20px;
+}
+
+.mo .mo-board {
+  grid-area: board;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.mo .mo-ledger,
+.mo .mo-checks,
+.mo .mo-dock {
+  position: relative;
+}
+
+.mo .mo-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mo .mo-panel {
+  grid-area: panel;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--paper);
+  border-radius: var(--r-m) 0 0 0;
+}
+
+.mo .mo-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 16px calc(8px + env(safe-area-inset-bottom));
+}
+
+.mo .mo-scroll h2 {
+  margin: 0 0 8px;
+  font-family: var(--display);
+  font-size: 22px;
+}
+
+.mo .mo-lede {
+  margin: 0 0 12px;
+  color: var(--ink2);
+}
+
+.mo .mo-lessons {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mo .mo-lessons li {
+  padding: 6px 0;
+  border-top: 1px solid var(--tint2);
+}
+
+/* the safe-area probe (plan platform.md §5): four paddings that read env(safe-area-inset-*) */
+.mo .mo-safe-probe {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* a phone: the panel goes under the board, as in Lewis (DS §6.1; landscape under 500 px tall keeps the grid, rule 8) */
+@media (max-width: 880px) and (min-height: 500px) {
+  .mo {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(44%, 1fr) minmax(200px, auto);
+    grid-template-areas: 'top' 'board' 'panel';
+  }
+  .mo .mo-panel {
+    border-radius: var(--r-m) var(--r-m) 0 0;
+  }
+}
+
+@media (max-height: 499px) {
+  .mo {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+
+/* the part hosts (plug.ts): the diagram and the foundations screen fill the board; the 3D sheet sits on the root */
+.mo .mo-host {
+  position: absolute;
+  inset: 0;
+}
+
+.mo .mo-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}

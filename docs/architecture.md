@@ -92,3 +92,5 @@ Pure functions over plain data. A `Structure` is never changed in place: every m
 ### The names the browser checks use (D-0013)
 
 `scripts/check-browser.mjs` finds things by `data-key`, `data-act`, `data-tray` and the `.mb-*` class names. Those names are a contract between a module and platform: restyle freely and keep them.
+
+`scripts/check-mo.mjs` finds the MO module by `data-key`, `data-act`, `data-cue`, `data-term`, `data-level`, `data-slot`, `data-region`, `data-host`, `data-lesson`, the `.mo-*` class names and the root's `fx-*` tier class, and reads `window.__mo` (`MoHandle` in `src/modules/mo/ui/mount.ts`, frozen at W4a). `data-cue` values follow the grammar in `src/modules/mo/contract.ts` (`CueName`). `data-level` holds a `LevelId` and `data-slot` an `OrbitalKey` from `src/chem/mo.ts` (plan `platform.md` §6.2).
