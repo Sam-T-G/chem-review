@@ -86,6 +86,7 @@ export function createDirector(o: { motion: Motion; now: () => number; feel: (ki
     press: () => shots.press(),
     listen: (region) => shots.listen(region),
     stamp: () => shots.stamp(),
+    beats: (pick, variant) => beatsOf(pick as ShotPick, variant),
     running: () => shots.running(),
     stop: () => {
       alive = false

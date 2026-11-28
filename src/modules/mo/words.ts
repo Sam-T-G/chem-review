@@ -24,6 +24,13 @@ export const OWN_WORDS = {
   'w.mo.aria.board': 'Diagram',
   'w.mo.aria.checks': 'Checks',
   'w.mo.aria.panel': 'Steps',
+  // M-DIAG r1 (MO1): the app-given toast's list pieces (steps-g1-g3.md §5.4), joined lowest first
+  'w.g3.given.both': 'both {lvl} orbitals',
+  'w.g3.given.each': 'one electron in each {lvl} orbital',
+  'w.g3.given.one': 'one electron in the {left / right} {lvl} orbital',
+  'w.g3.given.full-one': 'the {left / right} {lvl} orbital',
+  'w.list.pair': '{a} and {b}',
+  'w.list.more': '{a}, {b}',
 } as const
 /** The rows learning still has to review (all of OWN_WORDS). */
 export const NEEDS_REVIEW: readonly (keyof typeof OWN_WORDS)[] = Object.keys(OWN_WORDS) as (keyof typeof OWN_WORDS)[]

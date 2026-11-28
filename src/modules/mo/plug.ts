@@ -58,6 +58,9 @@ export type PickLike = { play: string; part: string | null; version: 'full' | 's
 export type ShotPlayer = {
   play: (pick: PickLike, opts?: { variant?: string; quiet?: boolean; context?: ShotContext }) => Promise<void>
   stamp: () => ShotStamp | null
+  /** A pick's whole beat table (start times of A to D and the end, ms from the shot's start) from its ui/shots.ts row,
+   *  so a part times its own film from the one table (lead, M-DIAG review r1 finding 2). Null when the row has none. */
+  beats: (pick: PickLike, variant?: string) => { A: number; B: number; C: number; D: number; end: number } | null
   running: () => boolean
   press: () => boolean
 }

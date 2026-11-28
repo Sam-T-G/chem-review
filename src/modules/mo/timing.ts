@@ -111,6 +111,30 @@ export const TIMING = {
   slowTurnAfter: t(2500, 'board-and-sim.md §8.5; platform.md §7 "Cost and tiers"'),
   closedDispose: t(60000, 'board-and-sim.md §8.8; platform.md §7 "Context loss and dispose"'),
   hiddenDispose: t(30000, 'board-and-sim.md §8.8; platform.md §7 "Context loss and dispose"'),
+
+  // M-DIAG (W4b): the board's own one-offs (board-and-sim.md, steps-g1-g3.md)
+  /** A board toast (refusal, empty bank, app-given) stays this long, then deflates. */
+  toastHold: t(2500, 'steps-g1-g3.md §5.7 "Refused move" (2.5 s)'),
+  /** The G3 fill demo round (steps-g1-g3.md §5.3 table): the hand fades in, presses, travels to a stop, holds there. */
+  demoIn: t(300, 'steps-g1-g3.md §5.3 demo table, 0 to 300'),
+  demoPress: t(150, 'steps-g1-g3.md §5.3 demo table, 300 to 450'),
+  demoTravel: t(600, 'steps-g1-g3.md §5.3 demo table, 450 to 1050'),
+  demoHold: t(450, 'steps-g1-g3.md §5.3 demo table, each hold and each later travel'),
+  demoBack: t(700, 'steps-g1-g3.md §5.3 demo table, 3300 to 4000'),
+  demoDrop: t(350, 'steps-g1-g3.md §5.3 demo table, 4000 to 4350'),
+  demoRound: t(5500, 'steps-g1-g3.md §5.3 demo table, the round with its rest'),
+  /** The hand is free this long after a step opens (DS §4.12, Lewis rule). */
+  handFree: t(700, 'DS §4.12'),
+  /** H5's crossing label rule: π2p's label fades out and back in over this, each way (board-and-sim.md §2.8). */
+  h5LabelFade: t(80, 'board-and-sim.md §2.8 "The crossing label rule"'),
+  /** The "spins the other way" label deflates this long after it arrives (steps-g1-g3.md §5.5, R2-m3). */
+  spinLabelHold: t(2000, 'steps-g1-g3.md §5.5 (R2-m3)'),
+  /** H3-forms: the one stick scales in from its center on spring (board-and-sim.md §9.1 H3-forms C). */
+  h3Stick: t(320, 'board-and-sim.md §9.1 H3-forms C'),
+  /** H-BOND full: the sticks start this far apart (board-and-sim.md §9.1 H-BOND B). */
+  bondStickStep: t(70, 'board-and-sim.md §9.1 H-BOND B'),
+  /** Board §3.2 "Carry": the stretch is smoothed over this window and gone this long after the ball stops. */
+  stretchSmooth: t(80, 'board-and-sim.md §3.2 Carry'),
 } as const satisfies Record<string, Timing>
 
 export type TimingName = keyof typeof TIMING

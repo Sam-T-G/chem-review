@@ -168,6 +168,8 @@ export interface MoLayout {
   emptyColumn: Box
   /** H5's neutral state (§2.8): σ2p and the π2p pair at 0.6, side by side, halfway between slots 3 and 4. */
   neutral: Neutral | null
+  /** The atoms' own arrows on the AO lines: the board arrow, or a smaller head and shaft at 320 wide. */
+  aoArrow: { headW: number; shaftW: number }
 }
 export interface Neutral {
   y: number
@@ -243,6 +245,8 @@ interface Geometry {
   padSide: number
   space: number
   folded: boolean
+  /** The atoms' own arrows: smaller at 320 wide, where the lines step 15 px (review r1 low 9). */
+  aoArrow?: { headW: number; shaftW: number }
 }
 
 function lay(widths: { axis: number; ao: number; aoRight?: number; links: number; label: number; lines: number }): Columns {
@@ -312,7 +316,11 @@ function phoneGeometry(boardWidth: number, folded: boolean): Geometry {
   ]
   const total = (s: (typeof steps)[number]) => 14 + 2 * s.ao + 2 * s.links + s.label + 2 * s.line + s.gap
   const s = steps.find((st) => total(st) <= fit(st.rim, st.padSide)) ?? nth(steps, steps.length - 1)
+  // 320 wide (overflow only): the AO lines step 15 px, so the atoms' arrows take a 7 px head and a 2.5 px shaft and
+  // keep 1 px clear inside a pair and across lines, as BUILD-LOG's follow-up asked ("smaller AO arrow head")
+  const narrow = s.aoLine + s.aoGap < 17
   return {
+    aoArrow: narrow ? { headW: 7, shaftW: 2.5 } : undefined,
     columns: lay({ axis: 14, ao: s.ao, links: s.links, label: s.label, lines: 2 * s.line + s.gap }),
     sigma: s.line,
     pi: s.line,
@@ -460,7 +468,8 @@ export function layout(d: Diagram, f: Frame): MoLayout {
         const span = n * g.aoLine + (n - 1) * g.aoGap
         // DS v1.2 r3 (R2-5, R2-12, R2-17): a quarter of the line step balances the gap inside a pair against the gap
         // to the next line; the floor keeps a head (outline 1.5) 1 px clear of the partner's shaft inside a pair
-        const floor = ((look.arrowHeadW + 1.5) / 2 + (look.arrowShaftW + 1.5) / 2 + 1) / 2
+        const aa = g.aoArrow ?? { headW: look.arrowHeadW, shaftW: look.arrowShaftW }
+        const floor = ((aa.headW + 1.5) / 2 + (aa.shaftW + 1.5) / 2 + 1) / 2
         const s = Math.max((g.aoLine + g.aoGap) / 4, floor)
         const ls = Array.from({ length: n }, (_, k) => {
           const x1 = mid - span / 2 + k * (g.aoLine + g.aoGap)
@@ -566,6 +575,7 @@ export function layout(d: Diagram, f: Frame): MoLayout {
     orderBox,
     emptyColumn: { x: c.mo.x, y: 0, w: c.mo.w, h: H },
     neutral,
+    aoArrow: g.aoArrow ?? { headW: look.arrowHeadW, shaftW: look.arrowShaftW },
   }
 }
 

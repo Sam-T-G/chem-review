@@ -17,11 +17,13 @@
 //
 //   MB_URL=http://localhost:5225 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs desktop
 //   MB_URL=http://localhost:5225 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs phone
-import { baseUrl, launch, loadAverage, PHONE_HEIGHTS, SIZES } from './lib/browser.mjs'
+import { baseUrl, countTrace, launch, loadAverage, PHONE_HEIGHTS, SIZES, sizeOf } from './lib/browser.mjs'
 
 const mode = process.argv[2] ?? 'desktop'
-if (mode !== 'desktop' && mode !== 'phone') {
-  console.log('usage: node scripts/check-mo.mjs desktop|phone')
+/** Subcommands each W4b package adds in its own section at the end of this file (MO11): name -> async (args) => sessions. */
+const SUBCOMMANDS = {}
+if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion'].includes(mode)) {
+  console.log('usage: node scripts/check-mo.mjs desktop|phone|guided|motion [sizes] [tiers]')
   process.exit(2)
 }
 const sizes = mode === 'desktop' ? [SIZES.desktop] : PHONE_HEIGHTS
@@ -167,6 +169,18 @@ async function failedRead() {
   return s
 }
 
+// the subcommands register in their sections below this line, so the run starts after the whole file has loaded
+setTimeout(() => void (SUBCOMMANDS[mode] ? runSub() : runSizes()), 0)
+async function runSub() {
+  for await (const s of SUBCOMMANDS[mode](process.argv.slice(3))) {
+    tally(s)
+    await s.close()
+  }
+  console.log(`\ncheck-mo ${mode}: ${passed} passed, ${failed.length} failed`)
+  if (failed.length) console.log(failed.map((f) => ` - ${f}`).join('\n'))
+  process.exit(failed.length ? 1 : 0)
+}
+async function runSizes() {
 console.log(`check-mo ${mode} against ${baseUrl()} (${sizes.join(', ')}; tiers ${TIERS.join(', ')})`)
 for (const size of sizes)
   for (const tier of TIERS) {
@@ -182,3 +196,565 @@ if (mode === 'desktop') {
 console.log(`\ncheck-mo ${mode}: ${passed} passed, ${failed.length} failed`)
 if (failed.length) console.log(failed.map((f) => ` - ${f}`).join('\n'))
 process.exit(failed.length ? 1 : 0)
+}
+
+// ---------------------------------------------------------------------------------------------
+// M-DIAG (W4b): `guided`, the board's fill steps (board-and-sim.md §15, platform.md §9.2 rows "Place an electron",
+// "Take an electron off", "Layout"; steps-g1-g3.md §5.4). Setup goes through __mo.store (setup only, MO5); every
+// move is a real press, drag or key through the DevTools protocol after a hit test. Each size of DS §6.2, Full;
+// Lite and Still at 1360x840 and 390x664. Prints the measured pitch and board height per size.
+//   MB_URL=http://localhost:5226 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs guided [sizes] [tiers]
+
+/** Puts a lesson's G3 on the board: the species, the step, the bank, and any app-given electrons. */
+async function fillStep(s, { lesson = 'L10', species = 'o2', bank = 12, app = {} } = {}) {
+  await s.eval(({ lesson, species, bank, app }) => {
+    const st = window.__mo.store
+    const g = st.getState()
+    const placed = {}
+    const owner = {}
+    for (const [k, n] of Object.entries(app)) {
+      placed[k] = n === 2 ? ['up', 'down'] : ['up']
+      owner[k] = Array(n).fill('app')
+    }
+    st.set({ ...g, mode: 'lessons', lesson, set: 'main', entry: species, species, member: null, screen: null, step: 'G3', history: [], board: { placed, owner, marks: [], selected: null, bank } })
+  }, { lesson, species, bank, app })
+  await s.wait(350)
+}
+const boardOf = (s) => s.eval(() => window.__mo.store.getState().board)
+const zoneOf = (d, key) => d.levels.flatMap((v) => v.orbitals).find((o) => o.key === key)
+const mid = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })
+/** A press on an orbital: on its line, 6 px up where its arrows stand (a desktop label sits under the line and is
+ *  the 3D button, never the orbital's target, board-and-sim.md §2.4). */
+const onLine = (o) => ({ x: o.box.x + o.box.w / 2, y: o.box.y + o.box.h / 2 - 6 })
+/** Where a finger goes so the carried ball's center lands on `p` (the ball rides px.ride = 40 px above a touch). */
+const fingerFor = (s, p) => ({ x: p.x, y: p.y + (s.touch ? 40 : 0) })
+const feels = (s) => s.eval(() => (document.querySelector('.mo .mo-bd')?.dataset.feels ?? '').split(' ').filter(Boolean))
+// the toast draws σ and π as orbHtml, so its words are read from its live region (the same plain sentence)
+const toastText = (s) => s.eval(() => (document.querySelector('.mo .mo-toast.is-on') ? `${document.querySelector('.mo .mo-shout')?.textContent ?? ''} | ${document.querySelector('.mo .mo-say')?.textContent ?? ''}` : ''))
+
+async function* guidedFill(args) {
+  const sizes = args[0] ? args[0].split(',').map((x) => sizeOf(x).name) : [SIZES.desktop, ...PHONE_HEIGHTS]
+  const tiersFor = (size) => (args[1] ? args[1].split(',') : size === SIZES.desktop || size === '390x664' ? ['full', 'lite', 'still'] : ['full'])
+  console.log(`check-mo guided (M-DIAG fill steps) against ${baseUrl()}`)
+  for (const size of sizes)
+    for (const tier of tiersFor(size)) {
+      const s = await launch({ size, reducedMotion: tier === 'still' })
+      const tag = `${size} ${tier}`
+      try {
+        await s.goto(`/mo?fx=${tier}`)
+        await s.page.waitForFunction(() => !!window.__mo)
+        await fillStep(s)
+        let d = await s.eval(() => window.__mo.diagram())
+        const levels = d.levels
+        // ---- layout (platform.md §9.2 "Layout"; board-and-sim.md §13.1)
+        const pitch = Math.abs(levels[1].box.y - levels[0].box.y)
+        const geo = await s.eval(() => ({ sw: document.scrollingElement.scrollWidth, iw: innerWidth, ih: innerHeight, board: document.querySelector('.mo [data-region="board"]').getBoundingClientRect().height, top: document.querySelector('.mo [data-region="top"]').getBoundingClientRect().height, panel: document.querySelector('.mo [data-region="panel"]').getBoundingClientRect().height }))
+        console.log(`  ${tag}: pitch ${pitch.toFixed(1)} px, board region ${geo.board.toFixed(0)} + top bar ${geo.top.toFixed(0)}, panel ${geo.panel.toFixed(0)}`)
+        s.ok(levels.length === 6, `${tag}: O2's six levels on the board (${levels.length})`)
+        s.ok(pitch >= 36 - 0.01, `${tag}: G3 pitch at least 36 px (${pitch.toFixed(1)})`)
+        if (geo.ih >= 763 && size !== SIZES.desktop) s.ok(pitch >= 44 - 0.01, `${tag}: pitch at least 44 px at ${geo.ih} px tall (${pitch.toFixed(1)})`)
+        s.ok(geo.sw <= geo.iw, `${tag}: no sideways scroll (${geo.sw} > ${geo.iw})`)
+        const allHits = levels.flatMap((v) => v.orbitals.map((o) => o.hit))
+        s.ok(allHits.every((h) => h.h >= 35.9 && h.w >= 44), `${tag}: every orbital target at least 44 x 36 (${allHits.map((h) => `${h.w.toFixed(0)}x${h.h.toFixed(0)}`).join(' ')})`)
+        const overlap = allHits.some((a, i) => allHits.some((b, j) => i < j && a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5))
+        s.ok(!overlap, `${tag}: no two orbital targets overlap`)
+        const labels = levels.map((v) => v.label)
+        const labOverlap = labels.some((a, i) => labels.some((b, j) => i < j && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h))
+        s.ok(!labOverlap, `${tag}: no two level labels overlap`)
+        const bankBox = await s.eval(() => { const r = document.querySelector('.mo .mo-bank')?.getBoundingClientRect(); return r && { x: r.x, y: r.y, w: r.width, h: r.height, b: r.bottom, r: r.right } })
+        s.ok(!!bankBox && bankBox.b <= geo.ih + 0.5 && bankBox.r <= geo.iw + 0.5, `${tag}: the bank is on screen (${JSON.stringify(bankBox)})`)
+        const btns = await s.eval(() => [...document.querySelectorAll('.mo .mo-dock button')].map((b) => { const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, x: r.x, y: r.y, act: b.dataset.act } }))
+        s.ok(btns.every((b) => b.w >= 43.5 && b.h >= 43.5), `${tag}: every dock button at least 44 x 44 (${btns.map((b) => `${b.act} ${b.w.toFixed(0)}x${b.h.toFixed(0)}`).join(', ')})`)
+        const dockBox = await s.eval(() => { const r = document.querySelector('.mo [data-region="dock"]').getBoundingClientRect(); return { l: r.left, r: r.right } })
+        s.ok(btns.every((b) => b.x >= dockBox.l - 0.5 && b.x + b.w <= dockBox.r + 0.5 && b.x + b.w <= geo.iw + 0.5), `${tag}: every dock button sits inside the dock and the screen (${btns.map((b) => (b.x + b.w).toFixed(0)).join(' ')} of ${dockBox.r.toFixed(0)})`)
+        const btnOverlap = btns.some((a, i) => btns.some((b, j) => i < j && a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5))
+        s.ok(!btnOverlap, `${tag}: no two dock controls overlap`)
+        s.ok(await s.eval(() => !!document.querySelector('.mo [data-cue="bank"]')), `${tag}: the bank carries data-cue="bank" before the first try`)
+
+        // ---- tap adds; selection follows (§3.2)
+        const sig = zoneOf(d, 'sigma2s')
+        await s.tapAt(onLine(sig), '.mo-hit[data-slot="sigma2s"]', { after: 700 })
+        let b = await boardOf(s)
+        s.ok(/1 electron$/.test(await s.eval(() => document.querySelector('.mo .mo-hit[data-slot="sigma2s"]').getAttribute('aria-label'))), `${tag}: σ2s's button reads "1 electron"`)
+        s.ok(JSON.stringify(b.placed.sigma2s) === '["up"]' && b.bank === 11 && b.selected === 'sigma2s', `${tag}: a tap on σ2s places ↑ from the bank and selects it (${JSON.stringify(b.placed.sigma2s)}, bank ${b.bank})`)
+        s.ok(!(await s.eval(() => !!document.querySelector('.mo [data-cue="bank"]'))), `${tag}: the bank's cue ends with the first try`)
+        // ---- drag from the bank (the ball's center decides the target)
+        const bankPt = await s.aim('.mo-bank')
+        const ss = zoneOf(d, 'sigma2s-star')
+        await s.drag(bankPt, fingerFor(s, onLine(ss)), '.mo-bank', { after: 700 })
+        b = await boardOf(s)
+        s.ok(JSON.stringify(b.placed['sigma2s-star']) === '["up"]' && b.bank === 10, `${tag}: a drag from the bank lands on σ*2s (${JSON.stringify(b.placed['sigma2s-star'])}, bank ${b.bank})`)
+        // ---- the pair, then the third electron refused in place (§3.5)
+        await s.tapAt(onLine(sig), '.mo-hit[data-slot="sigma2s"]', { after: 700 })
+        b = await boardOf(s)
+        s.ok(JSON.stringify(b.placed.sigma2s) === '["up","down"]', `${tag}: the second tap pairs σ2s ↑↓ (${JSON.stringify(b.placed.sigma2s)})`)
+        {
+          const pill = await s.eval(() => { const e = document.querySelector('.mo .mo-spin-label'); if (!e) return null; const cs = getComputedStyle(e); const r = e.getBoundingClientRect(); const t = document.querySelector('.mo .mo-tray').getBoundingClientRect(); const tags = [...document.querySelectorAll('.mo .mo-inner1s')].map((x) => x.getBoundingClientRect()); return { font: `${cs.fontSize}/${cs.fontWeight}`, inside: r.left >= t.left && r.right <= t.right, clear: tags.every((g) => r.right <= g.left || r.left >= g.right || r.bottom <= g.top || r.top >= g.bottom) } })
+          s.ok(!!pill && pill.font === '11px/800' && pill.inside && pill.clear, `${tag}: "spins the other way" at 11/800, inside the board, clear of the Inner 1s tags (${JSON.stringify(pill)})`)
+        }
+        const f0 = (await feels(s)).length
+        await s.tapAt(onLine(sig), '.mo-hit[data-slot="sigma2s"]', { after: 200 })
+        b = await boardOf(s)
+        const t1 = await toastText(s)
+        const f1 = await feels(s)
+        s.ok(b.bank === 9 && b.placed.sigma2s.length === 2, `${tag}: a third tap on σ2s changes nothing (bank ${b.bank})`)
+        {
+          // the ring holds its bar: its inner edge stays below the bar's bottom, and the refusal's strawDeep bar shows (r3)
+          const rg = await s.eval(() => { const f = document.querySelector('.mo .mo-focus').getBoundingClientRect(); const o = window.__mo.diagram().levels[0].orbitals[0]; const ov = document.querySelector('.mo .mo-bar-ov[data-kind="no"]'); return { inner: f.bottom, bar: o.box.y + o.box.h, ov: ov ? Number(getComputedStyle(ov).opacity) : -1 } })
+          s.ok(rg.inner >= rg.bar - 0.01, `${tag}: the selected ring's inner edge stays below σ2s's bar (${rg.inner.toFixed(1)} >= ${rg.bar.toFixed(1)})`)
+          s.ok(rg.ov > 0.2, `${tag}: the strawDeep bar shows during the refusal (opacity ${rg.ov})`)
+        }
+        if (tier !== 'still') {
+          const film = await s.eval(() => ({ ghost: !!document.querySelector('.mo-ghost'), pairShakes: [...document.querySelectorAll('.mo .mo-e[data-k^="sigma2s:"] .mo-e-in')].some((e) => e.classList.contains('mo-shake') || e.getAnimations().length > 0) }))
+          s.ok(film.ghost && !film.pairShakes, `${tag}: the refused ball leaves the bank and the placed pair stays still (DS §4.4 F-04) (${JSON.stringify(film)})`)
+        }
+        // the board's small type resolves (review r2 blocker: an undefined --body fell back to 16/400)
+        const fonts = await s.eval(() => Object.fromEntries(['.mo-toast-in', '.mo-bank-line', '.mo-inner1s'].map((c) => { const e = document.querySelector(`.mo ${c}`); const cs = e && getComputedStyle(e); return [c, cs ? `${cs.fontSize}/${cs.fontWeight}` : 'none'] })))
+        const modes = await s.eval(() => ({ tray: document.querySelector('.mo .mo-tray').dataset.mode, dock: document.querySelector('.mo [data-region="dock"]').classList.contains('is-board') }))
+        s.ok(fonts['.mo-toast-in'] === '13px/700' && fonts['.mo-bank-line'] === (modes.dock ? '13px/700' : '11px/700') && fonts['.mo-inner1s'] === (modes.tray === 'phone' ? '10px/700' : '11px/700'), `${tag}: toast 13/700, bank line, Inner 1s tag at their spec sizes (${JSON.stringify(fonts)})`)
+        const toastBox = await s.eval(() => { const t = document.querySelector('.mo .mo-toast-in'); if (!t) return null; const r = t.getBoundingClientRect(); return { h: r.height, w: r.width, lh: parseFloat(getComputedStyle(t).lineHeight) } })
+        s.ok(!!toastBox && toastBox.h <= toastBox.lh * 3 + 20, `${tag}: the refusal toast takes the board's width and stays within 3 lines (${JSON.stringify(toastBox)})`)
+        s.ok(/already holds 2 electrons/.test(t1), `${tag}: the refusal line shows ("${t1}")`)
+        s.ok(f1.slice(f0).filter((k) => k === 'refuse').length === 1, `${tag}: one refuse haptic (${f1.slice(f0).join(' ')})`)
+        // ---- a drag onto the full orbital: the refusal film, no state change
+        await s.drag(await s.aim('.mo-bank'), fingerFor(s, onLine(sig)), '.mo-bank', { after: 1000 })
+        b = await boardOf(s)
+        s.ok(b.bank === 9 && b.placed.sigma2s.length === 2, `${tag}: a drop on a full σ2s is refused (bank ${b.bank})`)
+        // ---- release away from every target returns the ball
+        d = await s.eval(() => window.__mo.diagram())
+        const tray = await s.eval(() => { const r = document.querySelector('.mo .mo-tray').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } })
+        await s.drag(await s.aim('.mo-bank'), fingerFor(s, { x: tray.x + 30, y: tray.y + 30 }), '.mo-bank', { after: 600 })
+        b = await boardOf(s)
+        s.ok(b.bank === 9, `${tag}: a release off every target returns the ball (bank ${b.bank})`)
+        // ---- a drop on an AO line is refused with its line
+        const aoPt = await s.eval(() => { const e = document.querySelector('.mo .mo-ao-e'); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.bottom - 4 } })
+        await s.drag(await s.aim('.mo-bank'), fingerFor(s, aoPt), '.mo-bank', { during: async () => {}, after: 300 })
+        const t2 = await toastText(s)
+        b = await boardOf(s)
+        s.ok(b.bank === 9 && /own orbitals/.test(t2), `${tag}: a drop on an atom's own line is refused with its line ("${t2.slice(0, 50)}", bank ${b.bank})`)
+        await s.wait(800)
+        // ---- a placed arrow dragged onto an AO line comes back to its orbital, visible (review r1 high 1)
+        {
+          const arrow = await s.eval(() => { const e = document.querySelector('.mo .mo-e[data-k="sigma2s:1"]'); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
+          const ao2 = await s.eval(() => { const e = document.querySelector('.mo .mo-ao-e'); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.bottom - 4 } })
+          await s.drag(arrow, fingerFor(s, ao2), '.mo-hit[data-slot="sigma2s"]', { after: 1300 })
+          b = await boardOf(s)
+          const seen = await s.eval(() => { const e = document.querySelector('.mo .mo-e[data-k="sigma2s:1"]'); return e ? getComputedStyle(e).opacity : 'missing' })
+          s.ok(b.placed.sigma2s.length === 2 && b.bank === 9 && seen === '1', `${tag}: a σ2s arrow dropped on an atom's line returns to σ2s and shows (opacity ${seen}, bank ${b.bank})`)
+        }
+        // ---- the zone border: a 6 px wobble across the π2p pair's middle never changes the target (F-02)
+        const py = zoneOf(d, 'pi2p-y')
+        const border = { x: py.hit.x + py.hit.w, y: py.hit.y + py.hit.h / 2 }
+        const into = { x: border.x - 12, y: border.y }
+        await s.drag(await s.aim('.mo-bank'), fingerFor(s, { x: border.x + 4, y: border.y }), '.mo-bank', { via: [fingerFor(s, into)], after: 700 })
+        b = await boardOf(s)
+        s.ok((b.placed['pi2p-y'] ?? []).length === 1 && !(b.placed['pi2p-z'] ?? []).length, `${tag}: a wobble 4 px past the π pair's middle keeps π2p's left orbital (${JSON.stringify(b.placed['pi2p-y'])} / ${JSON.stringify(b.placed['pi2p-z'])})`)
+        // ---- take it off: drag the arrow to the bank
+        const eArrow = await s.eval(() => { const e = document.querySelector('.mo .mo-e[data-k="pi2p-y:0"]'); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
+        const bankNow = await s.eval(() => { const r = document.querySelector('.mo .mo-bank').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
+        await s.drag(eArrow, fingerFor(s, bankNow), '.mo-hit[data-slot="pi2p-y"]', { after: 600 })
+        b = await boardOf(s)
+        s.ok(!(b.placed['pi2p-y'] ?? []).length && b.bank === 9, `${tag}: an arrow dragged onto the bank comes off (bank ${b.bank})`)
+        // ---- "− electron" after a placement takes that electron off; Undo brings it back
+        await s.tapAt(onLine(ss), '.mo-hit[data-slot="sigma2s-star"]', { after: 700 })
+        const fr = (await feels(s)).length
+        await s.press('.mo [data-act="remove"]', { after: 600 })
+        b = await boardOf(s)
+        s.ok(b.placed['sigma2s-star'].length === 1 && b.bank === 9 && !(await feels(s)).slice(fr).includes('refuse'), `${tag}: "− electron" takes the last placed electron off, no refusal (σ*2s ${JSON.stringify(b.placed['sigma2s-star'])})`)
+        const fu = (await feels(s)).length
+        await s.press('.mo [data-act="undo"]', { after: 500 })
+        b = await boardOf(s)
+        s.ok(b.placed['sigma2s-star'].length === 2 && b.bank === 8, `${tag}: Undo brings it back (bank ${b.bank})`)
+        s.ok((await feels(s)).slice(fu).join(' ') === 'land', `${tag}: Undo's reversed landing fires its land (${(await feels(s)).slice(fu).join(' ')})`)
+        s.ok(await s.eval(() => (document.querySelector('.mo [data-k="sigma2s-star:1"]')?.getBoundingClientRect().width ?? 0) > 0), `${tag}: the electron is back on σ*2s`)
+        // ---- a carry with the mouse button let go outside (no buttons on the next move) ends as cancelled (r1 low 10)
+        if (!s.touch) {
+          const bk = await s.aim('.mo-bank')
+          await s.down(bk)
+          await s.move({ x: bk.x + 20, y: bk.y - 40 })
+          await s.move({ x: bk.x + 40, y: bk.y - 80 })
+          await s.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: bk.x + 60, y: bk.y - 120, button: 'none', buttons: 0 })
+          await s.wait(500)
+          const gone = await s.eval(() => !document.querySelector('.mo-ghost'))
+          const bb = await boardOf(s)
+          s.ok(gone && bb.bank === 8, `${tag}: a lost press ends the carry with nothing moved (bank ${bb.bank})`)
+          await s.up({ x: bk.x + 60, y: bk.y - 120 })
+        }
+        // ---- a second pointer mid-carry acts on nothing (r1 medium 5): a touch carries, a mouse presses Clear
+        if (s.touch) {
+          const arrow = await s.eval(() => { const e = document.querySelector('.mo .mo-e[data-k="sigma2s-star:1"]') ?? document.querySelector('.mo .mo-e[data-k="sigma2s-star:0"]'); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
+          const clear = await s.aim('.mo [data-act="clear"]')
+          const off = await s.eval(() => { const r = document.querySelector('.mo .mo-stage').getBoundingClientRect(); return { x: r.left + 6, y: r.top + r.height / 2 } })
+          const before2 = await boardOf(s)
+          const fr2 = (await feels(s)).length
+          await s.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: arrow.x, y: arrow.y, id: 1 }] })
+          await s.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: arrow.x - 20, y: arrow.y - 10, id: 1 }] })
+          await s.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: off.x, y: off.y + 40, id: 1 }] })
+          await s.cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: clear.x, y: clear.y, button: 'left', buttons: 1, clickCount: 1 })
+          await s.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: clear.x, y: clear.y, button: 'left', buttons: 0, clickCount: 1 })
+          await s.wait(100)
+          await s.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+          await s.wait(900)
+          const after2 = await boardOf(s)
+          s.ok(JSON.stringify(after2.placed) === JSON.stringify(before2.placed) && after2.bank === before2.bank && !(await feels(s)).slice(fr2).includes('refuse'), `${tag}: a mouse press on Clear during a touch carry changes nothing and refuses nothing`)
+        }
+        // ---- keyboard focus stays on a dock button after it acts and the dock repaints (r1 medium 4)
+        if (!s.touch) {
+          let onUndo = false
+          for (let i = 0; i < 30 && !onUndo; i++) {
+            await s.key('Tab')
+            onUndo = await s.eval(() => document.activeElement?.getAttribute('data-act') === 'remove')
+          }
+          if (onUndo) {
+            await s.key('Enter')
+            await s.wait(500)
+            const kept = await s.eval(() => document.activeElement?.getAttribute('data-key') ?? document.activeElement?.tagName)
+            s.ok(kept === 'dock:remove', `${tag}: focus stays on "− electron" after it acts (${kept})`)
+          } else s.ok(false, `${tag}: Tab reaches "− electron"`)
+        }
+        // ---- Clear, then Undo
+        await s.press('.mo [data-act="clear"]', { after: 800 })
+        b = await boardOf(s)
+        s.ok(b.bank === 12, `${tag}: Clear returns every electron (bank ${b.bank})`)
+        await s.press('.mo [data-act="undo"]', { after: 400 })
+        // ---- keyboard (desktop): Tab to the diagram, arrows, Enter, Delete
+        if (size === SIZES.desktop) {
+          await fillStep(s)
+          let found = false
+          for (let i = 0; i < 25 && !found; i++) {
+            await s.key('Tab')
+            found = await s.eval(() => !!document.activeElement?.classList.contains('mo-hit'))
+          }
+          s.ok(found, `${tag}: Tab reaches the diagram`)
+          if (found) {
+            const at0 = await s.eval(() => document.activeElement.dataset.slot)
+            await s.key('ArrowUp')
+            const at1 = await s.eval(() => document.activeElement.dataset.slot)
+            await s.key('Enter')
+            await s.wait(650)
+            b = await boardOf(s)
+            s.ok(at1 !== at0 && (b.placed[at1] ?? []).length === 1, `${tag}: ↑ moves the focus (${at0} → ${at1}) and Enter adds there`)
+            await s.key('Delete')
+            await s.wait(500)
+            b = await boardOf(s)
+            s.ok(!(b.placed[at1] ?? []).length && b.bank === 12, `${tag}: Delete takes it off`)
+          }
+        }
+        // ---- the whole fill by taps, in order: the bank empties, "All placed"
+        await fillStep(s)
+        const order = ['sigma2s', 'sigma2s', 'sigma2s-star', 'sigma2s-star', 'sigma2p', 'sigma2p', 'pi2p-y', 'pi2p-z', 'pi2p-y', 'pi2p-z', 'pi2p-star-y', 'pi2p-star-z']
+        for (const k of order) await s.tapAt(onLine(zoneOf(d, k)), `.mo-hit[data-slot="${k}"]`, { after: tier === 'still' ? 60 : 160 })
+        await s.wait(900)
+        b = await boardOf(s)
+        const line = await s.eval(() => document.querySelector('.mo .mo-bank-line')?.textContent ?? '')
+        s.ok(b.bank === 0 && JSON.stringify(b.placed['pi2p-star-y']) === '["up"]' && JSON.stringify(b.placed['pi2p-star-z']) === '["up"]', `${tag}: O2 filled by taps, bank empty, π*2p one each`)
+        s.ok(/All placed/.test(line), `${tag}: the bank reads "All placed" ("${line}")`)
+        const t3 = await (async () => { await s.tapAt(onLine(sig), '.mo-hit[data-slot="sigma2s"]', { after: 150 }); return toastText(s) })()
+        s.ok(/All 12 electrons are on the diagram/.test(t3), `${tag}: a tap with an empty bank shows its line ("${t3}")`)
+        const g3 = await s.eval(() => window.__mo.diagram())
+        const g3e = g3.levels.flatMap((v) => v.orbitals).find((o) => o.key === 'pi2p-star-y')
+        s.ok(JSON.stringify(g3e.electrons) === '["up"]' && g3e.given === 0, `${tag}: diagram() reports the electrons and given count`)
+        // ---- app-given electrons, faded C2 (RULINGS X-M11)
+        await fillStep(s, { lesson: 'L8', species: 'c2', bank: 2, app: { sigma2s: 2, 'sigma2s-star': 2, 'pi2p-y': 1, 'pi2p-z': 1 } })
+        d = await s.eval(() => window.__mo.diagram())
+        const appE = await s.eval(() => { const e = document.querySelector('.mo .mo-e[data-k="pi2p-y:0"]'); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, app: e.classList.contains('is-app') } })
+        s.ok(appE.app, `${tag}: an app-given electron has the app-given look`)
+        const fa = (await feels(s)).length
+        await s.drag(appE, { x: appE.x + 30, y: appE.y - 30 }, '.mo-hit[data-slot="pi2p-y"]', { after: 300 })
+        b = await boardOf(s)
+        const t4 = await toastText(s)
+        s.ok(b.placed['pi2p-y'].length === 1 && b.bank === 2 && /fills σ2s, σ\*2s and one electron in each π2p orbital for you/.test(t4) && !(await feels(s)).slice(fa).includes('refuse'), `${tag}: a drag on an app-given electron starts no carry, the toast names what the app filled ("${t4}")`)
+        await s.tapAt(appE, '.mo-hit[data-slot="pi2p-y"]', { after: 700 })
+        b = await boardOf(s)
+        s.ok(JSON.stringify(b.owner['pi2p-y']) === '["app","student"]' && b.bank === 1, `${tag}: a tap on an app-given electron adds to its orbital (${JSON.stringify(b.owner['pi2p-y'])})`)
+        await s.tapAt(onLine(zoneOf(d, 'sigma2s')), '.mo-hit[data-slot="sigma2s"]', { after: 200 })
+        await s.press('.mo [data-act="remove"]', { after: 300 })
+        b = await boardOf(s)
+        s.ok(b.placed.sigma2s.length === 2 && b.bank === 1, `${tag}: "− electron" on σ2s (app-given only) removes nothing`)
+        if (tier === 'still') {
+          await s.wait(700)
+          const anims = await s.eval(() => document.getAnimations().map((a) => a.animationName ?? a.constructor.name))
+          s.ok(anims.length === 0, `${tag}: no animation runs after the moves (${anims.slice(0, 5).join(', ')})`)
+        }
+        s.ok(s.errors.length === 0, `${tag}: no page error (${s.errors.slice(0, 2).join(' | ')})`)
+      } catch (e) {
+        s.failed.push(`${tag}: ${String(e).split('\n')[0]}`)
+        console.log(`  ERROR ${tag}: ${String(e).split('\n').slice(0, 3).join(' ')}`)
+      }
+      yield s
+    }
+}
+SUBCOMMANDS.guided = guidedFill
+
+// ---------------------------------------------------------------------------------------------
+// M-DIAG (W4b): `motion`, the board's design checks (platform.md §9.2 design checks; DS §7): the loop census, the
+// layout and SVG paint census at idle with the bob on, the animated-property audit, the step-group crossfade, and
+// T-SHOT for H5 (H5.pick short and H5.morph full, the hand-off and the crossing label rule) in Full, Lite and Still.
+//   MB_URL=http://localhost:5226 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs motion [sizes]
+
+/** A beat is stamped on the first frame at or after its time, so a beat under 340 ms is held to two frames, not 10%. */
+const TWO_FRAMES = 34
+const ALLOWED = new Set(['transform', 'opacity', 'translate', 'scale', 'offset', 'composite', 'easing', 'computedOffset'])
+/** Every running animation's properties that are not transform or opacity. */
+const badProps = (s) => s.eval((allowed) => document.getAnimations().flatMap((a) => (a.effect?.getKeyframes?.() ?? []).flatMap((k) => Object.keys(k).filter((p) => !allowed.includes(p)).map((p) => `${a.animationName ?? 'waapi'}:${p}`))), [...ALLOWED])
+
+async function onStep(s, patch) {
+  await s.eval((patch) => {
+    const st = window.__mo.store
+    st.set({ ...st.getState(), mode: 'lessons', set: 'main', member: null, screen: null, history: [], ...patch })
+  }, patch)
+}
+const filledO2 = { placed: { sigma2s: ['up', 'down'], 'sigma2s-star': ['up', 'down'], sigma2p: ['up', 'down'], 'pi2p-y': ['up', 'down'], 'pi2p-z': ['up', 'down'], 'pi2p-star-y': ['up'], 'pi2p-star-z': ['up'] }, owner: { sigma2s: ['student', 'student'], 'sigma2s-star': ['student', 'student'], sigma2p: ['student', 'student'], 'pi2p-y': ['student', 'student'], 'pi2p-z': ['student', 'student'], 'pi2p-star-y': ['student'], 'pi2p-star-z': ['student'] }, marks: [], selected: null, bank: 0 }
+
+/** Polls the shot stamp until it is done; returns the stamps' beats relative to its start, and samples. */
+async function followShot(s, sample) {
+  const out = { beats: null, samples: [] }
+  for (let i = 0; i < 80; i++) {
+    const r = await s.eval(() => {
+      const st = window.__mo.shot()
+      return st && { t: performance.now() - st.startedAt, beats: Object.fromEntries(Object.entries(st.beats).map(([k, v]) => [k, v - st.startedAt])), done: st.done, end: st.endedAt && st.endedAt - st.startedAt, name: st.name, version: st.version, cuts: st.cuts }
+    })
+    if (sample) out.samples.push({ ...r, ...(await sample(r)) })
+    if (r?.done) {
+      out.beats = r
+      break
+    }
+    await s.wait(40)
+  }
+  return out
+}
+
+async function* boardMotion(args) {
+  const sizes = args[0] ? args[0].split(',').map((x) => sizeOf(x).name) : [SIZES.desktop, '390x664']
+  console.log(`check-mo motion (M-DIAG board) against ${baseUrl()}`)
+  for (const size of sizes)
+    for (const tier of ['full', 'lite', 'still']) {
+      const s = await launch({ size, reducedMotion: tier === 'still', census: true })
+      const tag = `${size} ${tier}`
+      try {
+        await s.goto(`/mo?fx=${tier}`)
+        await s.page.waitForFunction(() => !!window.__mo)
+        // ---- idle on a filled board in G4.2 (the bob on in Full): loops, layouts, SVG paints, animated properties
+        await onStep(s, { lesson: 'L10', entry: 'o2', species: 'o2', step: 'G4.2', board: filledO2 })
+        await s.wait(1500)
+        const since = await s.pageNow()
+        const svgIds = await s.nodeIds('.mo svg.mo-diagram')
+        const events = await s.trace(() => s.wait(2000))
+        const c = countTrace(events, { nodeIds: svgIds })
+        const census = await s.raf(since + 200)
+        const anims = await s.eval(() => document.getAnimations().length)
+        const bobs = await s.eval(() => document.querySelectorAll('.mo .mo-e[data-bob]').length)
+        console.log(`  ${tag}: idle ${anims} animations, ${bobs} bobbing electrons, ${c.layout} layouts, ${c.paintOn} SVG paints, loops ${census.loops.map((l) => l.tag).join(',') || 'none'}`)
+        s.ok(c.layout === 0, `${tag}: 0 layouts in 2 s idle (${c.layout})`)
+        s.ok(c.paintOn === 0, `${tag}: 0 paints of the diagram SVG in 2 s idle with the bob on (${c.paintOn})`)
+        s.ok(census.loops.length === 0, `${tag}: no rAF loop at idle (${census.loops.map((l) => `${l.tag}:${l.name}`).join(', ')})`)
+        s.ok(anims <= 40, `${tag}: at most 40 running animations at idle (${anims})`)
+        if (tier === 'full') s.ok(bobs === 12, `${tag}: the 12 electrons bob in G4.2 (${bobs})`)
+        else s.ok(anims === 0 || tier === 'lite', `${tag}: no animation in Still (${anims})`)
+        const bad = await badProps(s)
+        s.ok(bad.length === 0, `${tag}: only transform and opacity animate (${bad.slice(0, 4).join(', ')})`)
+        // the bob is the same per level (T-LEAK): one animation name, the delay by level only
+        const leak = await s.eval(() => [...document.querySelectorAll('.mo .mo-e[data-bob]')].map((e) => `${getComputedStyle(e).animationName}|${getComputedStyle(e).animationDelay}|${e.style.getPropertyValue('--lv')}`))
+        const byLevel = new Map()
+        for (const x of leak) { const [name, delay, lv] = x.split('|'); byLevel.set(lv, (byLevel.get(lv) ?? new Set()).add(`${name}|${delay}`)) }
+        s.ok([...byLevel.values()].every((v) => v.size === 1), `${tag}: every electron of a level bobs alike (T-LEAK)`)
+
+        // ---- G4 on desktop dims the AO columns to 0.4 (§2.2, §2.4); on a phone the empty seam row collapses (§13.1)
+        {
+          const g4 = await s.eval(() => ({ aos: getComputedStyle(document.querySelector('.mo .mo-aos')).opacity, seam: document.querySelector('.mo').classList.contains('mo-has-seam') }))
+          if (size === SIZES.desktop) s.ok(g4.aos === '0.4', `${tag}: desktop G4 dims the atoms' columns to 0.4 (${g4.aos})`)
+          else s.ok(!g4.seam, `${tag}: G4.2 has no seam row on a phone`)
+        }
+        // ---- G3 holds the column still (F-12); a carry runs only transform and opacity
+        await onStep(s, { lesson: 'L10', entry: 'o2', species: 'o2', step: 'G3', board: { placed: {}, owner: {}, marks: [], selected: null, bank: 12 } })
+        await s.wait(900)
+        s.ok((await s.eval(() => document.querySelectorAll('.mo .mo-e[data-bob]').length)) === 0, `${tag}: no electron bobs in G3`)
+        const bank = await s.aim('.mo-bank')
+        const d0 = await s.eval(() => window.__mo.diagram())
+        const z = d0.levels[3].orbitals[0].hit
+        await s.down(bank)
+        for (let i = 1; i <= 10; i++) await s.move({ x: bank.x + ((z.x + 20 - bank.x) * i) / 10, y: bank.y + ((z.y + z.h / 2 + (s.touch ? 40 : 0) - bank.y) * i) / 10 })
+        const midBad = await badProps(s)
+        const ghost = await s.eval(() => !!document.querySelector('.mo-ghost .mo-snap.is-on'))
+        await s.up()
+        await s.wait(700)
+        s.ok(midBad.length === 0, `${tag}: mid-carry only transform and opacity animate (${midBad.slice(0, 4).join(', ')})`)
+        s.ok(ghost, `${tag}: the snap label shows over an orbital during a carry`)
+
+        // ---- the G3 -> G4 step-group change on a phone: the snapshot crossfade, gone by 320 ms, hit boxes current
+        if (size !== SIZES.desktop) {
+          await onStep(s, { lesson: 'L10', entry: 'o2', species: 'o2', step: 'G3', board: filledO2 })
+          await s.wait(500)
+          await onStep(s, { step: 'G4.1' })
+          const at80 = await s.eval(() => {
+            const sn = document.querySelector('.mo .mo-snapshot')
+            const moving = sn ? [...sn.querySelectorAll('[data-fold]')].filter((g) => g.getAnimations().length).map((g) => g.getAttribute('data-fold')) : []
+            return { snap: document.querySelectorAll('.mo .mo-snapshot').length, bars: moving.filter((x) => x === 'bars').length, labels: moving.filter((x) => x === 'label').length }
+          })
+          await s.wait(420)
+          const after = await s.eval(() => {
+            const d = window.__mo.diagram()
+            const hit = document.querySelector('.mo .mo-hit[data-slot="sigma2p"]').getBoundingClientRect()
+            const o = d.levels.flatMap((v) => v.orbitals).find((x) => x.key === 'sigma2p')
+            return { snap: document.querySelectorAll('.mo .mo-snapshot').length, dx: Math.abs(hit.x - o.hit.x), dy: Math.abs(hit.y - o.hit.y), pitch: Math.abs(d.levels[1].box.y - d.levels[0].box.y) }
+          })
+          s.ok(tier === 'still' ? at80.snap === 0 : at80.snap === 1, `${tag}: the G4 fold runs one snapshot over the live SVG (${at80.snap})`)
+          if (tier === 'full') s.ok(at80.bars === 6 && at80.labels === 6, `${tag}: inside it each row's bars move with their block and each label by its own translate (${at80.bars} bars, ${at80.labels} labels)`)
+          s.ok(after.snap === 0 && after.dx < 0.5 && after.dy < 0.5, `${tag}: by 320 ms the snapshot is gone and the hit boxes match the new rows`)
+          const strays = await s.eval(() => { const t = document.querySelector('.mo .mo-tray').getBoundingClientRect(); return [...document.querySelectorAll('.mo .mo-socket, .mo .mb-fx *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).opacity !== '0' && r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top && !e.closest('.mb-finger') && !e.classList.contains('mb-halo') && !e.classList.contains('mo-spark') }).map((e) => e.className) })
+          s.ok(strays.length === 0, `${tag}: the fold's end frame has no bank socket or leftover copy on the board (${strays.slice(0, 4).join(', ')})`)
+          console.log(`  ${tag}: G4 pitch ${after.pitch.toFixed(1)} px`)
+        }
+
+        // ---- H5.pick (L9 independent, a right period 2 pick): T-SHOT, the hand-off, sparks
+        await onStep(s, { lesson: 'L9', entry: 'o2', species: 'o2', step: 'G2', answers: {}, board: { placed: {}, owner: {}, marks: [], selected: null, bank: 0 } })
+        await s.wait(400)
+        s.ok(await s.eval(() => !!document.querySelector('.mo .mo-empty-col') && !document.querySelector('.mo svg.mo-diagram [data-level]')), `${tag}: G2 before the pick shows the empty outline and no level`)
+        const pickVersion = tier === 'still' ? 'end' : 'short'
+        await s.eval(({ version, cuts }) => {
+          const st = window.__mo.store
+          void window.__mo.play({ play: 'H5', part: 'pick', version, ...(version === 'end' ? {} : { cuts }) })
+          st.set({ ...st.getState(), answers: { G2: { tries: 1, right: true, given: false, answer: { kind: 'choice', value: 'unmixed' } } } })
+        }, { version: pickVersion, cuts: tier === 'lite' ? 'lite' : 'none' })
+        let sparksAtC = 0
+        let sparkOut = 0
+        const sigX = []
+        let slantsEarly = null
+        const pick = await followShot(s, async (r) => {
+          if (slantsEarly === null && r && r.t < 120) slantsEarly = await s.eval(() => ({ row: getComputedStyle(document.querySelector('.mo svg.mo-diagram [data-k="links"]')).visibility, top: getComputedStyle(document.querySelector('.mo .mo-copy-links:last-of-type') ?? document.body).opacity }))
+          const x = await s.eval(() => ({ copies: window.__mo.diagram().copies, sparks: [...document.querySelectorAll('.mo .mo-spark')].filter((e) => e.getAnimations().some((a) => a.playState === 'running')).length }))
+          if (r && r.t > 560 && r.t < 760) sparksAtC = Math.max(sparksAtC, x.sparks)
+          if (r && r.t > 560 && r.t < 700) sparkOut += await s.eval(() => { const t = document.querySelector('.mo .mo-tray').getBoundingClientRect(); return [...document.querySelectorAll('.mo .mo-spark')].filter((e) => e.getAnimations().some((a) => a.playState === 'running')).filter((e) => { const r = e.getBoundingClientRect(); return r.right < t.left - 30 || r.left > t.right + 30 || r.bottom < t.top - 30 || r.top > t.bottom + 30 }).length })
+          const sc = x.copies.find((c) => c.row === 'level:sigma2p')
+          if (r && sc) sigX.push({ t: r.t, x: sc.bar.x + sc.bar.w / 2 })
+          return x
+        })
+        const pb = pick.beats
+        if (tier === 'still') s.ok(pb?.version === 'end', `${tag}: H5.pick plays its end frame in Still (${pb?.version})`)
+        else {
+          const want = { A: 0, B: 100, C: 550, D: 850 }
+          const near = Object.entries(want).every(([k, v]) => Math.abs((pb?.beats[k] ?? -999) - v) <= Math.max(TWO_FRAMES, v * 0.1))
+          s.ok(!!pb && near, `${tag}: H5.pick beats within 10% of A 0, B 100, C 550, D 850 (${JSON.stringify(pb?.beats)})`)
+          s.ok(!!pb && pb.end <= 900, `${tag}: H5.pick ends by 900 ms (${pb?.end?.toFixed(0)})`)
+          const during = pick.samples.filter((x) => x?.t > 120 && x?.t < 800)
+          s.ok(during.length > 0 && during.every((x) => x.copies.length >= 2 && x.copies.every((c) => c.svgHidden)), `${tag}: σ2p and π2p ride as copies over hidden SVG rows during the shot`)
+          const finalX = await s.eval(() => { const v = window.__mo.diagram().levels.find((l) => l.id === 'sigma2p'); return v.box.x + v.box.w / 2 })
+          const C = pb?.beats.C ?? 550
+          const atC = sigX.filter((q) => q.t >= C + 40 && q.t <= C + 250)
+          const beforeC = sigX.filter((q) => q.t < C - 150 && q.t > 150)
+          s.ok(atC.length > 0 && atC.every((q) => Math.abs(q.x - finalX) <= 4.5) && beforeC.some((q) => Math.abs(q.x - finalX) > 4.5), `${tag}: the board's σ2p copy reaches its rest at the director's C, not before (${atC.map((q) => (q.x - finalX).toFixed(1)).join(' ')} | ${beforeC.map((q) => (q.x - finalX).toFixed(0)).join(' ')})`)
+          s.ok(slantsEarly?.row === 'hidden', `${tag}: no SVG slant shows before its row lands (${JSON.stringify(slantsEarly)})`)
+          s.ok(sparkOut === 0, `${tag}: every spark starts at the order box, inside the tray (${sparkOut} outside)`)
+          s.ok(sparksAtC === (tier === 'lite' ? 3 : 6), `${tag}: ${tier === 'lite' ? 3 : 6} sparks leave the order box at C (${sparksAtC})`)
+        }
+        await s.wait(500)
+        const handed = await s.eval(() => ({ copies: window.__mo.diagram().copies.length, hidden: [...document.querySelectorAll('.mo svg.mo-diagram [data-row]')].filter((g) => g.style.visibility === 'hidden').length, levels: window.__mo.diagram().levels.map((v) => v.id) }))
+        s.ok(handed.copies === 0 && handed.hidden === 0, `${tag}: after the hand-off every SVG row shows and no copy is left (${JSON.stringify(handed)})`)
+        s.ok(handed.levels.join(',') === 'sigma2s,sigma2s-star,sigma2p,pi2p,pi2p-star,sigma2p-star', `${tag}: O2's diagram in its order after the pick`)
+        if (tier === 'still') {
+          await s.wait(500)
+          s.ok((await s.eval(() => document.getAnimations().length)) === 0, `${tag}: no animation after the shot in Still`)
+        }
+
+        // ---- H5.morph (L9 worked F2): T-SHOT and the crossing label rule at 50% of B
+        const worked = { main: { phase: 'worked', streak: { count: 0, on: [] }, coverage: [], known: false } }
+        {
+          await onStep(s, { lesson: 'L9', entry: 'f2', species: 'f2', step: 'G2', answers: {}, ladder: worked, board: { placed: {}, owner: {}, marks: [], selected: null, bank: 0 } })
+          await s.wait(400)
+          const rest0 = await s.eval(() => ({ levels: window.__mo.diagram().levels.map((v) => v.id).join(','), tag: document.querySelector('.mo .mo-tag')?.dataset.tag, box: !!document.querySelector('.mo .mo-order-box') }))
+          s.ok(rest0.levels === 'sigma2s,sigma2s-star,pi2p,sigma2p,pi2p-star,sigma2p-star' && rest0.tag === 'N' && rest0.box, `${tag}: L9 worked waits on N2's drawn mixed diagram with its order box and N tags (${JSON.stringify(rest0)})`)
+        }
+        if (tier !== 'still') {
+          await s.eval((cuts) => {
+            const st = window.__mo.store
+            void window.__mo.play({ play: 'H5', part: 'morph', version: 'full', cuts })
+            st.set({ ...st.getState(), answers: { G2: { tries: 1, right: true, given: true, answer: null } } })
+          }, tier === 'lite' ? 'lite' : 'none')
+          let crossing = null
+          let framing = null
+          const morph = await followShot(s, async (r) => {
+            if (!framing && r && r.t > 700 && r.t < 1100)
+              framing = await s.eval(() => ({ bg: getComputedStyle(document.querySelector('.mo .mo-tag')).backgroundColor, lit: Number(document.querySelector('.mo .mo-copy-lit-set')?.style.opacity ?? 0), tag: document.querySelector('.mo .mo-tag')?.dataset.tag, slant: Number(getComputedStyle(document.querySelector('.mo svg.mo-diagram line[data-link="sigma2s"]')).opacity), dim: Number(getComputedStyle(document.querySelector('.mo svg.mo-diagram [data-k="level:sigma2s"]')).opacity), keep: Number(getComputedStyle(document.querySelector('.mo svg.mo-diagram [data-k="links"]')).opacity), scale: new DOMMatrix(getComputedStyle(document.querySelector('.mo .mo-stage')).transform).a }))
+            if (!crossing && r && r.t > 740 && r.t < 820)
+              crossing = await s.eval(() => {
+                const lab = (id) => getComputedStyle(document.querySelector(`.mo .mo-copy[data-row="level:${id}"] .mo-copy-label`)).opacity
+                return { sigma: lab('sigma2p'), pi: lab('pi2p') }
+              })
+            return {}
+          })
+          const mb = morph.beats
+          const want = { A: 0, B: 400, C: 1150, D: 1500 }
+          s.ok(!!mb && Object.entries(want).every(([k, v]) => Math.abs((mb.beats[k] ?? -999) - v) <= Math.max(TWO_FRAMES, v * 0.1)), `${tag}: H5.morph beats within 10% of A 0, B 400, C 1150, D 1500 (${JSON.stringify(mb?.beats)})`)
+          s.ok(!!mb && mb.end <= 2400 + 60, `${tag}: H5.morph ends by 2400 ms (${mb?.end?.toFixed(0)})`)
+          s.ok(!!crossing && crossing.sigma === '1' && crossing.pi === '0', `${tag}: at 50% of B σ2p's label rides alone, π2p's is out (${JSON.stringify(crossing)})`)
+          s.ok(!!framing && framing.bg === 'rgb(255, 143, 163)', `${tag}: during the morph the tags take oxygen's color with its letter (${framing?.bg})`)
+          s.ok(!!framing && framing.lit > 0.9 && framing.tag === 'O' && Math.abs(framing.slant - 0.45) < 0.02, `${tag}: during B σ2p's and π2p's slants are lit, other rows' slants dim with their bars, the tags read O (${JSON.stringify(framing)})`)
+          s.ok(!!framing && Math.abs(framing.dim - 0.45) < 0.02 && framing.keep === 1, `${tag}: the spotlight holds every group but slots 3 and 4 at 0.45 during B (${JSON.stringify(framing)})`)
+          const wantPush = size === SIZES.desktop && tier === 'full'
+          s.ok(!!framing && (wantPush ? Math.abs(framing.scale - 1.06) < 0.01 : Math.abs(framing.scale - 1) < 0.001), `${tag}: the push-in ${wantPush ? 'holds 1.06 on desktop' : 'stays off'} (${framing?.scale})`)
+          await s.wait(300)
+          const d = await s.eval(() => window.__mo.diagram())
+          const rest = await s.eval(() => ({ dim: getComputedStyle(document.querySelector('.mo svg.mo-diagram [data-k="level:sigma2s"]')).opacity, scale: getComputedStyle(document.querySelector('.mo .mo-stage')).transform }))
+          s.ok(d.copies.length === 0 && d.levels[2].id === 'sigma2p' && (await s.eval(() => document.querySelector('.mo .mo-tag')?.dataset.tag)) === 'F', `${tag}: F2's unmixed diagram at rest after H5.morph, tags F`)
+
+          // ---- a skip during B: rows at rest on the next frame, D in 200 ms, the spotlight and push-in return over it
+          await onStep(s, { lesson: 'L9', entry: 'f2', species: 'f2', step: 'G2', answers: {}, ladder: worked, board: { placed: {}, owner: {}, marks: [], selected: null, bank: 0 } })
+          await s.wait(400)
+          await s.eval((cuts) => {
+            const st = window.__mo.store
+            void window.__mo.play({ play: 'H5', part: 'morph', version: 'full', cuts })
+            st.set({ ...st.getState(), answers: { G2: { tries: 1, right: true, given: true, answer: null } } })
+          }, tier === 'lite' ? 'lite' : 'none')
+          await s.wait(650)
+          const tray = await s.eval(() => { const r = document.querySelector('.mo .mo-tray').getBoundingClientRect(); return { x: r.x + 30, y: r.y + 30 } })
+          await s.tapAt(tray, '.mo [data-region="board"]', { after: 0 })
+          const sk = []
+          for (const wait of [40, 60, 60, 60, 80]) {
+            await s.wait(wait)
+            sk.push(await s.eval(() => ({ dim: Number(getComputedStyle(document.querySelector('.mo svg.mo-diagram [data-k="level:sigma2s"]')).opacity), scale: new DOMMatrix(getComputedStyle(document.querySelector('.mo .mo-stage')).transform).a, sparks: [...document.querySelectorAll('.mo .mo-spark')].filter((e) => e.getAnimations().some((a) => a.playState === 'running')).length, copies: window.__mo.diagram().copies.length })))
+          }
+          const glide = sk[0].dim < 0.999 && sk[0].dim > 0.44
+          s.ok(glide, `${tag}: after a skip the spotlight returns over D, never in one frame (${sk.map((x) => x.dim.toFixed(2)).join(' ')})`)
+          if (wantPush) s.ok(sk[0].scale > 1.001, `${tag}: after a skip the push-in returns over D (${sk.map((x) => x.scale.toFixed(3)).join(' ')})`)
+          s.ok(sk.every((x) => x.sparks === 0), `${tag}: no sparks on a skip before C`)
+          const last = sk[sk.length - 1]
+          s.ok(last.dim === 1 && Math.abs(last.scale - 1) < 0.0005 && last.copies === 0, `${tag}: 300 ms after the skip the board is at rest (${JSON.stringify(last)})`)
+          s.ok(rest.dim === '1' && (rest.scale === 'none' || rest.scale === 'matrix(1, 0, 0, 1, 0, 0)'), `${tag}: spotlight and push-in back at rest after H5.morph (${JSON.stringify(rest)})`)
+        }
+
+        // ---- H5.swap (free build's what-if): a real press on the switch; 750 ms, the electrons ride, no sparks
+        {
+          await onStep(s, { mode: 'build', lesson: null, entry: 'o2', species: 'o2', step: null, answers: {}, board: filledO2 })
+          await s.wait(500)
+          const fit = await s.eval(() => [...document.querySelectorAll('.mo .mo-dock button')].every((b) => { const r = b.getBoundingClientRect(); return r.right <= innerWidth + 0.5 && r.width >= 43.5 && r.height >= 43.5 }))
+          const hasSwitch = await s.eval(() => !!document.querySelector('.mo [data-act="whatif"]'))
+          s.ok(fit && hasSwitch === (size === SIZES.desktop), `${tag}: free build's dock fits on screen with 44 px buttons, the what-if switch in it on desktop only (lead r3) (${hasSwitch})`)
+          if (hasSwitch) {
+          const before = await s.eval(() => window.__mo.diagram().levels.map((v) => v.id).join(','))
+          const fs = (await feels(s)).length
+          await s.press('.mo [data-act="whatif"]', { after: 0 })
+          let rode = null
+          const sw = tier === 'still' ? { beats: await s.eval(() => window.__mo.shot()) } : await followShot(s, async (r) => {
+            if (!rode && r && r.t > 150 && r.t < 400) rode = await s.eval(() => document.querySelector('.mo .mo-e[data-k="sigma2p:0"]')?.style.translate ?? '')
+            return {}
+          })
+          await s.wait(300)
+          const after = await s.eval(() => ({ order: window.__mo.diagram().levels.map((v) => v.id).join(','), e: window.__mo.diagram().levels.flatMap((v) => v.orbitals).find((o) => o.key === 'sigma2p').electrons.length, copies: window.__mo.diagram().copies.length }))
+          s.ok(after.order !== before && after.e === 2 && after.copies === 0, `${tag}: the what-if switch draws the other order with σ2p's electrons on it (${after.order})`)
+          if (tier !== 'still') {
+            const wb = sw.beats
+            s.ok(!!wb && wb.name === 'H5.swap' && Math.abs((wb.beats.C ?? -999) - 450) <= Math.max(TWO_FRAMES, 45) && (wb.end ?? 9999) <= 750 + TWO_FRAMES, `${tag}: H5.swap runs B 0 to 450, C to 750 (${JSON.stringify(wb?.beats)}, end ${wb?.end?.toFixed(0)})`)
+            s.ok(!!rode && rode !== '' && rode !== '0px 0px', `${tag}: σ2p's electrons ride with their orbital during the swap (${rode})`)
+          }
+          s.ok(!(await feels(s)).slice(fs).length, `${tag}: the what-if switch fires no haptic`)
+          }
+        }
+        s.ok(s.errors.length === 0, `${tag}: no page error (${s.errors.slice(0, 2).join(' | ')})`)
+      } catch (e) {
+        s.failed.push(`${tag}: ${String(e).split('\n')[0]}`)
+        console.log(`  ERROR ${tag}: ${String(e).split('\n').slice(0, 3).join(' ')}`)
+      }
+      yield s
+    }
+}
+SUBCOMMANDS.motion = boardMotion

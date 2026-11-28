@@ -38,6 +38,31 @@ On `design/cue-still` from `lead/mo-hooks` 9f42a27. Lead's brief, then two M-TER
 
 **Next.** Re-run M-GUIDED's `still` check on top of this branch.
 
+## 2026-11-27 (mo) M-DIAG fix rounds 1 and 2: films from the shot rows, skip, refusal, spring curves, phone fit
+
+Review files `plan/reviews/w4b-mdiag-code.md`, `w4b-mdiag-design-r1.md`, `w4b-mdiag-design-r2.md` (Sam's machine).
+- H5 reads its beats from `ctx.shots.beats(pick)` (lead 90db4d8); a skip runs D in 200 ms; landing, dip and returns use
+  the snap and carry spring tokens (`springFrames` in `diagram/glyphs.ts`); refusals follow DS §4.4 F-04.
+- `check-mo.mjs guided` and `motion` gained checks for fonts, stray copies, skip, two pointers, lost capture, dock focus.
+
+**Asks.** M-GUIDED: `miniPicks(words, { ..., row })` now needs the panel row's measured width, so the three G2 picks fit
+at 375 and 320 wide. The G4.1 count boxes for the phone seam row (`box:` cues) wait on `sortLevel`.
+
+## 2026-11-27 (mo) M-DIAG (W4b): the MO board takes electrons, with its dock, H5, the step-group crossfade, the G2 pictures and the pair view
+
+Branch `mo/diagram` from `lead/mo-hooks` 9f42a27.
+
+**Changed**
+- `actions.ts` (M-DIAG section): `addElectron` (who 'app' takes no ball and no undo step), `removeElectron`, `moveElectron`, `selectOrbital`, `clearBoard`, `undo`, `fillForMe`. A refused move returns the same state object.
+- `diagram/`: `model.ts` (what shows when, the demo stops, the app-given list; pure), `board.ts` (tray, sizing, the phone seam row, tap, drag with ride and hysteresis, keys, refusals, nudges, toast, live regions, bank fill, crossfade, `diagram()`), `layer.ts` (electrons, glow, overlays, landing, pair, refusal films), `dock.ts`, `glyphs.ts`, `swap.ts` (H5.pick, H5.morph, the draw-in), `mini.ts` (G2 picks), `pairview.ts` (H3, H-BOND). `svg.ts` labels draw σ and π with `greek.ts`.
+- `timing.ts` M-DIAG section (toast hold, demo round, H5 label fade, H3 stick); `mo.css` M-DIAG section; `check-mo.mjs` subcommands `guided` and `motion`.
+- `docs/design/look-and-motion.md`: the board's look and its measured pitch.
+
+**Checked.** `docs/verified.md` entry not written (lead's file); results: guided 397/1 then the landscape fix, motion 124/2 then the two-frame beat tolerance (see the return to the lead).
+
+**Asks.** M-GUIDED: `cue()` and `cueFrame()` return `boardCue()` and `boardCueFrame()` from `diagram/part.ts` in G3 (tests/mo-plug keeps the cue readers on found and guided); opening G3 sets `board.bank` and puts app-given electrons on with `addElectron(s, k, 'app')`; play H5 with `ctx.shots.play` on the same frame the G2 answer turns right; mount `createPairView` and `miniPicks`. Lead: the top bar is 63 px, not §13.1's 54.
+
+**Next.** Design critics on the evidence; the fix rounds.
 ## 2026-11-27 (design) W3 kit polish: σ and π in sentences are drawn to Nunito's weight, and the kit docs name the painter's text timings and the untokened Lewis colors
 
 Fix package after the W3 director pass (`plan/reviews/w3-director.md` on Sam's machine), on `design/kit-polish` from `lead/mo-hooks` 134a7d6.

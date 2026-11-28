@@ -9,6 +9,7 @@
 // endpoints while the level rows are hidden. `data-level` holds a LevelId and `data-slot` an OrbitalKey.
 // Pure. Colors come from the theme tokens; the font comes from the module's CSS on the `mo-*` text classes.
 import { levelText, type OrbitalKey } from '../../../chem/mo'
+import { greekAdvance, greekPath } from '../../../kit/greek'
 import { color } from '../../../theme/tokens'
 import { CUBE, labelTextWidth, ORDER_BOX_EDGE, type LabelBox, type Look, type MiniLayout, type MoLayout } from './layout'
 
@@ -31,21 +32,20 @@ function dash(x1: number, y1: number, x2: number, y2: number, look: Look, extra:
   return `<line class="mo-dash"${extra} x1="${n(x1)}" y1="${n(y1)}" x2="${n(x2)}" y2="${n(y2)}" stroke="${color.ink2}" stroke-opacity="0.8" stroke-width="${look.dashW}" stroke-dasharray="${look.dash}" stroke-linecap="butt" vector-effect="non-scaling-stroke"/>`
 }
 
-/** A level's label (§2.5): the letter in `ink`, the subscript in `ink2` dropped below the baseline, the star in `ink`
- *  stacked over the subscript's first character. The letter is a font glyph until greek.ts (K-MOTION, W3) gives
- *  the σ and π paths drawn to Fredoka's weight. */
+/** A level's label (§2.5): the letter as greek.ts's path drawn to Fredoka 600 in `ink` (DS §2.2: Fredoka and
+ *  Nunito ship no Greek), the subscript in `ink2` dropped below the baseline, the star in `ink` stacked over the
+ *  subscript's first character. The subscript starts at the letter's advance. */
 function label(b: LabelBox, look: Look, cube: boolean): string {
   const base = b.y + (look.labelH - look.subDrop) * 0.78
-  const subX = b.x + 0.62 * look.glyph
+  const subX = b.x + greekAdvance(b.glyph.letter, look.glyph)
   const g = b.glyph
   const star = g.star ? `<text class="mo-star" x="${n(subX)}" y="${n(base + look.subDrop - look.starRise)}" font-size="${look.star}" font-weight="600" fill="${color.ink}">*</text>` : ''
   const mark = cube ? cubeMark(b.x + labelTextWidth(look) + CUBE.gap, base - look.glyph * 0.35) : ''
   return (
-    `<g data-fold="label" class="mo-label" aria-hidden="true">` +
-    `<text class="mo-glyph" x="${n(b.x)}" y="${n(base)}" font-weight="600">` +
-    `<tspan font-size="${look.glyph}" fill="${color.ink}">${g.letter}</tspan>` +
-    `<tspan font-size="${look.sub}" dy="${look.subDrop}" fill="${color.ink2}">${g.sub}</tspan>` +
-    `</text>${star}${mark}</g>`
+    `<g data-fold="label" class="mo-label" aria-hidden="true" color="${color.ink}">` +
+    greekPath(g.letter, b.x, base, look.glyph, 'mo-glyph') +
+    `<text class="mo-sub" x="${n(subX)}" y="${n(base + look.subDrop)}" font-size="${look.sub}" font-weight="600" fill="${color.ink2}">${g.sub}</text>` +
+    `${star}${mark}</g>`
   )
 }
 

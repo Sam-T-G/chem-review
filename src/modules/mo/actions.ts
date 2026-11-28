@@ -3,7 +3,8 @@
 // step and what the store holds. W4a (2026-11-27), widened in fix round 1 (review w4a B2): the State shape and the
 // action names and signatures are frozen; W4b's packages fill the bodies marked "W4b" without changing them.
 // Each field names the spec section it serves.
-import type { AtomBox, AtomFill, ConfigChip, Fill, LevelId, MoAtom, OrbitalKey, UnpairedMark } from '../../chem/mo'
+import type { AtomBox, AtomFill, ConfigChip, Fill, LevelId, MoAtom, MoOrder, OrbitalKey, Spin, UnpairedMark } from '../../chem/mo'
+import { addElectron as engineAdd, fill as engineFill, orderFor, parseMoKey } from '../../chem/mo'
 import type { Tier } from '../../kit/motion'
 import type { Mode } from './contract'
 import { LESSONS, phasesOf, SUB_STEPS, type LessonId, type Phase, type SubStep } from './flow'
@@ -331,22 +332,6 @@ export function openScreen(_s: State, _screen: string): State {
 export function answer(_s: State, _ask: Ask, _value: Answer): State {
   return notBuilt('answer')
 }
-/** Place one electron in an orbital (tap, drop or Enter; DS §4.2). A third electron is refused (I-09). */
-export function addElectron(_s: State, _key: OrbitalKey, _who: Who = 'student'): State {
-  return notBuilt('addElectron')
-}
-/** Take one student electron off an orbital back to the bank; an orbital with only app-given electrons nudges. */
-export function removeElectron(_s: State, _key: OrbitalKey): State {
-  return notBuilt('removeElectron')
-}
-/** Carry an electron from one orbital to another (G3, G3c and free build). */
-export function moveElectron(_s: State, _from: OrbitalKey, _to: OrbitalKey): State {
-  return notBuilt('moveElectron')
-}
-/** The orbital the dock's buttons act on (board-and-sim.md §3.8). */
-export function selectOrbital(_s: State, _key: OrbitalKey | null): State {
-  return notBuilt('selectOrbital')
-}
 /** L0: put a tray electron in an atom box (foundations.md F0-1). */
 export function placeAtomElectron(_s: State, _box: AtomBox, _who: Who = 'student'): State {
   return notBuilt('placeAtomElectron')
@@ -354,16 +339,6 @@ export function placeAtomElectron(_s: State, _box: AtomBox, _who: Who = 'student
 /** L0: take an electron out of an atom box back to the tray. */
 export function removeAtomElectron(_s: State, _box: AtomBox): State {
   return notBuilt('removeAtomElectron')
-}
-export function clearBoard(_s: State): State {
-  return notBuilt('clearBoard')
-}
-export function undo(_s: State): State {
-  return notBuilt('undo')
-}
-/** The app fills the board (a filled-in G3, or "Fill for me"; DS §4.8). */
-export function fillForMe(_s: State): State {
-  return notBuilt('fillForMe')
 }
 /** G4.1: drop a level on the Bonding or Antibonding count. */
 export function sortLevel(_s: State, _level: LevelId, _tally: 'bonding' | 'antibonding'): State {
@@ -388,4 +363,105 @@ export function nextSpecies(_s: State): State {
 /** "I've done this before": straight to the independent phase (ladder §2.5). */
 export function testOut(_s: State, _lesson: LessonId): State {
   return notBuilt('testOut')
+}
+
+// ---------------------------------------------------------------------------------------------
+// M-DIAG (W4b): the board moves, undo, clear and fill for me (board-and-sim.md §3.2 to §3.5, §3.8; steps-g1-g3.md §5.4;
+// RULINGS X-M11). The engine sets spin (src/chem/mo.ts addElectron); these rules decide when a move is allowed and
+// what the store holds. A refused move returns the same state object, so the board can tell a refusal by identity.
+// Who opens G3 (M-GUIDED's `next`) sets `board.bank` to the electrons the student places and puts app-given electrons
+// on with `addElectron(s, key, 'app')`, which takes no ball and leaves no undo step.
+
+/** The species' diagram order, or null with no species on screen. */
+function orderOn(s: State): MoOrder | null {
+  if (!s.species) return null
+  const p = parseMoKey(s.species)
+  return p.ok ? orderFor(p.s) : null
+}
+/** Student moves are allowed in the fill steps and in free build (board-and-sim.md §3.8's input map). */
+const boardOpen = (s: State) => s.mode === 'build' || s.step === 'G3' || s.step === 'G3c.move'
+/** The board before a student move, for Undo. */
+const remember = (s: State) => [...s.history, { board: s.board, atom: s.atom }]
+/** One orbital's spins written again after an electron leaves: one left points up at the left spot (§3.3). */
+const respin = (n: number): readonly Spin[] => (n === 0 ? [] : n === 1 ? ['up'] : ['up', 'down'])
+
+/** Place one electron in an orbital (tap, drop or Enter; DS §4.2). A third electron is refused (I-09); a student
+ *  electron needs a ball in the bank; an app-given one (`who` 'app') takes none and leaves no undo step. */
+export function addElectron(s: State, key: OrbitalKey, who: Who = 'student'): State {
+  const order = orderOn(s)
+  if (!order) return s
+  if (who === 'student' && (!boardOpen(s) || s.board.bank <= 0)) return s
+  const op = engineAdd(s.board.placed, order, key)
+  if (!op.ok) return s
+  const owner = { ...s.board.owner, [key]: [...(s.board.owner[key] ?? []), who] }
+  if (who === 'app') return { ...s, board: { ...s.board, placed: op.fill, owner } }
+  return { ...s, history: remember(s), board: { ...s.board, placed: op.fill, owner, selected: key, bank: s.board.bank - 1 } }
+}
+
+/** The board with the most recent student electron of `key` taken off, or null when it holds none. */
+function takeStudent(b: Board, key: OrbitalKey): Board | null {
+  const who = b.owner[key] ?? []
+  const i = who.lastIndexOf('student')
+  if (i < 0) return null
+  const left = who.filter((_, j) => j !== i)
+  return { ...b, placed: { ...b.placed, [key]: respin(left.length) }, owner: { ...b.owner, [key]: left } }
+}
+
+/** Take one student electron off an orbital back to the bank (the most recent one). An orbital with no student
+ *  electron changes nothing: the board plays the nudge, and the app-given toast where app electrons sit (§3.8). */
+export function removeElectron(s: State, key: OrbitalKey): State {
+  if (!boardOpen(s)) return s
+  const b = takeStudent(s.board, key)
+  if (!b) return s
+  return { ...s, history: remember(s), board: { ...b, selected: key, bank: b.bank + 1 } }
+}
+
+/** Carry a student electron from one orbital to another (G3, G3c.move and free build): one move, one undo step. */
+export function moveElectron(s: State, from: OrbitalKey, to: OrbitalKey): State {
+  const order = orderOn(s)
+  if (!order || from === to || !boardOpen(s)) return s
+  const b = takeStudent(s.board, from)
+  if (!b) return s
+  const op = engineAdd(b.placed, order, to)
+  if (!op.ok) return s
+  return { ...s, history: remember(s), board: { ...b, placed: op.fill, owner: { ...b.owner, [to]: [...(b.owner[to] ?? []), 'student'] }, selected: to } }
+}
+
+/** The orbital the dock's buttons act on (board-and-sim.md §3.8). No undo step. */
+export function selectOrbital(s: State, key: OrbitalKey | null): State {
+  return s.board.selected === key ? s : { ...s, board: { ...s.board, selected: key } }
+}
+
+/** Every student electron back to the bank; app-given ones stay (board-and-sim.md §3.4). One undo step. */
+export function clearBoard(s: State): State {
+  if (!boardOpen(s)) return s
+  let back = 0
+  const placed: Partial<Record<OrbitalKey, readonly Spin[]>> = {}
+  const owner: Partial<Record<OrbitalKey, readonly Who[]>> = {}
+  for (const [k, spins] of Object.entries(s.board.placed) as [OrbitalKey, readonly Spin[]][]) {
+    const app = (s.board.owner[k] ?? []).filter((w) => w === 'app')
+    back += spins.length - app.length
+    placed[k] = respin(app.length)
+    owner[k] = app
+  }
+  if (back === 0) return s
+  return { ...s, history: remember(s), board: { ...s.board, placed, owner, marks: [], bank: s.board.bank + back } }
+}
+
+/** The board before the last student move on this step (board-and-sim.md §3.4 Undo). */
+export function undo(s: State): State {
+  const last = s.history[s.history.length - 1]
+  if (!last) return s
+  return { ...s, board: last.board, atom: last.atom, history: s.history.slice(0, -1) }
+}
+
+/** The app fills the board with the species' ground state (a filled-in G3, or "Fill for me"; DS §4.8). Every
+ *  electron is app-given and the bank is empty. One undo step. */
+export function fillForMe(s: State): State {
+  if (!s.species) return s
+  const p = parseMoKey(s.species)
+  if (!p.ok) return s
+  const f = engineFill(p.s).fill
+  const owner = Object.fromEntries((Object.entries(f) as [OrbitalKey, readonly Spin[]][]).map(([k, v]) => [k, v.map((): Who => 'app')]))
+  return { ...s, history: remember(s), board: { ...s.board, placed: f, owner, selected: null, bank: 0, marks: [] } }
 }

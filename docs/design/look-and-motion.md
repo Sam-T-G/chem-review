@@ -61,6 +61,26 @@ Design's working rule for any screen a student uses, written after M-0001. Sam a
 - **σ and π.** Fredoka and Nunito ship no Greek. `src/kit/greek.ts` draws both as strokes with round ends, 150 units wide (the stem width measured from Fredoka 600's 'n' and 'o'), to its 500-unit x-height. π's bar is 131 thick like Fredoka's 'T' and runs one full stem past each leg, and its right leg turns out at the foot, so it reads as neither 'n' nor 'п' at 12 px (the first π did, review MA2). Advance widths are 641 (σ) and 767 (π) per 1000. At 12 px the Fredoka π's counter (125 units, 1.5 px) fills in at pixel ratio 1, so σ and π drawn to Fredoka (boards, chips, titles: `greekSvg` and `greekPath` with no face) stay at 14 px or more.
 - **σ and π in sentences.** `orbHtml` in `src/kit/greek.ts` draws the letter as an inline svg (`greekGlyph` through `greekSvg`), the same construction as the board's σ and π, with strokes as wide as Nunito's stems at the sentence's weight: 101 units at 600, 125 at 700 (the default), 151 at 800, measured from Nunito's 'n' with fontTools. σ's bowl spans Nunito's 'o' and π's bar tops out at Nunito's 'n'. A thinner weight keeps the glyph's width, so π's counter opens to about 165 units and the letter stays open at 12 px (`scratchpad/kit-polish/look-dpr1-zoom.png` in the W3 kit-polish session). Before this the letter was set in `ui-rounded`, which only Safari has, so Chrome, Windows and Android showed a plain system π (W3 director D1). The svg's box runs from 0.6em above the baseline to 0.1em below, so the letter sits on the baseline and never makes its line taller; the star sits over the subscript; and the spoken name ("sigma star 2p") is hidden text for screen readers. `pnpm check:orb` measures it at 12, 14, 17 and 28 px in Nunito 600 and 700.
 
+## The MO board and its measured pitch (M-DIAG, W4b)
+
+- **Look.** The diagram is a still SVG (`src/modules/mo/diagram/svg.ts`; σ and π are `greek.ts` paths) under an HTML layer (`layer.ts`): electrons, the one pulsing glow container, bar overlays for lift, dip and refusal, the drop outline, ripples, pair puffs, lit correlation copies, element tags, the order box and G1's empty outline. Everything that moves is `transform` or `opacity`; the SVG is its own layer (`will-change: transform`), so it does not repaint at idle.
+- **Lively, and still where it must be.** Electrons bob 1.5 px per level and the bank balls 1 px in Full, except while the column is the target (G3, G3c, G4.1, G5.1, G6's tap form, DS §4.11); the glow pulses 0.25 to 0.6. Lite stops the bobs and holds the glow at 0.7; Still runs no animation at all.
+- **Films** (DS §4.1 to §4.5, §4.7): press, carry with stretch and a snap label away from the thumb, the landing (travel, impact, grow, dip, ripple, `land`), the pair puff, the refusal (`mb-no`, the strawDeep bar, `refuse`, the line), the nudge, removal and Clear arcs, the bank fill, H5 (`swap.ts`) and the phone step-group snapshot crossfade.
+- **Measured pitch** (`check-mo.mjs guided` and `motion`, 2026-11-27, web build on 5226; the real top bar is 63 px, 9 px over §13.1's 54, and the board takes the difference off its height):
+
+| Size | G3 pitch (px) | G4 pitch (px) | Board region + top bar (px) |
+|---|---|---|---|
+| 1360 × 840 | 76.0 | 76.0 | 777 + 63 |
+| 390 × 664 | 44.9 | 46.5 | 352 + 63 |
+| 390 × 763 | 48.0 | 48.0 | 372 + 63 |
+| 390 × 844 | 48.0 | [TBD] | 372 + 63 |
+| 375 × 667 | 45.2 | [TBD] | 354 + 63 |
+| 375 × 548 | 36.0 | 36.0 | 294 + 63 |
+| 320 × 568 | 36.0 | [TBD] | 294 + 63 |
+| 844 × 340 | 43.1 | [TBD] | 340, the top bar in the panel's head |
+
+  [TBD] G4 at 390 × 844, 375 × 667, 320 × 568 and 844 × 340: `check-mo.mjs motion <sizes>` prints it. At 375 × 548 the panel under the seam row is 135 px (191 with the seam row), under §13.1's 200 px minimum, because of the 9 px top bar.
+
 ## Not settled, not checked
 
 - Sam has not seen the solid eyes that replaced the googly ones (D-0011).

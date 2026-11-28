@@ -17,7 +17,7 @@ card is not in `OPEN` in `src/modules/registry.ts`, so students cannot reach it 
 - `ui/shots.ts`: the shot rows (beats, section, `lite`, `feel`) and `shotVersion()`. The one place for beat times.
 - `ui/panel.ts`, `diagram/part.ts`, `foundations/part.ts`, `orbital3d/part.ts`: the parts of M-GUIDED, M-DIAG, M-FOUND, M-3D.
 - `mo.css`: the root grid, the regions and the hosts, every rule under `.mo`.
-- `diagram/layout.ts`, `diagram/svg.ts`: the diagram's coordinates from the engine's diagram, and its still SVG. Pure.
+- `diagram/layout.ts`, `diagram/svg.ts`, `diagram/model.ts`, `diagram/board.ts`, `diagram/layer.ts`, `diagram/dock.ts`, `diagram/glyphs.ts`, `diagram/swap.ts`, `diagram/mini.ts`, `diagram/pairview.ts`: M-DIAG's board: layout and still SVG (pure), what shows when (model), input and films, dock, H5, G2 picks, pair view.
 
 ## Frozen at W4a (a change goes through the lead; contract.ts lists each with its file)
 `State`, `Answer`, `Ask` and the action names; `plug.ts` whole; regions `top ledger checks dock panel` (the dock
@@ -51,8 +51,8 @@ moves to the panel seam on a phone, name kept) and hosts `board screen sheet` (`
 - `docs/learning/mo-steps.md`, `docs/learning/wrong-answers.md`, `docs/design/look-and-motion.md`, `src/kit/AGENTS.md`.
 
 ## Check your work
-- `pnpm exec vitest run mo-diagram mo-flow mo-motion mo-color mo-words mo-plug mo-imports`, then `pnpm verify`.
-- Browser: `node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs desktop` and `phone`.
+- `pnpm exec vitest run mo-diagram mo-flow mo-motion mo-color mo-words mo-plug mo-imports`, `pnpm verify`; browser:
+  `node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs desktop|phone|guided|motion`.
 
 ## Update when you change this
 - A new file: the list above, and an owners row in `docs/ownership.json` when its reviewers differ.

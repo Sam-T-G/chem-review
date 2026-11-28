@@ -1,0 +1,137 @@
+// What the board shows and allows for a state, as plain data (M-DIAG, W4b): the step group and frame the layout
+// takes, whether the center holds G1's empty outline or the diagram, whether the board takes fill input, the G3
+// hand demo's three stops (steps-g1-g3.md §5.3, board-and-sim.md §6) and the app-given toast's list (steps-g1-g3.md
+// §5.4). Pure; tests/mo-diagram.test.ts runs it in Node. part.ts and board.ts draw from it.
+import { levelOfOrbital, levelsOf, levelText, orderFor, parseMoKey, type LevelId, type MoOrder, type MoSpecies, type MoStep, type OrbitalKey } from '../../../chem/mo'
+import type { Board, State } from '../actions'
+import type * as Words from '../words'
+import { LESSONS, type SubStep } from '../flow'
+import type { Frame } from './layout'
+
+/** The board's three looks: nothing (no species, a foundations screen), G1's empty outline, or the diagram. */
+export type Center = 'none' | 'empty' | 'diagram'
+
+export type BoardView = {
+  center: Center
+  species: MoSpecies | null
+  key: string | null
+  order: MoOrder | null
+  /** The layout's step group input. */
+  step: Frame['step']
+  asks: NonNullable<Frame['asks']>
+  /** The order box shows on every period 2 board from L6's H4 on (RULINGS X-M7), and in free build. */
+  orderBox: boolean
+  /** Fill input (G3, G3c's move, free build by hand): taps, drags and keys place and take electrons. */
+  fill: boolean
+  /** The atoms' own electrons: none while G1a is open, full arrows after it, ghosts from G3 on (§2.9). */
+  aoElectrons: 'none' | 'full' | 'ghost'
+  /** The "Inner 1s" tag shows once G1 is answered on a period 2 species, until the AO columns fold (§2.9). */
+  inner1s: boolean
+}
+
+const stepGroup = (step: SubStep): MoStep => (step.startsWith('G3c') ? 'G3c' : (step.slice(0, 2) as MoStep))
+const lessonNumber = (id: string | null) => (id && /^L\d+$/.test(id) ? Number(id.slice(1)) : id ? 99 : 0)
+
+/** The board for a state. */
+export function boardView(s: State): BoardView {
+  const parsed = s.species ? parseMoKey(s.species) : null
+  const species = parsed?.ok ? parsed.s : null
+  const none: BoardView = { center: 'none', species: null, key: null, order: null, step: 'G3', asks: 'g2', orderBox: false, fill: false, aoElectrons: 'none', inner1s: false }
+  if (!species || s.screen) return none
+  const order = orderFor(species)
+  const lesson = s.lesson ? LESSONS[s.lesson] : null
+  const g2 = lesson?.steps.G2 ?? 'H'
+  const asks: BoardView['asks'] = s.lesson === 'L9' ? 'l9' : g2 === 'N' || g2 === 'R' ? 'g2' : 'g1'
+  const free = s.mode === 'build'
+  const step: Frame['step'] = free ? 'free' : s.step ? stepGroup(s.step) : 'G3'
+  const g2Right = s.answers.G2?.right === true || g2 === 'P' || g2 === 'H'
+  // L9 worked (board-and-sim.md §2.8, RULINGS X-M3): the board waits on N2's drawn mixed diagram with its order box
+  // before the worked pick, so H5.morph starts from a board at rest
+  const phase = s.set ? s.ladder[s.set]?.phase : null
+  const l9Worked = s.lesson === 'L9' && phase === 'worked' && s.step === 'G2' && !(s.answers.G2?.right === true)
+  if (l9Worked && order !== '1s') {
+    const n2: MoSpecies = { atoms: ['N', 'N'], charge: 0 }
+    return { center: 'diagram', species: n2, key: s.species, order: 'mixed', step: 'G2', asks: 'l9', orderBox: true, fill: false, aoElectrons: 'full', inner1s: true }
+  }
+  const center: Center = free ? 'diagram' : step === 'G1' || (step === 'G2' && !g2Right) ? 'empty' : 'diagram'
+  const g1Done = s.step !== 'G1a' || s.answers.G1a?.right === true
+  const aoElectrons: BoardView['aoElectrons'] = step === 'G1' || step === 'G2' ? (g1Done && s.step !== 'G1a' ? 'full' : 'none') : 'ghost'
+  return {
+    center,
+    species,
+    key: s.species,
+    order,
+    step,
+    asks,
+    orderBox: order !== '1s' && (free || lessonNumber(s.lesson) >= 6),
+    fill: free || s.step === 'G3' || s.step === 'G3c.move',
+    aoElectrons,
+    inner1s: order !== '1s' && aoElectrons !== 'none' && !(step === 'G1' && s.step === 'G1a'),
+  }
+}
+
+const count = (b: Board, k: OrbitalKey) => b.placed[k]?.length ?? 0
+const appCount = (b: Board, k: OrbitalKey) => (b.owner[k] ?? []).filter((w) => w === 'app').length
+
+/** The orbitals the next right move may go to: the lowest level that still has room, both orbitals of a π level
+ *  (steps-g1-g3.md §5.3 rule 1). The engine's fill order is the diagram's level order, bottom up. */
+export function answerSet(order: MoOrder, b: Board): OrbitalKey[] {
+  for (const l of levelsOf(order)) {
+    const room = l.orbitals.filter((k) => count(b, k) < 2)
+    if (room.length) return [...l.orbitals]
+  }
+  return []
+}
+
+export type DemoRound = { kind: 'stops'; stops: readonly [OrbitalKey, OrbitalKey, OrbitalKey] } | { kind: 'lift' }
+
+/** The G3 fill demo's three stops against the board as it is (steps-g1-g3.md §5.3 rules 1 to 5). `seed` varies the
+ *  path per species. The first and last stops lie outside the answer set; no stop is full or holds an app electron. */
+export function demoRound(order: MoOrder, b: Board, seed: number): DemoRound {
+  const answers = answerSet(order, b)
+  const all = levelsOf(order).flatMap((l) => [...l.orbitals])
+  const ok = all.filter((k) => count(b, k) < 2 && appCount(b, k) === 0)
+  const outside = ok.filter((k) => !answers.includes(k))
+  if (!outside.length) return { kind: 'lift' }
+  const n = outside.length
+  const i = seed % n
+  const first = outside[i]!
+  const last = n > 1 ? outside[(i + 1 + (Math.floor(seed / n) % (n - 1))) % n]! : first
+  const middle = ok.find((k) => answers.includes(k) && k !== first) ?? ok.find((k) => k !== first) ?? first
+  if (middle === first && last === first) return { kind: 'lift' }
+  return { kind: 'stops', stops: [first, middle, last] }
+}
+
+/** The G3-app-given toast's list (steps-g1-g3.md §5.4): every orbital holding an app-given electron, lowest first. A
+ *  full orbital by its name; a π level with one app electron in each orbital "one electron in each π2p orbital"; a
+ *  π level with four "both π2p orbitals". Null when the board holds none. */
+export function givenList(order: MoOrder, b: Board, words: { text: (id: Words.WordId, slots?: Words.Slots) => string }): string | null {
+  const parts: string[] = []
+  for (const l of levelsOf(order)) {
+    const ns = l.orbitals.map((k) => appCount(b, k))
+    if (ns.every((n) => n === 0)) continue
+    const lvl = levelText(l.level)
+    if (l.kind === 'sigma') parts.push(lvl)
+    else if (ns.every((n) => n === 2)) parts.push(words.text('w.g3.given.both', { lvl }))
+    else if (ns.every((n) => n === 1)) parts.push(words.text('w.g3.given.each', { lvl }))
+    else
+      for (const [i, n] of ns.entries())
+        if (n) parts.push(words.text(n === 2 ? 'w.g3.given.full-one' : 'w.g3.given.one', { 'left / right': i === 0 ? 'left' : 'right', lvl }))
+  }
+  if (!parts.length) return null
+  if (parts.length === 1) return parts[0]!
+  const head = parts.slice(0, -1).reduce((a, b) => words.text('w.list.more', { a, b }))
+  return words.text('w.list.pair', { a: head, b: parts[parts.length - 1]! })
+}
+
+/** An orbital's name for the snap label and the refusal line: a π orbital gives its level's name (§3.2). */
+export const snapName = (k: OrbitalKey): string => levelText(levelOfOrbital(k))
+
+/** A stable small number from a moKey, so the demo path and the hand's order change from species to species. */
+export function seedOf(key: string): number {
+  let h = 7
+  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) % 9973
+  return h
+}
+
+export type { LevelId }

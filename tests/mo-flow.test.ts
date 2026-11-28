@@ -8,8 +8,8 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { parseMoKey, parseSpecies } from '../src/chem/mo'
-import { askKey, commitPrediction, goTo, here, initialState, predict, setDraft, setMode, setTier } from '../src/modules/mo/actions'
+import { fill, nextMove, orderFor, parseMoKey, parseSpecies } from '../src/chem/mo'
+import { addElectron, askKey, clearBoard, commitPrediction, fillForMe, goTo, here, initialState, moveElectron, predict, removeElectron, selectOrbital, setDraft, setMode, setTier, undo, type State } from '../src/modules/mo/actions'
 import { LESSON_IDS, LESSONS, MODULE_SHOTS, phasesOf, SHOT_CONTEXTS, SUB_STEPS, type LessonId, type Phase, type ShotContext, type ShotId } from '../src/modules/mo/flow'
 import { createStore } from '../src/modules/mo/store'
 import { beatsOf, SHOT_ROWS, shotVersion, type ShotPick, type ShotResult } from '../src/modules/mo/ui/shots'
@@ -281,5 +281,110 @@ describe('the module keeps no storage of its own (MO3)', () => {
   const files = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? files(join(d, f)) : [join(d, f)]))
   it('no localStorage, sessionStorage or AsyncStorage', () => {
     for (const f of files(dir).filter((f) => /\.(ts|tsx)$/.test(f))) expect(readFileSync(f, 'utf8'), f).not.toMatch(/localStorage|sessionStorage|AsyncStorage/)
+  })
+})
+
+// ---------------------------------------------------------------------------------------------
+// M-DIAG (W4b): the board moves, undo, clear and fill for me (board-and-sim.md §3.2 to §3.5, §3.8; steps-g1-g3.md
+// §5.4; RULINGS X-M11). Each move is state -> state with the board's own rules; the engine decides spin.
+describe('M-DIAG: the board moves', () => {
+  const onG3 = (species: string, bank: number): State => {
+    const s = goTo(initialState('lessons'), 'L10', species)
+    return { ...s, step: 'G3', board: { ...s.board, bank } }
+  }
+  it('a tap adds up then down from the bank, selects the orbital and keeps one undo step per move', () => {
+    let s = onG3('o2', 12)
+    s = addElectron(s, 'sigma2s')
+    expect(s.board.placed.sigma2s).toEqual(['up'])
+    expect(s.board.owner.sigma2s).toEqual(['student'])
+    expect([s.board.bank, s.board.selected, s.history.length]).toEqual([11, 'sigma2s', 1])
+    s = addElectron(s, 'sigma2s')
+    expect(s.board.placed.sigma2s).toEqual(['up', 'down'])
+    expect(s.board.bank).toBe(10)
+  })
+  it('a third electron is refused and the board does not change (I-09)', () => {
+    let s = addElectron(addElectron(onG3('o2', 12), 'sigma2s'), 'sigma2s')
+    expect(addElectron(s, 'sigma2s')).toBe(s)
+  })
+  it('an empty bank adds nothing; a π level takes its 3rd and 4th electron (platform.md §8)', () => {
+    let s = onG3('o2', 4)
+    for (const k of ['pi2p-y', 'pi2p-y', 'pi2p-z', 'pi2p-z'] as const) s = addElectron(s, k)
+    expect([s.board.placed['pi2p-y'], s.board.placed['pi2p-z'], s.board.bank]).toEqual([['up', 'down'], ['up', 'down'], 0])
+    expect(addElectron(s, 'sigma2s')).toBe(s)
+  })
+  it('a board move outside G3, G3c and free build changes nothing', () => {
+    const s: State = { ...onG3('o2', 12), step: 'G4.2' }
+    expect(addElectron(s, 'sigma2s')).toBe(s)
+    expect(addElectron({ ...s, mode: 'build' as const, step: null }, 'sigma2s').board.placed.sigma2s).toEqual(['up'])
+  })
+  it('app-given electrons take no ball from the bank and never leave by a student remove (X-M11)', () => {
+    let s = addElectron(addElectron(onG3('be2', 2), 'sigma2s', 'app'), 'sigma2s', 'app')
+    expect([s.board.bank, s.board.owner.sigma2s, s.history.length]).toEqual([2, ['app', 'app'], 0])
+    expect(removeElectron(s, 'sigma2s')).toBe(s)
+  })
+  it('remove takes the most recent student electron back to the bank; the one left points up at the left spot', () => {
+    let s = addElectron(addElectron(onG3('o2', 12), 'sigma2s'), 'sigma2s')
+    s = removeElectron(s, 'sigma2s')
+    expect([s.board.placed.sigma2s, s.board.bank, s.board.selected]).toEqual([['up'], 11, 'sigma2s'])
+    // faded C2: an app ↑ and the student's ↓ in one π orbital; removing the student's keeps the app's
+    let c = addElectron(onG3('c2', 2), 'pi2p-y', 'app')
+    c = addElectron(c, 'pi2p-y')
+    expect(c.board.owner['pi2p-y']).toEqual(['app', 'student'])
+    c = removeElectron(c, 'pi2p-y')
+    expect([c.board.placed['pi2p-y'], c.board.owner['pi2p-y'], c.board.bank]).toEqual([['up'], ['app'], 2])
+  })
+  it('a student electron under an app one: removing it leaves the app electron pointing up', () => {
+    let s = addElectron(onG3('c2', 2), 'pi2p-y')
+    s = addElectron(s, 'pi2p-y', 'app')
+    s = removeElectron(s, 'pi2p-y')
+    expect([s.board.placed['pi2p-y'], s.board.owner['pi2p-y']]).toEqual([['up'], ['app']])
+  })
+  it('move carries one student electron in one undo step; a full target or the same orbital changes nothing', () => {
+    let s = addElectron(addElectron(onG3('o2', 12), 'pi2p-star-y'), 'pi2p-star-y')
+    const before = s.history.length
+    s = moveElectron(s, 'pi2p-star-y', 'pi2p-star-z')
+    expect([s.board.placed['pi2p-star-y'], s.board.placed['pi2p-star-z'], s.board.bank, s.history.length - before, s.board.selected]).toEqual([['up'], ['up'], 10, 1, 'pi2p-star-z'])
+    expect(moveElectron(s, 'pi2p-star-y', 'pi2p-star-y')).toBe(s)
+    const full = addElectron(addElectron(s, 'sigma2s'), 'sigma2s')
+    expect(moveElectron(full, 'pi2p-star-y', 'sigma2s')).toBe(full)
+  })
+  it('select changes no history; undo restores each board in turn', () => {
+    let s = addElectron(onG3('o2', 12), 'sigma2s')
+    s = selectOrbital(s, 'pi2p-y')
+    expect([s.board.selected, s.history.length]).toEqual(['pi2p-y', 1])
+    s = addElectron(s, 'sigma2s-star')
+    s = undo(s)
+    expect([s.board.placed['sigma2s-star'] ?? [], s.board.bank, s.history.length]).toEqual([[], 11, 1])
+    s = undo(undo(s))
+    expect([s.board.placed.sigma2s ?? [], s.board.bank, s.history.length]).toEqual([[], 12, 0])
+  })
+  it('clear returns every student electron and keeps the app-given ones; undo puts them back', () => {
+    let s = addElectron(onG3('c2', 3), 'pi2p-y', 'app')
+    for (const k of ['pi2p-y', 'sigma2p', 'sigma2p'] as const) s = addElectron(s, k)
+    s = clearBoard(s)
+    expect([s.board.placed['pi2p-y'], s.board.placed.sigma2p, s.board.bank]).toEqual([['up'], [], 3])
+    s = undo(s)
+    expect([s.board.placed.sigma2p, s.board.bank]).toEqual([['up', 'down'], 0])
+  })
+  it('fill for me puts the ground state on the board as app-given and empties the bank', () => {
+    const s = fillForMe(onG3('o2', 12))
+    expect(s.board.placed['pi2p-star-y']).toEqual(['up'])
+    expect(s.board.placed['pi2p-star-z']).toEqual(['up'])
+    expect(s.board.bank).toBe(0)
+    expect(Object.values(s.board.owner).flat().every((w) => w === 'app')).toBe(true)
+  })
+  it('a whole lesson fill by hints alone: nextMove on the board reaches the reference (A §8)', () => {
+    for (const key of ['o2', 'n2', 'b2', 'he2', 'c2', 'f2-p1', 'o2-m2']) {
+      const p = parseMoKey(key)
+      if (!p.ok) throw new Error(key)
+      let s = onG3(key, 99)
+      for (let i = 0; i < 40; i++) {
+        const m = nextMove(p.s, orderFor(p.s), s.board.placed)
+        if (!m) break
+        s = 'add' in m ? addElectron(s, m.add) : 'remove' in m ? removeElectron(s, m.remove) : moveElectron(s, m.move.from, m.move.to)
+      }
+      const held = (f: object) => Object.fromEntries(Object.entries(f).filter(([, v]) => (v as unknown[]).length > 0))
+      expect(held(s.board.placed), key).toEqual(held(fill(p.s).fill))
+    }
   })
 })

@@ -7,6 +7,13 @@ import { describe, expect, it } from 'vitest'
 import { diagram, levelText, orderFor, type Diagram, type LevelId, type MoAtom, type MoOrder, type OrbitalKey } from '../src/chem/mo'
 import { foldCss, foldPartCss, foldTransform, layout, miniLayout, ORDER_BOX_EDGE, ORDER_BOX_RADIUS, type Box, type Frame, type MoLayout, type OrbitalBox } from '../src/modules/mo/diagram/layout'
 import { diagramSvg, miniSvg } from '../src/modules/mo/diagram/svg'
+import { answerSet, boardView, demoRound, givenList } from '../src/modules/mo/diagram/model'
+import { miniPicks } from '../src/modules/mo/diagram/mini'
+import { createPairView, PAIR, PAIR_LOOK, sticksFor } from '../src/modules/mo/diagram/pairview'
+import { skipTimes, snapOvershoot, swapTimes } from '../src/modules/mo/diagram/swap'
+import * as Words from '../src/modules/mo/words'
+import { EMPTY_BOARD, goTo, initialState, type Board, type State } from '../src/modules/mo/actions'
+import type { LessonId, SubStep } from '../src/modules/mo/flow'
 import { color } from '../src/theme/tokens'
 
 const MIXED = diagram('mixed')
@@ -456,8 +463,10 @@ describe('labels, tags, axis, links and zones', () => {
     // The floor: a head (9 + 1.5 outline on a phone, 11 + 1.5 on desktop) against a shaft (3 + 1.5, 3.5 + 1.5)
     // with 1 px between, over two: (5.25 + 2.25 + 1) / 2 = 4.25 phone, (6.25 + 2.5 + 1) / 2 = 4.875 desktop.
     // 14 px lines with 4 px gaps at 390 and 375: 18 / 4 = 4.5. 16 and 5 wider than 404 (and held sideways):
-    // 5.25. 12 and 3 at 320: 3.75, so the floor 4.25. Desktop 32 and 12: 11.
-    const expected = (l: MoLayout, w: number) => (l.mode === 'desktop' ? 11 : l.mode === 'landscape' || w >= 430 ? 5.25 : w >= 375 ? 4.5 : 4.25)
+    // 5.25. 12 and 3 at 320: 3.75. At 320 the atoms' arrows take a 7 px head and a 2.5 px shaft (review M-DIAG r1
+    // low 9: the 4.25 floor of the full-size arrow left the next line's arrow 1 px into it), so their floor is
+    // (4.25 + 2 + 1) / 2 = 3.625 and the step's 3.75 holds. Desktop 32 and 12: 11.
+    const expected = (l: MoLayout, w: number) => (l.mode === 'desktop' ? 11 : l.mode === 'landscape' || w >= 430 ? 5.25 : w >= 375 ? 4.5 : 3.75)
     for (const [w, h] of [...SIZES, [430, 932] as const]) {
       const l = layout(MIXED, at(w, h, 'G3'))
       const k = expected(l, w)
@@ -469,20 +478,24 @@ describe('labels, tags, axis, links and zones', () => {
     }
   })
 
-  it('AO arrows clear each other by at least 1 px at 390 and 375 wide: inside a pair and across neighboring lines (R2-5, R2-17)', () => {
+  it('AO arrows clear each other by at least 1 px at 390, 375 and 320 wide: inside a pair and across neighboring lines (R2-5, R2-17; review M-DIAG r1 low 9)', () => {
     // The AO lines hold each atom's own configuration (board §2.9). Inside a pair the ↑ (left spot, head at the
     // top) faces the ↓ (right spot, head at the bottom); across two lines the ↓ of a pair faces the next line's ↑.
     // Either way the closest approach is a head, 9 + 1.5 outline = 10.5 wide, against a shaft, 3 + 1.5 = 4.5
     // wide: the two centers need 5.25 + 2.25 + 1 px between them.
-    const need = 5.25 + 2.25 + 1 - 0.001
-    for (const [w, h] of PHONES.filter(([w]) => w >= 375))
-      for (const a of layout(MIXED, at(w, h, 'G3')).aos) {
+    for (const [w, h] of PHONES.filter(([w]) => w >= 320)) {
+      const lay = layout(MIXED, at(w, h, 'G3'))
+      // the arrows drawn there: the board's 9 px head and 3 px shaft, or at 320 the smaller AO arrow
+      const need = (lay.aoArrow.headW + 1.5) / 2 + (lay.aoArrow.shaftW + 1.5) / 2 + 1 - 0.001
+      if (w >= 375) expect(need).toBeCloseTo(5.25 + 2.25 + 1, 2)
+      for (const a of lay.aos) {
         for (const ln of a.lines) expect(ln.spots[1] - ln.spots[0], `${w} ${a.side} ${a.ao} pair`).toBeGreaterThanOrEqual(need)
         for (let k = 1; k < a.lines.length; k++) {
           const gap = a.lines[k]!.spots[0] - a.lines[k - 1]!.spots[1]
           expect(gap, `${w} ${a.side} ${a.ao} lines ${k - 1},${k}`).toBeGreaterThanOrEqual(need)
         }
       }
+    }
   })
 
   it('the axis runs from 8 px under the lowest level to 8 px over the highest, in its own column (§2.6)', () => {
@@ -1002,3 +1015,192 @@ describe('the still SVG (D-0044; platform.md §7 parts table)', () => {
     }
   })
 })
+
+// ---------------------------------------------------------------------------------------------
+// M-DIAG (W4b): the board's model (diagram/model.ts): what shows when, the demo stops, the app-given toast's list.
+describe('M-DIAG: the board model', () => {
+  const at = (lesson: LessonId, species: string, step: SubStep | null, extra: Partial<State> = {}): State => ({ ...goTo(initialState('lessons'), lesson, species), step, ...extra })
+  const boardOf = (order: MoOrder, cells: Partial<Record<OrbitalKey, ('student' | 'app')[]>>): Board => ({
+    ...EMPTY_BOARD,
+    placed: Object.fromEntries(Object.entries(cells).map(([k, w]) => [k, w!.map((_, i) => (i === 0 ? 'up' : 'down'))])),
+    owner: cells,
+  })
+  it('G1 shows the empty outline, G2 too until its answer is right; a lesson that fills G2 in draws the diagram', () => {
+    expect(boardView(at('L10', 'o2', 'G1a')).center).toBe('empty')
+    expect(boardView(at('L10', 'o2', 'G2')).center).toBe('empty')
+    expect(boardView(at('L10', 'o2', 'G2', { answers: { G2: { tries: 1, right: true, given: false, answer: null } } })).center).toBe('diagram')
+    expect(boardView(at('L7', 'be2', 'G2')).center).toBe('diagram')
+    expect(boardView(at('L10', 'o2', 'G3')).center).toBe('diagram')
+  })
+  it('fill input in G3, G3c.move and free build only', () => {
+    expect([boardView(at('L10', 'o2', 'G3')).fill, boardView(at('L12', 'o2-p1', 'G3c.move')).fill, boardView(at('L10', 'o2', 'G4.2')).fill]).toEqual([true, true, false])
+    expect(boardView({ ...initialState('build'), species: 'n2' }).fill).toBe(true)
+  })
+  it('the order box on period 2 from L6 on (RULINGS X-M7), never on period 1', () => {
+    expect([boardView(at('L7', 'be2', 'G3')).orderBox, boardView(at('L3', 'he2', 'G3')).orderBox, boardView(at('L10', 'o2', 'G3')).orderBox]).toEqual([true, false, true])
+  })
+  it('AO electrons: none while G1a is open, full after G1, ghosts from G3 on (§2.9)', () => {
+    expect([boardView(at('L10', 'o2', 'G1a')).aoElectrons, boardView(at('L10', 'o2', 'G1b')).aoElectrons, boardView(at('L10', 'o2', 'G3')).aoElectrons]).toEqual(['none', 'full', 'ghost'])
+  })
+  it('the answer set is the lowest level with room, both orbitals of a π level', () => {
+    expect(answerSet('unmixed', EMPTY_BOARD)).toEqual(['sigma2s'])
+    expect(answerSet('mixed', boardOf('mixed', { sigma2s: ['student', 'student'], 'sigma2s-star': ['student', 'student'] }))).toEqual(['pi2p-y', 'pi2p-z'])
+  })
+  it('demo stops follow steps-g1-g3.md §5.3 on every board state of its table (T-LEAK)', () => {
+    const cases: [MoOrder, Board][] = [
+      ['unmixed', EMPTY_BOARD],
+      ['mixed', EMPTY_BOARD],
+      ['1s', EMPTY_BOARD],
+      ['mixed', boardOf('mixed', { sigma2s: ['app'] })],
+      ['mixed', boardOf('mixed', { sigma2s: ['app', 'app'], 'sigma2s-star': ['app', 'app'] })],
+      ['mixed', boardOf('mixed', { sigma2s: ['app', 'app'] })],
+      ['mixed', boardOf('mixed', { sigma2s: ['app', 'app'], 'sigma2s-star': ['app', 'app'], 'pi2p-y': ['app'], 'pi2p-z': ['app'] })],
+      ['unmixed', boardOf('unmixed', { sigma2s: ['student', 'student'], 'sigma2s-star': ['student', 'student'], sigma2p: ['student', 'student'], 'pi2p-y': ['student', 'student'], 'pi2p-z': ['student', 'student'], 'pi2p-star-y': ['student'], 'pi2p-star-z': ['student'] })],
+    ]
+    for (const [order, b] of cases)
+      for (const seed of [0, 1, 2, 5, 17, 101]) {
+        const r = demoRound(order, b, seed)
+        if (r.kind === 'lift') throw new Error(`${order}: lift`)
+        const ans = answerSet(order, b)
+        const [a, m, c] = r.stops
+        expect(ans.includes(a) || ans.includes(c), `${order} ${seed}`).toBe(false)
+        for (const k of r.stops) {
+          expect(b.placed[k]?.length ?? 0).toBeLessThan(2)
+          expect((b.owner[k] ?? []).includes('app')).toBe(false)
+        }
+        expect(a === m && m === c).toBe(false)
+      }
+    expect(demoRound('1s', EMPTY_BOARD, 3)).toEqual({ kind: 'stops', stops: ['sigma1s-star', 'sigma1s', 'sigma1s-star'] })
+    // F2-5 part 2: σ1s full of app electrons leaves only σ*1s, the answer: the press-and-lift round
+    expect(demoRound('1s', boardOf('1s', { sigma1s: ['app', 'app'] }), 0)).toEqual({ kind: 'lift' })
+  })
+  it('the app-given toast names the screens of steps-g1-g3.md §5.4', () => {
+    expect(givenList('mixed', boardOf('mixed', { sigma2s: ['app', 'app'] }), Words)).toBe('σ2s')
+    expect(givenList('mixed', boardOf('mixed', { sigma2s: ['app', 'app'], 'sigma2s-star': ['app', 'app'], 'pi2p-y': ['app'], 'pi2p-z': ['app'] }), Words)).toBe('σ2s, σ*2s and one electron in each π2p orbital')
+    expect(givenList('mixed', boardOf('mixed', { sigma2s: ['app', 'app'], 'sigma2s-star': ['app', 'app'] }), Words)).toBe('σ2s and σ*2s')
+    expect(givenList('mixed', boardOf('mixed', { 'pi2p-y': ['app', 'app'], 'pi2p-z': ['app', 'app'] }), Words)).toBe('both π2p orbitals')
+    expect(givenList('mixed', EMPTY_BOARD, Words)).toBeNull()
+  })
+})
+
+describe('M-DIAG: the G2 pictures and the pair view (mini.ts, pairview.ts)', () => {
+  it('three radio picks in the fixed order, each with its choice cue and a name that says what it shows, never a range', () => {
+    const html = miniPicks(Words, { phone: true, faded: false, row: 358 })
+    expect([...html.matchAll(/data-cue="(choice:[^"]+)"/g)].map((m) => m[1])).toEqual(['choice:1s', 'choice:mixed', 'choice:unmixed'])
+    expect(html).toContain('aria-label="Diagram with π2p below σ2p"')
+    expect(html).not.toMatch(/through/)
+    expect(miniPicks(Words, { phone: true, faded: false, row: 288 })).toMatch(/width="88"/)
+    expect(miniPicks(Words, { phone: true, faded: true, row: 358 })).toContain('B<sub>2</sub> through N<sub>2</sub>')
+    const wrong = miniPicks(Words, { phone: false, faded: false, state: { mixed: 'wrong' }, row: 400 })
+    expect(wrong).toMatch(/data-state="wrong" data-order="mixed"/)
+  })
+  it('the order box sits in both period 2 pictures (RULINGS X-M7), never in the 1s picture', () => {
+    const html = miniPicks(Words, { phone: true, faded: false, row: 358 })
+    const cards = html.split('mo-mini-pick').slice(1)
+    expect(cards.map((c) => c.includes('mo-mini-box'))).toEqual([false, true, true])
+  })
+  it('sticks per bond order: whole sticks and a dashed half on the bottom (§9)', () => {
+    expect([0.5, 1, 1.5, 2, 2.5, 3].map(sticksFor)).toEqual([
+      { whole: 0, half: true },
+      { whole: 1, half: false },
+      { whole: 1, half: true },
+      { whole: 2, half: false },
+      { whole: 2, half: true },
+      { whole: 3, half: false },
+    ])
+  })
+  it('pair distances: middle 2.2 d, far 3.4 d (DS §2.3)', () => {
+    expect([PAIR.middle, PAIR.far, PAIR_LOOK.desktop.d, PAIR_LOOK.phone.d]).toEqual([2.2, 3.4, 44, 30])
+  })
+})
+
+describe('M-DIAG: the orbital buttons read their count with the right noun (copy W-11)', () => {
+  it('"1 electron", "2 electrons"', () => {
+    expect(Words.text('w.aria.orb', { spoken: 'sigma 2s', electrons: Words.plural(1, 'electron') })).toBe('sigma 2s, 1 electron')
+    expect(Words.text('w.aria.orb', { spoken: 'sigma 2s', electrons: Words.plural(2, 'electron') })).toBe('sigma 2s, 2 electrons')
+  })
+})
+
+describe('M-DIAG fix round 1: timing from the shot rows, the pair view after a film, the app-given words', () => {
+  it('the H5 film times itself from the beat table it is given: a fake row with other beats moves every phase (review r1 high 2)', () => {
+    const real = swapTimes({ A: 0, B: 100, C: 550, D: 850, end: 850 }, 'pick')!
+    const fake = swapTimes({ A: 0, B: 200, C: 900, D: 1300, end: 1300 }, 'pick')!
+    expect([real.B, real.C, real.D]).toEqual([100, 550, 850])
+    expect([fake.B, fake.C, fake.D]).toEqual([200, 900, 1300])
+    expect(fake.handOff - real.handOff).toBe(450)
+    const morph = swapTimes({ A: 0, B: 400, C: 1150, D: 1500, end: 2400 }, 'morph')!
+    expect(morph.fxEnd).toBeGreaterThan(morph.handOff)
+    expect(swapTimes(null, 'pick')).toBeNull()
+  })
+  it('a skip at any point lands the rows at the end of C and runs D in 200 ms from the skip (DS §5.1)', () => {
+    const t = swapTimes({ A: 0, B: 400, C: 1150, D: 1500, end: 2400 }, 'morph')!
+    const k = skipTimes(t, 600)
+    expect(k.rowsAt).toBe(t.D)
+    expect(k.end - 600).toBe(200)
+  })
+  it('the H5 landing overshoot comes from the snap spring and peaks near 3 px (DS §2.4, board §2.8 C)', () => {
+    let peak = 0
+    for (let ms = 0; ms <= 400; ms += 2) peak = Math.max(peak, snapOvershoot(ms))
+    expect(peak).toBeGreaterThan(2.8)
+    expect(peak).toBeLessThan(3.2)
+    expect(Math.abs(snapOvershoot(400))).toBeLessThan(0.5)
+  })
+  it('set() after any film moves the atoms and shows the "?" again (review r1 high 3)', async () => {
+    const env = fakeDom()
+    const host = env.el('div')
+    const pv = createPairView(host as unknown as HTMLElement, { atoms: ['N', 'N'], look: PAIR_LOOK.desktop, tier: () => 'full' })
+    await pv.play('bond', { A: 0, B: 140, C: 360, D: 720, end: 860 }, { bondOrder: 3 })
+    await pv.play('apart-short', { A: 0, B: 100, C: 600, D: 800, end: 800 })
+    pv.set({ distance: 'middle', bondOrder: null, question: true })
+    expect(env.running()).toBe(0)
+    const [left, right] = env.find('mo-pv-atom')
+    expect(left!.style.transform).not.toBe('')
+    expect(left!.style.transform).not.toBe(right!.style.transform)
+    expect(env.find('mo-pv-q')[0]!.style.opacity).not.toBe('0')
+    env.restore()
+  })
+  it('the app-given toast is built from word rows (MO1, review r1 medium 8)', () => {
+    const w = (id: string) => (Words.WORDS as Record<string, string>)[id]
+    for (const id of ['w.g3.given.both', 'w.g3.given.each', 'w.g3.given.one', 'w.list.pair', 'w.list.more']) expect(w(id), id).toBeTruthy()
+  })
+})
+
+/** A small fake DOM: elements with class lists, inline style, children and an animate() whose fills win over inline
+ *  style until cancelled, as in the browser. */
+function fakeDom() {
+  type Anim = { el: FakeEl; kf: Keyframe[]; cancelled: boolean }
+  const anims: Anim[] = []
+  class FakeEl {
+    className = ''
+    hidden = false
+    textContent = ''
+    dataset: Record<string, string> = {}
+    children: FakeEl[] = []
+    innerHTML = ''
+    style: Record<string, string> & { setProperty: (k: string, v: string) => void } = Object.assign(Object.create(null), { setProperty(this: Record<string, string>, k: string, v: string) { this[k] = v } })
+    constructor(public tag: string) {}
+    append(...c: FakeEl[]) { this.children.push(...c) }
+    remove() {}
+    setAttribute() {}
+    get firstElementChild(): FakeEl | null { return this.children[0] ?? null }
+    querySelector(sel: string) { return this.all(sel.replace(/^\./, ''))[0] ?? null }
+    querySelectorAll(sel: string) { return this.all(sel.replace(/^\./, '')) }
+    all(cls: string): FakeEl[] { return this.children.flatMap((c) => [...(c.className.split(' ').includes(cls) ? [c] : []), ...c.all(cls)]) }
+    getBoundingClientRect() { return { left: 0, top: 0, width: 100, height: 40, right: 100, bottom: 40 } }
+    getAnimations() { return anims.filter((a) => a.el === this && !a.cancelled) }
+    animate(kf: Keyframe[]) {
+      const a: Anim = { el: this, kf, cancelled: false }
+      anims.push(a)
+      return { finished: Promise.resolve(), commitStyles: () => { const last = kf[kf.length - 1] as Record<string, string>; for (const [k, v] of Object.entries(last)) if (k !== 'offset') this.style[k] = String(v) }, cancel: () => { a.cancelled = true } }
+    }
+  }
+  const was = (globalThis as { document?: unknown }).document
+  ;(globalThis as { document?: unknown }).document = { createElement: (t: string) => new FakeEl(t) }
+  const root = new FakeEl('root')
+  return {
+    el: (t: string) => { const e = new FakeEl(t); root.append(e); return e },
+    find: (cls: string) => root.all(cls),
+    running: () => anims.filter((a) => !a.cancelled).length,
+    restore: () => { (globalThis as { document?: unknown }).document = was },
+  }
+}

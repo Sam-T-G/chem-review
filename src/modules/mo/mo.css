@@ -140,3 +140,852 @@
   right: 0;
   bottom: 0;
 }
+
+/* ---------------------------------------------------------------------------------------------
+   M-DIAG (W4b): the board. The tray (DS §3 Surface), the stage that holds the still SVG and the HTML layer, the
+   electrons and their films, the hit buttons, the dock and the phone's seam row (board-and-sim.md §2, §3, §13.1).
+   Every animation is transform or opacity (DS §6.3); Lite drops the idle loops, Still drops every animation. */
+
+/* a phone: the board takes its height from the pitch rule, and from G3 on the dock sits in a 56 px seam row */
+@media (max-width: 880px) and (min-height: 500px) {
+  .mo.mo-sized {
+    grid-template-rows: auto var(--mo-board-h) minmax(0, 1fr);
+  }
+  .mo.mo-sized.mo-has-seam {
+    grid-template-rows: auto var(--mo-board-h) 56px minmax(0, 1fr);
+    grid-template-areas: 'top' 'board' 'seam' 'panel';
+  }
+  .mo.mo-has-seam .mo-panel {
+    border-radius: 0;
+  }
+}
+
+/* held sideways under 500 px tall: the top bar moves into the panel's head, so the board takes the full height
+   (board-and-sim.md §13.1 rule 8, DS §9 D16; the overhead in layout.ts leaves the top bar out here) */
+@media (max-height: 499px) {
+  .mo.mo-sized-l {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: 'board top' 'board panel';
+  }
+}
+
+.mo .mo-bd {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.mo .mo-defs {
+  position: absolute;
+}
+
+.mo .mo-tray {
+  position: absolute;
+  border-radius: 34px;
+  background: var(--mint-soft);
+  box-shadow: 0 8px 0 var(--mint-lip), var(--drop);
+}
+.mo .mo-tray::before {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, var(--mint-soft), var(--mint));
+  box-shadow: inset 0 3px 0 color-mix(in srgb, var(--paper) 70%, transparent), inset 0 -3px 0 var(--mint-line);
+}
+.mo .mo-tray::after {
+  content: '';
+  position: absolute;
+  left: 18px;
+  top: 16px;
+  width: 40%;
+  height: 34%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--paper) 55%, transparent), transparent);
+  pointer-events: none;
+}
+.mo .mo-tray[data-mode='phone'],
+.mo .mo-tray[data-mode='landscape'] {
+  border-radius: 26px;
+}
+.mo .mo-tray[data-mode='phone']::before,
+.mo .mo-tray[data-mode='landscape']::before {
+  inset: 10px;
+  border-radius: 18px;
+}
+
+.mo .mo-stage {
+  position: absolute;
+  z-index: 1;
+}
+.mo .mo-stage > svg.mo-diagram {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  /* its own layer, so the electron layer's motion over it never repaints it (DS §6.3; the paint census reads it) */
+  will-change: transform;
+}
+.mo .mo-stage .mo-label,
+.mo .mo-stage text {
+  font-family: var(--display);
+}
+.mo .mo-under,
+.mo .mo-layer,
+.mo .mo-hits {
+  position: absolute;
+  inset: 0;
+}
+.mo .mo-layer {
+  pointer-events: none;
+}
+.mo .mo-order-box {
+  position: absolute;
+  overflow: visible;
+}
+.mo .mo-empty-col {
+  position: absolute;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--paper) 35%, transparent);
+  border: 1.5px dashed color-mix(in srgb, var(--ink-dim) 50%, transparent);
+}
+
+/* element tags (DS §3): the ball's color, its letter, an ink ring and a lip */
+.mo .mo-tag {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1.5px var(--ink), 0 3px 0 color-mix(in srgb, currentColor 30%, var(--ink));
+  font: 600 14px/1 var(--display);
+}
+.mo .mo-tray[data-mode='phone'] .mo-tag {
+  font-size: 12px;
+}
+
+.mo .mo-inner1s {
+  position: absolute;
+  translate: -50% 0;
+  white-space: nowrap;
+  text-align: center;
+  font: 700 11px/1.1 var(--font);
+  color: var(--ink-2);
+}
+.mo .mo-tray[data-mode='phone'] .mo-inner1s {
+  font-size: 10px;
+}
+
+/* electrons (DS §3 Electron glyph): the arrow at its spot; films run on the inner span */
+.mo .mo-e {
+  position: absolute;
+  display: block;
+  line-height: 0;
+}
+.mo .mo-e-in {
+  display: block;
+  transform-origin: 50% 100%;
+}
+.mo .mo-e.is-hidden,
+.mo .mo-e.is-carried {
+  opacity: 0;
+}
+.mo .mo-e[data-bob] {
+  animation: mo-bob var(--mo-bob) linear infinite;
+  animation-delay: calc(var(--lv, 0) * var(--mo-bob-phase) * -1);
+}
+@keyframes mo-bob {
+  0%, 100% { transform: translateY(0); }
+  15% { transform: translateY(-0.31px); }
+  25% { transform: translateY(-0.75px); }
+  35% { transform: translateY(-1.19px); }
+  50% { transform: translateY(-1.5px); }
+  65% { transform: translateY(-1.19px); }
+  75% { transform: translateY(-0.75px); }
+  85% { transform: translateY(-0.31px); }
+}
+
+/* the one glow container (DS §3 Electron glow): static ellipses, one opacity loop for the board */
+.mo .mo-glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0.6;
+  animation: mo-glow var(--mo-glow-pulse) linear infinite alternate;
+}
+.mo .mo-glow > i {
+  position: absolute;
+  width: 30px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--butter-soft), transparent);
+}
+@keyframes mo-glow {
+  from { opacity: 0.25; }
+  to { opacity: 0.6; }
+}
+
+/* the bar overlays: lift and preview, the press dip, the refusal's strawDeep flash (DS §3, §4.4) */
+.mo .mo-bar-ov {
+  position: absolute;
+  border-radius: 99px;
+  background: var(--ink);
+  opacity: 0;
+  transition: transform var(--t-press) var(--ease-ease), opacity var(--t-press) var(--ease-ease);
+}
+.mo .mo-bar-ov[data-kind='lift'].is-up {
+  opacity: 1;
+  transform: translateY(calc(var(--lift, 2px) * -1));
+}
+.mo .mo-bar-ov[data-kind='dip'].is-down,
+.mo .mo-bar-ov[data-kind='dip'].is-shown {
+  opacity: 1;
+  transform: translateY(2px);
+  transition: none;
+}
+.mo .mo-bar-ov[data-kind='no'] {
+  background: var(--straw-deep);
+  transition: none;
+}
+.mo .mo-bar-ov[data-kind='no'].is-on {
+  opacity: 1;
+}
+.mo .mo-outline {
+  position: absolute;
+  line-height: 0;
+  opacity: 0.4;
+}
+.mo .mo-ripple {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--paper);
+  opacity: 0;
+}
+.mo .mo-puff {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+/* the lit correlation copies (§2.7): one wrapper, faded by opacity */
+.mo .mo-lit {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--t-fade) var(--ease-ease);
+}
+.mo .mo-lit.is-on {
+  opacity: 1;
+}
+.mo .mo-lit svg {
+  overflow: visible;
+}
+.mo .mo-lit .mo-lit-ao {
+  stroke: var(--grape);
+  stroke-width: 3;
+}
+
+/* hit buttons: invisible, one per orbital zone; the focus ring is the board's own (§2.4 "Selected") */
+.mo .mo-hit,
+.mo .mo-name {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.mo .mo-hit:focus,
+.mo .mo-name:focus {
+  outline: none;
+}
+.mo .mo-hit[aria-disabled] {
+  cursor: default;
+}
+.mo .mo-name:disabled {
+  cursor: default;
+}
+.mo .mo-name:focus-visible {
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 6.5px var(--grape-deep);
+  border-radius: 10px;
+}
+.mo .mo-levelbox {
+  position: absolute;
+  pointer-events: none;
+}
+.mo .mo-focus {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 12px;
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 6.5px var(--grape-deep);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform var(--t-press) var(--ease-ease), opacity var(--t-press) var(--ease-ease);
+}
+.mo .mo-focus.is-on {
+  opacity: 1;
+}
+
+/* shakes: mb-no on a refusal (t.enter), mo-nudge on a tap that costs nothing (DS §4.5) */
+.mo .mo-shake {
+  animation: mb-no var(--t-enter) var(--ease-ease);
+}
+.mo .mo-nudge {
+  animation: mo-nudge var(--t-nudge) var(--ease-ease);
+}
+@keyframes mo-nudge {
+  0%, 100% { translate: 0 0; }
+  25% { translate: -3px 0; }
+  55% { translate: 2px 0; }
+  80% { translate: -1px 0; }
+}
+
+/* the bank ball (Lewis bead gradient, 2 px ink ring) and the carried ghost (DS §3 Bank, §4.1) */
+.mo .mo-ball {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, var(--paper), var(--butter) 55%, var(--butter-lip));
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.mo .mo-flyer,
+.mo .mo-land-ball {
+  position: absolute;
+  left: -8px;
+  top: -8px;
+  pointer-events: none;
+  z-index: 3;
+}
+.mo .mo-ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.mo .mo-ghost > .mo-ball {
+  position: absolute;
+  left: -8px;
+  top: -8px;
+  scale: var(--stretch, 1);
+}
+.mo .mo-ghost.is-demo > .mo-ball {
+  opacity: 0.78;
+}
+.mo .mo-ghost-shadow {
+  position: absolute;
+  left: -9px;
+  top: 7px;
+  width: 18px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--grape-lip) 35%, transparent), transparent);
+}
+.mo .mo-snap {
+  position: absolute;
+  top: -14px;
+  left: 18px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 600 13px/1 var(--display);
+  white-space: nowrap;
+  opacity: 0;
+}
+.mo .mo-snap.is-left {
+  left: auto;
+  right: 18px;
+}
+.mo .mo-snap.is-on {
+  opacity: 1;
+}
+.mo .mo-snap.is-full {
+  background: var(--straw-soft);
+  color: var(--straw-deep);
+}
+
+/* the toast in the board's center group (DS §4.4) */
+.mo .mo-toast {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 6px;
+  z-index: 3;
+  width: fit-content;
+  max-width: min(420px, calc(100% - 32px));
+  margin-inline: auto;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--t-fade) var(--ease-ease);
+}
+.mo .mo-toast.is-on {
+  opacity: 1;
+}
+.mo .mo-toast-in {
+  display: block;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 3px 0 var(--paper-lip);
+  font: 700 13px/1.3 var(--font);
+  color: var(--ink);
+}
+.mo .mo-say,
+.mo .mo-shout {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* the dock: desktop at the board's foot; on a phone the seam row (board-and-sim.md §13.1) */
+.mo .mo-dock:empty {
+  display: none;
+}
+.mo .mo-dock.is-board {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 10px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+}
+.mo .mo-dock.is-seam {
+  grid-area: seam;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  margin: 0 16px;
+  background: var(--paper);
+  border-radius: var(--r-m) var(--r-m) 0 0;
+}
+.mo .mo-dock-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.mo .mo-dock.is-board .mo-dock-tools {
+  flex: 1;
+  margin-left: 0;
+}
+.mo .mo-dock-gap {
+  flex: 1;
+}
+.mo .mo-dock-btn {
+  min-height: 44px;
+  min-width: 44px;
+  touch-action: manipulation;
+}
+.mo .mo-dock-btn.is-icon {
+  width: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.mo .mo-dock-btn.is-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mo .mo-dock.is-drop .mo-dock-tools {
+  opacity: 0;
+  transition: opacity var(--t-fade) var(--ease-ease);
+}
+
+.mo .mo-bank {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto;
+  gap: 3px;
+  width: 140px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  transform-origin: 0 50%;
+  transition: transform var(--t-press) var(--ease-spring);
+}
+.mo .mo-dock.is-board .mo-bank {
+  width: 192px;
+  padding: 6px 8px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--paper) 60%, transparent);
+}
+.mo .mo-bank.is-empty {
+  cursor: default;
+}
+.mo .mo-balls {
+  display: grid;
+  grid-template-columns: repeat(8, 14px);
+  gap: 4px;
+}
+.mo .mo-dock.is-board .mo-balls {
+  grid-template-columns: repeat(8, 16px);
+  gap: 6px 6px;
+}
+.mo .mo-socket {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink-dim) 40%, transparent);
+}
+.mo .mo-dock.is-board .mo-socket {
+  width: 16px;
+  height: 16px;
+}
+.mo .mo-socket .mo-ball {
+  display: none;
+  width: 100%;
+  height: 100%;
+}
+.mo .mo-socket.has-ball .mo-ball {
+  display: block;
+  transition: transform var(--t-press) var(--ease-spring);
+}
+.mo .mo-socket.has-ball .mo-ball[data-bob] {
+  animation: mo-ball-bob var(--mo-bob) linear infinite;
+}
+.mo .mo-socket:nth-child(3n + 1) .mo-ball { animation-delay: calc(var(--mo-bob-phase) * -1); }
+.mo .mo-socket:nth-child(3n + 2) .mo-ball { animation-delay: calc(var(--mo-bob-phase) * -2); }
+@keyframes mo-ball-bob {
+  0%, 100% { transform: translateY(0); }
+  25% { transform: translateY(-0.5px); }
+  50% { transform: translateY(-1px); }
+  75% { transform: translateY(-0.5px); }
+}
+.mo .mo-socket.is-coming .mo-ball,
+.mo .mo-socket.is-lifted .mo-ball {
+  opacity: 0;
+}
+.mo .mo-ball.is-pressed {
+  scale: 0.94;
+}
+@media (hover: hover) {
+  .mo .mo-bank:not(.is-empty):hover .mo-socket.has-ball .mo-ball {
+    transform: scale(1.06);
+  }
+}
+.mo .mo-bank-line {
+  font: 700 11px/13px var(--font);
+  color: var(--ink-2);
+  text-align: left;
+}
+.mo .mo-dock.is-board .mo-bank-line {
+  font-size: 13px;
+}
+.mo .mo-bank-drop {
+  display: none;
+}
+.mo .mo-dock.is-drop .mo-bank {
+  transform: scale(1.06);
+}
+.mo .mo-dock.is-board.is-drop .mo-bank {
+  transform: scale(1.14);
+  background: color-mix(in srgb, var(--grape) 18%, var(--paper));
+}
+.mo .mo-dock.is-seam.is-drop {
+  background: color-mix(in srgb, var(--grape) 14%, var(--paper));
+}
+.mo .mo-dock.is-drop .mo-bank-drop {
+  display: block;
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 4px;
+  width: 180px;
+  font: 700 11px/1.3 var(--font);
+  color: var(--grape-deep);
+  text-align: left;
+}
+
+/* Lite: the idle loops stop, the glow holds at 0.7 (DS §4.11). Still: every animation and transition stops. */
+.mo.fx-lite .mo-e[data-bob],
+.mo.fx-lite .mo-socket .mo-ball,
+.mo.fx-still .mo-e[data-bob],
+.mo.fx-still .mo-socket .mo-ball {
+  animation: none;
+}
+.mo.fx-lite .mo-glow,
+.mo.fx-still .mo-glow {
+  animation: none;
+  opacity: 0.7;
+}
+.mo.fx-still .mo-bd *,
+.mo.fx-still .mo-dock * {
+  transition: none !important;
+  animation: none !important;
+}
+
+/* M-DIAG: the step-group snapshot and H5's overlay copies (board-and-sim.md §2.2, §2.8) */
+.mo .mo-snapshot {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.mo .mo-snapshot > svg {
+  overflow: visible;
+}
+.mo .mo-copy,
+.mo .mo-copy-bars,
+.mo .mo-copy-label {
+  position: absolute;
+  inset: 0;
+}
+.mo .mo-copy-label svg {
+  overflow: visible;
+}
+.mo .mo-copy-label .mo-label text {
+  font-family: var(--display);
+}
+.mo .mo-copy-bar,
+.mo .mo-copy-lip {
+  position: absolute;
+  border-radius: 99px;
+}
+.mo .mo-copy-bar {
+  background: var(--ink);
+}
+.mo .mo-copy-lip {
+  background: var(--mint-lip);
+}
+.mo .mo-spark {
+  z-index: 5;
+}
+
+/* M-DIAG: the pair view (board-and-sim.md §9, DS §3 Pair view) and the G2 pictures (§11, DS §3 Mini boards) */
+.mo .mo-pv {
+  position: relative;
+  flex: none;
+}
+.mo .mo-pv-atom {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+}
+.mo .mo-pv-atom .mb-ball {
+  width: var(--d);
+  height: var(--d);
+}
+.mo .mo-pv-floor {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--ink) 18%, transparent), transparent);
+}
+.mo .mo-pv-sticks {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  transform-origin: 50% 50%;
+}
+.mo .mo-pv-stick {
+  position: absolute;
+  border-radius: 3px;
+  background: var(--grape);
+  box-shadow: 0 2px 0 var(--grape-lip);
+  transform-origin: 50% 50%;
+}
+.mo .mo-pv-stick.is-half {
+  background: repeating-linear-gradient(90deg, var(--grape) 0 var(--dash), transparent var(--dash) calc(var(--dash) + var(--gap)));
+  box-shadow: none;
+}
+.mo .mo-pv-ghost {
+  position: absolute;
+  top: 0;
+  border-radius: 99px;
+  border: 1.5px dotted var(--ink-2);
+  opacity: 0;
+}
+.mo .mo-pv-q {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 1.5px dashed var(--ink-dim);
+  font: 600 15px/1 var(--display);
+  color: var(--ink-2);
+}
+
+.mo .mo-mini-row {
+  display: flex;
+  gap: 11px;
+  justify-content: center;
+}
+.mo .mo-mini-pick {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mo .mo-mini-card {
+  position: relative;
+  display: block;
+  line-height: 0;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 1.5px var(--tint-2);
+  transition: transform var(--t-press) var(--ease-ease), opacity var(--t-fade) var(--ease-ease);
+}
+@media (hover: hover) {
+  .mo .mo-mini-pick:hover .mo-mini-card {
+    transform: translateY(-3px);
+  }
+}
+.mo .mo-mini-pick:active .mo-mini-card {
+  transform: translateY(2px);
+  transition: none;
+}
+.mo .mo-mini-pick[data-state='selected'] .mo-mini-card {
+  box-shadow: 0 3px 0 var(--paper-lip), 0 0 0 3px var(--paper), 0 0 0 6px var(--grape);
+}
+.mo .mo-mini-pick[data-state='wrong'] .mo-mini-card {
+  box-shadow: 0 3px 0 var(--paper-lip), 0 0 0 3px var(--paper), 0 0 0 6px var(--straw);
+}
+.mo .mo-mini-pick[data-state='right'] .mo-mini-card {
+  background: var(--mint-soft);
+}
+.mo .mo-mini-pick[data-state='dim'] .mo-mini-card {
+  opacity: 0.45;
+}
+.mo .mo-mini-badge,
+.mo .mo-mini-cross {
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--paper);
+}
+.mo .mo-mini-badge {
+  background: var(--mint-deep);
+}
+.mo .mo-mini-cross {
+  background: var(--straw-deep);
+}
+.mo .mo-mini-badge svg,
+.mo .mo-mini-cross svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.mo .mo-mini-range {
+  font: 700 11.5px/1.2 var(--font);
+  color: var(--ink-2);
+}
+
+/* M-DIAG: the "spins the other way" label (steps-g1-g3.md §5.5), H5's slant copies, the what-if switch */
+.mo .mo-spin-label {
+  position: absolute;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--paper);
+  font: 800 11px/18px var(--font);
+  color: var(--ink-2);
+  white-space: nowrap;
+  transform-origin: 0 50%;
+}
+.mo .mo-copy-links {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+.mo .mo-copy-links .mo-copy-lit {
+  stroke: var(--grape-deep);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+}
+.mo .mo-whatif[aria-pressed='true'] {
+  background: var(--tint-2);
+}
+/* 320 wide (overflow only, board-and-sim.md §13.1): 12 px balls with 3 px gaps, a 117 px bank */
+.mo .mo-dock.is-seam.is-narrow .mo-bank {
+  width: 117px;
+}
+.mo .mo-dock.is-seam.is-narrow .mo-balls {
+  grid-template-columns: repeat(8, 12px);
+  gap: 3px;
+}
+.mo .mo-dock.is-seam.is-narrow .mo-socket {
+  width: 12px;
+  height: 12px;
+}
+
+/* M-DIAG fix round 1: desktop G4 to G7 dims the AO columns to 0.4 (board-and-sim.md §2.2, §2.4 "Dimmed"); the seam
+   row's "− electron" keeps the spec's 84 px (§13.1); the what-if switch's pressed state has a mark, not only a tint */
+.mo .mo-tray[data-mode='desktop'][data-group='g47'] .mo-aos,
+.mo .mo-tray[data-mode='desktop'][data-group='g47'] .mo-tag,
+.mo .mo-tray[data-mode='desktop'][data-group='g47'] .mo-inner1s,
+.mo .mo-tray[data-mode='desktop'][data-group='g47'] svg.mo-diagram .mo-ao {
+  opacity: 0.4;
+}
+.mo .mo-dock.is-seam .mo-dock-btn:not(.is-icon) {
+  padding: 0 7px;
+  font-size: 14px;
+}
+.mo .mo-whatif[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--grape-deep);
+}
+.mo .mo-snap .mo-orb,
+.mo .mo-toast .mo-orb {
+  color: inherit;
+}
+.mo .mo-panel > .mo-dock.is-seam {
+  margin: 0;
+  border-radius: 0;
+}
+
+/* M-DIAG fix round 2: the spin pill sits above the hit layer (the ring) and holds its measured box; the drawn names
+   in the switch keep the sentence's spacing */
+.mo .mo-spin-label {
+  z-index: 3;
+  box-sizing: border-box;
+  text-align: center;
+  font: 800 11px/18px var(--font);
+}
+.mo .mo-dock-btn .mo-orb {
+  margin: 0;
+}
