@@ -123,7 +123,7 @@ export const SHOT_ROWS: readonly ShotRow[] = [
 
 /** Rows whose short is over DS §5.1's 900 ms cap in the owning file. Each is a plan conflict for the lead. */
 export const OVER_CAP: Readonly<Record<string, string>> = {
-  'H2.combine3d': 'board-and-sim.md §8.5 gives the 3D combine short 1250 ms (A 0 to 250, B to 900, C to 1250); DS §5.1 caps a short at 900 ms. Kept as the owner wrote it; waits on the lead (W4a report).',
+  'H2.combine3d': 'board-and-sim.md §8.5 gives the 3D combine short 1250 ms (A 0 to 250, B to 900, C to 1250); DS §5.1 caps a short at 900 ms. Lead ruling (BUILD-LOG, W4a calls (1)): a named exception, like H10 for full, because the card is opened and nothing waits on it. The card runs these beats on its own clock (timing.ts combine*), never through the director.',
 }
 
 export function shotRow(shot: ShotId, part: string | null): ShotRow | undefined {

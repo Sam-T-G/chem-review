@@ -25,7 +25,7 @@ const mode = process.argv[2] ?? 'desktop'
 if (mode === 'terms') process.exit(await termsCheck(process.argv[3] ?? 'desktop'))
 /** Subcommands each W4b package adds in its own section at the end of this file (MO11): name -> async (args) => sessions. */
 const SUBCOMMANDS = {}
-if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion'].includes(mode)) {
+if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion', '3d'].includes(mode)) {
   console.log('usage: node scripts/check-mo.mjs desktop|phone|guided|motion [sizes] [tiers]')
   process.exit(2)
 }
@@ -39,6 +39,8 @@ const tally = (s) => {
   failed.push(...s.failed)
   for (const e of s.errors) failed.push(`${s.size.name}: page error ${e.split('\n')[0]}`)
 }
+// M-3D: `check-mo.mjs 3d desktop|phone` runs the 3D card's rows (section "M-3D" at the end of this file)
+if (mode === '3d') process.exit(await shape3d(process.argv[3] ?? 'desktop'))
 
 /** Opens /mo pinned to a tier and waits for the handle. */
 async function open(s, tier) {
@@ -902,3 +904,606 @@ async function termsCheck(which) {
   if (failed.length) console.log(failed.map((f) => ` - ${f}`).join('\n'))
   return failed.length ? 1 : 0
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// M-3D: the 3D shape card (plan platform.md §9.2 rows "Open a level's 3D shape" and "One WebGL context", the WebGL and
+// loop census, the Still pass; board-and-sim.md §8; review M-3D r1). Until M-DIAG's name labels land, the card opens
+// through the frozen action `setView(s, { shape })` applied on `__mo.store` (setup only, MO5); every close, drag and
+// hover is real input. Each check waits on `__mo.shape().combineDone`, never a fixed time (§8.8).
+// The section's values are functions: the dispatch near the top runs before a const down here would exist.
+
+function five() {
+  return ['sigma2s', 'sigma2s-star', 'sigma2p', 'pi2p', 'pi2p-star']
+}
+
+/** Sets view.shape the way `setView` does. Before it, a frame sampler starts (probe-tagged, so the census leaves it
+ *  out) that records, for each of the next frames, whether the card shows its poster and whether the canvas is live:
+ *  `firstFrames(s)` reads it (code finding 11: a check in the same task as the open could never fail). */
+function openShape(s, level, extra = {}) {
+  return s.eval(({ level, extra }) => {
+    const log = []
+    window.__shapeFrames = log
+    const sample = () => {
+      const card = document.querySelector('.mo .mo-card3d')
+      const poster = card?.querySelector('.mo-card3d-poster')
+      log.push({ poster: !!poster?.querySelector('svg .mo-lobe') && Number(getComputedStyle(poster).opacity) > 0.5, live: !!card?.classList.contains('is-live'), variant: poster?.dataset.poster ?? null })
+      if (log.length < 4) requestAnimationFrame(sample)
+    }
+    sample.censusTag = 'probe'
+    const st = window.__mo.store.getState()
+    window.__mo.store.set({ ...st, ...extra, view: { ...st.view, shape: level } })
+    requestAnimationFrame(sample)
+    return { hidden: document.querySelector('.mo [data-host="sheet"]').hidden }
+  }, { level, extra })
+}
+async function firstFrames(s) {
+  await s.page.waitForFunction(() => (window.__shapeFrames ?? []).length >= 2, null, { timeout: 5000 }).catch(() => {})
+  return s.eval(() => window.__shapeFrames ?? [])
+}
+
+/** Waits for the combine (or the poster) to finish; false on time out. `level` null: any open card (predict hides it). */
+function combined(s, level, timeout = 15000) {
+  return s.page.waitForFunction((level) => {
+    const r = window.__mo.shape()
+    return (level === null || r.open === level) && r.combineDone
+  }, level, { timeout }).then(() => true, () => false)
+}
+function shapeOf(s) {
+  return s.eval(() => window.__mo.shape())
+}
+function cardText(s) {
+  return s.eval(() => document.querySelector('.mo .mo-card3d')?.innerText ?? '')
+}
+/** What the card shows, for the predict, AO row, tag and Play-again rows. */
+function shapeCardState(s) {
+  return s.eval(() => {
+    const card = document.querySelector('.mo .mo-card3d')
+    const poster = card.querySelector('.mo-card3d-poster')
+    const boxes = (sel) => [...card.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0)
+    const tags = boxes('.mo-card3d-tag')
+    const marks = boxes('.mo-card3d-poster .mo-lobe-sign')
+    const dots = boxes('.mo-card3d-poster .mo-card3d-dot')
+    const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+    return {
+      level: card.dataset.level ?? null,
+      open: window.__mo.shape().open,
+      title: card.querySelector('.mo-card3d-title')?.innerText.trim(),
+      variant: poster?.dataset.poster,
+      node: !!poster?.querySelector('.mo-lobe-node'),
+      posterLobes: poster?.querySelectorAll('.mo-lobe').length ?? 0,
+      aoMarks: card.querySelectorAll('.mo-card3d-aos .mo-lobe-sign').length,
+      again: !!card.querySelector('[data-act="shape-again"]'),
+      againDisabled: card.querySelector('[data-act="shape-again"]')?.disabled ?? null,
+      live: card.classList.contains('is-live'),
+      tagOnMark: tags.some((t) => marks.some((m) => hit(t, m))) || dots.some((d) => marks.some((m) => hit(d, m))),
+      tags: tags.length,
+      // PM-2026-11-28-m3d: the More cue shows exactly when the line overflows; the AO row within its caps
+      moreOk: (() => {
+        const line = card.querySelector('.mo-card3d-line')
+        return card.classList.contains('has-more') === line.scrollHeight - line.clientHeight > 1
+      })(),
+      lineFits: (() => {
+        const line = card.querySelector('.mo-card3d-line')
+        return line.scrollHeight <= line.clientHeight + 1
+      })(),
+      aosOk: (() => {
+        const svg = card.querySelector('.mo-card3d-aos svg')
+        const st = card.querySelector('.mo-card3d-stage').getBoundingClientRect()
+        if (!svg) return false
+        const w = svg.getBoundingClientRect().width
+        return w <= Math.min(0.45 * st.width, 150) + 1 && svg.getBoundingClientRect().height <= 44.5
+      })(),
+      // design r2: every tag whole inside the stage, in every tier
+      tagsInStage: (() => {
+        const st = card.querySelector('.mo-card3d-stage').getBoundingClientRect()
+        return tags.every((t) => t.left >= st.left - 0.5 && t.right <= st.right + 0.5 && t.top >= st.top - 0.5 && t.bottom <= st.bottom + 0.5)
+      })(),
+    }
+  })
+}
+
+/** A buildable state: free build on O2 with electrons in σ2s, σ*2s and π2p. */
+function build() {
+  return { mode: 'build', species: 'o2', board: { placed: { sigma2s: ['up', 'down'], 'sigma2s-star': ['up', 'down'], 'pi2p-y': ['up'] }, owner: {}, marks: [], selected: null, bank: 0 } }
+}
+
+async function shapeRun(size, tier, body, { clock = false, poster = false } = {}) {
+  const s = await launch({ size, reducedMotion: tier === 'still', census: true })
+  const tag = `${size} ${tier}${clock ? ' clock' : ''}${poster ? ' poster-card' : ''} 3d`
+  try {
+    if (clock) await s.page.clock.install()
+    // the 3D rows run with the switch's test hook on (PM-2026-11-28-m3d); the poster rows run with it off
+    await s.goto(`/mo?fx=${tier}${poster ? '' : '&mo3d=on'}`)
+    const up = await s.page.waitForFunction(() => !!window.__mo, null, { timeout: 15000 }).then(() => true, () => false)
+    if (s.ok(up, `${tag}: /mo opens`)) await body(s, tag)
+  } catch (e) {
+    s.failed.push(`${tag}: ${String(e).split('\n')[0]}`)
+    console.log(`  ERROR ${tag}: ${String(e).split('\n').slice(0, 3).join(' ')}`)
+  }
+  return s
+}
+
+/** The predict rows (code finding 1, design r1): the start poster only, no node, no MO lobe, nothing names the level. */
+async function predictRows(s, tag, { gl, play = gl ? 'off' : 'gone' }) {
+  await openShape(s, 'sigma2s-star', { masked: ['labels'] })
+  await s.page.waitForFunction(() => !!document.querySelector('.mo .mo-card3d-poster'), null, { timeout: 5000 })
+  if (gl) await s.page.waitForFunction(() => window.__mo.shape().frames > 0 && document.querySelector('.mo .mo-card3d.is-live'), null, { timeout: 15000 }).then(() => true, () => false).then((ok) => s.ok(ok, `${tag}: predict mode draws its first frame`))
+  else await s.wait(600)
+  const p = await shapeCardState(s)
+  s.ok(p.variant === 'start' && !p.node && p.posterLobes === 2, `${tag}: predict poster is the two atoms' orbitals apart, no node, no MO lobe (${JSON.stringify(p)})`)
+  s.ok(p.level === null && p.open === null, `${tag}: predict mode names no level (data-level ${p.level}, shape().open ${p.open})`)
+  s.ok(p.title === '2s + 2s' && !/bonding|antibonding|σ/.test(await cardText(s)), `${tag}: predict title "2s + 2s", no kind word (${p.title})`)
+  s.ok(play === 'off' ? p.again && p.againDisabled === true : !p.again, `${tag}: Play is ${play} while predicting (${p.again}, ${p.againDisabled})`)
+  return p
+}
+
+/** Full: poster first, five levels, one context, the loop stops on close, a drag turns the model, masks, predict. */
+async function shapeFull(s, tag) {
+  const phone = s.touch
+  const before = await shapeOf(s)
+  const glBefore = await s.webgl()
+  s.ok(before.contexts === 0 && glBefore.made === 0, `${tag}: no WebGL context at mount (${before.contexts}, census ${glBefore.made})`)
+  await s.eval((b) => window.__mo.store.set({ ...window.__mo.store.getState(), ...b }), build())
+
+  for (const [i, level] of five().entries()) {
+    const first = await openShape(s, level)
+    s.ok(!first.hidden, `${tag}: ${level} opens`)
+    const frames = await firstFrames(s)
+    s.ok(frames.length >= 2 && frames[0].poster && !frames[0].live && frames[0].variant === 'start', `${tag}: ${level} the frame after the tap shows the start poster, before any WebGL frame (${JSON.stringify(frames.slice(0, 2))})`)
+    const done = await combined(s, level)
+    s.ok(done, `${tag}: ${level} combine finished`)
+    const r = await shapeOf(s)
+    s.ok(r.frames > 0, `${tag}: ${level} rendered frames (${r.frames})`)
+    const st = await shapeCardState(s)
+    s.ok(st.aoMarks >= 2 && st.tags === 2, `${tag}: ${level} the AO row draws the atoms' orbitals with their marks, and two element tags (${st.aoMarks}, ${st.tags})`)
+    s.ok(st.tagsInStage, `${tag}: ${level} both element tags lie whole inside the stage`)
+    s.ok(st.moreOk && st.aosOk, `${tag}: ${level} the More cue shows only over a line that overflows, and the AO row keeps its caps (${st.moreOk}, ${st.aosOk})`)
+    const box = await s.eval(() => {
+      const b = document.querySelector('.mo [data-host="sheet"]').getBoundingClientRect()
+      const c = document.querySelector('.mo .mo-card3d-canvas')?.getBoundingClientRect()
+      const line = document.querySelector('.mo .mo-card3d-line')
+      return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, h: b.height, canvasH: c?.height ?? 0, vw: innerWidth, vh: innerHeight, scrollW: document.scrollingElement.scrollWidth, lineHidden: line.scrollHeight - line.clientHeight, pad: parseFloat(getComputedStyle(line).paddingBottom), scrim: !!document.querySelector('.mo .mo-card3d-scrim.is-on:not([hidden])') }
+    })
+    s.ok(box.left >= 0 && box.right <= box.vw + 0.5 && box.bottom <= box.vh + 0.5 && box.scrollW <= box.vw, `${tag}: ${level} card inside the viewport, no sideways scroll (${JSON.stringify(box)})`)
+    if (phone) {
+      s.ok(box.h >= 330 - 0.5 && box.canvasH >= 160 - 0.5 && box.lineHidden <= 1, `${tag}: ${level} sheet at least 330 px, canvas at least 160, the whole line shown (${box.h}, ${box.canvasH}, hidden ${box.lineHidden})`)
+      s.ok(box.pad >= 12 && box.scrim, `${tag}: ${level} the sheet's line keeps its bottom padding plus the safe-area inset, and the board is dimmed (${box.pad}, scrim ${box.scrim})`)
+      const back = await s.centerOf('.mo [data-act="back"]')
+      s.ok((await s.hitTest(back, '.mo [data-act="back"]')).ok, `${tag}: ${level} the dim layer leaves the top bar's buttons pressable`)
+    } else s.ok(Math.round(box.canvasH) === 200, `${tag}: ${level} desktop canvas 200 px tall (${box.canvasH})`)
+
+    if (i === 0) {
+      // a real drag on the canvas turns the model and draws frames
+      const c = await s.centerOf('.mo .mo-card3d-stage')
+      const f0 = (await shapeOf(s)).frames
+      await s.drag(c, { x: c.x + 60, y: c.y + 10 }, '.mo .mo-card3d-stage', { steps: 8, after: 200 })
+      s.ok((await shapeOf(s)).frames > f0, `${tag}: a drag on the canvas draws new frames`)
+      // design r2 BLOCKING: Play again starts beat A at the press and runs 0 to 1600 ms (§8.5)
+      // the press's time is the page's own click event, so the input's travel over the debugger link is not counted
+      await s.eval(() => document.querySelector('.mo [data-act="shape-again"]').addEventListener('click', (e) => (window.__againAt = e.timeStamp), { once: true }))
+      await s.press('.mo [data-act="shape-again"]', { after: 0 })
+      await s.page.waitForFunction(() => window.__againAt !== undefined, null, { timeout: 3000 }).catch(() => {})
+      const pressAt = await s.eval(() => window.__againAt ?? 0)
+      const doneAt = await s.page.waitForFunction(() => window.__mo.shape().combineDone && performance.now(), null, { timeout: 8000 }).then((h) => h.jsonValue(), () => null)
+      const t0 = Number(await s.eval(() => document.querySelector('.mo .mo-card3d').dataset.t0))
+      s.ok(t0 - pressAt < 120 && doneAt !== null && doneAt - t0 >= 1550 && doneAt - t0 <= 1800, `${tag}: Play again starts A at the press and runs the full 1600 ms (A after ${Math.round(t0 - pressAt)} ms, ${Math.round((doneAt ?? 0) - t0)} ms long)`)
+      // a press on the canvas during the combine finishes it in that frame (DS §5.1 skip)
+      await s.press('.mo [data-act="shape-again"]', { after: 300 })
+      const c2 = await s.centerOf('.mo .mo-card3d-stage')
+      const skipAt = await s.pageNow()
+      await s.tapAt(c2, '.mo .mo-card3d-stage', { after: 0 })
+      const skipped = await s.page.waitForFunction(() => window.__mo.shape().combineDone && performance.now(), null, { timeout: 3000 }).then((h) => h.jsonValue(), () => null)
+      s.ok(skipped !== null && skipped - skipAt < 400, `${tag}: a press on the canvas finishes the running combine (${skipped === null ? 'never' : Math.round(skipped - skipAt) + ' ms'})`)
+    }
+
+    // close with a real press: the close button, Escape on desktop, a tap on the dim layer above the phone sheet
+    const closeAt = await s.pageNow()
+    if (!phone && i === 1) await s.key('Escape')
+    else if (phone && i === 1) {
+      const p = await s.eval(() => {
+        const b = document.querySelector('.mo [data-region="board"]').getBoundingClientRect()
+        return { x: b.left + b.width / 2, y: b.top + 12 }
+      })
+      await s.tapAt(p, '.mo .mo-card3d-scrim')
+    } else {
+      // code finding 2: a drag on the closing card's canvas draws nothing
+      const c = await s.centerOf('.mo .mo-card3d-stage')
+      await s.press('.mo [data-act="shape-close"]', { after: 0 })
+      if (i === 2) {
+        const hit = await s.hitTest(c, '.mo .mo-card3d-stage')
+        if (hit.ok) await s.drag(c, { x: c.x + 50, y: c.y }, '.mo .mo-card3d-stage', { steps: 5, after: 0 })
+        s.ok(hit.ok, `${tag}: ${level} the closing card is still under the finger for the drag (${hit.at})`)
+      }
+    }
+    // the census window starts at the close itself (the page clock when the store closed), not at the press: a touch
+    // reaches the page later than a mouse press
+    const shutAt = await s.page.waitForFunction(() => window.__mo.shape().open === null && window.__mo.store.getState().view.shape === null && performance.now(), null, { timeout: 4000 }).then((h) => h.jsonValue(), () => null)
+    const shut = shutAt !== null
+    s.ok(shut, `${tag}: ${level} closes (${!phone && i === 1 ? 'Escape' : phone && i === 1 ? 'tap on the dim layer' : 'close button'})`)
+    const f1 = (await shapeOf(s)).frames
+    await s.wait(700)
+    const f2 = (await shapeOf(s)).frames
+    const census = await s.raf((shutAt ?? closeAt) + 50)
+    const three = census.loops.filter((l) => l.tag === 'three')
+    s.ok(f2 === f1 && three.length === 0, `${tag}: ${level} the render loop stops on close${i === 2 ? ', a drag on the closing card included' : ''} (frames ${f1} -> ${f2}, three loops ${three.length})`)
+    const hidden = await s.page.waitForFunction(() => document.querySelector('.mo [data-host="sheet"]').hidden, null, { timeout: 3000 }).then(() => true, () => false)
+    s.ok(hidden, `${tag}: ${level} the card leaves`)
+  }
+  const after = await shapeOf(s)
+  const gl = await s.webgl()
+  s.ok(after.contexts === 1 && gl.made === 1, `${tag}: one WebGL context after opening five levels (shape ${after.contexts}, census ${JSON.stringify(gl)})`)
+  console.log(`  ${tag}: contexts ${after.contexts}, frames ${after.frames}, census ${JSON.stringify(gl)}`)
+
+  // masked counts are absent from the card; the kind word stays unless it is the open answer (MO7, lead ruling)
+  await openShape(s, 'sigma2p-star', { masked: ['bonding', 'antibonding', 'unpaired'] })
+  await combined(s, 'sigma2p-star')
+  const masked = await cardText(s)
+  s.ok(!/Empty/.test(masked) && /antibonding/.test(masked), `${tag}: masked counts absent, the kind word kept (${JSON.stringify(masked)})`)
+  await s.press('.mo [data-act="shape-close"]')
+
+  if (phone) await settleRow(s, tag)
+  await predictRows(s, tag, { gl: true })
+  const pf = (await shapeOf(s)).frames
+  await s.wait(600)
+  s.ok((await shapeOf(s)).frames === pf, `${tag}: predict mode holds still (no drift, no turn)`)
+  // the answer arrives: the labels come back and the full version plays
+  const answerAt = await s.eval(() => {
+    window.__mo.store.set({ ...window.__mo.store.getState(), masked: [] })
+    return performance.now()
+  })
+  // design r2: the words wait for the payoff: still "2s + 2s" 600 ms after the answer, the kind by C + 120 ms
+  await s.wait(500)
+  const early = await s.eval(() => document.querySelector('.mo .mo-card3d-title').innerText.trim())
+  s.ok(early === '2s + 2s', `${tag}: 500 ms after the answer the title still reads "2s + 2s" (${early})`)
+  s.ok(await combined(s, 'sigma2s-star'), `${tag}: after the prediction the full version plays to its end`)
+  const wordsAt = await s.page.waitForFunction(() => /antibonding/.test(document.querySelector('.mo .mo-card3d').innerText) && performance.now(), null, { timeout: 4000 }).then((h) => h.jsonValue(), () => null)
+  const t0a = Number(await s.eval(() => document.querySelector('.mo .mo-card3d').dataset.t0))
+  await s.wait(300)
+  const ans = await shapeCardState(s)
+  s.ok(ans.lineFits && ans.moreOk, `${tag}: the answer's line is whole after the prediction, no More cue (PM-2026-11-28-m3d 1; ${ans.lineFits}, ${ans.moreOk})`)
+  s.ok(wordsAt !== null && wordsAt - t0a >= 1300 && t0a - answerAt < 120, `${tag}: the kind label arrives after the payoff (${Math.round((wordsAt ?? 0) - t0a)} ms after A, A ${Math.round(t0a - answerAt)} ms after the answer)`)
+
+  // code finding 5: a lost context shows the poster, drops Play again; the next open builds a new context
+  await s.eval(() => document.querySelector('.mo .mo-card3d-canvas').getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext())
+  const lostOk = await s.page.waitForFunction(() => !document.querySelector('.mo .mo-card3d.is-live'), null, { timeout: 4000 }).then(() => true, () => false)
+  const lst = await shapeCardState(s)
+  s.ok(lostOk && lst.variant === 'end' && !lst.again, `${tag}: a lost context shows the finished poster and drops Play again (${JSON.stringify(lst)})`)
+  await s.press('.mo [data-act="shape-close"]')
+  await openShape(s, 'pi2p')
+  s.ok(await combined(s, 'pi2p'), `${tag}: after a lost context the next open plays again`)
+  s.ok((await shapeOf(s)).contexts === 2, `${tag}: the rebuild made one new context (${(await shapeOf(s)).contexts})`)
+  await s.press('.mo [data-act="shape-close"]')
+
+  // leaving the route disposes the context
+  await s.press('.mo [data-act="back"]')
+  await s.page.waitForFunction(() => !window.__mo, null, { timeout: 8000 }).catch(() => {})
+  const left = await s.webgl()
+  s.ok(left.live === 0, `${tag}: the context is lost or disposed after leaving the route (${JSON.stringify(left)})`)
+}
+
+/** PM-2026-11-28-m3d 2: a 40 px drag on the phone sheet's grab bar and its release spring the sheet back over t.slide
+ *  on spring (board-and-sim.md §8.2), and the sheet stays open. */
+async function settleRow(s, tag) {
+  await openShape(s, 'sigma2s')
+  await combined(s, 'sigma2s')
+  await s.wait(400)
+  const g = await s.centerOf('.mo .mo-card3d-grab')
+  const top0 = await s.eval(() => document.querySelector('.mo [data-host="sheet"]').getBoundingClientRect().top)
+  await s.drag({ x: g.x, y: g.y + 2 }, { x: g.x, y: g.y + 42 }, '.mo .mo-card3d-grab', { steps: 8, after: 0 })
+  const t0 = await s.eval(() => {
+    const host = document.querySelector('.mo [data-host="sheet"]')
+    const cs = getComputedStyle(host)
+    return { settling: host.classList.contains('is-settling'), dur: cs.transitionDuration, ease: cs.transitionTimingFunction, slide: getComputedStyle(document.querySelector('.mo')).getPropertyValue('--t-slide').trim() }
+  })
+  const t = { ...t0, top0 }
+  // Still moves nothing: the sheet is back in one frame (DS §6.4)
+  const still = await s.eval(() => document.querySelector('.mo').classList.contains('fx-still'))
+  if (still) s.ok(t.dur === '0s' || parseFloat(t.dur) < 0.001, `${tag}: in Still a release puts the sheet back in one frame (${JSON.stringify(t)})`)
+  else s.ok(t.settling && t.dur === '0.26s' && /cubic-bezier\(0\.34, 1\.56, 0\.64, 1\)/.test(t.ease), `${tag}: a 40 px drag and release springs the sheet back over 260 ms on spring (${JSON.stringify(t)})`)
+  await s.wait(500)
+  s.ok((await shapeOf(s)).open === 'sigma2s', `${tag}: the sheet stays open after the spring-back`)
+  if (still) {
+    const top = await s.eval(() => document.querySelector('.mo [data-host="sheet"]').getBoundingClientRect().top)
+    s.ok(Math.abs(top - t.top0) < 0.5, `${tag}: in Still the sheet's top is back where it started (${t.top0} -> ${top})`)
+  }
+  await s.press('.mo [data-act="shape-close"]')
+  if (still) return
+  // land review 1: a tap (no drag) on the title row leaves no spring behind; the next open slides over 320 ms on ease
+  await openShape(s, 'sigma2s')
+  await combined(s, 'sigma2s')
+  await s.wait(400)
+  await s.press('.mo .mo-card3d-title', { after: 100 })
+  const afterTap = await s.eval(() => document.querySelector('.mo [data-host="sheet"]').classList.contains('is-settling'))
+  s.ok(!afterTap, `${tag}: a tap on the title row that never moved the sheet adds no spring-back (is-settling ${afterTap})`)
+  await s.press('.mo [data-act="shape-close"]', { after: 600 })
+  await openShape(s, 'pi2p')
+  const reopen = await s.eval(() => {
+    const host = document.querySelector('.mo [data-host="sheet"]')
+    const cs = getComputedStyle(host)
+    return { settling: host.classList.contains('is-settling'), dur: cs.transitionDuration, ease: cs.transitionTimingFunction }
+  })
+  s.ok(!reopen.settling && reopen.dur === '0.32s' && /cubic-bezier\(0\.2, 0\.7, 0\.2, 1\)/.test(reopen.ease), `${tag}: after a tap on the title, the next open slides 320 ms on ease (${JSON.stringify(reopen)})`)
+  await combined(s, 'pi2p')
+  await s.press('.mo [data-act="shape-close"]')
+}
+
+/** The poster card (the 3D switch off, PM-2026-11-28-m3d), in every tier: the finished poster, no canvas, no context,
+ *  no Play again, tags inside the stage, the AO row within its caps, More only over an overflowing line, predict on
+ *  the start poster, and the answer's line whole. */
+async function shapePosterCard(s, tag) {
+  await s.eval((b) => window.__mo.store.set({ ...window.__mo.store.getState(), ...b }), build())
+  for (const level of five()) {
+    await openShape(s, level)
+    s.ok(await combined(s, level, 5000), `${tag}: ${level} opens`)
+    await s.wait(300)
+    const st = await shapeCardState(s)
+    const canvas = await s.eval(() => !!document.querySelector('.mo .mo-card3d canvas'))
+    s.ok(st.variant === 'end' && !canvas && !st.again, `${tag}: ${level} the finished poster, no canvas, no Play again (${JSON.stringify({ v: st.variant, canvas, again: st.again })})`)
+    s.ok(st.tags === 2 && st.tagsInStage && !st.tagOnMark, `${tag}: ${level} tags inside the stage and off every mark`)
+    s.ok(st.moreOk && st.aosOk && st.lineFits, `${tag}: ${level} the line whole, no stray More cue, the AO row within its caps (${st.lineFits}, ${st.moreOk}, ${st.aosOk})`)
+    await s.press('.mo [data-act="shape-close"]')
+  }
+  await predictRows(s, tag, { gl: false })
+  await s.eval(() => window.__mo.store.set({ ...window.__mo.store.getState(), masked: [] }))
+  await s.page.waitForFunction(() => /antibonding/.test(document.querySelector('.mo .mo-card3d')?.innerText ?? ''), null, { timeout: 4000 }).catch(() => {})
+  await s.wait(300)
+  const ans = await shapeCardState(s)
+  s.ok(ans.lineFits && ans.moreOk && /antibonding/.test(await cardText(s)), `${tag}: after the answer the kind arrives and its line is whole (PM-2026-11-28-m3d 1; ${ans.lineFits}, ${ans.moreOk})`)
+  await s.press('.mo [data-act="shape-close"]')
+  const gl = await s.webgl()
+  const sh = await shapeOf(s)
+  const census = await s.raf((await s.pageNow()) - 1000)
+  s.ok(gl.made === 0 && sh.contexts === 0 && !census.loops.some((l) => l.tag === 'three'), `${tag}: no WebGL context and no 3D loop with the switch off (${JSON.stringify(gl)})`)
+  if (s.touch && s.size.height >= 500) await settleRow(s, tag)
+}
+
+/** Code finding 5: the 60 s closed and 30 s hidden dispose timers, on Playwright's clock. */
+async function shapeTimers(s, tag) {
+  await s.eval((b) => window.__mo.store.set({ ...window.__mo.store.getState(), ...b }), build())
+  await openShape(s, 'sigma2s')
+  s.ok(await combined(s, 'sigma2s'), `${tag}: opens`)
+  await s.press('.mo [data-act="shape-close"]')
+  await s.page.clock.fastForward(59000)
+  s.ok((await s.webgl()).live === 1, `${tag}: 59 s after closing the context is still there`)
+  await s.page.clock.fastForward(2000)
+  await s.wait(200)
+  s.ok((await s.webgl()).live === 0, `${tag}: 61 s after closing the context is gone (${JSON.stringify(await s.webgl())})`)
+  await openShape(s, 'sigma2s')
+  s.ok(await combined(s, 'sigma2s'), `${tag}: reopens with a new context (${(await shapeOf(s)).contexts})`)
+  // the page hides for 30 s: the context goes and the poster shows; back again, a new one draws
+  const setHidden = (h) => s.eval((h) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => h })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, h)
+  await setHidden(true)
+  await s.page.clock.fastForward(31000)
+  await s.wait(200)
+  const hid = await shapeCardState(s)
+  s.ok((await s.webgl()).live === 0 && !hid.live, `${tag}: 31 s hidden: the context is gone and the poster shows (${JSON.stringify(await s.webgl())})`)
+  await setHidden(false)
+  s.ok(await s.page.waitForFunction(() => !!document.querySelector('.mo .mo-card3d.is-live'), null, { timeout: 15000 }).then(() => true, () => false), `${tag}: shown again: a new context draws the card`)
+  await s.press('.mo [data-act="shape-close"]')
+}
+
+/** Code finding 2 (review r2): a drag in progress when Escape closes the card, then its release, and a wheel during
+ *  the deflate: no frame and no loop after the close. */
+async function shapeClosingInput(s, tag) {
+  await s.eval((b) => window.__mo.store.set({ ...window.__mo.store.getState(), ...b }), build())
+  await openShape(s, 'pi2p')
+  s.ok(await combined(s, 'pi2p'), `${tag}: opens`)
+  const c = await s.centerOf('.mo .mo-card3d-stage')
+  s.ok((await s.hitTest(c, '.mo .mo-card3d-stage')).ok, `${tag}: the press lands on the canvas`)
+  await s.down(c)
+  await s.move({ x: c.x + 20, y: c.y })
+  await s.key('Escape')
+  const shutAt = await s.page.waitForFunction(() => window.__mo.shape().open === null && performance.now(), null, { timeout: 3000 }).then((h) => h.jsonValue(), () => null)
+  const f1 = (await shapeOf(s)).frames
+  await s.move({ x: c.x + 60, y: c.y + 5 })
+  await s.up({ x: c.x + 60, y: c.y + 5 })
+  await s.cdp.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: c.x, y: c.y, deltaX: 0, deltaY: -120 })
+  await s.wait(700)
+  const census = await s.raf((shutAt ?? 0) + 50)
+  const f2 = (await shapeOf(s)).frames
+  s.ok(shutAt !== null && f2 === f1 && !census.loops.some((l) => l.tag === 'three'), `${tag}: a drag held through Escape, its release and a wheel on the closing card draw nothing (frames ${f1} -> ${f2}, loops ${census.loops.map((l) => l.tag).join(', ') || 'none'})`)
+}
+
+/** Code finding 10: the desktop hover preview, never while an electron is picked. A stand-in name label (M-DIAG's is not
+ *  merged) carries the frozen data-cue name; the pointer is real. */
+async function shapeHover(s, tag) {
+  await s.eval((b) => {
+    window.__mo.store.set({ ...window.__mo.store.getState(), ...b })
+    const el = document.createElement('button')
+    el.dataset.cue = 'name:sigma2s'
+    el.textContent = 'σ2s'
+    el.style.cssText = 'position:absolute;left:40px;top:120px;width:80px;height:44px;z-index:5'
+    document.querySelector('.mo [data-region="board"]').append(el)
+  }, build())
+  const p = await s.centerOf('.mo [data-cue="name:sigma2s"]')
+  const away = { x: p.x, y: p.y + 300 }
+  const hover = async (q) => { await s.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: q.x, y: q.y, button: 'none' }) }
+  await s.eval((b) => window.__mo.store.set({ ...window.__mo.store.getState(), board: { ...b.board, selected: 'sigma2s' } }), build())
+  await hover(p)
+  await s.wait(500)
+  s.ok(await s.eval(() => document.querySelector('.mo [data-host="sheet"]').hidden), `${tag}: no preview while an electron is picked`)
+  await hover(away)
+  await s.eval((b) => window.__mo.store.set({ ...window.__mo.store.getState(), board: b.board }), build())
+  await hover(p)
+  const shown = await s.page.waitForFunction(() => !document.querySelector('.mo [data-host="sheet"]').hidden && !document.querySelector('.mo .mo-card3d[data-pinned]'), null, { timeout: 3000 }).then(() => true, () => false)
+  s.ok(shown, `${tag}: a 250 ms rest on the name previews the card, unpinned`)
+  await hover(away)
+  const gone = await s.page.waitForFunction(() => document.querySelector('.mo [data-host="sheet"]').hidden, null, { timeout: 3000 }).then(() => true, () => false)
+  s.ok(gone, `${tag}: the preview leaves after the pointer does`)
+  // design r2: a press on the previewed name pins the same card in place: no second entrance, no second combine
+  await hover(p)
+  await s.page.waitForFunction(() => window.__mo.shape().combineDone, null, { timeout: 15000 }).catch(() => {})
+  const t0 = await s.eval(() => document.querySelector('.mo .mo-card3d').dataset.t0)
+  await s.eval(() => {
+    const el = document.querySelector('.mo [data-cue="name:sigma2s"]')
+    el.addEventListener('click', () => {
+      const st = window.__mo.store.getState()
+      window.__mo.store.set({ ...st, view: { ...st.view, shape: 'sigma2s' } })
+    })
+  })
+  await s.press('.mo [data-cue="name:sigma2s"]', { after: 300 })
+  const pinned = await s.eval(() => ({ pinned: !!document.querySelector('.mo .mo-card3d[data-pinned]'), t0: document.querySelector('.mo .mo-card3d').dataset.t0, close: !!document.querySelector('.mo [data-act="shape-close"]') }))
+  s.ok(pinned.pinned && pinned.close && pinned.t0 === t0, `${tag}: the previewed card is pinned in place, its combine not replayed (${JSON.stringify(pinned)}, was ${t0})`)
+  await s.press('.mo [data-act="shape-close"]')
+}
+
+/** 844 x 340 (design r2): the card lies on its side, 12 px inside the window, its line whole or under a More cue. */
+async function shapeLandscape(s, tag) {
+  await s.eval((b) => window.__mo.store.set({ ...window.__mo.store.getState(), ...b }), build())
+  for (const level of ['pi2p', 'sigma2s-star']) {
+    await openShape(s, level)
+    s.ok(await combined(s, level), `${tag}: ${level} opens`)
+    const r = await s.eval(() => {
+      const host = document.querySelector('.mo [data-host="sheet"]')
+      const b = host.getBoundingClientRect()
+      const line = document.querySelector('.mo .mo-card3d-line')
+      const more = document.querySelector('.mo .mo-card3d-more')
+      return { wide: host.classList.contains('is-wide'), left: b.left, right: b.right, top: b.top, bottom: b.bottom, vw: innerWidth, vh: innerHeight, over: line.scrollHeight - line.clientHeight, more: !!more && getComputedStyle(more).display !== 'none' }
+    })
+    s.ok(r.wide && r.right <= r.vw - 12 + 0.5 && r.bottom <= r.vh - 12 + 0.5 && r.left >= 12 - 0.5, `${tag}: ${level} the card lies on its side 12 px inside the window (${JSON.stringify(r)})`)
+    s.ok(r.over <= 1 || r.more, `${tag}: ${level} the line is whole, or a More cue shows (${r.over} px over, More ${r.more})`)
+    const st = await shapeCardState(s)
+    s.ok(st.tagsInStage, `${tag}: ${level} the tags lie inside the stage`)
+    await s.press('.mo [data-act="shape-close"]')
+  }
+}
+
+/** getContext stubbed to null: the poster is the picture, Play again is gone, nothing breaks, nothing asks twice. */
+async function shapeNoGl(size) {
+  const s = await launch({ size, census: true })
+  const tag = `${size} no-webgl 3d`
+  try {
+    await s.page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext
+      window.__glAsks = 0
+      HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+        if (/webgl/i.test(String(type))) {
+          window.__glAsks++
+          return null
+        }
+        return get.call(this, type, ...rest)
+      }
+    })
+    await s.goto('/mo?fx=full&mo3d=on')
+    await s.page.waitForFunction(() => !!window.__mo, null, { timeout: 15000 })
+    await s.eval((b) => window.__mo.store.set({ ...window.__mo.store.getState(), ...b }), build())
+    await openShape(s, 'pi2p-star')
+    s.ok(await combined(s, 'pi2p-star'), `${tag}: nothing to wait on: combineDone with no WebGL`)
+    const st = await shapeCardState(s)
+    s.ok(st.variant === 'end' && st.posterLobes === 4 && !st.again && st.aoMarks === 4, `${tag}: the finished poster, the AO row with its marks, no Play again (${JSON.stringify(st)})`)
+    s.ok(st.tags === 2 && !st.tagOnMark && st.tagsInStage, `${tag}: the element tags lie inside the stage, and tags and dots never cover a mark (${JSON.stringify(st)})`)
+    s.ok((await shapeOf(s)).contexts === 0, `${tag}: no context`)
+    await s.press('.mo [data-act="shape-close"]')
+    await openShape(s, 'sigma2p')
+    await combined(s, 'sigma2p')
+    const asks = await s.eval(() => window.__glAsks)
+    s.ok(asks === 1, `${tag}: WebGL is asked for once, and a second open does not ask again (${asks} asks)`)
+    await s.press('.mo [data-act="shape-close"]')
+    await predictRows(s, tag, { gl: false })
+    await s.press('.mo [data-act="shape-close"]')
+  } catch (e) {
+    s.failed.push(`${tag}: ${String(e).split('\n')[0]}`)
+  }
+  // three.js logs its own "Error creating WebGL context" here, which is the case under test
+  s.errors = s.errors.filter((e) => !/WebGL context/i.test(e))
+  return s
+}
+
+/** Still (reduced motion): the finished MO at once, the AO row drawn, no animation, one frame, no loop. */
+async function shapeStill(s, tag) {
+  await s.eval((b) => window.__mo.store.set({ ...window.__mo.store.getState(), ...b }), build())
+  await openShape(s, 'sigma2s-star')
+  s.ok(await combined(s, 'sigma2s-star', 8000), `${tag}: the end frame at once`)
+  await s.wait(1000)
+  const at = await s.pageNow()
+  await s.wait(800)
+  const anims = await s.eval(() => document.getAnimations().map((a) => a.animationName ?? a.transitionProperty ?? a.constructor.name))
+  const census = await s.raf(at)
+  s.ok(anims.length === 0, `${tag}: getAnimations() empty with the card open (${anims.join(', ')})`)
+  s.ok(census.loops.length === 0, `${tag}: no running loop with the card open (${census.loops.map((l) => l.tag).join(', ')})`)
+  const st = await shapeCardState(s)
+  const name = await s.eval(() => document.querySelector('.mo .mo-card3d-aos')?.innerText ?? '')
+  s.ok(st.aoMarks === 2 && /2s \+ 2s/.test(name), `${tag}: the two AOs drawn small with their marks above the model, "2s + 2s" (${st.aoMarks}, "${name}")`)
+  s.ok(!st.again, `${tag}: no Play again in Still`)
+  s.ok(st.tagsInStage && st.tags === 2, `${tag}: both element tags lie whole inside the stage in Still (design r2)`)
+  // Still has no Play at all (nothing plays there, so no button may sit idle)
+  await predictRows(s, tag, { gl: true, play: 'gone' })
+  await s.eval(() => window.__mo.store.set({ ...window.__mo.store.getState(), masked: [] }))
+  await s.page.waitForFunction(() => /antibonding/.test(document.querySelector('.mo .mo-card3d')?.innerText ?? ''), null, { timeout: 4000 }).catch(() => {})
+  await s.wait(300)
+  const ans = await shapeCardState(s)
+  s.ok(ans.lineFits && ans.moreOk, `${tag}: after the answer the line is whole, no More cue (land review 2; ${ans.lineFits}, ${ans.moreOk})`)
+  await s.press('.mo [data-act="shape-close"]', { after: 0 })
+  const gone = await s.eval(() => document.querySelector('.mo [data-host="sheet"]').hidden)
+  s.ok(gone, `${tag}: closes in one frame`)
+}
+async function shapeLite(s, tag) {
+  await s.eval((b) => window.__mo.store.set({ ...window.__mo.store.getState(), ...b }), build())
+  await openShape(s, 'sigma2s')
+  s.ok(await combined(s, 'sigma2s'), `${tag}: the short combine plays`)
+  const st = await shapeCardState(s)
+  s.ok(st.aoMarks === 2, `${tag}: the AO row with its marks`)
+  await s.wait(300)
+  const at = await s.pageNow()
+  await s.wait(3000)
+  const census = await s.raf(at)
+  s.ok(!census.loops.some((l) => l.tag === 'three'), `${tag}: no slow turn and no drift: the loop stops after the combine (${census.loops.map((l) => l.tag).join(', ') || 'none'})`)
+  s.ok(st.tagsInStage, `${tag}: the tags lie inside the stage`)
+  // design r2: Lite's Play again plays the short version (1250 ms), never the full one
+  await s.press('.mo [data-act="shape-again"]', { after: 0 })
+  const doneAt = await s.page.waitForFunction(() => window.__mo.shape().combineDone && performance.now(), null, { timeout: 8000 }).then((h) => h.jsonValue(), () => null)
+  const t0 = Number(await s.eval(() => document.querySelector('.mo .mo-card3d').dataset.t0))
+  s.ok(doneAt !== null && doneAt - t0 >= 1200 && doneAt - t0 <= 1450, `${tag}: Play again in Lite plays the short 1250 ms (${Math.round((doneAt ?? 0) - t0)} ms)`)
+  await s.press('.mo [data-act="shape-close"]')
+  await predictRows(s, tag, { gl: true })
+  await s.eval(() => window.__mo.store.set({ ...window.__mo.store.getState(), masked: [] }))
+  await s.page.waitForFunction(() => /antibonding/.test(document.querySelector('.mo .mo-card3d')?.innerText ?? ''), null, { timeout: 4000 }).catch(() => {})
+  await s.wait(300)
+  const ans = await shapeCardState(s)
+  s.ok(ans.lineFits && ans.moreOk, `${tag}: after the answer the line is whole, no More cue (land review 2; ${ans.lineFits}, ${ans.moreOk})`)
+  await s.press('.mo [data-act="shape-close"]')
+}
+
+async function shape3d(which) {
+  const sizes = which === 'phone' ? [SIZES.phone] : [SIZES.desktop]
+  console.log(`check-mo 3d ${which} against ${baseUrl()} (${sizes.join(', ')})`)
+  for (const size of sizes) {
+    for (const [tier, body] of [['full', shapeFull], ['still', shapeStill], ['lite', shapeLite]]) {
+      const s = await shapeRun(size, tier, body)
+      tally(s)
+      await s.close()
+    }
+    const t = await shapeRun(size, 'full', shapeTimers, { clock: true })
+    tally(t)
+    await t.close()
+    if (which !== 'phone') {
+      for (const body of [shapeHover, shapeClosingInput]) {
+        const h = await shapeRun(size, 'full', body)
+        tally(h)
+        await h.close()
+      }
+    }
+    const s = await shapeNoGl(size)
+    tally(s)
+    await s.close()
+  }
+  if (which !== 'phone') {
+    const l = await shapeRun('844x340', 'full', shapeLandscape)
+    tally(l)
+    await l.close()
+  }
+  // the poster card, the switch off (PM-2026-11-28-m3d): every tier, and 844 x 340 with the desktop run
+  for (const size of which === 'phone' ? [SIZES.phone] : [SIZES.desktop, '844x340'])
+    for (const tier of ['full', 'lite', 'still']) {
+      const p = await shapeRun(size, tier, shapePosterCard, { poster: true })
+      tally(p)
+      await p.close()
+    }
+  console.log(`\ncheck-mo 3d ${which}: ${passed} passed, ${failed.length} failed`)
+  if (failed.length) console.log(failed.map((f) => ` - ${f}`).join('\n'))
+  return failed.length ? 1 : 0
+}
+// ---- end M-3D

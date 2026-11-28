@@ -989,3 +989,370 @@
 .mo .mo-dock-btn .mo-orb {
   margin: 0;
 }
+/* ---- M-3D: the 3D shape card (plan board-and-sim.md §8.2 to §8.4, platform.md §7, DS §6.1 rule 10) ----
+   Desktop: a card in the board beside the MO column, inflating from the level's name. Phone: a sheet over the panel
+   that slides up in the tap's frame. Opacity and transform only; Still shows and hides in one frame. */
+.mo .mo-sheet {
+  z-index: 30;
+  pointer-events: auto;
+}
+.mo .mo-sheet:not(.is-sheet) {
+  transform-origin: 50% 50%;
+}
+.mo .mo-sheet.is-in:not(.is-sheet) {
+  animation: mb-inflate var(--mo-sheet-slide) var(--ease-spring) both;
+}
+.mo .mo-sheet.is-out:not(.is-sheet) {
+  animation: mb-deflate var(--mo-sheet-slide) var(--ease-fall) both;
+}
+.mo .mo-sheet.is-sheet {
+  transform: translateY(100%);
+  transition: transform var(--mo-sheet-slide) var(--ease-fall);
+}
+.mo .mo-sheet.is-sheet.is-in {
+  transform: translateY(0);
+  transition: transform var(--mo-sheet-slide) var(--ease-ease);
+}
+.mo .mo-sheet.is-sheet.is-dragging {
+  transition: none;
+}
+/* a release under the close distance: the sheet springs back over t.slide on spring (board-and-sim.md §8.2) */
+.mo .mo-sheet.is-sheet.is-in.is-settling {
+  transition: transform var(--t-slide) var(--ease-spring);
+}
+.mo.fx-still .mo-sheet,
+.mo.fx-still .mo-sheet.is-sheet,
+.mo.fx-still .mo-sheet.is-sheet.is-in.is-settling {
+  transform: none;
+  transition: none;
+  animation: none;
+}
+/* the diagram moves up when the sheet would cover the lit row (board-and-sim.md §8.2) */
+.mo .mo-board > .mo-host[data-host='board'] {
+  transition: transform var(--mo-diagram-shift) var(--ease-ease);
+}
+.mo.fx-still .mo-board > .mo-host[data-host='board'] {
+  transition: none;
+}
+
+.mo .mo-card3d {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--paper);
+  border-radius: var(--r-m);
+  box-shadow: 0 4px 0 var(--paper-lip), var(--shadow-lift);
+}
+.mo .mo-card3d {
+  position: relative;
+}
+/* the pinned card's 2 px grape edge, drawn over the canvas area too (F-20) */
+.mo .mo-card3d[data-pinned]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 2px solid var(--grape);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.mo .mo-sheet.is-sheet .mo-card3d {
+  /* the kit term sheet's top radius and upward shadow (kit.css .mb-termcard[data-side='sheet']) */
+  border-radius: 26px 26px 0 0;
+  box-shadow: 0 -10px 30px -12px color-mix(in srgb, var(--grape-deep) 50%, transparent);
+}
+.mo .mo-sheet.is-sheet .mo-card3d-line {
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+/* the dim layer over the board under the phone sheet: a flat ink fade, never a blur (board-and-sim.md §8.2) */
+.mo .mo-card3d-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 29;
+  background: color-mix(in srgb, var(--ink) 36%, transparent);
+  opacity: 0;
+  transition: opacity var(--t-fade) var(--ease-ease);
+}
+.mo .mo-card3d-scrim.is-on {
+  opacity: 1;
+}
+.mo.fx-still .mo-card3d-scrim {
+  transition: none;
+}
+.mo .mo-card3d-grab {
+  display: none;
+}
+.mo .mo-sheet.is-sheet .mo-card3d-grab {
+  display: block;
+  flex: none;
+  width: 44px;
+  height: 5px;
+  margin: 8px auto 2px;
+  border-radius: 3px;
+  background: var(--tint-2);
+}
+.mo .mo-card3d-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-height: 44px;
+  padding: 6px 8px 2px 14px;
+  touch-action: none;
+}
+.mo .mo-card3d-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.mo .mo-card3d-kind {
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.mo .mo-card3d-again {
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+.mo .mo-card3d-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--ink);
+  font: 600 24px/1 var(--display);
+  cursor: pointer;
+}
+.mo .mo-card3d-stage {
+  position: relative;
+  flex: none;
+  height: 200px;
+  overflow: hidden;
+  touch-action: none;
+  background: radial-gradient(70% 60% at 50% 45%, var(--tint) 0%, var(--paper) 100%);
+}
+.mo .mo-card3d-poster,
+.mo .mo-card3d-canvas {
+  position: absolute;
+  inset: 0;
+}
+.mo .mo-card3d-poster svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* the canvas is see-through, so the poster fades out under it over the same t.fade (opacity only) */
+.mo .mo-card3d-canvas,
+.mo .mo-card3d-poster {
+  transition: opacity var(--t-fade) var(--ease-ease);
+}
+.mo .mo-card3d-canvas,
+.mo .mo-card3d.is-live .mo-card3d-poster {
+  opacity: 0;
+}
+.mo .mo-card3d.is-live .mo-card3d-canvas {
+  opacity: 1;
+}
+.mo.fx-still .mo-card3d-canvas,
+.mo.fx-still .mo-card3d-poster {
+  transition: none;
+}
+.mo .mo-card3d-tags {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+/* the element tag (DS §3 Element tags at the card's 20 px): ball fill and ink from the inline ballStyle, a 1.5 px ink
+   ring; it sits under the model at its nucleus, never on a lobe (design r1) */
+.mo .mo-card3d-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  width: 24px;
+  height: 20px;
+  margin-left: -12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 7px;
+  font: 600 13px/17px var(--display);
+  text-align: center;
+}
+/* the two atoms' orbitals, small, in a row above the model, in every tier (board-and-sim.md §8.5) */
+.mo .mo-card3d-aos {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex: none;
+  height: 48px;
+  padding: 0 14px;
+}
+.mo .mo-card3d-aos .mo-lobe-pair {
+  display: block;
+  flex: none;
+  max-width: 70%;
+  height: 44px;
+  overflow: visible;
+}
+/* the AO row's marks: ink weight at a fixed screen size (2.5 px over a 1.5 px paper halo each side), and the + between
+   the two atoms in ink (design r2) */
+.mo .mo-lobe-pair .mo-lobe-sign {
+  stroke-width: 2.5px;
+}
+.mo .mo-lobe-pair .mo-lobe-sign-halo {
+  stroke-width: 5.5px;
+}
+.mo .mo-lobe-pair .mo-lobe-sum,
+.mo .mo-lobe-pair .mo-lobe-sum-halo {
+  fill: none;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.mo .mo-lobe-pair .mo-lobe-sum {
+  stroke: var(--ink);
+  stroke-width: 2.5px;
+}
+.mo .mo-lobe-pair .mo-lobe-sum-halo {
+  stroke: var(--paper);
+  stroke-width: 5.5px;
+}
+/* under 500 px tall the card lies on its side: the canvas on the left, the words on the right (design r2) */
+.mo .mo-sheet.is-wide .mo-card3d {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.mo .mo-sheet.is-wide .mo-card3d-stage {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  height: 100%;
+}
+.mo .mo-sheet.is-wide .mo-card3d-head,
+.mo .mo-sheet.is-wide .mo-card3d-aos,
+.mo .mo-sheet.is-wide .mo-card3d-line {
+  grid-column: 2;
+}
+/* a line that does not fit: a fade and a More cue at its foot */
+.mo .mo-card3d-more {
+  display: none;
+}
+/* the cue sits over the card's foot, outside the scrolling line, so showing it never changes what overflows */
+.mo .mo-card3d.has-more .mo-card3d-more {
+  display: block;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  min-height: 44px;
+  padding: 1.6em 14px calc(6px + env(safe-area-inset-bottom, 0px));
+  border: 0;
+  border-radius: 0 0 var(--r-m) var(--r-m);
+  background: linear-gradient(to bottom, transparent, var(--paper) 60%);
+  color: var(--grape-deep);
+  font: 700 14px/1.2 var(--font);
+  text-align: right;
+  cursor: pointer;
+}
+.mo .mo-sheet.is-wide .mo-card3d.has-more .mo-card3d-more {
+  left: 220px;
+}
+.mo .mo-card3d-aos-name {
+  font: 600 14px/1 var(--display);
+  color: var(--ink-2);
+}
+.mo .mo-card3d-line {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 8px 14px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+/* the poster: the two phase colors, every phaseMinus shape with its phaseMinusDeep edge (board-and-sim.md §8.4) */
+.mo .mo-lobe-poster .mo-lobe,
+.mo .mo-lobe-pair .mo-lobe {
+  vector-effect: non-scaling-stroke;
+}
+.mo .mo-lobe-pair .mo-lobe-plus,
+.mo .mo-lobe-poster .mo-lobe-plus {
+  fill: var(--phase-plus);
+  opacity: 0.85;
+}
+.mo .mo-lobe-pair .mo-lobe-minus,
+.mo .mo-lobe-poster .mo-lobe-minus {
+  fill: var(--phase-minus);
+  stroke: var(--phase-minus-deep);
+  stroke-width: 1.5px;
+  opacity: 0.85;
+}
+.mo .mo-lobe-pair .mo-lobe-sign-halo,
+.mo .mo-lobe-poster .mo-lobe-sign-halo {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 6px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.mo .mo-lobe-pair .mo-lobe-sign,
+.mo .mo-lobe-poster .mo-lobe-sign {
+  fill: none;
+  stroke-width: 3px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.mo .mo-lobe-pair .mo-lobe-sign-plus,
+.mo .mo-lobe-poster .mo-lobe-sign-plus {
+  stroke: var(--phase-plus-deep);
+}
+.mo .mo-lobe-pair .mo-lobe-sign-minus,
+.mo .mo-lobe-poster .mo-lobe-sign-minus {
+  stroke: var(--phase-minus-deep);
+}
+.mo .mo-lobe-poster .mo-lobe-node {
+  /* the plane as the 3D card draws it: white at 0.3 with a solid ink2 edge at 0.6 (board-and-sim.md §8.3) */
+  fill: var(--paper);
+  fill-opacity: 0.3;
+  stroke: var(--ink-2);
+  stroke-opacity: 0.6;
+  stroke-width: 1.25px;
+  vector-effect: non-scaling-stroke;
+}
+.mo .mo-lobe-poster .mo-lobe-axis {
+  stroke: var(--ink-2);
+  stroke-width: 1px;
+  opacity: 0.4;
+  vector-effect: non-scaling-stroke;
+}
+.mo .mo-lobe-pair .mo-lobe-nucleus,
+.mo .mo-lobe-poster .mo-lobe-nucleus {
+  fill: var(--ink);
+}
+/* an electron on the poster: butter with an ink rim, so it holds its contrast on both phase colors (design r1) */
+.mo .mo-lobe-poster .mo-card3d-dot {
+  fill: var(--butter);
+  stroke: var(--ink);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+/* ---- end M-3D ---- */

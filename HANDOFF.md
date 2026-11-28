@@ -105,6 +105,66 @@ Branch `mo/diagram` from `lead/mo-hooks` 9f42a27.
 **Asks.** M-GUIDED: `cue()` and `cueFrame()` return `boardCue()` and `boardCueFrame()` from `diagram/part.ts` in G3 (tests/mo-plug keeps the cue readers on found and guided); opening G3 sets `board.bank` and puts app-given electrons on with `addElectron(s, k, 'app')`; play H5 with `ctx.shots.play` on the same frame the G2 answer turns right; mount `createPairView` and `miniPicks`. Lead: the top bar is 63 px, not §13.1's 54.
 
 **Next.** Design critics on the evidence; the fix rounds.
+## 2026-11-28 (mo) W4b M-3D land review fix: no spring-back left by a tap, the answer line checked in every tier
+
+`is-settling` is added only when the sheet moved (dy > 0) and removed in openCard and hideCard; the poster's redraw key uses 0 dots while predicting. New check rows: a tap on the title row leaves no spring-back and the next open slides 320 ms on ease; the answer's line whole in Still and Lite; Still's sheet top back where it started. Checked: `docs/verified.md`, entry "W4b M-3D land review fix".
+
+## 2026-11-28 (mo) W4b M-3D land patch: the 3D switch off (poster card), the answer line re-placed, the sheet's spring-back, the AO row's caps
+
+PM-2026-11-28-m3d: M-3D lands with `SHOW_3D = false` in `orbital3d/card.ts`. A name or a coach `node` opens the flat poster card; no import of `scene.ts`, no WebGL context, no Play again. `?mo3d=on` turns 3D on for `check-mo.mjs 3d`, which runs every 3D row with it and then the poster-card rows without it. The 3D view turns on only after the W5 stage M-3D-R passes its gate on the merged board and Sam has seen it on his phone (orbital3d/AGENTS.md 3D0).
+
+**Changed**
+- After a prediction's answer, the card is placed again for the answer's words (never sized ahead for them); the More cue follows the line through a ResizeObserver on the line and `document.fonts.ready`.
+- The phone sheet springs back over `t.slide` on `spring` (`.is-settling`) after a release under the close distance; Still puts it back in one frame.
+- The AO row is at most 44 px tall, 45% of the stage and 150 px wide; s-orbital marks sit inside their circles, clear of the nucleus, and a mark that cannot reach 10 px inside its lobe goes just outside it.
+
+**Checked.** `docs/verified.md`, entry "W4b M-3D land patch".
+
+**Asks.** Lead: the D1 to D16 debt list goes to M-3D-R in W5 (none of it is in this patch).
+
+## 2026-11-27 (mo) W4b M-3D fix round 2: the combine starts at the press, posters drawn in the canvas's view, marks of 10 px or more, the landscape card
+
+Fix round 2 on `mo/orbital-3d` after `plan/reviews/w4b-m3d-design-r2.md` and the code review's round 2.
+
+**Changed**
+- Motion: no hold before beat A. Play again and the predict answer start A on the next frame and run 0 to 1600 ms; a cold open's fade runs with A. Lite plays the short version for Play again and the answer. After an answer the title and line keep the predict words until C + 120 ms. A press on the canvas, or Space or Enter in the card, finishes a running combine. A press on a previewed name pins that card in place. The card inflates from the name label. One mark per lobe across B, crossed over in its middle.
+- Visual: posters drawn in the canvas's resting view (22° turn, 20° tip, the same 88% framing, the tag band under the drawing), node planes drawn as the 3D planes and sized from the MO lobes in both; tags placed from the stage's measured size (ResizeObserver), so they stay inside the stage in every tier; marks never under 10 px, outside the tip of a lobe too small to hold one; a 128 px sprite with a heavier stroke for Lite; dots off the nuclei. The AO row is 44 px with ink-weight marks and an ink + between the atoms, with no caption while the title already says it.
+- Layout: under 500 px tall the card lies on its side (canvas left, words right, 12 px inside the window); a line that does not fit gets a fade and a More cue; the phone sheet stops 8 px under the lit row; the dim layer covers the board only.
+- Code review r2: the closing-card check holds a drag through Escape and its release, plus a wheel; WebGL is asked for exactly once (the scene asks for its own context); the sign test checks the lobe count per level.
+
+**Checked.** `docs/verified.md`, entry "W4b M-3D fix round 2".
+
+## 2026-11-27 (mo) W4b M-3D fix round 1: predict never shows the answer, the AO row in every tier, posters and tags, the phone sheet
+
+Fix round 1 on `mo/orbital-3d` after `plan/reviews/w4b-m3d-design-r1.md` and `w4b-m3d-code.md`.
+
+**Changed**
+- Predict mode: the start poster (the two atoms' orbitals apart, no MO lobe, no node), no `data-level`, `shape().open` null. Full and Lite open on the start poster too, and the combine waits for the canvas's fade-in; Still, no WebGL and a lost context show the finished poster.
+- Every tier draws the two starting AOs small with their marks above the model (`aoPairSvg`), captioned "2s + 2s".
+- No WebGL or a lost context: no Play again; WebGL is asked for once per page; a scene that fails after making its context lets it go.
+- Marks, dots and tags: marks sit clear of the nuclei and get a paper halo; dot loops stay off every mark and dots get an ink rim; element tags (ball fill, 1.5 px ink ring) sit under the model's lowest point, on the poster too.
+- The model rests turned 22° so node planes read as planes; the camera fits the widest pose and eases to the MO over A; one mark per lobe during B; the antibonding pull settles on spring.
+- Phone sheet: sized to show the whole line (capped under the top bar), the safe-area inset under the line, a flat ink dim layer that closes on a tap, the kit sheet's radius and shadow. Desktop: the card stays inside the window (canvas shrinks to 120 px, then the line scrolls).
+- Code findings 2 (no drag or zoom on a closing card), 4 (hand-typed signs per level), 5 (context loss and the 60 s and 30 s timers in check-mo), 6, 7, 8 (masks as the contract says; the kind word hides only while it is the open answer), 9 (view boxes fit every lobe), 10 (no preview while an electron is picked), 11.
+
+**Checked.** `docs/verified.md`, entry "W4b M-3D fix round 1".
+
+**Asks.** Platform: `three` stays in the web export's common chunk because the Lewis module imports it statically; the lead accepts this until after W6, then split Lewis's import or the chunk. Lead: a polite live-region hook in PartCtx so the card can announce itself (design r1 a11y); M-DIAG: `aria-expanded` and `aria-controls` on the name label.
+
+## 2026-11-27 (mo) W4b M-3D: the 3D orbital-shape card, its posters, one WebGL context, and check-mo 3d
+
+Package M-3D on `mo/orbital-3d` from `lead/mo-hooks` 9f42a27.
+
+**Changed**
+- `src/modules/mo/orbital3d/`: `part.ts` (the card in the sheet host, opened by `view.shape`; desktop card beside the MO column, phone sheet over the panel; poster first, canvas fades in; close by button, Escape, a tap on the board above the sheet, or a drag on the grab bar; dispose 60 s after close, 30 s hidden, and on unmount; `__mo.shape()`), `card.ts` (words under the masks, G4.1 rule, the dots), `shapes.ts` (S18 and S19 lobes, the SVG poster), `scene.ts` (Three.js, loaded only by `import('./scene')`), `AGENTS.md`, `CLAUDE.md`; a scope in `docs/ownership.json`.
+- `timing.ts`: the combine beats (`combine*`), equal to the `H2.combine3d` row by `tests/mo-shape3d.test.ts`. `ui/shots.ts`: the OVER_CAP note names the lead's ruling.
+- `mo.css` (section M-3D), `scripts/check-mo.mjs` (`3d desktop|phone`), `tests/mo-shape3d.test.ts`.
+
+**Checked.** `docs/verified.md`, entry "W4b M-3D".
+
+**Asks.** Design (kit): `src/kit/shot.ts` refuses any short over 900 ms, so `H2.combine3d` short cannot play through the director; the lead's named exception needs a kit change if the card's combine should ever report through `__mo.shot()`. Platform: `scripts/evidence.mjs` has no MO plan; M-3D's evidence came from a scratch script. M-DIAG: put `data-cue="name:<LevelId>"` on the label button and `data-cue="level:<LevelId>"` on the row; the card reads both for its place, hover preview and warm-up. M-TERMS: the card's line has no `rich()` (PartCtx carries none), so "node" is not a term button inside the card. Sam: the phase colors (D-0039) are still candidate 0.
+
+**Next.** Once M-DIAG merges: open the card from a real label press in `check-mo.mjs 3d`, and measure the desktop placement and the phone diagram shift on a real board.
 ## 2026-11-27 (design) W3 kit polish: σ and π in sentences are drawn to Nunito's weight, and the kit docs name the painter's text timings and the untokened Lewis colors
 
 Fix package after the W3 director pass (`plan/reviews/w3-director.md` on Sam's machine), on `design/kit-polish` from `lead/mo-hooks` 134a7d6.

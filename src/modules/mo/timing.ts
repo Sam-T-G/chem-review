@@ -139,6 +139,17 @@ export const TIMING = {
   bondStickStep: t(70, 'board-and-sim.md §9.1 H-BOND B'),
   /** Board §3.2 "Carry": the stretch is smoothed over this window and gone this long after the ball stops. */
   stretchSmooth: t(80, 'board-and-sim.md §3.2 Carry'),
+  // M-3D: the 3D combine's beats. The card runs them on its own render clock, because orbital3d/ may not import
+  // ui/shots.ts and the kit's shot player refuses a short over 900 ms (the lead's named exception, BUILD-LOG W4a
+  // calls (1)); tests/mo-shape3d.test.ts keeps them equal to the H2.combine3d row of ui/shots.ts.
+  combineShortB: t(250, 'board-and-sim.md §8.5 short, B starts'),
+  combineShortC: t(900, 'board-and-sim.md §8.5 short, C starts'),
+  combineShort: t(1250, 'board-and-sim.md §8.5 short, C ends (no D)'),
+  combineFullB: t(500, 'board-and-sim.md §8.5 full ("Play again"), the morph starts'),
+  combineFullC: t(1200, 'board-and-sim.md §8.5 full, the dots fade in'),
+  combineFull: t(1600, 'board-and-sim.md §8.5 full, ends'),
+  combineNodeFrom: t(800, 'board-and-sim.md §8.5 full, the node plane fades in'),
+  combineNodeTo: t(1100, 'board-and-sim.md §8.5 full, the node plane at 0.3'),
 } as const satisfies Record<string, Timing>
 
 export type TimingName = keyof typeof TIMING
