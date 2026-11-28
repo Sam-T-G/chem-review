@@ -278,13 +278,31 @@
 .kit .mb-term[aria-expanded='true'] { background: var(--blue-deep); color: #fff; text-decoration-color: transparent; }
 .kit .mb-term:focus-visible { outline: 2.5px solid var(--blue-deep); outline-offset: 2px; }
 /* the card: beside the panel on a wide screen, a sheet from the bottom edge on a phone */
-.kit .mb-termscrim { position: absolute; inset: 0; z-index: 7; background: color-mix(in srgb, var(--ink) 36%, transparent); }
+.kit .mb-termscrim { position: absolute; inset: 0; z-index: 7; background: color-mix(in srgb, var(--ink) 36%, transparent); animation: mb-dim 0.2s var(--ease) both; }
+@keyframes mb-dim { from { opacity: 0; } }
+/* the closes have names of their own: the same name played in reverse would carry on the entrance's clock, which has long ended, and jump to the end */
+@keyframes mb-dim-out { to { opacity: 0; } }
+@keyframes mb-sheet-out { to { translate: 0 100%; } }
 .kit .mb-termcard { position: absolute; z-index: 8; width: 356px; max-width: calc(100% - 24px); outline: none; filter: drop-shadow(0 16px 20px rgba(74, 58, 140, 0.34)); }
 .kit .mb-termcard.is-in { transform-origin: 100% var(--tip, 78px); animation: mb-inflate 0.32s var(--spring) both; }
+/* the close (termcard.ts hide), on the values of the motion tokens (src/theme/tokens.ts; written out, since Lewis
+   rules read no --t-* or --ease-* variable, KIT5): beside the panel the card deflates toward its tip over t.fade
+   (0.2 s) on fall; the sheet slides back down and the scrim fades out over t.quick (0.18 s) on fall. The scrim
+   fades in over t.fade on ease. Neither takes a press while it closes. tests/kit-termcard.test.ts ties each
+   number to the token. */
+.kit .mb-termcard.is-out { transform-origin: 100% var(--tip, 78px); animation: mb-deflate 0.2s cubic-bezier(0.5, 0, 0.9, 0.5) both; pointer-events: none; }
+.kit .mb-termscrim.is-out { animation: mb-dim-out 0.18s cubic-bezier(0.5, 0, 0.9, 0.5) both; pointer-events: none; }
+/* a closing card is already hidden (termcard.ts hide), and stays drawn until its close ends */
+.kit .mb-termcard[hidden].is-out,
+.kit .mb-termscrim[hidden].is-out { display: block !important; }
+/* a card opened with no word to point at (termcard.ts placeTerm): no tip, and it grows and shrinks from its center */
+.kit .mb-termcard[data-tip='none'].is-in,
+.kit .mb-termcard[data-tip='none'].is-out { transform-origin: 50% 50%; }
 .kit .mb-termcard-in { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 18px; border-radius: 24px; background: var(--paper); box-shadow: 0 6px 0 var(--paper-lip); }
-.kit .mb-termcard[data-side='beside']::after { content: ''; position: absolute; right: -8px; top: calc(var(--tip, 78px) - 9px); width: 18px; height: 18px; border-radius: 0 5px 0 0; rotate: 45deg; background: var(--paper); }
+.kit .mb-termcard[data-side='beside']:not([data-tip='none'])::after { content: ''; position: absolute; right: -8px; top: calc(var(--tip, 78px) - 9px); width: 18px; height: 18px; border-radius: 0 5px 0 0; rotate: 45deg; background: var(--paper); }
 .kit .mb-termcard[data-side='sheet'] { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none; filter: none; }
 .kit .mb-termcard[data-side='sheet'].is-in { animation: mb-sheet 0.3s var(--ease) both; }
+.kit .mb-termcard[data-side='sheet'].is-out { animation: mb-sheet-out 0.18s cubic-bezier(0.5, 0, 0.9, 0.5) both; }
 .kit .mb-termcard[data-side='sheet'] .mb-termcard-in { max-height: 80dvh; padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); border-radius: 26px 26px 0 0; box-shadow: 0 -10px 30px -12px rgba(74, 58, 140, 0.5); }
 @keyframes mb-sheet { from { translate: 0 100%; } }
 .kit .mb-termcard-top { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 -18px 12px; padding: 13px 12px 12px 18px; background: var(--blue-deep); color: #fff; }
@@ -306,6 +324,13 @@
 .kit .mb-term-rel > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .kit .mb-term-go { min-height: 36px; margin-bottom: 3px; padding: 0 13px; border: 0; border-radius: 12px; background: var(--blue-soft); box-shadow: 0 3px 0 var(--sky-blue); font-family: var(--display); font-size: 14.5px; font-weight: 500; color: var(--blue-deep); cursor: pointer; }
 .kit .mb-term-go:active { translate: 0 3px; box-shadow: 0 0 0 var(--sky-blue); }
+/* on a phone every button on the card is at least 44 px (DS §6.1 rule 9): the close button's disc stays
+   36 px inside a 44 px press area that takes no extra room in the title bar */
+.kit .mb-termcard[data-side='sheet'] .mb-termcard-x { width: 44px; height: 44px; margin: -4px; padding: 4px; background-clip: content-box; }
+.kit .mb-termcard[data-side='sheet'] .mb-term-go { min-height: 44px; }
+/* Still (fx-still, DESIGN-SPEC §6.4): the card and the scrim appear and go at once */
+.kit.fx-still .mb-termcard,
+.kit.fx-still .mb-termscrim { animation: none !important; }
 /* the pictures inside a card */
 .kit .mb-pic-svg { width: auto; height: auto; max-width: 100%; stroke: none; stroke-width: 0; overflow: visible; }
 .kit .mb-pic-svg text { stroke: none; font-family: var(--display); font-weight: 600; }

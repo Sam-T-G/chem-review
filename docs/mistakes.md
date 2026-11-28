@@ -221,3 +221,10 @@ What went wrong, what it cost, and the rule or check that catches it next time. 
 - What happened: the kit's ICON paths have no stroke of their own. The only rule that gave them a stroke and a size was `.mb svg` in `src/modules/lewis/styles.css`, which never matches under `.mo kit`, so the term card's close button, the feedback line and the coach card's lead showed no icon in MO. And `.kit .mb-pic-svg text { text-anchor: middle }` in `kit.css` beat the `text-anchor` attribute MO's card pictures set on each label, so orbital names and left-aligned labels were drawn centered on the wrong point.
 - Cost: a blocking and a major finding at the M-TERMS gate.
 - Prevention: K2 moved rules into `kit.css` but left the ones a kit piece needs from a module's own sheet; a kit piece is now checked under `.mo kit` as well as `.mb kit` (the M-TERMS screenshots before and after this fix, `docs/verified.md`). A kit CSS rule on an SVG text never sets a property that a module's markup sets as an attribute.
+
+## M-0031 A close played the entrance's keyframes in reverse, and seeking paused frames hid that it would jump
+
+- Date: 2026-11-27. Team: design. Found by the termcard-polish session itself, before commit.
+- What happened: the first build of the term card's phone close played `mb-sheet` and the scrim's `mb-dim` again with `reverse`. A CSS animation whose name stays the same is updated in place, not started again, so the close kept the entrance's clock, which had ended long before: at the press the scrim's animation already stood past its end (the probe read 200 ms of 180) and would have dropped to its last frame at once. The frame screenshots did not show it, because they paused every animation and set its `currentTime` by hand.
+- Cost: one rebuild and one more locked run.
+- Prevention: each close has keyframes of its own (`mb-sheet-out`, `mb-dim-out`), and `tests/kit-termcard.test.ts` fails if a close rule reuses an entrance's keyframes. A motion check that seeks paused animations also samples the same motion at full speed, frame by frame from the press (`liveClose` in the session's frames script, `docs/verified.md`).

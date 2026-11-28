@@ -2,6 +2,25 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-27 (design) Term card: a close that plays, nothing moves in Still, no tip without a word, 44 px phone buttons
+
+On `design/termcard-polish` from `lead/mo-hooks` 863032e. Four kit-owned M-TERMS gate findings (`plan/reviews/w4b-mterms-design-r1.md` on Sam's machine; spec terms-and-nav.md §1, §8.4, §9.10, §9.12, DESIGN-SPEC §2.4, §6.4).
+
+**Changed**
+- Close (`src/kit/termcard.ts` `hide`, `kit.css`): the card takes `hidden` and `inert` at once, and `is-out` keeps it drawn while it closes. Beside the panel it deflates toward its tip (`mb-deflate`, t.fade 0.2 s, fall). On a phone the sheet slides down (`mb-sheet-out`) while the dimmed layer fades out (`mb-dim-out`), both t.quick 0.18 s on fall. The dimmed layer also fades in (`mb-dim`, t.fade on ease). The close ends on the card's own animationend or animationcancel; a card opened during a close replaces it at once. kit.css writes the token values out (Lewis rules read no `--t-*`), and `tests/kit-termcard.test.ts` ties each number to `motion`.
+- Still: `.kit.fx-still .mb-termcard, .kit.fx-still .mb-termscrim { animation: none !important }`; with no animation running, `hide` ends the close in the same call.
+- No word: a card with no anchor on the page gets `data-tip="none"`: no tip, centered in the root's height, grows and shrinks from its center. A card opened by code while its word is on screen still points at the word.
+- Phone: on the sheet the close button is 44 x 44 (its 36 px disc kept with `background-clip: content-box`, -4 px margins so the title bar keeps its height) and the related-term buttons are 44 px tall.
+- New `tests/kit-termcard.test.ts` (9 of its 13 tests fail on 863032e's files); docs: `src/kit/AGENTS.md`, `tests/AGENTS.md`, `docs/ownership.json`, `docs/design/look-and-motion.md`, `docs/mistakes.md` M-0031.
+
+**Lewis differences.** Every one below is one the four items intend. (1) The card now closes with a 0.2 s deflate beside the panel, and on a phone the sheet slides down while the dimmed layer fades out over 0.18 s; before, both vanished in one frame. (2) On a phone the dimmed layer fades in over 0.2 s while the sheet slides up; before, it appeared at full strength on the first frame. (3) On a phone the related-term buttons are 44 px tall instead of 36 (each card's sheet is 8 px taller per row of buttons), and the close button's press area is 44 px around the same 36 px disc. (4) `showTerm(id)` with no word on the page (only the test handle calls it in Lewis) opens a centered card with no tip; with the word on the page it points at the word, as before. Under reduced motion nothing differs except the 44 px buttons.
+
+**Checked.** The termcard-polish entry of 2026-11-27 in `docs/verified.md`.
+
+**Asks.** Lead and platform: `check-browser.mjs` reads `hidden` 150 ms after Escape. A 0.2 s close could only pass it with `hidden` set at once, so `hidden` now means "closed" and `[hidden].is-out` keeps the card drawn; if you would rather have `hidden` mean "not drawn", the check needs to wait for the close and that is your call. M-TERMS: drop any MO-side workaround for these four findings and re-shoot the card-close strip.
+
+**Next.** M-TERMS re-runs its design gate on top of this branch.
+
 ## 2026-11-27 (design) Kit fixes: the cue runs no loop in Still, kit icons draw under .mo kit, MO picture labels keep their anchors
 
 On `design/cue-still` from `lead/mo-hooks` 9f42a27. Lead's brief, then two M-TERMS gate findings (`plan/reviews/w4b-mterms-design-r1.md` on Sam's machine).

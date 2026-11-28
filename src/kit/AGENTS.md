@@ -15,7 +15,7 @@ the module's elements and callbacks. K-MOTION (2026-11-27) built the exports mar
 - `terms.ts`: `TermCard`, `TERM_WORDS` (K1), `makeTermFinder` and `createRich` (K2): one finder and one rich() per module. Learning reviews it.
 - `painter.ts`: `createPainter`, the text transitions (D-0019); a leaving copy gets every readable style sheet. K2.
 - `cue.ts`: `createCue`, the glow and the hand on the next action; the module's `target` says what to show each frame. K2. In Still (reduced motion or `fx-still`) it runs no rAF loop and draws on changes only; `CueFrame.again` names a wait that ends on its own (cue-still fix).
-- `termcard.ts`: `termCardHtml`, `createTermCard`: a term card's markup, where it opens, opening and closing. K2.
+- `termcard.ts`: `termCardHtml`, `createTermCard`: a term card's markup, where it opens, opening and closing. K2. A close sets `hidden` at once and plays (`is-out` keeps it drawn: deflate beside, the sheet and scrim back down) until the card's animationend; in Still it goes at once. A card with no word has no tip (`data-tip="none"`).
 - `celebrate.ts`: `confetti`, `celebrate`, from the effects layer and a point. K2.
 - `sky.ts`: `skyHtml`, the sky blobs and rising bubbles. K2.
 - `lewis-figure.ts`: `lewisFigure`, `lewisGroup` and the picture helpers: the flat Lewis drawing from plain data. K2.

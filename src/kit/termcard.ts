@@ -63,7 +63,9 @@ export function createTermCard<Id extends string, P>(o: TermCardOptions<P>): Ter
     for (const b of root.querySelectorAll<HTMLElement>('.mb-term')) b.setAttribute('aria-expanded', String(b === anchor && b.dataset.term === termOpen?.id))
   }
   /** Where the card sits. Beside the panel on a wide screen, level with its word, with a small tip
-   *  that points at the word. On a phone it is a sheet that comes up from the bottom edge. */
+   *  that points at the word. On a phone it is a sheet that comes up from the bottom edge. A card opened
+   *  with no word on the page (by code or a test hook) sits in the middle of the root's height with no
+   *  tip (`data-tip="none"`), and grows from its own center. */
   const placeTerm = () => {
     if (!termOpen) return
     const box = root.getBoundingClientRect()
@@ -73,19 +75,48 @@ export function createTermCard<Id extends string, P>(o: TermCardOptions<P>): Ter
     if (!wide) {
       termEl.style.left = ''
       termEl.style.top = ''
+      delete termEl.dataset.tip
       return
     }
     const pr = panel.getBoundingClientRect()
     const ar = termAnchor()?.getBoundingClientRect()
     const w = termEl.offsetWidth
     const h = termEl.offsetHeight
-    const at = ar ? Math.min(Math.max(ar.top + ar.height / 2 - box.top, 24), box.height - 24) : box.height / 2
-    const top = Math.min(Math.max(12, at - 58), Math.max(12, box.height - h - 12))
     termEl.style.left = `${Math.max(12, pr.left - box.left - w - 16)}px`
+    if (!ar) {
+      termEl.dataset.tip = 'none'
+      termEl.style.top = `${Math.max(12, Math.round((box.height - h) / 2))}px`
+      return
+    }
+    delete termEl.dataset.tip
+    const at = Math.min(Math.max(ar.top + ar.height / 2 - box.top, 24), box.height - 24)
+    const top = Math.min(Math.max(12, at - 58), Math.max(12, box.height - h - 12))
     termEl.style.top = `${top}px`
     termEl.style.setProperty('--tip', `${Math.min(Math.max(at - top, 26), h - 26)}px`)
   }
+  /** The close that is playing (kit.css `is-out`): the card deflates toward its tip, or the sheet slides
+   *  down while the scrim fades. The card and the scrim take `hidden` at once, since the card is closed from
+   *  the press on; kit.css keeps a hidden card or scrim marked `is-out` drawn until the close ends. It ends
+   *  on the card's own animationend, or its animationcancel (the animation was stopped, say by a root that
+   *  was hidden). While it plays the card is inert and takes no presses, so the word and the next card take
+   *  a press at once (P1). */
+  let closing: (() => void) | null = null
+  const stopClosing = () => {
+    closing?.()
+    closing = null
+    termEl.classList.remove('is-out')
+    termScrim.classList.remove('is-out')
+    termEl.inert = false
+  }
+  const finishClose = () => {
+    stopClosing()
+    termEl.hidden = true
+    termScrim.hidden = true
+    termEl.replaceChildren()
+  }
   const show = (id: Id, card: TermCard<Id, P>, from: HTMLElement | null) => {
+    // a card that opens while the last one is still closing replaces it in this frame
+    if (closing) finishClose()
     termEl.innerHTML = termCardHtml(card, o.picture)
     termEl.hidden = false
     termEl.dataset.term = id
@@ -102,12 +133,29 @@ export function createTermCard<Id extends string, P>(o: TermCardOptions<P>): Ter
     if (!termOpen) return
     const back = termAnchor()
     termOpen = null
-    termEl.hidden = true
-    termScrim.hidden = true
     termEl.classList.remove('is-in')
-    termEl.replaceChildren()
     markTerms()
     if (refocus) (back ?? o.home())?.focus({ preventScroll: true })
+    // In Still (reduced motion or fx-still) kit.css gives is-out no animation, so the card goes at once.
+    termEl.classList.add('is-out')
+    if (!termScrim.hidden) termScrim.classList.add('is-out')
+    termEl.hidden = true
+    termScrim.hidden = true
+    const playing = typeof termEl.getAnimations === 'function' && termEl.getAnimations().some((a) => a.playState === 'running')
+    if (!playing) {
+      finishClose()
+      return
+    }
+    termEl.inert = true
+    const onEnd = (e: AnimationEvent) => {
+      if (e.target === termEl) finishClose()
+    }
+    termEl.addEventListener('animationend', onEnd)
+    termEl.addEventListener('animationcancel', onEnd)
+    closing = () => {
+      termEl.removeEventListener('animationend', onEnd)
+      termEl.removeEventListener('animationcancel', onEnd)
+    }
   }
   return { show, hide, place: placeTerm, mark: markTerms, anchor: termAnchor, open: () => termOpen }
 }
