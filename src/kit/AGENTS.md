@@ -3,7 +3,7 @@
 Web-only pieces that more than one module uses: DOM, CSS and Three.js helpers. The native shell never imports
 this folder. The names were fixed by the MO hooks of 2026-11-26 (W-031). K1 (2026-11-26) and K2 (2026-11-27)
 moved the pieces marked below from the Lewis module, K2 turning the mount's closures into factories that take
-the module's elements and callbacks. Exports marked K-MOTION still throw "not built". D-0038 is the record.
+the module's elements and callbacks. K-MOTION (2026-11-27) built the exports marked K-MOTION. D-0038 is the record.
 
 ## Files
 - `font.ts`: `registerFonts`, the two font families. Moved in K1.
@@ -27,7 +27,8 @@ the module's elements and callbacks. Exports marked K-MOTION still throw "not bu
 - `sparks-dom.ts`: `createSparks` (24-element pool), `planSparks`, `sparkCount`, `SPARK`. K-MOTION. `burst` throws
   the count it is given: a shot's `onPayoff` count is already cut, and other callers cut with `sparkCount`.
 - `greek.ts`: `GREEK` (σ and π drawn to Fredoka 600), `greekPath`, `greekSvg`, `greekAdvance`, `orbHtml`,
-  `orbSpoken`, `FREDOKA_600` (the measured metrics). K-MOTION. Design reviews the glyphs (`docs/verified.md`).
+  `orbSpoken`, `FREDOKA_600` (the measured metrics), and `greekGlyph`, `GreekFace`, `FREDOKA_FACE`, `NUNITO`
+  (the letter drawn to Nunito's weight for `orbHtml`). K-MOTION, D1 fix. Fredoka-drawn labels stay at 14 px or more.
 - `kit.css`: the kit's CSS, every rule under `.kit`: the base CSS moved in K2, then K-MOTION's `.mo-orb` and `.mo-spark`. A module loads it before its own sheet and puts
   `kit` on its root beside its own class (`mb kit`).
 
@@ -47,6 +48,8 @@ the module's elements and callbacks. Exports marked K-MOTION still throw "not bu
 - KIT5 MO code takes every duration, curve, stagger and distance from `motion` in `src/theme/tokens.ts` (or
   `--t-*`, `--ease-*`, `--st-*`), except its beat table and timing file (mo/ui/shots.ts and mo/timing.ts, W4a).
   Lewis keeps its own numbers until it adopts the tokens. The shot grammar's numbers are `SHOT` in `shot.ts`.
+  Text arrival is the painter's (`createPainter`, `mb-inflate` in kit.css at 0.38, 0.42 and 0.32 s): MO code
+  hands new text to the painter and never times or animates text arrival itself (lead ruling, W3 director m1).
 
 ## Check your work
 - `pnpm typecheck && pnpm lint`, then `pnpm verify`.

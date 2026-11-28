@@ -2,6 +2,18 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-11-27: W3 kit polish, σ and π drawn in sentences (design session, W3 director D1, m1, m2)
+
+Run in the worktree `chem-review-kit-polish` on `design/kit-polish`, from `lead/mo-hooks` 134a7d6.
+
+- Nunito's measures for `NUNITO` in `src/kit/greek.ts`: fontTools over `node_modules/@expo-google-fonts/nunito/{600SemiBold,700Bold,800ExtraBold}/*.ttf`, the same way `greek.ts` measured Fredoka. 'n' cut at y 250: stems 101, 125 and 151 units; 'n' bounds y −6 to 497, −8 to 499 and −9 to 501; 'o' −9 to 497, −10 to 499 and −11 to 501. `greekGlyph` at Fredoka's measures gives `GREEK` within one unit (test).
+- `pnpm check:orb` (headless Chromium under `browser.lock`): 32 names, ok, at 12, 14, 17 and 28 px in Nunito 600 and 700. Every letter is the drawn svg with no text. The letter's baseline is −0.01 to 0 px from the sentence's, and each line is as tall as without the name (17.39, 20.3, 24.64 and 40.59 px). The subscript sits 2.61, 3.03, 3.69 and 6.08 px below the baseline, and the star 7.66, 8.92, 10.84 and 17.88 px above the subscript.
+- The look: a page of `orbHtml` sentences beside `greekSvg` board labels in Fredoka 600, at 12, 14, 17 and 28 px, pixel ratio 1 and 2, in the session scratchpad (`kit-polish/look-dpr1.png`, `look-dpr2.png`, `look-17px.png`, `look-dpr1-zoom.png`). Looked at: at 17 px the sentence π and σ have the same shape as the board's, thinner to match the text. At 12 px and ratio 1 the sentence π keeps its counter open; the Fredoka π on the board label is the one that starts to fill in, so board and chip labels stay at 14 px or more.
+- Lewis unchanged: `expo export -p web` of 134a7d6 (from `git archive`, own install) and of this branch, served on 5320 and 5321; `snap-dom.mjs take` 28 screens each, 0 failures; `diff` with no allowance: 0 differences.
+- `check-ghost.mjs take` on the branch build at 1360x840, 390x664 and 320x568: 209 copies, 0 failures, 0 problems.
+- `CI=true pnpm verify` exits 0: typecheck, lint, 1651 tests in 32 files, `check-repo: ok`, the web build.
+- Not checked: Safari's engine, a real phone, Windows and Android. The svg letter needs no font, so it should look the same there [TBD: a look on one Android phone at the W4b look].
+
 ## 2026-11-27: no wrong-answer card names an open answer in the shapes quiz or the exercises (builder session, team lewis)
 
 Run in the worktree `chem-review-shapes-leak` on the branch `lewis/shapes-open-leak` from main b4160fc, with the change uncommitted, under `browser.lock` (one run at a time on the machine). Load average 11 to 20 at the end (`uptime`).

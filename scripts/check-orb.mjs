@@ -1,7 +1,10 @@
 // The orbital name in running text, measured in Chrome (review w3-k-motion R2-M1). It builds one page from
 // the real `orbHtml()` (src/kit/greek.ts) and the real src/kit/kit.css, with Nunito and Fredoka loaded from
-// node_modules, and puts σ2p, σ*2p, π2p and π*2p inside a sentence at 14, 17 and 28 px. For each it checks:
-//   - the letter's baseline equals the sentence's baseline, within 1 px;
+// node_modules, and puts σ2p, σ*2p, π2p and π*2p inside a sentence at 12, 14, 17 and 28 px, in Nunito 600 and
+// 700 with the letter drawn to that weight (`orbHtml(name, weight)`). For each it checks:
+//   - the letter is the drawn svg with no text in it, so no system font sets it (review W3 D1);
+//   - the letter's baseline equals the sentence's baseline, within 1 px (the svg's y = 0, read from its
+//     screen matrix);
 //   - the line box is as tall as the same sentence without the orbital name, within 1 px;
 //   - the subscript sits below the baseline and the star above the subscript.
 // A baseline is read from a 0 × 0 inline-block marker put on it (an empty inline-block's baseline is its
@@ -22,7 +25,8 @@ const require = createRequire(join(ROOT, 'package.json'))
 const ts = require('typescript')
 
 const NAMES = ['σ2p', 'σ*2p', 'π2p', 'π*2p']
-const SIZES = [14, 17, 28]
+const SIZES = [12, 14, 17, 28]
+const WEIGHTS = [600, 700]
 const TOL = 1
 
 /** greek.ts and kit.css as they are on disk, or at a git ref. */
@@ -40,9 +44,11 @@ async function page(ref) {
   const { orbHtml } = await import(pathToFileURL(js).href)
   const font = (pkg, file) => pathToFileURL(require.resolve(`${pkg}/files/${file}`)).href
   const rows = SIZES.flatMap((px) =>
-    NAMES.map(
-      (name) =>
-        `<div class="row" style="font-size:${px}px" data-px="${px}" data-name="${name}"><p class="with">Put two electrons<i class="bl"></i> in ${orbHtml(name)} now.</p><p class="without">Put two electrons<i class="bl"></i> in it now.</p></div>`,
+    WEIGHTS.flatMap((wt) =>
+      NAMES.map(
+        (name) =>
+          `<div class="row" style="font-size:${px}px;font-weight:${wt}" data-px="${px}" data-wt="${wt}" data-name="${name}"><p class="with">Put two electrons<i class="bl"></i> in ${orbHtml(name, wt)} now.</p><p class="without">Put two electrons<i class="bl"></i> in it now.</p></div>`,
+      ),
     ),
   )
   const html = `<!doctype html><meta charset="utf-8"><style>
@@ -72,13 +78,18 @@ function measure() {
     const withoutP = row.querySelector('.without')
     const orb = withP.querySelector('.mo-orb')
     const text = bottom(withP.querySelector('.bl'))
-    const letter = bottom(mark(orb.querySelector('.mo-orb-l')))
+    const l = orb.querySelector('.mo-orb-l')
+    const drawn = l.tagName.toLowerCase() === 'svg' && l.textContent === ''
+    // the svg's y = 0 is the glyph's baseline; a text letter (before D1) gets the marker
+    const letter = drawn ? l.getScreenCTM().f : bottom(mark(l))
     const sub = bottom(mark(orb.querySelector('sub')))
     const sup = orb.querySelector('sup')
     const star = sup.textContent ? bottom(mark(sup)) : null
     return {
       px: Number(row.dataset.px),
+      wt: Number(row.dataset.wt),
       name: row.dataset.name,
+      drawn,
       letterOff: +(letter - text).toFixed(2),
       lineWith: +withP.getBoundingClientRect().height.toFixed(2),
       lineWithout: +withoutP.getBoundingClientRect().height.toFixed(2),
@@ -91,7 +102,8 @@ function measure() {
 function problems(rows) {
   const out = []
   for (const r of rows) {
-    const at = `${r.name} at ${r.px} px`
+    const at = `${r.name} at ${r.px} px, weight ${r.wt}`
+    if (!r.drawn) out.push(`${at}: the letter is not the drawn svg, so a system font sets it. orbHtml must draw it with greekSvg`)
     if (Math.abs(r.letterOff) > TOL) out.push(`${at}: the letter's baseline is ${r.letterOff} px from the sentence's. Keep .mo-orb-l inline with no vertical-align or grid in kit.css`)
     if (Math.abs(r.lineWith - r.lineWithout) > TOL) out.push(`${at}: the line is ${r.lineWith} px tall, ${r.lineWithout} px without the orbital name. Move the star and subscript with position: relative, not vertical-align or margins`)
     if (!(r.subDrop > 0)) out.push(`${at}: the subscript's baseline is not below the sentence's (${r.subDrop} px). Raise the top offset of .mo-orb-ix > sub in kit.css`)

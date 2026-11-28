@@ -76,6 +76,72 @@ export function greekAdvance(ch: GreekChar, px: number): number {
   return (GREEK[ch].advance / FREDOKA_600.upm) * px
 }
 
+/**
+ * A face's measures for drawing σ and π beside its letters, in its units (1000 per em), y up, from the
+ * font file (fontTools, see the notes in `NUNITO`):
+ * - `stem`: the vertical stem of 'n' cut at y 250, so the strokes match the text's weight;
+ * - `xTop`: the top of 'n' (where π's bar ends), `oTop` and `oBot`: the ink top and bottom of 'o' (σ's bowl);
+ * - `stemBot`: the bottom of the stems of 'n' (where π's legs end).
+ */
+export type GreekFace = { stem: number; xTop: number; oTop: number; oBot: number; stemBot: number }
+
+/** Fredoka 600 in those terms: the measures `GREEK` was drawn to. */
+export const FREDOKA_FACE: GreekFace = { stem: 150, xTop: 500, oTop: 501, oBot: -17, stemBot: -8 }
+
+/**
+ * Nunito, the sentence face, at the weights sentences use. Read with fontTools from
+ * node_modules/@expo-google-fonts/nunito/{600SemiBold,700Bold,800ExtraBold}/*.ttf (1000 per em; the
+ * same outlines as the variable woff2 the app loads): 'n' cut at y 250 has stems 101 (600), 125 (700)
+ * and 151 (800) wide; the bounds of 'n' run y −6 to 497 (600), −8 to 499 (700) and −9 to 501 (800), and
+ * its left stem ends at −6, −7 and −8; 'o' runs −9 to 497, −10 to 499 and −11 to 501.
+ */
+export const NUNITO: Record<600 | 700 | 800, GreekFace> = {
+  600: { stem: 101, xTop: 497, oTop: 497, oBot: -9, stemBot: -6 },
+  700: { stem: 125, xTop: 499, oTop: 499, oBot: -10, stemBot: -7 },
+  800: { stem: 151, xTop: 501, oTop: 501, oBot: -11, stemBot: -8 },
+}
+export type NunitoWeight = keyof typeof NUNITO
+
+const r1 = (n: number) => Math.round(n * 10) / 10
+
+/**
+ * σ or π drawn to a face's measures with the same construction as `GREEK`: every stroke is the face's stem
+ * wide (π's bar 131/150 of it, like Fredoka's 'T'), σ's bowl spans the face's 'o', π's bar tops out at
+ * the top of 'n' and its legs end with the stems of 'n'. Widths scale by `xTop / 500`, so a thinner
+ * weight keeps the glyph's width and opens π's counter (it does not fill in at 12 px). With
+ * `FREDOKA_FACE` it gives `GREEK` within one unit.
+ */
+export function greekGlyph(ch: GreekChar, f: GreekFace): Glyph {
+  const k = f.xTop / FREDOKA_600.xHeight
+  const s = f.stem
+  if (ch === 'σ') {
+    const r = (f.oTop - f.oBot - s) / 2
+    const cy = -(f.oTop + f.oBot) / 2
+    const cx = 21 * k + s / 2 + r
+    const barEnd = cx + r + 82 * k
+    const right = barEnd + s / 2
+    return {
+      strokes: [{ d: `M${r1(barEnd)} ${r1(cy - r)}H${r1(cx)}A${r1(r)} ${r1(r)} 0 1 0 ${r1(cx)} ${r1(cy + r)}A${r1(r)} ${r1(r)} 0 1 0 ${r1(cx)} ${r1(cy - r)}`, w: r1(s) }],
+      advance: r1(right + 21 * k),
+      ink: [r1(21 * k), -f.oTop, r1(right), -f.oBot],
+    }
+  }
+  const wb = (s * 131) / 150
+  const barY = -f.xTop + wb / 2
+  const footY = -f.stemBot - s / 2
+  const lx = 246 * k
+  const rx = 521 * k
+  return {
+    strokes: [
+      { d: `M${r1(21 * k + wb / 2)} ${r1(barY)}H${r1(746 * k - wb / 2)}`, w: r1(wb) },
+      { d: `M${r1(lx)} ${r1(barY)}V${r1(footY)}`, w: r1(s) },
+      { d: `M${r1(rx)} ${r1(barY)}V${r1(-175 * k)}Q${r1(rx)} ${r1(footY)} ${r1(618 * k)} ${r1(footY)}`, w: r1(s) },
+    ],
+    advance: r1(767 * k),
+    ink: [r1(21 * k), -f.xTop, r1(746 * k), -f.stemBot],
+  }
+}
+
 const paths = (g: Glyph) => g.strokes.map((s) => `<path d="${s.d}" stroke-width="${s.w}"/>`).join('')
 const strokeAttrs = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"'
 
@@ -86,13 +152,19 @@ export function greekPath(ch: GreekChar, x: number, y: number, px: number, cls =
 }
 
 /**
- * An inline `<svg>` for HTML set in Fredoka: 1em tall from 0.8em above the baseline to 0.2em below,
- * as wide as the advance, sitting on the baseline (`vertical-align: -0.2em`). It takes the text color.
+ * An inline `<svg>` for HTML, as wide as the advance, sitting on the baseline. It takes the text color.
+ * - With no options: drawn to Fredoka 600 (`GREEK`), 1em tall from 0.8em above the baseline to 0.2em below
+ *   (`vertical-align: -0.2em`).
+ * - `face`: drawn to another face's measures (`greekGlyph`), such as `NUNITO[700]` for bold sentence text.
+ * - `tight`: the box runs only from 0.6em above the baseline to 0.1em below (`vertical-align: -0.1em`),
+ *   which holds the ink of both glyphs and fits inside the line of text set at `line-height: 1`, so the
+ *   letter never makes its line taller. The ink may still draw past the box (`overflow: visible`).
  */
-export function greekSvg(ch: GreekChar, cls = 'mo-greek'): string {
-  const g = GREEK[ch]
-  const w = +(g.advance / FREDOKA_600.upm).toFixed(3)
-  return `<svg class="${cls}" viewBox="0 -800 ${g.advance} 1000" width="${w}em" height="1em" style="vertical-align:-0.2em;overflow:visible" aria-hidden="true" focusable="false"><g ${strokeAttrs}>${paths(g)}</g></svg>`
+export function greekSvg(ch: GreekChar, cls = 'mo-greek', opts: { face?: GreekFace; tight?: boolean } = {}): string {
+  const g = opts.face ? greekGlyph(ch, opts.face) : GREEK[ch]
+  const [top, h, va] = opts.tight ? [-600, 700, -0.1] : [-800, 1000, -0.2]
+  const w = +(g.advance / FREDOKA_600.upm).toFixed(4)
+  return `<svg class="${cls}" viewBox="0 ${top} ${g.advance} ${h}" width="${w}em" height="${h / FREDOKA_600.upm}em" style="vertical-align:${va}em;overflow:visible" aria-hidden="true" focusable="false"><g ${strokeAttrs}>${paths(g)}</g></svg>`
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -109,16 +181,20 @@ export function orbSpoken(name: string): string {
 }
 
 /**
- * An orbital name in Nunito text, as `.kit .mo-orb` sets it: the letter in the system rounded face (it has
- * Greek), inline on the sentence's baseline, and the star stacked over the subscript in one column
- * (`.mo-orb-ix`), which never changes the line's height (review R2-M1, `scripts/check-orb.mjs`). `name` is read like `σ*2p` or `π2p`.
+ * An orbital name in Nunito text, as `.kit .mo-orb` sets it. The letter is the drawn σ or π (`greekSvg`,
+ * tight box) with strokes as wide as the stems of Nunito at `weight`, the weight of the sentence around
+ * it (700 by default, the weight of the kit's feedback, coach and term text), so it is the same letter on
+ * every platform and matches the drawn σ and π on boards and chips (review W3 D1: the system rounded face
+ * it used before is Safari's only). It sits on the sentence's baseline, and the star stacks over the
+ * subscript in one column (`.mo-orb-ix`); neither changes the line's height (review R2-M1,
+ * `scripts/check-orb.mjs`). `name` is read like `σ*2p` or `π2p`.
  * The drawn parts are hidden from screen readers, and a visually hidden span carries the spoken name
  * (`orbSpoken`), so it is read inside its sentence ("Bond: sigma star 2p is full"). An `aria-label` on the
  * span would not be read: a plain span may not be named (ARIA 1.2), review MA3.
  */
-export function orbHtml(name: string): string {
+export function orbHtml(name: string, weight: NunitoWeight = 700): string {
   const m = /^([σπ])(\*?)(.*)$/.exec(name)
   if (!m) return esc(name)
   const [, letter = '', star = '', sub = ''] = m
-  return `<span class="mo-orb"><span class="mo-orb-l" aria-hidden="true">${letter}</span><span class="mo-orb-ix" aria-hidden="true"><sup>${star}</sup><sub>${esc(sub)}</sub></span><span class="mo-orb-say">${esc(orbSpoken(name))}</span></span>`
+  return `<span class="mo-orb">${greekSvg(letter as GreekChar, 'mo-orb-l', { face: NUNITO[weight], tight: true })}<span class="mo-orb-ix" aria-hidden="true"><sup>${star}</sup><sub>${esc(sub)}</sub></span><span class="mo-orb-say">${esc(orbSpoken(name))}</span></span>`
 }

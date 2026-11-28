@@ -15,6 +15,10 @@ The one place where colors, radii, spacing and font names are defined, for the n
 - T3 The palette carries over from Sam's physics sims. A new hue, or a change of direction, is his decision. [D-0009]
 - T4 Keep a note of the contrast beside a text color, as `ink2` has, so the next person can see it was checked.
 - T5 A token's name becomes a CSS variable (`grapeDeep` becomes `--grape-deep`). Renaming one means changing every use in `src/modules/` in the same change.
+- T6 Known untokened Lewis colors in `src/kit/kit.css`, kept as they are (lead ruling, 2026-11-27: no Lewis color changes
+  overnight, D4; W3 director m2): `#5c4a12` (`.mb-term-note h4`) and `rgba(74, 58, 140, …)` (the `--shadow`, `--shadow-lift` and
+  `--drop` shadows, the main button's shadows, the term card's shadows). Do not copy them. MO CSS uses tokens only, through
+  `cssVars()`; the `mo-color` scan in `check:repo` (DESIGN-SPEC §7.5, planned, not built yet) will enforce it.
 
 ## Check your work
 - `pnpm typecheck && pnpm lint`, then `pnpm verify`.

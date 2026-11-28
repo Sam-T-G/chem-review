@@ -321,15 +321,15 @@
   .kit .mb-bub { display: none; }
 }
 
-/* K-MOTION. Orbital names in Nunito text (DESIGN-SPEC §2.2): Nunito ships no Greek, so the letter is set in
-   the system rounded face, and the star sits over the subscript in one column. The markup is orbHtml() in
-   src/kit/greek.ts. The letter is plain inline text, so it sits on the sentence's baseline. The column is a
+/* K-MOTION. Orbital names in Nunito text (DESIGN-SPEC §2.2): Nunito ships no Greek, so the letter is the drawn
+   σ or π, an inline svg from greekSvg() with strokes as wide as Nunito's stems at the sentence's weight
+   (review W3 D1: a system font differs on every platform), and the star sits over the subscript in one
+   column. The markup is orbHtml() in src/kit/greek.ts. The svg's box runs from 0.6em above the baseline to
+   0.1em below, so it sits on the sentence's baseline and never makes the line taller. The column is a
    one-cell grid: the star and the subscript share its cell on one baseline (so a column with no star keeps
    its place), and each is moved up or down with `position: relative`, which never changes the line box.
-   scripts/check-orb.mjs measures both in Chrome (review R2-M1).
-   [TBD: the fallback look on Android and Windows, where ui-rounded is missing.] */
+   scripts/check-orb.mjs measures both in Chrome (review R2-M1). */
 .kit .mo-orb { white-space: nowrap; }
-.kit .mo-orb > .mo-orb-l { font-family: ui-rounded, 'SF Pro Rounded', system-ui; line-height: 1; }
 .kit .mo-orb > .mo-orb-ix { display: inline-grid; margin-left: 0.04em; line-height: 1; }
 .kit .mo-orb > .mo-orb-ix > sup,
 .kit .mo-orb > .mo-orb-ix > sub { grid-area: 1 / 1; align-self: baseline; justify-self: start; position: relative; font-size: 0.68em; line-height: 1; vertical-align: baseline; }

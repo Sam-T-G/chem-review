@@ -23,7 +23,7 @@ Node scripts, run by hand or from `package.json`. They import nothing from `src/
 - `deploy-pages.mjs`: builds the web app for GitHub Pages and replaces the `gh-pages` branch with it. A deploy needs Sam's go-ahead.
 - `gen-elements.mjs`: writes `src/chem/elements.data.json` from Valence's data. Team chem.
 - `make-icons.mjs`: draws the app icons into `assets/images/`. Team design.
-- `check-orb.mjs`: the orbital name (`orbHtml` and `.kit .mo-orb`) inside a sentence in Chrome: the letter on the sentence's baseline, the line no taller, the star over the subscript. It reads `src/kit/greek.ts` and `kit.css` as text, so it imports nothing from `src/`. Team design.
+- `check-orb.mjs`: the orbital name (`orbHtml` and `.kit .mo-orb`) inside a sentence in Chrome: the letter drawn as an svg (no system font), on the sentence's baseline, the line no taller, the star over the subscript, at 12, 14, 17 and 28 px in Nunito 600 and 700. It reads `src/kit/greek.ts` and `kit.css` as text, so it imports nothing from `src/`. Team design.
 
 ## Read first
 - `docs/platform/verify.md`: every check and every failure code.

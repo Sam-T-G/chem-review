@@ -7,7 +7,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { FREDOKA_600, GREEK, greekAdvance, greekPath, greekSvg, orbHtml, orbSpoken } from '../src/kit/greek'
+import { FREDOKA_600, FREDOKA_FACE, GREEK, greekAdvance, greekGlyph, greekPath, greekSvg, NUNITO, orbHtml, orbSpoken } from '../src/kit/greek'
 import {
   createMotion,
   curveOf,
@@ -775,13 +775,59 @@ describe('greek.ts', () => {
     expect(greekSvg('π')).toContain('viewBox="0 -800 767 1000" width="0.767em"')
   })
   it('orbHtml puts the star over the subscript, hides the drawn parts and carries the spoken name as text (review MA3)', () => {
-    expect(orbHtml('σ*2p')).toBe('<span class="mo-orb"><span class="mo-orb-l" aria-hidden="true">σ</span><span class="mo-orb-ix" aria-hidden="true"><sup>*</sup><sub>2p</sub></span><span class="mo-orb-say">sigma star 2p</span></span>')
+    expect(orbHtml('σ*2p')).toBe(`<span class="mo-orb">${greekSvg('σ', 'mo-orb-l', { face: NUNITO[700], tight: true })}<span class="mo-orb-ix" aria-hidden="true"><sup>*</sup><sub>2p</sub></span><span class="mo-orb-say">sigma star 2p</span></span>`)
     // with no star the column still holds an empty sup, so the subscript keeps its place (review R2-M1)
     expect(orbHtml('π2p')).toContain('<span class="mo-orb-ix" aria-hidden="true"><sup></sup><sub>2p</sub></span><span class="mo-orb-say">pi 2p</span>')
     // a name on a plain span is not read (ARIA 1.2 prohibits naming a generic), so none is set
     expect(orbHtml('σ*2p')).not.toContain('aria-label')
     expect(orbSpoken('σ1s')).toBe('sigma 1s')
     expect(orbSpoken('π*2p')).toBe('pi star 2p')
+  })
+})
+
+describe('greek.ts: the drawn letter in sentences (review W3 D1)', () => {
+  const nums = (d: string) => (d.match(/-?[\d.]+/g) ?? []).map(Number)
+  it('greekGlyph at the Fredoka measures gives GREEK within one unit', () => {
+    for (const ch of ['σ', 'π'] as const) {
+      const a = greekGlyph(ch, FREDOKA_FACE)
+      const b = GREEK[ch]
+      expect(Math.abs(a.advance - b.advance)).toBeLessThanOrEqual(1)
+      a.ink.forEach((v, i) => expect(Math.abs(v - b.ink[i]!)).toBeLessThanOrEqual(1))
+      a.strokes.forEach((st, i) => {
+        expect(st.w).toBe(b.strokes[i]!.w)
+        nums(st.d).forEach((v, j) => expect(Math.abs(v - nums(b.strokes[i]!.d)[j]!)).toBeLessThanOrEqual(1))
+      })
+    }
+  })
+  it("draws to Nunito's stems and to its 'o' and 'n' at each weight", () => {
+    for (const w of [600, 700, 800] as const) {
+      const f = NUNITO[w]
+      const σ = greekGlyph('σ', f)
+      const π = greekGlyph('π', f)
+      expect(σ.strokes[0]!.w).toBe(f.stem)
+      expect(π.strokes[1]!.w).toBe(f.stem)
+      expect(π.strokes[0]!.w).toBeCloseTo((f.stem * 131) / 150, 1)
+      // σ's ink spans 'o', π's bar tops out at 'n' and its legs end where the stems of 'n' end
+      const bowlBottom = Number(/A[\d.]+ [\d.]+ 0 1 0 [\d.]+ (-?[\d.]+)/.exec(σ.strokes[0]!.d)![1])
+      expect(Math.abs(bowlBottom + f.stem / 2 + f.oBot)).toBeLessThanOrEqual(0.5)
+      expect(Math.abs(nums(σ.strokes[0]!.d)[1]! - f.stem / 2 + f.oTop)).toBeLessThanOrEqual(0.5)
+      const barY = nums(π.strokes[0]!.d)[1]!
+      expect(Math.abs(barY - π.strokes[0]!.w / 2 + f.xTop)).toBeLessThanOrEqual(0.5)
+      const legEnd = nums(π.strokes[1]!.d).at(-1)!
+      expect(Math.abs(legEnd + f.stem / 2 + f.stemBot)).toBeLessThanOrEqual(0.5)
+      // a thinner weight opens π's counter instead of narrowing the glyph
+      const legs = [nums(π.strokes[1]!.d)[0]!, nums(π.strokes[2]!.d)[0]!]
+      expect(legs[1]! - legs[0]! - f.stem).toBeGreaterThanOrEqual(124)
+    }
+    expect(NUNITO[600].stem).toBeLessThan(NUNITO[700].stem)
+  })
+  it('orbHtml draws the letter as an svg at the weight given, with no Greek text outside the spoken name', () => {
+    const h = orbHtml('π2p', 600)
+    expect(h).toContain(greekSvg('π', 'mo-orb-l', { face: NUNITO[600], tight: true }))
+    expect(h.replace(/<svg[\s\S]*?<\/svg>/, '')).not.toMatch(/[σπ]/)
+    expect(orbHtml('σ2p')).toContain(`stroke-width="${NUNITO[700].stem}"`)
+    // the tight box: 0.6em above the baseline to 0.1em below
+    expect(greekSvg('σ', 'x', { tight: true })).toContain('viewBox="0 -600 641 700" width="0.641em" height="0.7em" style="vertical-align:-0.1em;overflow:visible"')
   })
 })
 

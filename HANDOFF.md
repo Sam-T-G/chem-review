@@ -2,6 +2,23 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-27 (design) W3 kit polish: σ and π in sentences are drawn to Nunito's weight, and the kit docs name the painter's text timings and the untokened Lewis colors
+
+Fix package after the W3 director pass (`plan/reviews/w3-director.md` on Sam's machine), on `design/kit-polish` from `lead/mo-hooks` 134a7d6.
+
+**Changed**
+- D1: `orbHtml(name, weight = 700)` in `src/kit/greek.ts` draws the letter as an inline svg (`greekSvg` with the new `face` and `tight` options), built by the new `greekGlyph` from Nunito's measures (`NUNITO`, stems 101, 125 and 151 units at 600, 700 and 800, read with fontTools). The `ui-rounded` rule is gone from `.kit .mo-orb`; the spoken text and the star and subscript column are as before. `check:orb` reads the svg's baseline from its screen matrix, fails when a letter is text, and now runs at 12, 14, 17 and 28 px in Nunito 600 and 700. New tests in `tests/kit-motion.test.ts`.
+- 12 px: the Nunito-weight π stays open at 12 px (its counter widens as the stem thins); the Fredoka π on boards and chips still fills in, so those labels stay at 14 px or more (`docs/design/look-and-motion.md`, `src/kit/AGENTS.md`).
+- m1: KIT5 and look-and-motion say text arrival is the painter's, at its own 0.38, 0.42 and 0.32 s, and MO code never times it. No CSS change.
+- m2: T6 in `src/theme/AGENTS.md` names `#5c4a12` and `rgba(74, 58, 140, …)` as known untokened Lewis colors (no Lewis color changes overnight, D4) and says MO CSS uses tokens only.
+- `src/kit/AGENTS.md` no longer says the K-MOTION exports throw "not built".
+
+**Checked.** The kit-polish entry of 2026-11-27 in `docs/verified.md`.
+
+**Asks.** Lead: `check:orb` still runs by hand (director m3); wiring it into design's check is yours. W4b: pass the sentence's weight to `orbHtml` where it is not 700.
+
+**Next.** Design looks at the drawn σ and π on a phone at the W4b look.
+
 ## 2026-11-27 (design) K2 kit factoring: the painter, cue, term finder and rich(), term card, coach, celebrate, sky and the flat Lewis drawing move to src/kit/, the CSS to kit.css, and leaving copies keep their look
 
 Package K2 of wave W3 (plan `D-platform/platform.md` §2.2 to §2.4, §12 and §13 W3; `final/PM-2026-11-27-k1.md` A and E, on Sam's machine), on `design/kit-factor` from `lead/mo-hooks` 2ad3b87. Three build sessions; the third finished step 4 and ran the proofs.
