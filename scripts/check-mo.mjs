@@ -18,8 +18,11 @@
 //   MB_URL=http://localhost:5225 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs desktop
 //   MB_URL=http://localhost:5225 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs phone
 import { baseUrl, countTrace, launch, loadAverage, PHONE_HEIGHTS, SIZES, sizeOf } from './lib/browser.mjs'
+import { cardState, setScreen, writeSentence } from './lib/mo-terms-path.mjs'
 
 const mode = process.argv[2] ?? 'desktop'
+// M-TERMS (W4b): `check-mo.mjs terms desktop|phone` runs the key-term section at the end of this file
+if (mode === 'terms') process.exit(await termsCheck(process.argv[3] ?? 'desktop'))
 /** Subcommands each W4b package adds in its own section at the end of this file (MO11): name -> async (args) => sessions. */
 const SUBCOMMANDS = {}
 if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion'].includes(mode)) {
@@ -758,3 +761,144 @@ async function* boardMotion(args) {
     }
 }
 SUBCOMMANDS.motion = boardMotion
+
+// =============================================================================================
+// M-TERMS (W4b): the key-term cards (terms-and-nav.md §8.4; D-0013 real input only).
+// Until M-GUIDED's panel lands the panel shows the lesson list, so each case sets the screen up through __mo.store
+// (setup, as the handle allows) and writes one real sentence of words.ts into the panel, read from the source file,
+// with its term as the button the kit's rich() makes. Every press after that is real input through CDP after a hit
+// test: open by a press on the word, where the card sits (beside the panel on desktop, a sheet on a phone), close by
+// Escape, the close button, a second press on the word and the dimmed screen (phone), a related term, a held word
+// that opens nothing until its question is answered, the tallest card's sheet at 390x844 and 375x548, and the σ
+// in card text drawn with the .mo-orb glyph.
+
+async function termsCase(s, tag, phone) {
+  // 1. open by a press on the word: G4.3 on N2 in L9's independent phase
+  await setScreen(s, { lesson: 'L9', entry: 'n2', step: 'G4.3', answered: ['G1a', 'G1b', 'G2', 'G3', 'G4.1', 'G4.2'] })
+  await writeSentence(s, 'w.g4-3.prompt', { S: 'N2' }, 'bond-order', 'bond order')
+  await s.press('.mo .mo-terms-check .mb-term', { after: 450 })
+  let c = await cardState(s)
+  s.ok(c.open && c.term === 'bond-order' && c.name === 'Bond order', `${tag}: a press on "bond order" opens its card (${c.term}, ${c.name})`)
+  s.ok(c.handle === 'bond-order' && c.view === 'bond-order', `${tag}: __mo.term() and view.term name the open card (${c.handle}, ${c.view})`)
+  s.ok(c.side === (phone ? 'sheet' : 'beside'), `${tag}: the card sits ${phone ? 'as a sheet' : 'beside the panel'} (${c.side})`)
+  if (!phone) s.ok(c.box.x + c.box.w <= c.panel + 1, `${tag}: the card is left of the panel (${Math.round(c.box.x + c.box.w)} <= ${Math.round(c.panel)})`)
+  else s.ok(Math.abs(c.box.y + c.box.h - c.vh) < 2 && c.scrim && c.scrim.filter === 'none', `${tag}: the sheet sits on the bottom edge over a dimmed layer with no backdrop-filter (${JSON.stringify(c.scrim)})`)
+  s.ok(c.expanded === 'true', `${tag}: the word is marked expanded (${c.expanded})`)
+  s.ok(!/= 3\./.test(c.text) && /Bond order = ½ ×/.test(c.text), `${tag}: the example's bond order is not N2's 3`)
+  s.ok(!c.raw, `${tag}: no ^ and no Unicode superscript shows in the card text`)
+  const inCard = await s.hitTest(await s.centerOf('.mo .mb-termcard h3'), '.mo .mb-termcard')
+  s.ok(inCard.ok, `${tag}: elementFromPoint on the card's title lands in the card (${inCard.at})`)
+  // 2. a related term opens its own card
+  const rel = await s.eval(() => document.querySelector('.mo .mb-termcard [data-term-go]')?.dataset.termGo ?? null)
+  if (rel) {
+    await s.press(`.mo .mb-termcard [data-term-go="${rel}"]`, { after: 450 })
+    c = await cardState(s)
+    s.ok(c.term === rel, `${tag}: a press on a related term opens ${rel} (${c.term})`)
+    // its keep-in-mind names σ*2s and π2p: drawn with the .mo-orb glyph, no raw σ or π left in the text
+    const raw = await s.eval(() => { const w = document.createTreeWalker(document.querySelector('.mo .mb-termcard'), NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) if (/[σπ]/.test(n.data) && !n.parentElement.closest('svg, .mo-orb')) return n.data; return null })
+    s.ok(c.orb && raw === null, `${tag}: σ and π in card text are the drawn .mo-orb glyph (orb ${c.orb}, raw ${raw})`)
+  } else s.ok(false, `${tag}: the bond order card links a related term`)
+  // 3. Escape closes and the keyboard goes back to the word
+  await s.key('Escape')
+  await s.wait(200)
+  c = await cardState(s)
+  s.ok(!c.open && c.view === null && c.handle === null, `${tag}: Escape closes the card and clears view.term (${c.open}, ${c.view})`)
+  s.ok(/mb-term/.test(c.focus), `${tag}: focus returns to the word (${c.focus})`)
+  // 4. the close button
+  await s.press('.mo .mo-terms-check .mb-term', { after: 450 })
+  await s.press('.mo .mb-termcard [data-term-close]', { after: 300 })
+  c = await cardState(s)
+  s.ok(!c.open, `${tag}: the close button closes the card`)
+  // 5. a second press on the word (desktop) or a press on the dimmed screen (phone)
+  await s.press('.mo .mo-terms-check .mb-term', { after: 450 })
+  if (phone) {
+    const p = { x: Math.round(c.vw / 2), y: 12 }
+    await s.tapAt(p, '.mo .mb-termscrim', { after: 300 })
+    c = await cardState(s)
+    s.ok(!c.open, `${tag}: a press on the dimmed screen closes the sheet`)
+  } else {
+    await s.press('.mo .mo-terms-check .mb-term', { after: 300 })
+    c = await cardState(s)
+    s.ok(!c.open, `${tag}: a second press on the word closes the card`)
+  }
+  // a press anywhere outside the open card closes it (Lewis's rule, terms-and-nav.md §1; design r1)
+  if (!phone) {
+    await s.press('.mo .mo-terms-check .mb-term', { after: 450 })
+    await s.press('.mo .mo-title', { after: 250 })
+    c = await cardState(s)
+    s.ok(!c.open && c.handle === null, `${tag}: a press outside the card (the title) closes it (${c.open})`)
+  }
+  // a store write in the same task as the press (another part answering the same click) leaves the card open (design r2)
+  await s.eval(() => document.addEventListener('click', () => window.__mo.store.set({ ...window.__mo.store.getState() }), { capture: true, once: true }))
+  await s.press('.mo .mo-terms-check .mb-term', { after: 450 })
+  c = await cardState(s)
+  s.ok(c.open && c.term === 'bond-order' && c.view === 'bond-order', `${tag}: a store write in the press's task leaves the card open (${c.open}, ${c.view})`)
+  await s.key('Escape')
+  await s.wait(200)
+  // the card dialog is named by its title, and is modal only as a phone sheet
+  await s.press('.mo .mo-terms-check .mb-term', { after: 450 })
+  const aria = await s.eval(() => { const el = document.querySelector('.mo .mb-termcard'); return { by: el.getAttribute('aria-labelledby'), modal: el.getAttribute('aria-modal'), name: document.getElementById(el.getAttribute('aria-labelledby') ?? '')?.textContent ?? '' } })
+  s.ok(aria.by === 'mb-term-name' && aria.name.length > 2 && aria.modal === String(phone), `${tag}: the card is named by its title and modal only as a sheet (${JSON.stringify(aria)})`)
+  await s.key('Escape')
+  await s.wait(200)
+  // 6. held words open nothing while their question is open, and open once it is answered
+  const held = [
+    { name: 'G5.2 (B5)', screen: { lesson: 'L5', entry: 'h2-p1', step: 'G5.2', answered: ['G1a', 'G1b', 'G3', 'G4.1', 'G4.2', 'G4.3', 'G5.1'] }, row: 'w.g5-2.prompt', slots: { S: 'H2^+' }, term: 'paramagnetic', phrase: 'paramagnetic', after: { answered: ['G5.2'] } },
+    { name: 'G7.2 (B4)', screen: { lesson: 'L14', entry: 'series:o2-p2,o2,o2-m2', step: 'G7.2', answered: ['G7.1'] }, row: 'w.g7-2.q.a', slots: {}, term: 'bond-length', phrase: 'shortest bond', after: { answered: ['G7.2'] } },
+    { name: "L8's B2 prediction", screen: { lesson: 'L8', entry: 'b2', step: 'G1a', predictions: { B2: { pick: null, committed: false } } }, row: 'w.l8.predict', slots: {}, term: 'paired', phrase: 'unpaired', after: { predictions: { B2: { pick: 'yes', committed: true } } } },
+    { name: 'PR-O2-PLUS', screen: { lesson: 'L12', entry: 'o2-p1', step: 'G1a', predictions: { 'PR-O2-PLUS': { pick: null, committed: false } } }, row: 'w.pr-plus.q.o2', slots: {}, term: 'bond-order', phrase: 'bond order', after: { predictions: { 'PR-O2-PLUS': { pick: 'stronger', committed: true } } } },
+  ]
+  for (const h of held) {
+    await setScreen(s, h.screen)
+    await writeSentence(s, h.row, h.slots, h.term, h.phrase)
+    await s.press('.mo .mo-terms-check .mb-term', { after: 400 })
+    c = await cardState(s)
+    s.ok(!c.open, `${tag}: ${h.name}: a press on held "${h.phrase}" opens nothing (${c.term})`)
+    await setScreen(s, { ...h.screen, answered: [...(h.screen.answered ?? []), ...(h.after.answered ?? [])], predictions: h.after.predictions ?? h.screen.predictions ?? {} })
+    await writeSentence(s, h.row, h.slots, h.term, h.phrase)
+    await s.press('.mo .mo-terms-check .mb-term', { after: 450 })
+    c = await cardState(s)
+    s.ok(c.open && c.term === h.term, `${tag}: ${h.name}: once answered, "${h.phrase}" opens ${h.term} (${c.term})`)
+    await s.key('Escape')
+    await s.wait(150)
+  }
+  // 7. the tallest card (paramagnetic, two diagrams): its close button stays reachable and the sheet scrolls
+  await setScreen(s, { lesson: 'L13', entry: 'series:o2-p2,o2,o2-m2', step: 'G5.1', answered: ['G1a', 'G1b', 'G3', 'G4.1', 'G4.2', 'G4.3'] })
+  await writeSentence(s, 'w.g5-1.prompt', {}, 'paramagnetic', 'unpaired')
+  await s.press('.mo .mo-terms-check .mb-term', { after: 450 })
+  c = await cardState(s)
+  const close = await s.centerOf('.mo .mb-termcard [data-term-close]')
+  const reach = close && close.y > 0 && close.y < c.vh ? await s.hitTest(close, '.mo .mb-termcard [data-term-close]') : { ok: false, at: 'off screen' }
+  s.ok(c.open && reach.ok, `${tag}: the tallest card's close button is reachable (${reach.at})`)
+  s.ok(c.inner && (c.inner.sh <= c.inner.ch + 1 || c.box.h <= c.vh), `${tag}: the card fits or scrolls inside the screen (${JSON.stringify(c.inner)}, ${Math.round(c.box.h)} of ${c.vh})`)
+  await s.key('Escape')
+  await s.wait(150)
+  const scroll = await s.eval(() => ({ w: document.scrollingElement.scrollWidth, iw: innerWidth }))
+  s.ok(scroll.w <= scroll.iw, `${tag}: no sideways scroll (${scroll.w} > ${scroll.iw})`)
+}
+
+async function termsCheck(which) {
+  const sizes = which === 'phone' ? ['390x844', '375x548', '390x664'] : [SIZES.desktop]
+  console.log(`check-mo terms ${which} against ${baseUrl()} (${sizes.join(', ')}; tiers full, still)`)
+  let passed = 0
+  const failed = []
+  for (const size of sizes)
+    for (const tier of ['full', 'still']) {
+      const s = await launch({ size, reducedMotion: tier === 'still' })
+      const tag = `terms ${size} ${tier}`
+      try {
+        await s.goto(`/mo?fx=${tier}`)
+        const ok = await s.page.waitForFunction(() => !!window.__mo && !!document.querySelector('.mo'), null, { timeout: 15000 }).then(() => true, () => false)
+        if (s.ok(ok, `${tag}: /mo opens`)) await termsCase(s, tag, which === 'phone')
+      } catch (e) {
+        s.failed.push(`${tag}: ${String(e).split('\n')[0]}`)
+        console.log(`  ERROR ${tag}: ${String(e).split('\n').slice(0, 3).join(' ')}`)
+      }
+      passed += s.passed
+      failed.push(...s.failed, ...s.errors.map((e) => `${tag}: page error ${e.split('\n')[0]}`))
+      await s.close()
+    }
+  console.log(`\ncheck-mo terms ${which}: ${passed} passed, ${failed.length} failed`)
+  if (failed.length) console.log(failed.map((f) => ` - ${f}`).join('\n'))
+  return failed.length ? 1 : 0
+}

@@ -14,7 +14,7 @@
 // Writes evidence/<package>/<run>/ (run defaults to the date and time) with index.json, or <dir>/ with
 // --out (a reviewer writes outside the worktree that way). Needs the
 // built site served, with MB_URL pointing at it. Plans: lewis-methane (the Lewis module's methane
-// steps). A module adds its plan to PLANS below.
+// steps), mo-terms (the MO key-term cards). A module adds its plan to PLANS below.
 import { Buffer } from 'node:buffer'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url'
 
 import { acquireLock, baseUrl, countTrace, launch, loadAverage, PressError, releaseLock, sizeOf } from './lib/browser.mjs'
 import { methane } from './lib/lewis-path.mjs'
+import { termsEvidence } from './lib/mo-terms-path.mjs'
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -53,6 +54,13 @@ const PLANS = {
     ignore: ['.mb-fx', '.mb-overlay'],
     // the screens where the census and the idle trace are taken, after 5 s with no input
     census: ['methane-count', 'methane-done'],
+  },
+  // M-TERMS (W4b): the MO key-term cards, one per picture kind, in Full and Lite (motion on) and Still (reduced)
+  'mo-terms': {
+    drive: (b, at) => termsEvidence(b, at),
+    moments: [{ id: 'card-open', sel: '.mo .mo-terms-check .mb-term', once: true, beats: [0, 80, 160, 320, 480], next: '.mo .mb-termcard [data-term-close]' }],
+    ignore: ['.mb-fx'],
+    census: ['terms-bond-order-full', 'terms-bond-order-still'],
   },
 }
 

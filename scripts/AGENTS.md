@@ -19,11 +19,13 @@ Node scripts, run by hand or from `package.json`. They import nothing from `src/
 - `lib/census.mjs`: the rAF and WebGL census wrappers that run in the page, and the summaries and trace counter that read them. `tests/browser-lib.test.ts` tests it.
 - `lib/snap.mjs`: the snapshot capture and its diff. `tests/browser-lib.test.ts` tests the diff.
 - `lib/lewis-path.mjs`: real-input paths through the Lewis module's screens, shared by `snap-dom.mjs`, `evidence.mjs` and `check-ghost.mjs`.
+- `lib/mo-terms-path.mjs`: the MO key-term cases (set-up screens, real sentences of `words.ts` in the panel), shared by `check-mo.mjs terms` and the `mo-terms` evidence plan.
 - `shot.mjs`: a helper that opens the app in headless Chromium and saves screenshots.
 - `deploy-pages.mjs`: builds the web app for GitHub Pages and replaces the `gh-pages` branch with it. A deploy needs Sam's go-ahead.
 - `gen-elements.mjs`: writes `src/chem/elements.data.json` from Valence's data. Team chem.
 - `make-icons.mjs`: draws the app icons into `assets/images/`. Team design.
 - `check-mo.mjs`: the MO module's real-input browser check: `desktop` and `phone` open `/mo` at every DESIGN-SPEC §6.2 size in Full, Lite and Still (pinned with `?fx=`): the root and its tier class, the token and timing variables, no sideways scroll, the safe-area probe at 0, Still's empty `getAnimations()` and zero loops, also with a glow on (`?cue=probe`) and when its target moves, the back button, and a refused saved read. W4b adds the lesson paths. Team mo.
+- `check-mo.mjs`: the MO module's real-input browser check: `desktop` and `phone` open `/mo` at every DESIGN-SPEC §6.2 size in Full, Lite and Still (pinned with `?fx=`): the root and its tier class, the token and timing variables, no sideways scroll, the safe-area probe at 0, Still's empty `getAnimations()` and zero loops, the back button, and a refused saved read. W4b adds the lesson paths; `terms desktop|phone` (M-TERMS) opens, places and closes key-term cards and presses held words. Team mo.
 - `check-orb.mjs`: the orbital name (`orbHtml` and `.kit .mo-orb`) inside a sentence in Chrome: the letter on the sentence's baseline, the line no taller, the star over the subscript. It reads `src/kit/greek.ts` and `kit.css` as text, so it imports nothing from `src/`. Team design.
 - `check-orb.mjs`: the orbital name (`orbHtml` and `.kit .mo-orb`) inside a sentence in Chrome: the letter drawn as an svg (no system font), on the sentence's baseline, the line no taller, the star over the subscript, at 12, 14, 17 and 28 px in Nunito 600 and 700. It reads `src/kit/greek.ts` and `kit.css` as text, so it imports nothing from `src/`. Team design.
 

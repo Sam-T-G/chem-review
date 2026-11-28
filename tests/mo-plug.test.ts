@@ -74,13 +74,15 @@ describe('the five parts (plug.ts, ui/parts.ts)', () => {
   })
 })
 
-describe('the terms stub (review w4a M2)', () => {
-  it('has the final names and an empty table: every sentence is one plain piece', () => {
-    expect(MO_TERM_ENTRIES).toEqual([])
-    expect(MO_TERM_CARDS).toEqual({})
-    expect(termCard('bond-order')).toBeNull()
-    expect(moFinder.pieces('Bond order is 2.')).toEqual([{ text: 'Bond order is 2.', term: null }])
-    expect(makeRich()('Bond order is 2.')).toBe('Bond order is 2.')
+describe('the terms.ts names (review w4a M2; the stub filled by M-TERMS, W4b)', () => {
+  it('keeps the stub\'s names, and the finder, rich() and termCard answer from the filled table', () => {
+    expect(MO_TERM_ENTRIES.length).toBe(38)
+    expect(Object.keys(MO_TERM_CARDS).length).toBe(38)
+    expect(termCard('bond-order')?.name).toBe('Bond order')
+    expect(termCard('no-such-term')).toBeNull()
+    expect(moFinder.pieces('Bond order is 2.')).toEqual([{ text: 'Bond order', term: 'bond-order' }, { text: ' is 2.', term: null }])
+    expect(makeRich()('Bond order is 2.')).toMatch(/^<button type="button" class="mb-term" data-term="bond-order" data-key="term-0"[^>]*>Bond order<\/button> is 2\.$/)
+    expect(moFinder.pieces('No term here.')).toEqual([{ text: 'No term here.', term: null }])
   })
 })
 

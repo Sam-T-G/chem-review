@@ -79,6 +79,10 @@ export const TIMING = {
   magnetAfter: t(440, 'board-and-sim.md §9.2 (RULINGS X-M10)'),
   /** A wrong G5.2 pick shows the magnet's end frame at the card's + 160. */
   magnetWrongEnd: t(160, 'board-and-sim.md §9.2 (RULINGS X-M10)'),
+  /** M-TERMS: a card's one-shot picture film (the refused third arrow) starts once the card has settled: after
+   *  mb-inflate beside the panel, after mb-sheet in the phone sheet. Written on the root as --mo-term-settle-*. */
+  termSettleBeside: t(320, 'terms-and-nav.md §7 boxes row (G-m7: +320 beside)'),
+  termSettleSheet: t(300, 'terms-and-nav.md §7 boxes row (G-m7: +300 sheet)'),
 
   // Lesson level (DS §4.9, §4.10, gate n2)
   streakFill: t(320, 'DS §4.9'),

@@ -188,7 +188,7 @@ export const FOUNDATION_WORDS = {
   'w.f1-p2.reveal1': 'The lobes above the line add, and so do the lobes below it: a bonding orbital, π2p. Its electron density sits above and below the line between the nuclei.',
   'w.f1-p2.prompt2': 'The lobes above the line now have opposite signs, and so do the lobes below it. Predict: what do you get?',
   'w.f1-p2.reveal2': 'With one sign flipped, the lobes cancel between the nuclei and leave a node there: an antibonding orbital, π*2p.',
-  'w.f1-p2.z': 'Each atom has a second p orbital standing across the line, so there is a second π2p and a second π*2p, each at the same energy as the first.',
+  'w.f1-p2.z': 'Each atom has a second p orbital standing across the line, so there is a second π2p and a second π*2p. Each one sits at the same height as the first on the MO diagram.',
   'w.f1-p2.card.same.anti': 'The lobes above the line have the same sign, and so do the lobes below it. / Same-sign lobes add, so the pair builds up electron density above and below the line between the nuclei: a bonding orbital. (final)',
   'w.f1-p2.card.same.none': 'These two p orbitals stand side by side and overlap. / Side-by-side p orbitals combine. Here the lobes on each side have the same sign, so the orbital is bonding. (final)',
   'w.f1-p2.card.flip.b': 'The lobes that face each other have opposite signs. / Opposite-sign lobes cancel between the nuclei and leave a node there, so the pair makes an antibonding orbital. (final)',

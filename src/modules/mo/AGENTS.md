@@ -11,7 +11,7 @@ card is not in `OPEN` in `src/modules/registry.ts`, so students cannot reach it 
 - `store.ts`, `actions.ts`: `createStore()`, one per mount; `State`, `Answer`, `Ask` and each action, state -> state.
 - `words.ts`: `text()`, `html()`, `markup()`, `plural()` and the tables: `OWN_WORDS`, `HELD`.
 - `words-found.ts`, `words-steps.ts`, `words-nav.ts`: the reviewed draft row for row (Parts A, B1, B2, C §1 to §4).
-- `terms.ts`: the term table, finder, cards and `termsPart` (a W4a stub with empty tables until M-TERMS).
+- `terms.ts`: the 38 terms, the finder, the hold table, each card picked against the screen (`cardFor`, `plainTerms`, `makeRich(state)`), the card pictures and `termsPart` (M-TERMS).
 - `plug.ts`: the plug-in API: `definePart`, `Part`, `PartCtx`, hosts, regions and the handle's report shapes.
 - `ui/parts.ts`, `ui/mount.ts`, `ui/director.ts`: the parts in order; the generic mount and `window.__mo`; the shot player.
 - `ui/shots.ts`: the shot rows (beats, section, `lite`, `feel`) and `shotVersion()`. The one place for beat times.

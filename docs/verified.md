@@ -24,6 +24,40 @@ On `design/cue-still` from 9f42a27, the browser runs through `scripts/lib/browse
 - M-TERMS screenshots: the M-TERMS worktree's own build of 8113ac3, copied twice to scratch, one copy with this branch's two `kit.css` rules patched into its kit CSS; `scripts/evidence.mjs mo-terms` from that worktree at 1360 x 840 and 390 x 664. Before: the term card's close button is an empty circle and the orbital names picture draws σ over its subscript. After: the cross shows, the six names read σ2s, σ*2s, σ2p, π2p, π*2p, σ*2p, and the bond energy bars' labels start at their left edge.
 - `CI=true pnpm verify` exits 0 (see the commit).
 - Not checked: Lewis phone suite, real phones, Safari; the feedback line and coach card icons in MO (no MO screen shows them yet).
+## 2026-11-28: M-TERMS polish after design r3 and learning R3-B1 (builder session, team mo)
+
+On `mo/terms` at 8ee8e14, under `browser.lock`, port 5228: `CI=true pnpm verify` exits 0 (2202 tests); `check-mo.mjs terms desktop` and `terms phone` both pass (counts in the HANDOFF reply); evidence 345 screens at five sizes in Full, Lite and Still, 0 failures. The R3-B1 test failed on the code before the fix for the bond order N2/C2, paramagnetic, diamagnetic, same-count and stability pictures on the sort.
+
+## 2026-11-28: M-TERMS fix round 2 (builder session, team mo)
+
+On `mo/terms` at 7b8db51 (after the lead's merge 8391822), under `browser.lock`, against `expo export` on port 5228: `CI=true pnpm verify` exits 0 (2195 tests); `check-mo.mjs terms desktop` 58 passed, 0 failed (adds a store write in the press's task); `terms phone` 168 passed, 0 failed. Evidence: 345 screens at 1360 x 840, 390 x 664, 390 x 844, 375 x 548 and 320 x 568, Full, Lite and Still, 0 failures. Not checked: the refused-arrow film's beats (the evidence strip clock is still off, platform), the real panel (M-GUIDED).
+
+## 2026-11-27: M-TERMS fix round 1, and the period 3 atom lines against OpenStax 2e 6.4 (builder session, team mo)
+
+Period 3 source, read by the M-TERMS builder on 2026-11-27 and again by the W4b reviewer the same day, at
+https://openstax.org/books/chemistry-2e/pages/6-4-electronic-structure-of-atoms-electron-configurations (OpenStax
+Chemistry 2e, section 6.4), quoted:
+- Na: "our abbreviated or condensed configuration is [Ne]3s1"; "giving a 1s22s22p63s1 configuration" (the 3s orbital).
+- Mg: "with its 12 electrons in a [Ne]3s2 configuration".
+- Al: "with 13 electrons and the electron configuration [Ne]3s23p1".
+- P: Example 6.10, "The 15 electrons of the phosphorus atom will fill up to the 3p orbital, which will contain three electrons".
+- Si, Cl, Ar: derived, not printed in the text: the section says the period 3 elements "are analogous in the electron
+  configurations of their outer shells" to carbon, nitrogen, oxygen, fluorine and neon (Si 3s2 3p2, Cl 3s2 3p5, Ar 3s2
+  3p6). Figure 6.29 lists them; nobody has checked the figure [TBD: chem team reads Figure 6.29].
+- Hund's rule: the section states "the lowest-energy configuration for an atom with electrons within a set of
+  degenerate orbitals" is the one with the most unpaired electrons; it does not give electron repulsion as the reason,
+  so the card's draft reason stays out and the review's line ships.
+- `mo-termcards` holds the seven outer shells as a hand key typed from these lines and checks every period 3 picture
+  and configuration sentence against it.
+- Fix round 1 on 86e106b: `CI=true pnpm verify` exits 0 (2180 tests). `check-mo.mjs terms desktop` 56 passed, 0 failed (adds a press outside the card and the dialog's name); `terms phone` 162 passed, 0 failed (390 x 844, 375 x 548, 390 x 664). Evidence: 345 screens at 1360 x 840, 390 x 664, 390 x 844, 375 x 548 and 320 x 568 in Full, Lite and Still, with held-word frames on L8's B2 prediction, PR-O2-PLUS and G5.2, 0 failures.
+
+## 2026-11-27: M-TERMS, the MO key-term cards (builder session, team mo, W4b)
+
+On `mo/terms` from `lead/mo-hooks` 9f42a27, under `browser.lock`, against `expo export` served on port 5228.
+- `pnpm exec vitest run mo-termcards`: 41 tests. The sweep puts every body row of `words.ts` on every screen it stands on (each lesson x pool entry x shown sub-step, open and answered; the foundations screens and items; the six predictions; free build on every core molecule and ion), fills its slots from the screen's molecule, and runs it through `moFinder` with the screen's `plainTerms`. Every card that can open on every screen is read against what the screen asks, by parsing the card's own words (molecules, atoms, bond orders, unpaired counts, configurations), with the values from `tests/mo-pool.ts`. Planted faults: dropping MT4, the G5.2 hold or MT12 each fails the file; dropping MT1 alone does not (MT2 catches the same species, which always has the screen's count).
+- `CI=true pnpm verify` exits 0: 2166 tests in 39 files, check-repo ok, web export done.
+- `check-mo.mjs terms desktop` 52 passed, 0 failed (1360 x 840, Full and Still); `terms phone` 156 passed, 0 failed (390 x 844, 375 x 548, 390 x 664, Full and Still): open by a press on the word, placement beside the panel or as a bottom sheet over a dimmed layer with no backdrop-filter, a related term, Escape (focus back on the word), the close button, a second press (desktop) or the dimmed screen (phone), four held words (G5.2, G7.2, L8's B2 prediction, PR-O2-PLUS) opening nothing until answered, the tallest card's close button reachable, σ and π drawn with `.mo-orb`.
+- Not checked: the cards on real panel sentences (the panel is M-GUIDED's; the check writes a real words.ts sentence into the stub panel), a real phone, Safari, Lite in `check-mo terms` (evidence covers Lite screenshots).
 
 ## 2026-11-27: W4a fix round 1 (builder session, team mo)
 

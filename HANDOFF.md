@@ -21,6 +21,48 @@ On `design/termcard-polish` from `lead/mo-hooks` 863032e. Four kit-owned M-TERMS
 
 **Next.** M-TERMS re-runs its design gate on top of this branch.
 
+## 2026-11-28 (mo) M-TERMS polish after design gate r3, and learning R3-B1
+
+On `mo/terms`. **Changed.** R3-B1: while G4.1 or QT2 is open, no picture draws bands, the counts line, the hatch or the words bonding or antibonding (`unbanded()` in `cardFor`; count boxes drawn plain); two-up diagrams take bands from the card (same electron count sets them, off the sort). Design r3: two-up diagrams stack only under the 268 px they are drawn at, with a gap and a rule between; bars end inside the picture; lobes and spheres carry the 0.45 highlight; the core lines sit 24 px apart and the 2s block is filled (true for B2, C2, F2); p-end pictures are larger with the σ2p glyph off the density; the atom pair is 300 wide or less with the magnet's arcs on its far side; both count-box titles on two lines at one height and the counts on one baseline; box groups rise 34. The picture width comes from the side (278 beside, root width less 78 on the sheet), not from the card's layout. **Tests.** mo-termcards: R3-B1 (fails on the old code for the bond order N2/C2, paramagnetic, diamagnetic, same-count and stability cases), every picture inside its viewBox (a planted bar fails), stacking at 268, highlights, atom-pair width, box rise, core spacing, count titles.
+
+## 2026-11-27 (mo) M-TERMS fix round 2: design gate r2 and learning round 2
+
+On `mo/terms` after the lead's merge 8391822.
+
+**Changed.** The refused third arrow plays a drop on `--ease` from `px.hop`, then the kit's `mb-no` over `--t-enter`, then the cross fades in, delayed by `--mo-term-settle-beside` (320) or `--mo-term-settle-sheet` (300) from `timing.ts`; Lite, Still and reduced motion draw the end frame. The tier, side and well width are read when a card opens (`termPicture(pic, label, opts)`). Same electron count: names over each diagram, bands and rings, shorter 1s diagrams, stacked under 292 px. Magnet arcs clear the boxes. Core: σ1s below σ*1s, both atomic orbital columns labeled, ghost arrows at 0.75. Combine pictures fill the frame, sign glyphs in phasePlusDeep and phaseMinusDeep with a paper halo, set away from the nuclei, and the antibonding pair spread so the node shows. Count boxes read "Bonding electrons" and "Antibonding electrons". The out-of-phase sum is the ink2 line. A written configuration doesn't break. The card closes on a view.term change from a term to none, so a store write before the deferred view.term lands leaves it open. aria-modal follows the side on resize. Learning: the aufbau note is the reviewer's line (out on the sort), the sigma and pi also lines are out on the sort, the core period 2 lines are out on QT2, the s-p mixing line is the reviewer's, QT6 and QT7 hold s-p mixing, MO configuration and same electron count.
+
+**Rows of words.ts I changed** (lead: accepted as reviewed wording; M-FOUND and M-GUIDED see them at merge): `w.f1-p2.z` (words-found.ts), `w.worked.g4.5`, `w.pr-plus.settle.o2`, `w.pr-plus.settle.n2` (words-steps.ts).
+
+**Tests.** `mo-termcards`: the sort's whole-card rule, drawn numbers in the row picture, before/after/first/then for G2, QT6 and QT7, the film's CSS and tiers, two-diagram names and stacking, the count titles, deep sign colors, the zero sum, the configuration's no-wrap; each new check proved on a planted line. `check-mo terms`: a store write in the press's task leaves the card open.
+
+**Asks.** Kit (design/termcard-polish): a `decorate` option on `createTermCard` so `show()` writes the card once (the second write is still in `open()`), `inert` behind the sheet. Lead: the sign glyph pairing (deep color on the lobe with a paper halo) and the core arrows at 0.75 differ from §7's text; please rule. The held-word frames write the sentence as `makeRich(state)` would; the real panel is M-GUIDED's.
+
+## 2026-11-27 (mo) M-TERMS fix round 1: the learning review and design gate r1
+
+On `mo/terms`. Inputs: `plan/reviews/w4b-mterms-review.md` (2 blockers, 4 majors, 5 minors) and `plan/reviews/w4b-mterms-design-r1.md`, with the lead's rulings.
+
+**Changed.** Bonding and antibonding cards use the no-label in-phase and out-of-phase lines on G4.1, QT2, every 1s screen and F2-6 (B1, lead ruling), and no card has an empty example (core takes period 3 lines, s-p mixing a line that names no element). The valence row writes only the marked atom's count (B2). The reviewer's lines replace the four held "like" lines and the five early-term rows of `words-found.ts` and `words-steps.ts`; `CARD_HELD` is empty. The bond order keep-in-mind keeps its 0 line except on bond order 0 screens. QT1, QT2, QT8 part 2 and QT15 part 1 have holds. A press outside the card closes it; the card is named by its title and modal as a sheet; it is written once (decorated as a string) and `view.term` waits a frame. Pictures sit in the picture well, with text anchors inline, sign glyphs of 11 px or more on lobes, spheres and the MO ellipse, the waves per §7, labeled atom pairs with rings and magnets, ghost core arrows, 96 × 56 count boxes, the s-p mixing minis, the kit's Lewis drawing, and the refused third arrow's film in Full (`termSettle` in timing.ts). `docs/verified.md` records the OpenStax 6.4 source.
+
+**Tests.** `mo-termcards` reads pictures as named molecules, checks answer phrases per open kind (each proved on a planted line), takes the hold rows from the plan's table, adds the practice screens, the seven period 3 outer shells, no empty examples, no `(S\d+)` or `[TBD`, and an empty `CARD_HELD`.
+
+**Asks.** Kit (design/cue-still): the close icon, the picture text-anchor rule, the card's close animation (mb-deflate, sheet reverse, dimmed-layer fade), `fx-still` on the card entrance, the tip when a card opens with no word, and 44 px phone buttons. Platform: the evidence strip clock (beat 0 is not the press frame). Learning: review the new core, s-p mixing and single-fraction bond order lines.
+
+## 2026-11-27 (mo) M-TERMS: the MO key-term cards, the hold table and the sentence sweep
+
+W4b package M-TERMS on `mo/terms` from `lead/mo-hooks` 9f42a27.
+
+**Changed**
+- `src/modules/mo/terms.ts` fills the W4a stub (names kept): 38 terms (terms-and-nav.md §5, EXT rows wait on D4), the matcher order of §4.3 and `moSkip`, the hold table of §3 with terms-draft.md's additions and lead rulings B4 (bond length, bond energy, stability held while G7.2 is open) and B5 (paramagnetic, diamagnetic held on G5.2 until committed), each card built from terms-draft.md's reviewed text with its example picked against the screen by MT1 to MT12 (NONAME line, else held), and the card pictures as still SVG. New exports: `MO_TERMS`, `cardFor`, `heldTerms`, `holdTable`, `plainTerms`, `placeOf`, `CARD_HELD`; `makeRich(state?)` reads the screen's plain terms at each sentence; `termCard(id, state?)`. `termsPart` opens, closes (Escape, close button, dimmed screen, second press), follows related terms, writes `view.term`, closes on a step change, and draws sub/sup and σ/π in card text.
+- `tests/mo-termcards.test.ts` (new) and the terms block of `tests/mo-plug.test.ts` (the stub test now checks the filled names). `scripts/check-mo.mjs terms desktop|phone`, `scripts/lib/mo-terms-path.mjs`, and the `mo-terms` plan in `scripts/evidence.mjs`.
+
+**Checked.** `docs/verified.md`, entry "M-TERMS".
+
+**Asks.**
+- M-GUIDED: build the panel's rich() with `makeRich(() => ctx.store.getState())` so held and later-lesson terms stay plain; the click handler refuses a held card anyway.
+- Learning: four card lines held in `CARD_HELD` for "like" (antibonding keep-in-mind, the three bond order fraction lines); five words.ts rows use a term before its lesson (`LATER_TERM_ROWS` in the test).
+- M-PRACTICE (W5): the practice holds key on `item:QT2`, `item:QT15` (proposal); QT1, QT8 part 2 and the sheet part 5 pick need their ask keys wired.
+
+**Next.** Design critics on the evidence; M-GUIDED's panel puts real sentences through the finder.
 ## 2026-11-27 (design) Kit fixes: the cue runs no loop in Still, kit icons draw under .mo kit, MO picture labels keep their anchors
 
 On `design/cue-still` from `lead/mo-hooks` 9f42a27. Lead's brief, then two M-TERMS gate findings (`plan/reviews/w4b-mterms-design-r1.md` on Sam's machine).
