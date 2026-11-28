@@ -1228,10 +1228,15 @@ export function mount(root: HTMLElement, opts: MountOptions = {}): () => void {
         }
       }
     }
+    // under reduced motion the kit draws the layer only when something changes: the glow's wait (0.25 s) and
+    // the hand's (0.7 s) end on their own, so name when, and it is drawn again then
+    if (c && age < 0.7) frame.again = ((age < 0.25 ? 0.25 : 0.7) - age) * 1000 + 5
     return frame
   }
-  // the glow, the hand and their loop are the kit's; this module passes false for sleep (platform.md §2.2)
+  // the glow, the hand and their loop are the kit's; this module passes false for sleep (platform.md §2.2).
+  // Under reduced motion the kit runs no loop, and the scene says when the atoms or the camera moved.
   const cue = createCue({ root, layer: fx, target: cueFrame, sleep: false, busy: () => scene.busy })
+  if (calm) scene.onMoved = () => cue.wake()
 
   // the text transitions (D-0019): the engine is the kit's, the regions and their pieces are this module's
   const painter = createPainter({

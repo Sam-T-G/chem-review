@@ -2,6 +2,23 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-27 (design) Kit fixes: the cue runs no loop in Still, kit icons draw under .mo kit, MO picture labels keep their anchors
+
+On `design/cue-still` from `lead/mo-hooks` 9f42a27. Lead's brief, then two M-TERMS gate findings (`plan/reviews/w4b-mterms-design-r1.md` on Sam's machine).
+
+**Changed**
+- `src/kit/cue.ts`: in Still (reduced motion, or `fx-still` on the root) the cue asks for no animation frame. It draws once per change: `wake()`, a press, a resize or scroll, a DOM change in the root outside the layer (MutationObserver), the root's size (ResizeObserver), a font load, a transition or animation end, and the time a frame names in the new optional `CueFrame.again`. With motion on, the loop is as before. Turning Still on or off at run time switches between the two. M-0029.
+- Lewis: `Scene.onMoved` (set only under reduced motion) tells the cue when an atom, an aim point or the camera moved, and `cueFrame` names its 0.25 s and 0.7 s waits in `again`. Nothing changes with motion on.
+- `src/modules/mo/ui/mount.ts`: `?cue=probe` makes the element marked `data-cue-probe` glow while no part has a cue (W4a), for check-mo's Still census. `scripts/check-mo.mjs`: the Still pass now turns a glow on (woken through `__mo.store`), checks the glow and hand on the back button, moves the mark to the title and checks the glow follows with no wake, and runs the loop census with the glow on.
+- `src/kit/kit.css`: `.kit.fx-still` stops the glow's pulse (steady at 0.7, DS §4.11) and the hand's poke; the line icons (`.mb-fb`, `.mb-coach-lead`, `.mb-termcard-x` svgs) get Lewis's `.mb svg` stroke and size under `.kit`; `text-anchor: middle` on picture labels now skips MO's own card pictures (`.mo-term-pic`), so their per-label anchors hold. M-0030.
+- New `tests/kit-cue.test.ts`; docs: `src/kit/AGENTS.md`, `tests/AGENTS.md`, `docs/ownership.json` (owner row, `kit-cue` in design's check), `docs/design/look-and-motion.md`, `docs/mistakes.md` M-0029 and M-0030.
+
+**Checked.** The cue-still entry of 2026-11-27 in `docs/verified.md`.
+
+**Asks.** Lewis: `scene.ts` gained `onMoved` and `whereKey()`, and `ui.ts` two lines; please review. MO (M-GUIDED and later): name each wait your `cueFrame` has in `again`, or the hand will not appear in Still until something else changes; drop `?cue=probe` from mount.ts once a part has a real cue and check-mo uses it. Lead: the Lewis 3D scene still runs its own render loop under reduced motion (`scene.ts` `frame`); 0 loops there is a Lewis change, not a kit one.
+
+**Next.** Re-run M-GUIDED's `still` check on top of this branch.
+
 ## 2026-11-27 (design) W3 kit polish: σ and π in sentences are drawn to Nunito's weight, and the kit docs name the painter's text timings and the untokened Lewis colors
 
 Fix package after the W3 director pass (`plan/reviews/w3-director.md` on Sam's machine), on `design/kit-polish` from `lead/mo-hooks` 134a7d6.

@@ -342,6 +342,10 @@ export class Scene {
   private readonly ro: ResizeObserver
   /** Told the board's size in board units whenever it changes. */
   onBoardSize: ((halfW: number, halfH: number) => void) | null = null
+  /** When set, told after a frame in which an atom, an aim point or the camera moved, so the glow and the hand
+   *  can follow without a loop of their own (the kit cue in Still, src/kit/cue.ts). */
+  onMoved: (() => void) | null = null
+  private movedKey = NaN
 
   constructor(wrap: HTMLElement, overlay: HTMLElement, positions: Map<string, P2>, cb: SceneCallbacks) {
     this.wrap = wrap
@@ -1364,6 +1368,33 @@ export class Scene {
     this.updateOverlay(lift)
     this.updateDipoles(lift)
     this.renderer.render(this.scene, this.camera)
+    if (this.onMoved) {
+      const key = this.whereKey()
+      if (key !== this.movedKey) {
+        this.movedKey = key
+        this.onMoved()
+      }
+    }
+  }
+
+  /** One number for where things are drawn on the page: the camera, the board's size, every atom and aim point,
+   *  rounded to five decimal places. It changes when any of them moves. */
+  private whereKey(): number {
+    let k = this.wrap.clientWidth * 7.1 + this.wrap.clientHeight * 3.3
+    const m = this.camera.matrixWorld.elements
+    for (let i = 0; i < 16; i++) k += m[i]! * (i + 1.37)
+    const pm = this.camera.projectionMatrix.elements
+    for (let i = 0; i < 16; i++) k += pm[i]! * (i + 2.11)
+    let n = 1
+    for (const v of this.atoms.values()) {
+      n++
+      k += (v.pos.x * 1.7 + v.pos.y * 2.3 + v.pos.z * 2.9 + v.r * 0.7) * n
+    }
+    for (const a of this.aims) {
+      n++
+      k += (a.x * 0.013 + a.y * 0.017) * n
+    }
+    return Math.round(k * 1e5) / 1e5
   }
 
   private bondFrame(aId: string, bId: string) {

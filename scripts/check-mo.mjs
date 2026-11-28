@@ -8,7 +8,9 @@
 //   - no console error, no page error, no sideways scroll;
 //   - the safe-area probe reads 0 on all four sides (headless web build; platform.md §5);
 //   - Still (?fx=still with reduced motion emulated): getAnimations() is empty and the rAF loop census is 0, 1 s
-//     after load;
+//     after load; then, with a glow on (?cue=probe: the back button is marked data-cue-probe and the cue woken through
+//     __mo.store), the glow and the hand are on the button, the census stays at 0 loops, and when the mark moves to
+//     the title the glow follows it with no wake (DESIGN-SPEC §6.4, §7.3);
 //   - a real press on the back button goes home (once per size, Full);
 //   - desktop also opens /mo with the saved list and place reads refused (BUILD-LOG follow-up "a failed place read").
 // W4b and W5 add the subcommands of §9.2 (guided, extras, terms, predict, free, practice, motion, still, lite).
@@ -35,7 +37,7 @@ const tally = (s) => {
 
 /** Opens /mo pinned to a tier and waits for the handle. */
 async function open(s, tier) {
-  await s.goto(`/mo?fx=${tier}`)
+  await s.goto(`/mo?fx=${tier}${tier === 'still' ? '&cue=probe' : ''}`)
   return s.page.waitForFunction(() => !!window.__mo && !!document.querySelector('.mo'), null, { timeout: 15000 }).then(
     () => true,
     () => false,
@@ -91,6 +93,41 @@ async function oneSize(size, tier) {
       const census = await s.raf(loadedAt + 500)
       s.ok(census.loops.length === 0, `${tag}: loop census 0 (${census.loops.map((l) => `${l.tag}:${l.name}`).join(', ') || 'none'})`)
       console.log(`  ${tag}: ${anims.length} animations, ${census.loops.length} loops, load ${loadAverage().join(' ')}`)
+
+      // a glow on: mark the back button and wake the cue through the store (setup, not input)
+      const glowFrom = await s.pageNow()
+      await s.eval(() => {
+        document.querySelector('.mo [data-act="back"]').setAttribute('data-cue-probe', '')
+        window.__mo.store.set({ ...window.__mo.store.getState() })
+      })
+      await s.wait(1000)
+      const lit = () =>
+        s.eval(() => {
+          const near = (a, b) => Math.abs(a - b) <= 6
+          const on = [...document.querySelectorAll('.mo .mb-fx .mb-halo.is-on')]
+          const target = document.querySelector('.mo [data-cue-probe]').getBoundingClientRect()
+          const halo = on[0]?.getBoundingClientRect()
+          return {
+            halos: on.length,
+            hand: document.querySelector('.mo .mb-fx .mb-finger')?.classList.contains('is-on') ?? false,
+            around: !!halo && near(halo.left, target.left - 5) && near(halo.top, target.top - 5) && near(halo.right, target.right + 5) && near(halo.bottom, target.bottom + 5),
+            anims: document.getAnimations().length,
+          }
+        })
+      const first = await lit()
+      s.ok(first.halos === 1 && first.hand && first.around, `${tag}: a woken cue glows around the back button with the hand on (${JSON.stringify(first)})`)
+      s.ok(first.anims === 0, `${tag}: getAnimations() empty with the glow on (${first.anims})`)
+      // the mark moves to the title with no wake: the cue's DOM watch draws it there
+      await s.eval(() => {
+        document.querySelector('.mo [data-cue-probe]').removeAttribute('data-cue-probe')
+        document.querySelector('.mo .mo-title').setAttribute('data-cue-probe', '')
+      })
+      await s.wait(500)
+      const moved = await lit()
+      s.ok(moved.halos === 1 && moved.around, `${tag}: the glow follows its target to the title with no loop (${JSON.stringify(moved)})`)
+      const glowCensus = await s.raf(glowFrom)
+      s.ok(glowCensus.loops.length === 0, `${tag}: loop census 0 with the glow on (${glowCensus.loops.map((l) => `${l.tag}:${l.name}`).join(', ') || 'none'})`)
+      console.log(`  ${tag}: glow on, ${glowCensus.loops.length} loops, ${glowCensus.oneShots} one-off frames`)
     }
 
     if (tier === 'full') {

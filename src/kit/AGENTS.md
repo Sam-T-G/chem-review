@@ -14,7 +14,7 @@ the module's elements and callbacks. K-MOTION (2026-11-27) built the exports mar
 - `coach.ts`: `Coach`, `coachText` (K1) and `coachHtml` (K2, rich() and the picture passed in): the wrong-answer card. Learning reviews it.
 - `terms.ts`: `TermCard`, `TERM_WORDS` (K1), `makeTermFinder` and `createRich` (K2): one finder and one rich() per module. Learning reviews it.
 - `painter.ts`: `createPainter`, the text transitions (D-0019); a leaving copy gets every readable style sheet. K2.
-- `cue.ts`: `createCue`, the glow and the hand on the next action; the module's `target` says what to show each frame. K2.
+- `cue.ts`: `createCue`, the glow and the hand on the next action; the module's `target` says what to show each frame. K2. In Still (reduced motion or `fx-still`) it runs no rAF loop and draws on changes only; `CueFrame.again` names a wait that ends on its own (cue-still fix).
 - `termcard.ts`: `termCardHtml`, `createTermCard`: a term card's markup, where it opens, opening and closing. K2.
 - `celebrate.ts`: `confetti`, `celebrate`, from the effects layer and a point. K2.
 - `sky.ts`: `skyHtml`, the sky blobs and rising bubbles. K2.
@@ -29,7 +29,7 @@ the module's elements and callbacks. K-MOTION (2026-11-27) built the exports mar
 - `greek.ts`: `GREEK` (σ and π drawn to Fredoka 600), `greekPath`, `greekSvg`, `greekAdvance`, `orbHtml`,
   `orbSpoken`, `FREDOKA_600` (the measured metrics), and `greekGlyph`, `GreekFace`, `FREDOKA_FACE`, `NUNITO`
   (the letter drawn to Nunito's weight for `orbHtml`). K-MOTION, D1 fix. Fredoka-drawn labels stay at 14 px or more.
-- `kit.css`: the kit's CSS, every rule under `.kit`: the base CSS moved in K2, then K-MOTION's `.mo-orb` and `.mo-spark`. A module loads it before its own sheet and puts
+- `kit.css`: the kit's CSS, every rule under `.kit`: the base CSS moved in K2, then K-MOTION's `.mo-orb` and `.mo-spark`. The icons' stroke and size rule is here too, so an ICON draws under `.mo kit` (M-0030). A module loads it before its own sheet and puts
   `kit` on its root beside its own class (`mb kit`).
 
 ## Read first

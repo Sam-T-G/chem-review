@@ -199,6 +199,10 @@
   animation: mb-inflate 0.42s var(--spring) both;
   animation-delay: var(--wait, 0s);
 }
+/* The kit's line icons (ICON in html.ts: bare paths): the feedback line, the coach card's lead and the term
+   card's close button. Same values as Lewis's `.mb svg`, which never matches under `.mo kit`. It comes before the
+   rules below, which have the same weight, so their sizes and strokes still win. */
+.kit :where(.mb-fb, .mb-coach-lead, .mb-termcard-x) > svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .kit .mb-fb svg { margin-top: 2px; stroke-width: 2.8; }
 .kit .mb-fb[data-tone='warn'] { background: var(--straw-soft); color: var(--straw-deep); box-shadow: inset 0 0 0 1.5px var(--straw-line); animation: mb-inflate 0.42s var(--spring) var(--wait, 0s) both, mb-no 0.4s var(--ease) calc(var(--wait, 0s) + 0.16s); }
 .kit .mb-fb[data-tone='good'] { background: var(--mint-soft); color: var(--mint-deep); box-shadow: inset 0 0 0 1.5px var(--mint-line); animation: mb-inflate 0.42s var(--spring) both; animation-delay: var(--wait, 0s); }
@@ -244,6 +248,10 @@
   animation: mb-tap 0.95s ease-out infinite;
 }
 @keyframes mb-tap { 0%, 35% { scale: 0.2; opacity: 0; } 50% { scale: 0.5; opacity: 1; } 100% { scale: 1.5; opacity: 0; } }
+/* Still (fx-still, DESIGN-SPEC §4.11): the glow's light holds at 0.7 and the hand does not poke */
+.kit.fx-still .mb-halo::after { animation: none; opacity: 0.7; }
+.kit.fx-still .mb-finger.is-poking svg,
+.kit.fx-still .mb-finger.is-poking::before { animation: none; }
 /* the atom the hand carries while it acts out a drag, and the line it draws while it acts out an arrow */
 .kit .mb-cue-ball { position: absolute; left: 0; top: 0; width: 46px; height: 46px; transform-origin: 23px 23px; opacity: 0; transition: opacity 0.15s; }
 .kit .mb-cue-ball.is-on { opacity: 0.78; }
@@ -300,7 +308,10 @@
 .kit .mb-term-go:active { translate: 0 3px; box-shadow: 0 0 0 var(--sky-blue); }
 /* the pictures inside a card */
 .kit .mb-pic-svg { width: auto; height: auto; max-width: 100%; stroke: none; stroke-width: 0; overflow: visible; }
-.kit .mb-pic-svg text { stroke: none; font-family: var(--display); font-weight: 600; text-anchor: middle; }
+.kit .mb-pic-svg text { stroke: none; font-family: var(--display); font-weight: 600; }
+/* the Lewis drawings (lewisFigure, and Lewis's own card pictures) center every label; MO's own card pictures
+   (mo-term-pic) set each label's anchor themselves, so the kit sets none there */
+.kit .mb-pic-svg:not(.mo-term-pic) text { text-anchor: middle; }
 .kit .mb-pic-atom { stroke: var(--ink); stroke-width: 1.8; }
 .kit .mb-pic-bond { stroke: var(--ink); stroke-width: 2.6; }
 .kit .mb-pic-dot { fill: var(--butter); stroke: var(--ink); stroke-width: 1.3; }

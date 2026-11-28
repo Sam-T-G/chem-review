@@ -5,7 +5,7 @@
 // (platform.md §5) and the test handle `window.__mo`, then mounts each part of ui/parts.ts with one PartCtx (plug.ts)
 // and asks the parts for the handle's readers. Generic: W4b packages fill their part files, never this one.
 // Frozen at W4a: the regions and hosts, the data-region and data-host names, and `MoHandle`.
-import { createCue, type CueFrame } from '../../../kit/cue'
+import { createCue, pose, type CueFrame } from '../../../kit/cue'
 import { browserEnv, createMotion, showHud, throttleFeel, type FxState, type Motion } from '../../../kit/motion'
 import { createPainter } from '../../../kit/painter'
 import type { ShotStamp } from '../../../kit/shot'
@@ -142,8 +142,18 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
   const stopSkip = [director.listen(q('.mo-board')), director.listen(regions.panel)]
 
   const busy = () => motion.busy() || director.running() || parts.some((p) => p.busy?.() === true)
-  // the glow and the hand: the kit's, with sleep on, so the loop stops while nothing glows (DS §6.3 "Cue loop")
-  const cue = createCue({ root, layer: fxLayer, target: (now, box, free) => ask(parts, (p) => p.cueFrame?.(now, box, free)) ?? NOTHING, sleep: true, busy })
+  // A target for the checks (?cue=probe): until the parts have cues (W4b), check-mo marks an element with
+  // data-cue-probe, and it glows with the hand under it pointing up, so the Still census has a glow to run on.
+  const cueProbe = new URLSearchParams(location.search).get('cue') === 'probe'
+  const probeFrame = (box: DOMRect): CueFrame => {
+    const r = root.querySelector('[data-cue-probe]')?.getBoundingClientRect()
+    if (!r || r.width === 0) return NOTHING
+    const halo = { left: r.left - box.left - 5, top: r.top - box.top - 5, width: r.width + 10, height: r.height + 10, radius: 12 }
+    return { halos: [halo], hand: pose(r.left - box.left + r.width / 2, r.bottom - box.top + 6, -90, 'point'), carry: null, line: null }
+  }
+  // the glow and the hand: the kit's, with sleep on, so the loop stops while nothing glows (DS §6.3 "Cue loop");
+  // in Still the kit runs no loop at all (DS §6.4)
+  const cue = createCue({ root, layer: fxLayer, target: (now, box, free) => ask(parts, (p) => p.cueFrame?.(now, box, free)) ?? (cueProbe ? probeFrame(box) : NOTHING), sleep: true, busy })
 
   // the text transitions (D-0019)
   const painter = createPainter<Region>({

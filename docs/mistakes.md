@@ -207,3 +207,17 @@ What went wrong, what it cost, and the rule or check that catches it next time. 
 - What happened: to screenshot the σ and π glyphs, the session wrote a shell loop that tried `mkdir browser.lock` for up to 30 minutes and then tested `[ -d browser.lock ]` to decide whether it held the lock. That test is true when anyone holds it, so after 30 minutes of failing it would have run its browser and then `rmdir`ed the other session's lock while that session's phone suite was still running.
 - Cost: none. The script was stopped while it was still waiting (no screenshot, no `rmdir`) and rerun with a flag set only by its own successful `mkdir`.
 - Prevention: a script that takes `browser.lock` by hand records that its own `mkdir` succeeded and removes the lock only on that record. Scripts that can use `scripts/lib/browser.mjs` take the lock through it instead of by hand.
+
+## M-0029 The kit cue kept a frame loop running in Still while anything glowed
+
+- Date: 2026-11-27. Team: design. Found by M-GUIDED's `still` check (loop census, both sizes).
+- What happened: `createCue` in `src/kit/cue.ts` asked for a frame every frame while a glow or the hand was on (`sleep: true`, MO) or always (`sleep: false`, Lewis), with no case for Still. DESIGN-SPEC §6.4 and §7.3 want 0 loops in Still. The W4a check-mo `still` census passed only because no part had a cue yet, so nothing glowed. Lewis under reduced motion ran the cue loop the whole time too.
+- Cost: M-GUIDED's `still` check failed at both sizes; a kit fix before W4b goes on.
+- Prevention: `tests/kit-cue.test.ts` fails when the cue asks for a frame in Still while a target glows. `check-mo.mjs` turns a glow on in Still (`?cue=probe`, woken through `__mo.store`) and runs the loop census with it on.
+
+## M-0030 Two kit rules leaned on the Lewis root: icons drew nothing in MO, and picture labels lost their anchors
+
+- Date: 2026-11-27. Team: design. Found by the M-TERMS design gate (`plan/reviews/w4b-mterms-design-r1.md` on Sam's machine).
+- What happened: the kit's ICON paths have no stroke of their own. The only rule that gave them a stroke and a size was `.mb svg` in `src/modules/lewis/styles.css`, which never matches under `.mo kit`, so the term card's close button, the feedback line and the coach card's lead showed no icon in MO. And `.kit .mb-pic-svg text { text-anchor: middle }` in `kit.css` beat the `text-anchor` attribute MO's card pictures set on each label, so orbital names and left-aligned labels were drawn centered on the wrong point.
+- Cost: a blocking and a major finding at the M-TERMS gate.
+- Prevention: K2 moved rules into `kit.css` but left the ones a kit piece needs from a module's own sheet; a kit piece is now checked under `.mo kit` as well as `.mb kit` (the M-TERMS screenshots before and after this fix, `docs/verified.md`). A kit CSS rule on an SVG text never sets a property that a module's markup sets as an attribute.

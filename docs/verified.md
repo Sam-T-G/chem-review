@@ -2,6 +2,19 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-11-27: the kit cue in Still, the kit icons under .mo kit, MO picture anchors (design session, cue-still)
+
+On `design/cue-still` from 9f42a27, the browser runs through `scripts/lib/browser.mjs --locked`, each build served from the session's scratch folder. Load average 13 to 14 (printed by `check-mo.mjs`).
+- `tests/kit-cue.test.ts`: 8 tests pass. On 9f42a27's `cue.ts` 7 of the 8 fail (the motion-on loop test passes on both).
+- `check-mo.mjs` with the new glowing Still pass: on a build with 9f42a27's `cue.ts`, desktop 44 passed, 1 failed (`loop census 0 with the glow on (untagged:F)`). On the branch build: desktop 45 passed, 0 failed; phone 301 passed, 0 failed; every size reports "glow on, 0 loops, 0 one-off frames".
+- Lewis under reduced motion, methane from the count step to the end at 1360 x 840, rAF census over 1 s at each of 8 screens (scratch script): on 9f42a27 two loops run at every screen, the scene's `frame` and the cue's; on the branch only `frame`. The number of glows on is the same at every screen.
+- `snap-dom.mjs take` on 9f42a27 and on the branch (with all three fixes), `diff` with no allowances: 28 screens each, 0 differences.
+- `check-ghost.mjs take` on the branch: 209 copies, 0 failures, 0 problems.
+- `check-browser.mjs desktop` on the branch: 1568 passed, 0 failed.
+- M-TERMS screenshots: the M-TERMS worktree's own build of 8113ac3, copied twice to scratch, one copy with this branch's two `kit.css` rules patched into its kit CSS; `scripts/evidence.mjs mo-terms` from that worktree at 1360 x 840 and 390 x 664. Before: the term card's close button is an empty circle and the orbital names picture draws σ over its subscript. After: the cross shows, the six names read σ2s, σ*2s, σ2p, π2p, π*2p, σ*2p, and the bond energy bars' labels start at their left edge.
+- `CI=true pnpm verify` exits 0 (see the commit).
+- Not checked: Lewis phone suite, real phones, Safari; the feedback line and coach card icons in MO (no MO screen shows them yet).
+
 ## 2026-11-27: W4a fix round 1 (builder session, team mo)
 
 On `mo/hooks` at a1144bd, under `browser.lock`, load average 4.8 to 8 (printed by `check-mo.mjs`).
