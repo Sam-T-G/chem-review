@@ -70,6 +70,9 @@ export interface Look {
 }
 const DESKTOP_LOOK: Look = { bar: 4, lipH: 4, lipPeek: 3, dash: '6 5', dashW: 1.75, glyph: 17, sub: 10.5, subDrop: 4, star: 11, starRise: 8, labelH: 22, aoLabel: 12, tag: 26, spot: 7, axisWord: 12, arrowH: 22, arrowDrop: 5, arrowHeadW: 11, arrowShaftW: 3.5 }
 const PHONE_LOOK: Look = { bar: 3.5, lipH: 3, lipPeek: 3, dash: '4 4', dashW: 1.25, glyph: 14, sub: 9, subDrop: 3, star: 9.5, starRise: 6.5, labelH: 18, aoLabel: 10, tag: 22, spot: 5.5, axisWord: 10, arrowH: 18, arrowDrop: 4, arrowHeadW: 9, arrowShaftW: 3 }
+/** The two looks, for a label drawn outside a board (M-FOUND, lead 2026-11-28: H4 and the F1-P name chips use the
+ *  board's label renderer). */
+export const LOOKS = { desktop: DESKTOP_LOOK, phone: PHONE_LOOK } as const
 
 export interface Glyph {
   letter: 'σ' | 'π'

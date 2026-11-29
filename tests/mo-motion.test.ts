@@ -80,6 +80,16 @@ export function rawDurations(path: string, src: string): string[] {
     if (delay !== undefined && /^[1-9]\d*(?:\.\d+)?$/.test(delay.trim())) out.push(`${m[1]}(..., ${delay.trim()})`)
   }
   for (const m of code.matchAll(/\b(duration|delay|endDelay|\w+Ms)\s*:\s*([1-9]\d*(?:\.\d+)?)\b/g)) out.push(m[0])
+  // a number of two or more digits anywhere in a duration option's value (a ternary, a sum) (review w4b-mfound-code 3)
+  for (const m of code.matchAll(/\b(duration|delay|endDelay)\s*:\s*([^,}\n]*)/g)) if (!/^\s*[1-9]\d*(?:\.\d+)?\s*$/.test(m[2]!) && /(?<![\w.'"])[1-9]\d+(?![\w.])/.test(m[2]!)) out.push(m[0])
+  // a const whose name says it is a time (FLY, LABEL_AFTER, growMs) set to a number
+  for (const m of code.matchAll(/\bconst\s+(\w+)\s*=\s*([1-9]\d*(?:\.\d+)?)\b(?!\s*[*/+-])/g)) if (/FLY|GROW|AFTER|DELAY|DURATION|HOLD|WAIT|FADE|_MS\b|^STEP$|Ms$|Delay$|Duration$|Hold$|After$|Wait$|Fade$/.test(m[1]!)) out.push(m[0])
+  // wait(n) and sleep(n); span(t, a, n)'s length; tween(n, ...)'s length
+  for (const m of code.matchAll(/\b(wait|sleep|span|tween)\(/g)) {
+    const args = callArgs(code, m.index + m[0].length)
+    const v = m[1] === 'span' ? args[2] : args[0]
+    if (v !== undefined && /^[1-9]\d*(?:\.\d+)?$/.test(v.trim())) out.push(`${m[1]}(..., ${v.trim()})`)
+  }
   return out
 }
 
@@ -113,6 +123,18 @@ describe('the scanner itself (gate n1)', () => {
     expect(rawDurations('ui/x.ts', 'setInterval(go, 16)')).toHaveLength(1)
     expect(rawDurations('ui/x.ts', 'const o = { waitMs: 120 }')).toHaveLength(1)
     expect(rawDurations('ui/x.ts', 'setTimeout(go, 0); setTimeout(go, ms("nextIgnore")); el.animate(f, { duration: t.fade })')).toEqual([])
+  })
+  it('a time-named const, a ternary in a duration, wait(n), span(t, a, n) and tween(n) fail (review w4b-mfound-code 3)', () => {
+    expect(rawDurations('foundations/h4.ts', 'const FLY = 450')).toHaveLength(1)
+    expect(rawDurations('foundations/h4.ts', 'const LABEL_AFTER = 60')).toHaveLength(1)
+    expect(rawDurations('foundations/x.ts', 'const growMs = 220')).toHaveLength(1)
+    expect(rawDurations('foundations/l0.ts', "el.animate(kf, { duration: tier === 'lite' ? 200 : 220, easing })")).toHaveLength(1)
+    expect(rawDurations('foundations/l0.ts', 'return env.wait(120)')).toHaveLength(1)
+    expect(rawDurations('foundations/h4.ts', 'const p = span(t, flyAt, 400)')).toHaveLength(1)
+    expect(rawDurations('foundations/x.ts', 'ctx.motion.tween(900, (p) => p, f)')).toHaveLength(1)
+    // sizes and token reads pass
+    expect(rawDurations('diagram/layout.ts', 'const DESK_OVERHEAD = 112; const pitch = phone ? 48 : 56')).toEqual([])
+    expect(rawDurations('foundations/x.ts', "env.wait(ms('coachCard')); span(t, b.C, ms('grow')); tween(b.end, f, g); const n = 3; el.animate(kf, { duration: motion.t.fade * 2 })")).toEqual([])
   })
   it('a CSS time in a declaration fails; orbital names and comments pass', () => {
     expect(rawDurations('mo.css', '.mo .a { transition: opacity 200ms; }')).toHaveLength(1)

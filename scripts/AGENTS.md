@@ -19,6 +19,7 @@ Node scripts, run by hand or from `package.json`. They import nothing from `src/
 - `lib/census.mjs`: the rAF and WebGL census wrappers that run in the page, and the summaries and trace counter that read them. `tests/browser-lib.test.ts` tests it.
 - `lib/snap.mjs`: the snapshot capture and its diff. `tests/browser-lib.test.ts` tests the diff.
 - `lib/lewis-path.mjs`: real-input paths through the Lewis module's screens, shared by `snap-dom.mjs`, `evidence.mjs` and `check-ghost.mjs`.
+- `lib/mo-found-path.mjs`: the MO foundations screens and their H1, H2 and H4 moments for `evidence.mjs` (plans `mo-found`, `mo-found-lite`).
 - `lib/mo-terms-path.mjs`: the MO key-term cases (set-up screens, real sentences of `words.ts` in the panel), shared by `check-mo.mjs terms` and the `mo-terms` evidence plan.
 - `shot.mjs`: a helper that opens the app in headless Chromium and saves screenshots.
 - `deploy-pages.mjs`: builds the web app for GitHub Pages and replaces the `gh-pages` branch with it. A deploy needs Sam's go-ahead.

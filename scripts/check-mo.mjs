@@ -25,7 +25,7 @@ const mode = process.argv[2] ?? 'desktop'
 if (mode === 'terms') process.exit(await termsCheck(process.argv[3] ?? 'desktop'))
 /** Subcommands each W4b package adds in its own section at the end of this file (MO11): name -> async (args) => sessions. */
 const SUBCOMMANDS = {}
-if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion', '3d'].includes(mode)) {
+if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion', '3d', 'found', 'found-motion'].includes(mode)) {
   console.log('usage: node scripts/check-mo.mjs desktop|phone|guided|motion [sizes] [tiers]')
   process.exit(2)
 }
@@ -1507,3 +1507,600 @@ async function shape3d(which) {
   return failed.length ? 1 : 0
 }
 // ---- end M-3D
+
+// ---------------------------------------------------------------------------------------------
+// M-FOUND (W4b): `found`, the foundations screens of L0 to L3 and L6 (foundations.md §9), and `found-motion`, T-SHOT and
+// T-LEAK for H1 and H2 (waves and atoms still and the sum masked during both predictions), H3 and H4 beats, and the
+// Still pass. Setup goes through __mo.store (an entry and its phase; the screen opens itself), every answer is a real
+// press, drag or key after a hit test (D-0013).
+//   MB_URL=http://localhost:5233 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs found [sizes] [tiers]
+//   MB_URL=http://localhost:5233 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs found-motion [sizes]
+
+/** Puts an entry of a foundations lesson on screen in a phase; the part opens its screen. */
+async function entryAt(s, { lesson, set = 'main', entry, phase, setup = '', solved = [] }) {
+  await s.eval(({ lesson, set, entry, phase, setup, solved }) => {
+    const st = window.__mo.store
+    const g = st.getState()
+    st.set({ ...g, mode: 'lessons', lesson, set, entry, species: entry.includes(':') ? null : entry, member: null, screen: null, step: null, move: 0, answers: {}, lastWrong: {}, predictions: {}, masked: [], atom: null, board: { placed: {}, owner: {}, marks: [], selected: null, bank: 0 }, draft: setup ? { setup: { kind: 'choice', value: setup } } : {}, solved, ladder: { ...g.ladder, [set]: { phase, streak: { count: 0, on: [] }, coverage: [], known: false } }, queue: [] })
+  }, { lesson, set, entry, phase, setup, solved })
+  await s.wait(500)
+}
+const fstate = (s) => s.eval(() => {
+  const x = window.__mo.store.getState()
+  return { screen: x.screen, entry: x.entry, step: x.step, answers: x.answers, masked: x.masked, atom: x.atom, board: x.board, predictions: x.predictions, solved: x.solved, move: x.move }
+})
+const panelText = (s) => s.eval(() => document.querySelector('.mo [data-region="panel"]')?.textContent ?? '')
+const screenText = (s) => s.eval(() => document.querySelector('.mo [data-host="screen"]')?.textContent ?? '')
+/** Waits until the director's shot is done (or `ms` pass). */
+async function shotDone(s, ms = 4000) {
+  for (let t = 0; t < ms; t += 100) {
+    const st = await s.eval(() => window.__mo.shot())
+    if (st?.done && !(await s.eval(() => window.__mo.motion.busy))) return st
+    await s.wait(100)
+  }
+  return s.eval(() => window.__mo.shot())
+}
+const pressNext = (s) => s.press('.mo [data-region="panel"] [data-fact="next"]', { after: 450 })
+
+/** How many pixels in a clip of the page are dark ink (luminance under 140), read from a real screenshot. */
+async function inkAt(s, clip) {
+  const b64 = (await s.page.screenshot({ clip })).toString('base64')
+  return s.eval(async (b64) => {
+    const img = new Image()
+    img.src = `data:image/png;base64,${b64}`
+    await img.decode()
+    const c = document.createElement('canvas')
+    c.width = img.width
+    c.height = img.height
+    const g = c.getContext('2d')
+    g.drawImage(img, 0, 0)
+    const d = g.getImageData(0, 0, c.width, c.height).data
+    let n = 0
+    for (let i = 0; i < d.length; i += 4) if (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] < 140) n++
+    return n
+  }, b64)
+}
+
+/** PM-2026-11-28 C2: every sign glyph on the board, with whether it is drawn above every density shape at its center. */
+const glyphsOnTop = (s) => s.eval(() => {
+  // the glyphs and the density take no presses, so hit testing skips them: they are made hit-testable for this read only
+  const parts = [...document.querySelectorAll('.mo [data-host="screen"] .mo-fsign, .mo [data-host="screen"] .mo-fsign *, .mo [data-host="screen"] .mo-fdens')]
+  const keep = parts.map((e) => e.style.pointerEvents)
+  for (const e of parts) e.style.pointerEvents = 'auto'
+  const out = [...document.querySelectorAll('.mo [data-host="screen"] .mo-fsign')].map((g) => {
+    const r = g.getBoundingClientRect()
+    const stack = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+    const gi = stack.findIndex((e) => e === g || g.contains(e))
+    const di = stack.findIndex((e) => e.classList?.contains('mo-fdens'))
+    return { ok: gi >= 0 && (di < 0 || gi < di), gi, di }
+  })
+  parts.forEach((e, i) => { e.style.pointerEvents = keep[i] })
+  return out
+})
+/** PM-2026-11-28 C5: the F1-4 own-atoms label clear of the sum's box within ±15% of the width around the midpoint. */
+const ownLabelClear = (s) => s.eval(() => {
+  const lab = document.querySelector('.mo .mo-fown')?.getBoundingClientRect()
+  const sum = document.querySelector('.mo .mo-fprof-sum path')?.getBoundingClientRect()
+  const ax = document.querySelector('.mo .mo-fprof')?.getBoundingClientRect()
+  if (!lab || !sum || !ax) return { ok: false, why: 'missing' }
+  const mid = ax.left + ax.width / 2
+  const box = { left: mid - 0.15 * ax.width, right: mid + 0.15 * ax.width, top: sum.top, bottom: ax.top + ax.height / 2 }
+  const hit = lab.left < box.right && box.left < lab.right && lab.top < box.bottom && box.top < lab.bottom
+  return { ok: !hit, lab: [Math.round(lab.left), Math.round(lab.top), Math.round(lab.right), Math.round(lab.bottom)], box: [Math.round(box.left), Math.round(box.top), Math.round(box.right), Math.round(box.bottom)] }
+})
+
+async function* found(args) {
+  const sizes = args[0] ? args[0].split(',').map((x) => sizeOf(x).name) : [SIZES.desktop, '390x664', '375x548']
+  const tiersFor = (size) => (args[1] ? args[1].split(',') : size === '375x548' ? ['full'] : ['full', 'lite', 'still'])
+  console.log(`check-mo found (M-FOUND, L0 to L3 and L6) against ${baseUrl()}`)
+  for (const size of sizes)
+    for (const tier of tiersFor(size)) {
+      const s = await launch({ size, reducedMotion: tier === 'still', census: true })
+      const tag = `${size} ${tier}`
+      try {
+        await s.goto(`/mo?fx=${tier}`)
+        await s.page.waitForFunction(() => !!window.__mo, null, { timeout: 15000 })
+        const noScroll = async (where) => s.ok(await s.eval(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${tag}: ${where}: no sideways scroll`)
+
+        // ---- F0-0: five worked presses, then the prediction with no equal-energy line, then the reveal
+        await entryAt(s, { lesson: 'L0', set: 'boxes', entry: 'item:boxes-C', phase: 'worked' })
+        s.ok((await fstate(s)).screen === 'F0-0', `${tag}: F0-0 opens`)
+        for (let i = 0; i < 5; i++) await pressNext(s)
+        let st = await fstate(s)
+        s.ok(st.move === 5 && st.atom.fill['2p-x'].length === 1, `${tag}: F0-0: five presses place carbon's first five electrons`)
+        s.ok(!/equal in energy/.test(await panelText(s)) && (await s.eval(() => document.querySelector('.mo .mo-fconfig')?.textContent?.trim())) === '1s2 2s2 2p1', `${tag}: F0-0: while the prediction is open no line says "equal in energy" and the configuration stays at 2p one`)
+        s.ok((await s.eval(() => window.__mo.cue())) === 'atomboxes', `${tag}: F0-0: the cue is the three 2p boxes`)
+        await s.press('.mo [data-box="1s"]', { after: 300 })
+        s.ok(!(await fstate(s)).answers['screen:F0-0:pick'], `${tag}: F0-0: a tap on the full 1s box counts nothing`)
+        await s.press('.mo [data-box="2p-z"]', { after: 900 })
+        st = await fstate(s)
+        s.ok(st.answers['screen:F0-0:pick']?.right && st.atom.fill['2p-z'].length === 1, `${tag}: F0-0: the sixth electron goes in the tapped empty 2p box`)
+        s.ok(/equal in energy/.test(await panelText(s)), `${tag}: F0-0: the reveal line arrives`)
+        await noScroll('F0-0')
+
+        // ---- F0-1i: oxygen by real taps and one real drag; the early pair card; then right
+        await entryAt(s, { lesson: 'L0', set: 'boxes', entry: 'item:boxes-O', phase: 'independent' })
+        s.ok((await fstate(s)).screen === 'F0-1i', `${tag}: F0-1i opens on oxygen`)
+        const tray = await s.aim('.mo [data-cue="tray"]')
+        const box1s = await s.aim('.mo [data-box="1s"]')
+        await s.drag(tray, { x: box1s.x, y: box1s.y + (s.touch ? 40 : 0) }, '.mo [data-cue="tray"]', { after: 400 })
+        s.ok((await fstate(s)).atom.fill['1s'].length === 1, `${tag}: F0-1i: a drag from the tray puts an electron in 1s`)
+        // a tap on the box half away from its arrow adds one (an arrow takes the remove press on its own half)
+        const tapBox = async (b) => {
+          const c = await s.aim(`.mo [data-box="${b}"]`)
+          await s.tapAt({ x: c.x - 15, y: c.y + 14 }, `.mo [data-box="${b}"]`, { after: 120 })
+        }
+        for (const b of ['1s', '2s', '2s', '2p-x', '2p-x', '2p-y', '2p-y']) await tapBox(b)
+        st = await fstate(s)
+        s.ok(st.atom.tray === 0 && st.atom.fill['2p-z'].length === 0, `${tag}: F0-1i: taps fill the boxes, 8 placed`)
+        await s.press('.mo [data-fact="check"]', { after: 700 })
+        s.ok(/two pairs/.test(await panelText(s)), `${tag}: F0-1i: ↑↓ ↑↓ _ shows the "two pairs and one box empty" card`)
+        const card = await s.eval(() => { const r = document.querySelector('.mo .mo-fcard')?.getBoundingClientRect(); return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), h: window.innerHeight } : null })
+        s.ok(!!card && card.top >= 0 && card.top < card.h - 40, `${tag}: F0-1i: the card comes into view in the panel (design r1) (${JSON.stringify(card)})`)
+        await s.press('.mo [data-box="2p-y"] .mo-farrow:last-child', { after: 200 })
+        await tapBox('2p-z')
+        await s.press('.mo [data-fact="check"]', { after: 900 })
+        s.ok((await fstate(s)).answers['item:boxes-O']?.right, `${tag}: F0-1i: the right boxes check right`)
+        await noScroll('F0-1i')
+
+        // ---- F0-4: helium given 8 opens W-MO-02's card
+        await entryAt(s, { lesson: 'L0', set: 'valence', entry: 'item:valence-He', phase: 'independent' })
+        for (let i = 0; i < 8; i++) await s.press('.mo [data-fact="plus"]', { after: 60 })
+        await s.press('.mo [data-fact="check"]', { after: 600 })
+        s.ok(/neon/.test(await panelText(s)), `${tag}: F0-4: helium 8 opens the card that names neon`)
+        s.ok(!/Helium has 2/.test(await panelText(s)), `${tag}: F0-4: the first card does not give helium's count`)
+
+        // ---- F0-3: the picture pick and the one-orbital pick
+        await entryAt(s, { lesson: 'L0', set: 'shapes', entry: 'item:shapes-F0-3', phase: 'faded', setup: 's,p,two-s' })
+        await s.press('.mo .mo-ftile[data-value="p"]', { after: 500 })
+        await s.press('.mo [data-region="panel"] [data-value="1"]', { after: 1100 })
+        s.ok(/One p orbital has two lobes/.test(await panelText(s)) && (await s.eval(() => !!document.querySelector('.mo .mo-fpill'))), `${tag}: F0-3: Q2's pill and reveal line`)
+
+        // ---- F0-3i: names that say each picture's direction in screen order, never "1 of 3" for the same one; the line
+        for (const setup of ['along:s,p,two-s:+', 'along:two-s,s,p:-']) {
+          await entryAt(s, { lesson: 'L0', set: 'shapes', entry: 'item:shapes-F0-3i', phase: 'independent', setup })
+          const names = await s.eval(() => [...document.querySelectorAll('.mo [data-p]')].map((e) => [e.dataset.p, e.getAttribute('aria-label')]))
+          s.ok(names.every(([, l]) => /lobes pointing/.test(l) && !/\b[xyz]\b/.test(l)), `${tag}: F0-3i: each orbital's name says its direction and no axis letter (${JSON.stringify(names)})`)
+          s.ok(names.find(([k]) => k === 'x')[1].includes(setup.startsWith('along:s') ? '2 of 3' : '3 of 3'), `${tag}: F0-3i: the numbers follow the shuffled order (${setup})`)
+        }
+        // a sampled strip of pixels halfway between the nuclei holds the line's ink (design r2: the element existed while
+        // nothing painted)
+        const mid = await s.eval(() => { const [l, r] = [...document.querySelectorAll('.mo .mo-fnuc')].map((e) => e.getBoundingClientRect()); return { x: (l.left + r.right) / 2 + 20, y: l.top + l.height / 2 } })
+        const ink = await inkAt(s, { x: mid.x - 12, y: mid.y - 3, width: 24, height: 6 })
+        s.ok(ink > 6, `${tag}: F0-3i: the line between the nuclei paints (${ink} ink pixels at ${Math.round(mid.x)},${Math.round(mid.y)})`)
+        // a miss on an across item, then the item again: it opens with no ring and no verdict (code review 2)
+        await entryAt(s, { lesson: 'L0', set: 'shapes', entry: 'item:shapes-F0-3i', phase: 'independent', setup: 'across:p,s,two-s:+' })
+        // each orbital is pressed on its own lobe, away from the shared nucleus
+        const px = await s.centerOf('.mo [data-p="x"]')
+        // a press is judged by its angle around the nucleus (the three pictures overlap there)
+        await s.tapAt({ x: px.x + 55, y: px.y + 4 }, '.mo .mo-fps', { after: 150 })
+        await s.tapAt({ x: px.x - 4, y: px.y - 55 }, '.mo .mo-fps', { after: 900 })
+        const took = (await fstate(s)).answers['item:shapes-F0-3i']?.answer?.targets ?? []
+        s.ok(took.join() === 'x,y', `${tag}: F0-3i: presses on the right lobe and the top lobe take x and y (${took.join()})`)
+        await s.eval(() => { const st = window.__mo.store; const g = st.getState(); st.set({ ...g, answers: {}, lastWrong: {}, draft: { setup: { kind: 'choice', value: 'across:s,p,two-s:+' } } }) })
+        await s.wait(400)
+        s.ok(await s.eval(() => !document.querySelector('.mo .mo-fporb.is-ringed, .mo .mo-fporb.is-right, .mo .mo-fporb.is-wrong') && !document.querySelector('.mo .mo-fcard')), `${tag}: F0-3i: the same item opened again carries no ring and no card`)
+
+        // ---- F1-1: while the prediction is open waves are still and A + B masked (T-LEAK); then H1.add
+        await entryAt(s, { lesson: 'L1', entry: 'item:F1-1', phase: 'worked' })
+        const leak = await s.eval(() => ({ q: !!document.querySelector('.mo [data-masked="sum"]'), sum: !!document.querySelector('.mo .mo-fsum, .mo .mo-fsumsvg'), anim: document.querySelector('.mo .mo-frows').getAnimations({ subtree: true }).length, frozen: !!document.querySelector('.mo .mo-frows.is-frozen') }))
+        s.ok(leak.q && !leak.sum && leak.anim === 0 && leak.frozen, `${tag}: F1-1 T-LEAK: A + B masked and no sum in the DOM, no animation on the rows (${JSON.stringify(leak)})`)
+        const wells = await s.eval(() => [...document.querySelectorAll('.mo .mo-fwell')].map((e) => Math.round(e.getBoundingClientRect().width)))
+        s.ok(wells.length === 3 && wells.every((w) => Math.abs(w - wells[0]) <= 1), `${tag}: F1-1: the masked A + B well is as wide as wave A's and wave B's (${wells.join(',')})`)
+        await s.press('.mo [data-region="panel"] [data-value="taller"]', { after: 200 })
+        const h1 = await shotDone(s)
+        s.ok(h1?.name === 'H1.add' && h1.version === (tier === 'full' ? 'full' : 'end'), `${tag}: F1-1 plays H1.add ${tier === 'full' ? 'full' : 'end'} (${h1?.name} ${h1?.version})`)
+        await s.wait(300)
+        s.ok(/twice as tall/.test(await panelText(s)) && (await s.eval(() => !!document.querySelector('.mo .mo-fpill.is-right'))), `${tag}: F1-1: the pill takes its verdict and the reveal line stays`)
+        const fit = await s.eval(() => { const w = document.querySelector('.mo [data-row="sum"]').getBoundingClientRect(); const p = document.querySelector('.mo .mo-fsum-line').getBoundingClientRect(); return { top: p.top - w.top, bottom: w.bottom - p.bottom } })
+        s.ok(fit.top >= 0 && fit.bottom >= 0, `${tag}: F1-1: the sum (twice as tall) fits inside its well (${JSON.stringify(fit)})`)
+
+        // ---- F1-2: drag wave B half a wave; the label; then the cancel pick
+        await entryAt(s, { lesson: 'L1', entry: 'item:F1-2', phase: 'worked' })
+        const wb = await s.aim('.mo [data-cue="wave:b"]')
+        const lam = await s.eval(() => Math.max(120, Math.min(260, Math.max(280, Math.min(900, document.querySelector('.mo [data-host="screen"]').clientWidth - (window.innerWidth > 880 ? 64 : 32))) / 3)))
+        await s.drag(wb, { x: wb.x + lam / 2, y: wb.y }, '.mo [data-cue="wave:b"]', { during: async () => s.ok(/peak to trough/.test(await screenText(s)), `${tag}: F1-2: the live label names peak to trough`) })
+        st = await fstate(s)
+        s.ok(!!st.answers['screen:F1-2:drag'], `${tag}: F1-2: wave B snaps to peak to trough`)
+        s.ok(await s.eval(() => !!document.querySelector('.mo [data-masked="sum"]')), `${tag}: F1-2: A + B stays masked until the pick`)
+        await s.press('.mo [data-region="panel"] [data-value="flat"]', { after: 200 })
+        const c1 = await shotDone(s)
+        s.ok(c1?.name === 'H1.cancel', `${tag}: F1-2 plays H1.cancel (${c1?.name})`)
+        // PM check: the end frame draws A + B as a visible flat line across the well (the pill says "A flat line")
+        await s.wait(500)
+        const flat = await s.eval(() => {
+          const well = document.querySelector('.mo [data-row="sum"]')?.getBoundingClientRect()
+          const lines = [...document.querySelectorAll('.mo [data-row="sum"] .mo-fsumsvg line, .mo [data-row="sum"] .mo-fsumsvg path, .mo [data-row="sum"] .mo-fsumsvg rect')].filter((e) => ((e.getAttribute('stroke') ?? '') + (e.getAttribute('fill') ?? '')).length && e.getAttribute('stroke-dasharray') === null)
+          const seen = lines.map((e) => { const r = e.getBoundingClientRect(); let o = 1; for (let x = e; x && x instanceof Element; x = x.parentElement) o *= Number(getComputedStyle(x).opacity); return { w: r.width, h: r.height, o } })
+          return { well: well?.width ?? 0, seen: seen.some((x) => x.w >= 0.8 * (well?.width ?? 1) && x.h >= 1 && x.o > 0.5), all: seen.map((x) => [Math.round(x.w), Math.round(x.h * 10) / 10, x.o]) }
+        })
+        s.ok(flat.seen, `${tag}: F1-2 end: A + B is a visible flat line across the well (${JSON.stringify(flat)})`)
+
+        // ---- F1-3: drag an atom to bond distance
+        await entryAt(s, { lesson: 'L1', entry: 'item:F1-3', phase: 'worked' })
+        const r = await s.aim('.mo [data-cue="atom:right"]')
+        const l = await s.aim('.mo .mo-fface[data-side="left"]')
+        await s.drag(r, { x: l.x + 10, y: r.y }, '.mo [data-cue="atom:right"]')
+        s.ok(!!(await fstate(s)).answers['screen:F1-3:drag'], `${tag}: F1-3: the atoms reach bond distance`)
+
+        // ---- F1-4's end frame (PM-2026-11-28 C2, C5): the sign glyphs above the density, the own-atoms label clear
+        await entryAt(s, { lesson: 'L1', entry: 'item:F1-4', phase: 'faded' })
+        await s.press('.mo [data-region="panel"] [data-value="bigger"]', { after: 200 })
+        await shotDone(s)
+        await s.wait(300)
+        const g4 = await glyphsOnTop(s)
+        s.ok(g4.length >= 2 && g4.every((g) => g.ok), `${tag}: F1-4 end: every sign glyph is drawn above the density (${JSON.stringify(g4)})`)
+        const own = await ownLabelClear(s)
+        s.ok(own.ok, `${tag}: F1-4 end: "the two atoms on their own" stays clear of the sum around the middle (${JSON.stringify(own)})`)
+
+        // ---- F1-5: flip, then the halfway tap; H2.node
+        await entryAt(s, { lesson: 'L1', entry: 'item:F1-5', phase: 'faded' })
+        await s.press('.mo [data-fact="flip"]', { after: 500 })
+        st = await fstate(s)
+        s.ok(!!st.answers['screen:F1-5:flip'] && st.masked.includes('density'), `${tag}: F1-5: Flip the sign flips the right orbital, density masked`)
+        s.ok(await s.eval(() => !document.querySelector('.mo .mo-fdens, .mo .mo-fnode, .mo .mo-fprof-sum')), `${tag}: F1-5 T-LEAK: no lobe, node or sum while the tap is open`)
+        await s.press('.mo [data-axis="halfway"]', { after: 200 })
+        const n1 = await shotDone(s)
+        s.ok(n1?.name === 'H2.node' && n1.version === (tier === 'full' ? 'full' : tier === 'lite' ? 'short' : 'end'), `${tag}: F1-5 plays H2.node (${n1?.name} ${n1?.version})`)
+        await s.wait(300)
+        const g5 = await glyphsOnTop(s)
+        s.ok(g5.length >= 2 && g5.every((g) => g.ok), `${tag}: F1-5 end: every sign glyph is drawn above the density (${JSON.stringify(g5)})`)
+
+        // ---- F1-6: count, names, the label sort by real drags
+        await entryAt(s, { lesson: 'L1', entry: 'item:F1-6', phase: 'faded' })
+        // one mask over both picture places: two masks would count the answer (design r1, lead ruling)
+        s.ok(await s.eval(() => document.querySelectorAll('.mo .mo-fpicture .mo-fq').length === 1 && !document.querySelector('.mo [data-zone="added"], .mo [data-zone="flipped"]')), `${tag}: F1-6 T-LEAK: one mask spans both pictures while the count is open`)
+        s.ok(await s.eval(() => !document.querySelector('.mo .mo-farrows') && !/In phase|Out of phase/.test(document.querySelector('.mo [data-host="screen"]').textContent)), `${tag}: F1-6 T-LEAK: no "In phase" or "Out of phase" label while the count is open`)
+        await s.press('.mo [data-region="panel"] [data-value="2"]', { after: 900 })
+        await pressNext(s)
+        if (s.touch) s.ok(await s.eval(() => !document.querySelector('.mo .mo-fpair') && [...document.querySelectorAll('.mo .mo-fpicture')].every((e) => { const r = e.getBoundingClientRect(); return r.bottom <= window.innerHeight && r.top >= 0 })), `${tag}: F1-6: part 3 folds the pair row away and both pictures stay in view`)
+        for (const [lab, to] of [['bonding', 'added'], ['anti', 'flipped'], ['node', 'flipped'], ['density', 'added']]) {
+          const from = await s.aim(`.mo .mo-fsortchip[data-label="${lab}"]`)
+          const zone = await s.aim(`.mo [data-zone="${to}"]`)
+          await s.drag(from, { x: zone.x, y: zone.y + (s.touch ? 40 : 0) }, `.mo .mo-fsortchip[data-label="${lab}"]`, { after: 500 })
+        }
+        s.ok((await fstate(s)).answers['screen:F1-6:sort']?.right, `${tag}: F1-6: four labels dragged to their orbitals`)
+
+        // ---- F1-I antibonding: Q2 asked with no lobe, oval, sum or node in the DOM
+        await entryAt(s, { lesson: 'L1', entry: 'item:F1-I', phase: 'independent', setup: 'anti-r' })
+        await s.press('.mo [data-region="panel"] [data-value="antibonding"]', { after: 700 })
+        s.ok(await s.eval(() => !document.querySelector('.mo .mo-fdens, .mo .mo-fnode')) && (await s.eval(() => !!document.querySelector('.mo [data-axis="halfway"]'))), `${tag}: F1-I T-LEAK: Q2 open with no lobe, oval or node line`)
+        await s.press('.mo [data-axis="halfway"]', { after: 200 })
+        const i1 = await shotDone(s)
+        s.ok(i1?.name === 'H2.node' && i1.version === (tier === 'still' ? 'end' : 'short'), `${tag}: F1-I: H2.node short after the tap (${i1?.name} ${i1?.version})`)
+        // the same item again (a one-item pool): no pill, no card and no reveal line carried over (code review 2)
+        await s.wait(600)
+        await s.eval(() => { const st = window.__mo.store; const g = st.getState(); st.set({ ...g, answers: {}, lastWrong: {}, masked: ['sum', 'density', 'labels'], draft: { setup: { kind: 'choice', value: 'anti-l' } } }) })
+        await s.wait(400)
+        s.ok(await s.eval(() => !document.querySelector('.mo .mo-fpill, .mo .mo-fcard, .mo .mo-freveal') && !!document.querySelector('.mo [data-region="panel"] .mo-fchoice')), `${tag}: F1-I: the same item opened again starts clean, its choices open`)
+
+        // ---- F2-1: σ1s by drag to below, σ*1s by keys
+        await entryAt(s, { lesson: 'L2', entry: 'h2', phase: 'worked' })
+        await s.wait(700)
+        const boxes = await s.eval(() => [...document.querySelectorAll('.mo [data-height]')].map((e) => e.getBoundingClientRect()).sort((a, b) => a.top - b.top).map((r) => [r.top, r.bottom]))
+        s.ok(boxes.every((b, i) => i === 0 || b[0] >= boxes[i - 1][1] - 0.5), `${tag}: F2-1: the three snap heights do not overlap (${JSON.stringify(boxes.map((b) => b.map(Math.round)))})`)
+        const w1 = await s.aim('.mo .mo-fwait')
+        const below = await s.centerOf('.mo [data-height="below"]')
+        await s.drag(w1, { x: below.x, y: below.y + (s.touch ? 40 : 0) }, '.mo .mo-fwait', { after: 800 })
+        s.ok((await fstate(s)).answers['screen:F2-1:s']?.right, `${tag}: F2-1: σ1s dragged below the 1s levels`)
+        await s.press('.mo .mo-fwait', { after: 100 })
+        await s.key('ArrowUp')
+        await s.key('ArrowUp')
+        await s.key('Enter')
+        await s.wait(700)
+        s.ok((await fstate(s)).answers['screen:F2-1:ss']?.right, `${tag}: F2-1: σ*1s placed above with the arrow keys and Enter`)
+        await pressNext(s)
+        // F2-2 Q1: σ*1s
+        await s.press('.mo [data-orb="sigma1s-star"]', { after: 700 })
+        s.ok((await fstate(s)).answers['screen:F2-2:q1']?.right, `${tag}: F2-2: a tap on σ*1s answers Q1`)
+        await noScroll('F2-2')
+
+        // ---- F2-L: no electron while the count is open; then the labels by drag
+        await entryAt(s, { lesson: 'L2', entry: 'he2', phase: 'faded' })
+        s.ok(await s.eval(() => !document.querySelector('.mo [data-host="screen"] .mo-fe')), `${tag}: F2-L T-LEAK: no electron on the board while the count is open`)
+        for (let i = 0; i < 4; i++) await s.press('.mo [data-fact="plus"]', { after: 60 })
+        await s.press('.mo [data-fact="check"]', { after: 1000 })
+        s.ok(await s.eval(() => document.querySelectorAll('.mo [data-host="screen"] .mo-fe').length === 4), `${tag}: F2-L: the right count lands two arrows on each 1s line`)
+        // PM C1: F2-L's σ1s label and arrow heights, the size F2-6's diagrams may not go under
+        const f2lSize = await s.eval(() => ({ arrow: document.querySelector('.mo [data-host="screen"] .mo-fe')?.getBoundingClientRect().height ?? 0 }))
+        s.ok(await s.eval(() => !document.querySelector('.mo [data-host="screen"] .mo-label') && !document.querySelector('.mo [data-host="screen"] [data-slot][aria-label]')), `${tag}: F2-L T-LEAK: no σ1s or σ*1s name on the diagram while the labels part is open (code review 1)`)
+        for (const [lab, to] of [['s', 'low'], ['ss', 'high']]) {
+          const from = await s.aim(`.mo .mo-fsortchip[data-label="${lab}"]`)
+          const zone = await s.aim(`.mo [data-zone="${to}"]`)
+          await s.drag(from, { x: zone.x, y: zone.y + (s.touch ? 40 : 0) }, `.mo .mo-fsortchip[data-label="${lab}"]`, { after: 500 })
+        }
+        s.ok((await fstate(s)).answers['screen:F2-L:labels']?.right, `${tag}: F2-L: σ1s and σ*1s dragged onto He2's orbitals`)
+
+        // ---- F2-5 (L3 faded): the prediction, then the fill opens on the board with the app's pair
+        await entryAt(s, { lesson: 'L3', entry: 'he2', phase: 'faded' })
+        s.ok((await fstate(s)).screen === 'F2-5', `${tag}: F2-5 opens before L3's faded fill`)
+        await s.press('.mo [data-region="panel"] [data-value="no"]', { after: 900 })
+        await pressNext(s)
+        st = await fstate(s)
+        s.ok(st.screen === null && st.step === 'G3' && st.board.bank === 2 && st.board.owner.sigma1s?.join() === 'app,app', `${tag}: F2-5: the fill opens with 2 in the bank and σ1s app-given`)
+        // T-LEAK (design r2): while the bank holds electrons the pick stays unjudged and no reveal line is in the panel
+        const held = await s.eval(() => ({ reveal: !!document.querySelector('.mo [data-region="panel"] .mo-freveal'), verdict: !!document.querySelector('.mo .mo-fpill.is-right, .mo .mo-fpill.is-wrong'), card: !!document.querySelector('.mo .mo-fcard'), prompt: /last 2 electrons/.test(document.querySelector('.mo [data-region="panel"]')?.textContent ?? '') }))
+        s.ok(!held.reveal && !held.verdict && !held.card && held.prompt, `${tag}: F2-5 T-LEAK: no verdict, line or card while the bank is above 0, part 2's prompt shown (${JSON.stringify(held)})`)
+        await s.eval(() => { const st = window.__mo.store; const g = st.getState(); st.set({ ...g, board: { ...g.board, placed: { ...g.board.placed, 'sigma1s-star': ['up', 'down'] }, owner: { ...g.board.owner, 'sigma1s-star': ['student', 'student'] }, bank: 0 } }) })
+        // wait for H3.apart itself (it starts after the verdict delay), then its end
+        for (let i = 0; i < 40 && (await s.eval(() => window.__mo.shot()?.name)) !== 'H3.apart'; i++) await s.wait(100)
+        await shotDone(s)
+        await s.wait(500)
+        s.ok(await s.eval(() => !!document.querySelector('.mo [data-region="panel"] .mo-freveal') && !!document.querySelector('.mo .mo-fpill.is-right')), `${tag}: F2-5: once the bank is empty, H3.apart brings the verdict and the line`)
+        // a second visit to the same entry plays H3.apart and its verdict again (code review of fix round 3, finding 4)
+        await entryAt(s, { lesson: 'L3', entry: 'he2', phase: 'faded' })
+        await s.press('.mo [data-region="panel"] [data-value="no"]', { after: 900 })
+        await pressNext(s)
+        await s.eval(() => { const st = window.__mo.store; const g = st.getState(); st.set({ ...g, board: { ...g.board, placed: { ...g.board.placed, 'sigma1s-star': ['up', 'down'] }, owner: { ...g.board.owner, 'sigma1s-star': ['student', 'student'] }, bank: 0 } }) })
+        for (let i = 0; i < 40 && !(await s.eval(() => !!document.querySelector('.mo .mo-fpill.is-right'))); i++) await s.wait(100)
+        s.ok(await s.eval(() => !!document.querySelector('.mo [data-region="panel"] .mo-freveal') && !!document.querySelector('.mo .mo-fpill.is-right')), `${tag}: F2-5 again: the second visit's verdict and line arrive too`)
+
+        // ---- L6: F1-P1's two predictions with the flip between
+        await entryAt(s, { lesson: 'L6', entry: 'item:F1-P1', phase: 'worked' })
+        s.ok(await s.eval(() => !document.querySelector('.mo [data-cue="see-3d"]')), `${tag}: F1-P1: no "See it in 3D" while the prediction is open`)
+        await s.press('.mo [data-region="panel"] [data-value="bonding"]', { after: 200 })
+        const p1 = await shotDone(s)
+        s.ok(p1?.name === 'H2.bloom' && p1.version === (tier === 'still' ? 'end' : 'short'), `${tag}: F1-P1 plays H2.bloom short (${p1?.name} ${p1?.version})`)
+        await s.wait(400)
+        const gp = await glyphsOnTop(s)
+        s.ok(gp.length >= 4 && gp.every((g) => g.ok), `${tag}: F1-P1 reveal: every lobe's sign glyph is drawn above the density (${JSON.stringify(gp)})`)
+        await s.press('.mo [data-fact="flip"]', { after: 600 })
+        s.ok(await s.eval(() => !document.querySelector('.mo .mo-fdens, .mo .mo-fplabel')), `${tag}: F1-P1: the flip takes the first reveal off the board before the second question`)
+        await s.press('.mo [data-region="panel"] [data-value="antibonding"]', { after: 200 })
+        const p2 = await shotDone(s)
+        s.ok(p2?.name === 'H2.node', `${tag}: F1-P1 second reveal is H2.node (${p2?.name})`)
+        await noScroll('F1-P1')
+
+        // ---- F2-6 (L4's lead-in): the chips wait, a wrong He2 antibonding 0 opens W-MO-28's card
+        await entryAt(s, { lesson: 'L4', entry: 'item:F2-6', phase: 'worked' })
+        s.ok(await s.eval(() => document.querySelectorAll('.mo .mo-fwaitchip.is-waiting').length >= 2), `${tag}: F2-6: the bonding and antibonding chips wait with "?"`)
+        // PM-2026-11-28 C1: against the viewport and the panel's top edge, not the board host
+        const fit26 = () => s.eval(() => {
+          const panelTop = document.querySelector('.mo [data-region="panel"]').getBoundingClientRect().top
+          const board = document.querySelector('.mo [data-host="screen"]').getBoundingClientRect()
+          return [...document.querySelectorAll('.mo .mo-f26fit')].map((fit) => {
+            const parts = [...fit.querySelectorAll('[data-level="sigma1s"] .mo-bar, [data-level="sigma1s"] .mo-label, .mo-fe')].map((e) => e.getBoundingClientRect())
+            const arrows = [...fit.querySelectorAll('.mo-fe')].map((e) => { const r = e.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { r, inside: !!hit && fit.contains(hit) } })
+            // the panel's top edge where the panel is under the board (a phone held upright), else the viewport's bottom
+            const under = panelTop > board.top + 10 ? panelTop : window.innerHeight
+            return {
+              seen: parts.length > 2 && parts.every((r) => r.bottom <= under + 0.5 && r.top >= 0 && r.right <= window.innerWidth + 0.5 && r.left >= -0.5),
+              hits: arrows.every((a) => a.inside),
+              share: fit.getBoundingClientRect().height / board.height,
+              arrow: arrows[0]?.r.height ?? 0,
+            }
+          })
+        })
+        const f26 = await fit26()
+        if (s.touch) s.ok(f26.length === 1 && f26.every((m) => m.seen && m.hits), `${tag}: F2-6 (H2 tab): σ1s, its label and every arrow above the panel and in the viewport, each arrow's center on the diagram (${JSON.stringify(f26)})`)
+        else s.ok(f26.length === 2 && f26.every((m) => m.seen && m.hits && m.share >= 0.4 && m.arrow >= f2lSize.arrow - 0.5), `${tag}: F2-6: each diagram at least 40% of the board, arrows no smaller than F2-L's (${f2lSize.arrow}) (${JSON.stringify(f26)})`)
+        if (s.touch) {
+          await s.press('.mo [data-tab="he2"]', { after: 400 })
+          const f26b = await fit26()
+          s.ok(f26b.length === 1 && f26b.every((m) => m.seen && m.hits), `${tag}: F2-6 (He2 tab): σ1s, its label and every arrow above the panel and in the viewport (${JSON.stringify(f26b)})`)
+          await s.press('.mo [data-tab="h2"]', { after: 400 })
+        }
+        const minis = await s.eval(() => [...document.querySelectorAll('.mo .mo-f26fit')].map((e) => { const r = e.getBoundingClientRect(); const t = e.parentElement.querySelector('.mo-f26tag').getBoundingClientRect(); return { h: Math.round(r.height), w: Math.round(r.width), clear: t.bottom <= r.top + 0.5, in: r.right <= window.innerWidth + 0.5, arrows: e.querySelectorAll('.mo-fe').length } }))
+        s.ok(minis.length === (s.touch ? 1 : 2) && minis.every((m) => m.h >= 120 && m.clear && m.in && m.arrows >= 2), `${tag}: F2-6: ${s.touch ? 'the open tab\'s diagram is' : 'both diagrams are'} drawn at a real height with the tag above (${JSON.stringify(minis)})`)
+        for (const n of [2, 0, 2, 2]) {
+          for (let i = 0; i < n; i++) await s.press('.mo [data-fact="plus"]', { after: 50 })
+          await s.press('.mo [data-fact="check"]', { after: 700 })
+        }
+        st = await fstate(s)
+        s.ok(['h2-b', 'h2-a', 'he2-b', 'he2-a'].every((p) => st.answers[`item:F2-6:${p}`]?.right), `${tag}: F2-6: the four counts answered by the counter`)
+        if (s.touch) {
+          const rows = await s.eval(() => [...document.querySelectorAll('.mo .mo-f26row')].map((e) => { const r = e.getBoundingClientRect(); return { in: r.top >= 0 && r.bottom <= window.innerHeight && r.right <= window.innerWidth + 0.5, tags: e.querySelectorAll('.mb-ball').length, chips: e.querySelectorAll('.mo-fchip:not(.is-waiting)').length } }))
+          s.ok(rows.length === 2 && rows.every((r) => r.in && r.tags === 2 && r.chips === 2), `${tag}: F2-6 part 2 on a phone: the H2 and He2 rows with tags and answered chips, in view (${JSON.stringify(rows)})`)
+          await s.press('.mo [data-tab="he2"]', { after: 400 })
+          s.ok(await s.eval(() => !!document.querySelector('.mo .mo-f26one[data-sp="he2"]') && !document.querySelector('.mo .mo-f26row')), `${tag}: F2-6: the He2 tab opens He2's diagram`)
+          await s.press('.mo [data-tab="both"]', { after: 400 })
+          s.ok(await s.eval(() => document.querySelectorAll('.mo .mo-f26row').length === 2), `${tag}: F2-6: "H2 and He2" returns to the rows`)
+          await noScroll('F2-6')
+        }
+        // ---- PM-2026-11-28 C3: H3.forms from a real F2-4 fill (L3 worked H2: the second electron placed by a real press)
+        await entryAt(s, { lesson: 'L3', entry: 'h2', phase: 'worked' })
+        await s.eval(() => { const st = window.__mo.store; const g = st.getState(); st.set({ ...g, step: 'G3', board: { placed: { sigma1s: ['up'] }, owner: { sigma1s: ['app'] }, marks: [], selected: null, bank: 1 } }) })
+        await s.wait(700)
+        const d3 = await s.eval(() => window.__mo.diagram())
+        const s1 = zoneOf(d3, 'sigma1s')
+        await s.tapAt(onLine(s1), '.mo-hit[data-slot="sigma1s"]', { after: 300 })
+        for (let i = 0; i < 40 && (await s.eval(() => window.__mo.shot()?.name)) !== 'H3.forms'; i++) await s.wait(100)
+        await shotDone(s)
+        await s.wait(500)
+        const pairAt = () => s.eval(() => {
+          const atoms = [...document.querySelectorAll('.mo .mo-fpvboard .mo-pv-atom')].map((e) => e.getBoundingClientRect())
+          const d = atoms[0]?.width ?? 0
+          const dist = atoms.length === 2 ? Math.abs(atoms[1].left + atoms[1].width / 2 - (atoms[0].left + atoms[0].width / 2)) : -1
+          const panel = document.querySelector('.mo [data-region="panel"]')?.textContent ?? ''
+          return { atoms: atoms.length, off: Math.abs(dist - 2.2 * d), sticks: document.querySelectorAll('.mo .mo-fpvboard .mo-pv-stick').length, forms: /H2 forms/.test(panel), he2: /He2/.test(panel) }
+        })
+        const h3 = await pairAt()
+        s.ok(h3.atoms === 2 && h3.off <= 2 && h3.sticks === 1 && h3.forms && !h3.he2, `${tag}: H3.forms end: the pair at the middle spot with one stick, the panel says H2 forms and not He2 (${JSON.stringify(h3)})`)
+        await s.page.setViewportSize({ width: s.size.width, height: s.size.height - 1 })
+        await s.wait(400)
+        await s.page.setViewportSize({ width: s.size.width, height: s.size.height })
+        await s.wait(400)
+        const h3b = await pairAt()
+        s.ok(h3b.atoms === 2 && h3b.off <= 2 && h3b.sticks === 1 && h3b.forms && !h3b.he2, `${tag}: H3.forms end after a resize repaint (${JSON.stringify(h3b)})`)
+
+        // ---- PM check: F1-P3 c's "See it in 3D" never covers a pill
+        await entryAt(s, { lesson: 'L6', entry: 'item:F1-P3', phase: 'faded' })
+        for (const [i, v] of ['bonding', 'none', 'antibonding'].entries()) {
+          await s.press(`.mo [data-region="panel"] [data-value="${v}"]`, { after: 200 })
+          await shotDone(s)
+          await s.wait(500)
+          if (i < 2) await pressNext(s)
+        }
+        const cover = await s.eval(() => {
+          const see = document.querySelector('.mo [data-cue="see-3d"]')?.getBoundingClientRect()
+          // a pill counts where it shows: its rect clipped to the panel's (a pill scrolled up under the board is hidden)
+          const pr = document.querySelector('.mo [data-region="panel"]').getBoundingClientRect()
+          const pills = [...document.querySelectorAll('.mo .mo-fpill')].map((e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: Math.max(r.top, pr.top), bottom: Math.min(r.bottom, pr.bottom) } }).filter((r) => r.bottom > r.top)
+          const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+          return { see: !!see, pills: pills.length, over: see ? pills.filter((p) => hit(see, p)).length : 0 }
+        })
+        s.ok(cover.see && cover.over === 0, `${tag}: F1-P3 c: "See it in 3D" covers no pill (${JSON.stringify(cover)})`)
+
+        // ---- PM-2026-11-28 C4: H4's counter tile inside the viewport and the board, its caption whole
+        await entryAt(s, { lesson: 'L6', entry: 'item:F1-P2', phase: 'worked' })
+        await s.press('.mo [data-region="panel"] [data-value="bonding"]', { after: 1400 })
+        await s.press('.mo [data-fact="flip"]', { after: 1300 })
+        await s.press('.mo [data-region="panel"] [data-value="antibonding"]', { after: 1400 })
+        await pressNext(s)
+        await s.wait(300)
+        await pressNext(s)
+        await shotDone(s)
+        await s.wait(400)
+        const tile = await s.eval(() => {
+          const t = document.querySelector('.mo .mo-fh4-tile')?.getBoundingClientRect()
+          const b = document.querySelector('.mo [data-host="screen"]').getBoundingClientRect()
+          const cap = document.querySelector('.mo .mo-fh4-what')
+          return t ? { in: t.left >= Math.max(0, b.left) - 0.5 && t.right <= Math.min(window.innerWidth, b.right) + 0.5 && t.top >= Math.max(0, b.top) - 0.5 && t.bottom <= Math.min(window.innerHeight, b.bottom) + 0.5, whole: !!cap && cap.scrollWidth <= cap.clientWidth, r: [Math.round(t.left), Math.round(t.right)], b: [Math.round(b.left), Math.round(b.right)] } : null
+        })
+        s.ok(!!tile && tile.in && tile.whole, `${tag}: H4: the counter tile inside the viewport and the board, its caption whole (${JSON.stringify(tile)})`)
+
+        s.ok(s.errors.length === 0, `${tag}: no page error (${s.errors.slice(0, 2).join(' | ')})`)
+      } catch (e) {
+        s.failed.push(`${tag}: ${String(e).split('\n')[0]}`)
+        console.log(`  ERROR ${tag}: ${String(e).split('\n').slice(0, 3).join(' ')}`)
+      }
+      yield s
+    }
+}
+SUBCOMMANDS.found = found
+
+async function* foundMotion(args) {
+  const sizes = args[0] ? args[0].split(',').map((x) => sizeOf(x).name) : [SIZES.desktop, '390x664']
+  console.log(`check-mo found-motion (M-FOUND shots) against ${baseUrl()}`)
+  const within = (got, want) => got !== undefined && Math.abs(got - want) <= Math.max(0.1 * want, 50)
+  for (const size of sizes)
+    for (const tier of ['full', 'lite', 'still']) {
+      const s = await launch({ size, reducedMotion: tier === 'still', census: true })
+      const tag = `${size} ${tier}`
+      try {
+        await s.goto(`/mo?fx=${tier}`)
+        await s.page.waitForFunction(() => !!window.__mo, null, { timeout: 15000 })
+        const beatsOf = (st) => Object.fromEntries(Object.entries(st?.beats ?? {}).map(([k, v]) => [k, Math.round(v - st.startedAt)]))
+        // H1: waves frozen while open (T-LEAK) and the beats of F1-1 (T-SHOT)
+        await entryAt(s, { lesson: 'L1', entry: 'item:F1-1', phase: 'worked' })
+        await s.wait(1500)
+        const still1 = await s.eval(() => ({ anim: document.querySelector('.mo .mo-frows').getAnimations({ subtree: true }).length, bob: [...document.querySelectorAll('.mo .mo-frows [data-bob]')].filter((e) => getComputedStyle(e).animationName !== 'none').length }))
+        s.ok(still1.anim === 0 && still1.bob === 0, `${tag}: H1 T-LEAK: nothing on the wave rows moves while the F1-1 pick is open`)
+        await s.press('.mo [data-region="panel"] [data-value="same"]', { after: 50 })
+        if (tier === 'full') {
+          await s.wait(650)
+          const dots = await s.eval(() => [...document.querySelectorAll('.mo [data-dot]')].map((e) => getComputedStyle(e).opacity))
+          s.ok(dots.length === 3 && dots.every((o) => o === '1'), `${tag}: H1.add: three dots ride the waves during B (${dots.join(',')})`)
+        }
+        const h1 = await shotDone(s)
+        if (tier === 'full') {
+          const b = beatsOf(h1)
+          s.ok(within(b.B, 300) && within(b.C, 1200) && within(b.D, 1600), `${tag}: H1.add T-SHOT: B 300, C 1200, D 1600 (${JSON.stringify(b)})`)
+        } else s.ok(h1?.version === 'end', `${tag}: H1.add plays its end frame (${h1?.version})`)
+        await s.wait(500)
+        s.ok(await s.eval(() => !!document.querySelector('.mo .mo-fcard')), `${tag}: H1: a wrong pick's card arrives after the shot`)
+        // H2: atoms and discs still while F1-4's pick is open; then the bloom's beats
+        await entryAt(s, { lesson: 'L1', entry: 'item:F1-4', phase: 'faded' })
+        await s.wait(1200)
+        // the eyes still blink (foundations.md F1-4: the atoms stop bobbing; a blink says nothing about the answer)
+        const still2 = await s.eval(() => ({ anim: document.querySelector('.mo .mo-forb').getAnimations({ subtree: true }).filter((x) => x.animationName !== 'mb-blink').length, dens: !!document.querySelector('.mo .mo-fdens'), sum: !!document.querySelector('.mo .mo-fprof-sum') }))
+        s.ok(still2.anim === 0 && !still2.dens && !still2.sum, `${tag}: H2 T-LEAK: atoms still and no density or sum while F1-4 is open (${JSON.stringify(still2)})`)
+        await s.press('.mo [data-region="panel"] [data-value="bigger"]', { after: 50 })
+        const h2 = await shotDone(s)
+        if (tier === 'full') {
+          const b = beatsOf(h2)
+          s.ok(h2?.version === 'full' && within(b.B, 350) && within(b.C, 1150) && within(b.D, 1550), `${tag}: H2.bloom full T-SHOT: B 350, C 1150, D 1550 (${JSON.stringify(b)})`)
+        } else if (tier === 'lite') s.ok(h2?.version === 'short' && within(beatsOf(h2).C, 400), `${tag}: H2.bloom short in Lite, C at 400 (${h2?.version} ${JSON.stringify(beatsOf(h2))})`)
+        else s.ok(h2?.version === 'end', `${tag}: H2.bloom end frame in Still`)
+        await s.wait(300)
+        s.ok(await s.eval(() => !!document.querySelector('.mo .mo-fdens')) && /more electron density/.test(await panelText(s)), `${tag}: H2: the end frame holds the density and the line`)
+        // the end frame survives a redraw: a store change rebuilds the board, and the sum, density and covers stay at
+        // their end state (design r1 blocking)
+        const endOf = () => s.eval(() => ({
+          dens: [...document.querySelectorAll('.mo .mo-fdens')].map((e) => Number(getComputedStyle(e).opacity)),
+          covers: [...document.querySelectorAll('.mo .mo-fcover-l, .mo .mo-fcover-r')].map((e) => new DOMMatrix(getComputedStyle(e).transform).a),
+          node: [...document.querySelectorAll('.mo .mo-fnode')].map((e) => new DOMMatrix(getComputedStyle(e).transform).d),
+          sum: !!document.querySelector('.mo .mo-fprof-sum'),
+        }))
+        await s.eval(() => { const st = window.__mo.store; st.set({ ...st.getState(), view: { ...st.getState().view } }) })
+        await s.wait(300)
+        const e4 = await endOf()
+        s.ok(e4.sum && e4.dens.length > 0 && e4.dens.every((o) => o > 0.5) && e4.covers.length === 2 && e4.covers.every((a) => a < 0.01), `${tag}: H2.bloom end frame survives a redraw (${JSON.stringify(e4)})`)
+        await entryAt(s, { lesson: 'L1', entry: 'item:F1-5', phase: 'faded' })
+        await s.press('.mo [data-fact="flip"]', { after: 500 })
+        await s.press('.mo [data-axis="halfway"]', { after: 50 })
+        await shotDone(s)
+        await s.wait(300)
+        await s.eval(() => { const st = window.__mo.store; st.set({ ...st.getState(), view: { ...st.getState().view } }) })
+        await s.wait(300)
+        const e5 = await endOf()
+        s.ok(e5.sum && e5.node.length === 1 && e5.node[0] > 0.99 && e5.dens.every((o) => o > 0.5) && e5.covers.every((a) => a < 0.01), `${tag}: H2.node end frame (node, lobes, sum) survives a redraw (${JSON.stringify(e5)})`)
+        // a press during the shot skips to its end (T-INT), Full only
+        if (tier === 'full') {
+          await entryAt(s, { lesson: 'L1', entry: 'item:F1-4', phase: 'faded' })
+          await s.press('.mo [data-region="panel"] [data-value="bigger"]', { after: 500 })
+          const p = await s.aim('.mo [data-host="screen"]')
+          await s.tapAt(p, '.mo [data-host="screen"]', { after: 400 })
+          const sk = await s.eval(() => window.__mo.shot())
+          s.ok(sk?.skipped && sk.done, `${tag}: H2: a press on the board skips to the end`)
+          // the film ends with the director: the screen is free (the next part's controls back) well before the full end
+          s.ok(!(await s.eval(() => window.__mo.motion.busy)) && /more electron density/.test(await panelText(s)), `${tag}: H2: after a skip the film and the reveal end within D's 200 ms, not at the full end`)
+        }
+        // Still: no animation 1 s after a reveal
+        if (tier === 'still') {
+          await s.wait(1000)
+          s.ok(await s.eval(() => document.getAnimations().length === 0), `${tag}: Still: getAnimations() is empty after the reveal`)
+        }
+        // the Waves tab: free play; wave B drags with the sum following by transform only, never scaleY below 0; the atoms
+        // brought together play H2's short with the waves context
+        await s.goto(`/mo/waves?fx=${tier}`)
+        await s.page.waitForFunction(() => !!window.__mo && window.__mo.store.getState().screen === 'waves', null, { timeout: 15000 })
+        const wv = await s.aim('.mo [data-cue="wave:b"]')
+        let minScale = 1
+        await s.drag(wv, { x: wv.x + 90, y: wv.y }, '.mo [data-cue="wave:b"]', {
+          during: async () => {
+            minScale = await s.eval(() => Number((document.querySelector('.mo .mo-fsum')?.style.transform.match(/scaleY\(([-\d.]+)\)/) ?? [])[1] ?? 1))
+          },
+        })
+        s.ok(minScale >= 0, `${tag}: Waves tab: the sum layer's scaleY stays at or above 0 (${minScale})`)
+        const ra = await s.aim('.mo .mo-fwavesorb [data-cue="atom:right"]')
+        const la = await s.aim('.mo .mo-fwavesorb .mo-fface[data-side="left"]')
+        await s.drag(ra, { x: la.x + 10, y: ra.y }, '.mo .mo-fwavesorb [data-cue="atom:right"]', { after: 200 })
+        const wsh = await shotDone(s)
+        s.ok(wsh?.name === 'H2.bloom' && wsh.version === (tier === 'still' ? 'end' : 'short'), `${tag}: Waves tab: H2.bloom short when the atoms meet (${wsh?.name} ${wsh?.version})`)
+        // PM check: after H2 the row names are all inside the viewport (the board did not shift)
+        await s.wait(400)
+        const names = await s.eval(() => [...document.querySelectorAll('.mo .mo-fwell-name, .mo .mo-fwavesorb .mo-fface')].map((e) => { const r = e.getBoundingClientRect(); return r.left >= -0.5 && r.right <= window.innerWidth + 0.5 }))
+        s.ok(names.length === 5 && names.every(Boolean), `${tag}: Waves tab after H2: every row name and both atoms inside the viewport (${JSON.stringify(names)})`)
+        // H4 at the end of F1-P2
+        await entryAt(s, { lesson: 'L6', entry: 'item:F1-P2', phase: 'worked' })
+        for (const v of ['bonding']) await s.press(`.mo [data-region="panel"] [data-value="${v}"]`, { after: 1200 })
+        await s.press('.mo [data-fact="flip"]', { after: 1200 })
+        await s.press('.mo [data-region="panel"] [data-value="antibonding"]', { after: 1300 })
+        await pressNext(s)
+        await s.wait(300)
+        await s.press('.mo [data-region="panel"] [data-fact="next"]', { after: 300 })
+        if (tier !== 'still') s.ok(!/depends on the element/.test(await panelText(s)), `${tag}: H4: the line is not in the panel 300 ms into the shot (it starts at C + 120)`)
+        const h4 = await shotDone(s)
+        s.ok(h4?.name === 'H4' && h4.version === (tier === 'still' ? 'end' : 'full'), `${tag}: H4 at the end of L6's worked part (${h4?.name} ${h4?.version})`)
+        if (tier === 'full') s.ok(within(beatsOf(h4).C, 1690), `${tag}: H4 T-SHOT: C at 1690 (${JSON.stringify(beatsOf(h4))})`)
+        await s.wait(400)
+        s.ok(await s.eval(() => ['σ', 'π'].every((g) => (document.querySelector('.mo .mo-fh4')?.textContent ?? '').includes(g)) && document.querySelector('.mo [data-h4="count"]')?.textContent === '6'), `${tag}: H4's end frame: the labels and the 6`)
+        // no two labels of the column overlap (design r2: σ2p and π2p printed on top of each other on a phone)
+        const over = await s.eval(() => {
+          const rs = [...document.querySelectorAll('.mo .mo-fh4-label')].map((e) => e.getBoundingClientRect())
+          const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5
+          return rs.flatMap((a, i) => rs.slice(i + 1).filter((b) => hit(a, b)).map(() => i))
+        })
+        s.ok(over.length === 0, `${tag}: H4: no two orbital labels overlap (${over.length})`)
+        const inView = await s.eval(() => { const nxt = document.querySelector('.mo [data-region="panel"] [data-fact="next"]')?.getBoundingClientRect(); const line = [...document.querySelectorAll('.mo .mo-freveal')].pop()?.getBoundingClientRect(); return !!nxt && !!line && nxt.bottom <= window.innerHeight + 0.5 && line.top >= 0 && line.bottom <= window.innerHeight + 0.5 })
+        s.ok(inView, `${tag}: H4: the line and Next are in view at the end`)
+        s.ok(s.errors.length === 0, `${tag}: no page error (${s.errors.slice(0, 2).join(' | ')})`)
+      } catch (e) {
+        s.failed.push(`${tag}: ${String(e).split('\n')[0]}`)
+        console.log(`  ERROR ${tag}: ${String(e).split('\n').slice(0, 3).join(' ')}`)
+      }
+      yield s
+    }
+}
+SUBCOMMANDS['found-motion'] = foundMotion

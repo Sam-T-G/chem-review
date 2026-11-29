@@ -133,6 +133,19 @@ const SCREEN_ATOMS: Record<string, string[]> = { 'F2-3': ['H'], 'F1-P1': ['N'], 
 const SCREEN_PAIRS: Record<string, Pair[]> = { 'F1-4': ['s-s'], 'F1-5': ['s-s'], 'F1-6': ['s-s'], 'F1-I': ['s-s'], 'F1-P1': ['p-end'], 'F1-P2': ['p-side'], 'F1-P3': ['p-end', 'p-side', 'p-across'], 'p-pair': ['p-end', 'p-side', 'p-across'] }
 /** The parts of a screen, in order (foundations.md §4). The first not answered is the one open. */
 const PARTS: Record<string, string[]> = { QT8: ['1', '2'], QT15: ['1', '2'], 'F0-3': ['Q1', 'Q2'], 'F1-2': ['1', '2'], 'F1-5': ['1', '2'], 'F1-6': ['1', '2', '3'], 'F1-I': ['Q1', 'Q2'], 'F2-1': ['1', '2'], 'F2-2': ['Q1', 'Q2'], 'F2-5': ['1', '2'], 'F2-6': ['1', '2'] }
+/** M-FOUND (lead 2026-11-28; code review of fix round 3, finding 1): the part ids foundations stores its answers under
+ *  (actions.ts partsOf), each with the PARTS name the holds use. A part name is answered when any of its ids is, so the
+ *  real store and a hand-written one both resolve. */
+const FOUND_PART_IDS: Record<string, Record<string, string[]>> = {
+  'F0-3': { Q1: ['q1'], Q2: ['q2'] },
+  'F1-2': { '1': ['drag'], '2': ['pick'] },
+  'F1-5': { '1': ['flip'], '2': ['tap'] },
+  'F1-6': { '1': ['count'], '2': ['names'], '3': ['sort'] },
+  'F1-I': { Q1: ['q1'], Q2: ['q2'] },
+  'F2-1': { '1': ['s'], '2': ['ss'] },
+  'F2-2': { Q1: ['q1'], Q2: ['q2'] },
+  'F2-6': { '1': ['h2-b', 'h2-a', 'he2-b', 'he2-a'], '2': ['rule'] },
+}
 
 function entryList(entry: string | null): string[] {
   if (!entry) return []
@@ -218,7 +231,11 @@ function placeOfState(s: State): TermPlace {
     const base = item ? `item:${item}` : `screen:${screen}`
     const parts = PARTS[id] ?? PARTS[screen ?? ''] ?? null
     if (parts) {
-      const part = parts.find((x) => !resolved(s, `${base}:${x}`))
+      const ids = FOUND_PART_IDS[id] ?? FOUND_PART_IDS[screen ?? ''] ?? {}
+      // a real part is stored under the item (F1-I, F0-3, F2-6) or under the screen (F1-5, F1-6, F2-1), as askKey writes it
+      const real = (r: string) => resolved(s, `${base}:${r}`) || (!!screen && resolved(s, `screen:${screen}:${r}`))
+      const done = (x: string) => resolved(s, `${base}:${x}`) || (!!ids[x]?.length && ids[x]!.every(real))
+      const part = parts.find((x) => !done(x))
       if (part) open.add(`${kind}:${id}:${part}`)
     } else if (!resolved(s, base)) open.add(`${kind}:${id}`)
   }
@@ -339,7 +356,8 @@ function heldOn(p: TermPlace): Set<MoTermId> {
   if (o('screen:F1-P1', 'screen:F1-P2', 'screen:F1-P3')) add('sigma', 'pi', 'node', 'overlap', 'in-phase', 'bonding', 'antibonding')
   if (o('screen:F2-1')) add('mo-diagram', 'energy-level')
   if (o('screen:F2-1:1')) add('bonding')
-  if (o('screen:F2-1:2')) add('antibonding')
+  // M-FOUND (lead 2026-11-28; learning round 3, R3-M2): held from part 1 on, so no related chip opens it before part 2
+  if (o('screen:F2-1:1', 'screen:F2-1:2')) add('antibonding')
   if (o('screen:F2-2:Q1')) add('node', 'antibonding')
   if (o('screen:F2-L', 'screen:F2-I', 'item:label', 'item:tap-bonding', 'item:mo-count')) add('bonding', 'antibonding', 'mo-diagram', 'energy-level')
   if (o('item:mo-count')) add('molecular-orbital')

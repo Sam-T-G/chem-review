@@ -92,9 +92,27 @@ export const TIMING = {
   phaseHop: t(200, 'DS §4.9'),
   lockLine: t(6000, 'DS §4.9'),
 
-  // Foundations (DS §5.2 H2 edits, gate n2)
+  // Foundations (DS §5.2 H2 edits, gate n2; foundations.md §4.7 H4 table, RULINGS X-M7)
   /** Each half of the sign flip's coin turn (2 x 130). */
   signFlip: t(130, 'DS §5.2 H2 edits'),
+  /** H4: each icon's flight on `move`. */
+  h4Fly: t(450, 'foundations.md §4.7 H4 table (RULINGS X-M7)'),
+  /** H4: the flights leave this far apart, bottom up. */
+  h4Step: t(150, 'foundations.md §4.7 H4 table (RULINGS X-M7)'),
+  /** H4: each line grows from its center on `spring`. */
+  h4Grow: t(220, 'foundations.md §4.7 H4 table (RULINGS X-M7)'),
+  /** H4: a label starts this long after its icon lands. */
+  h4LabelAfter: t(60, 'foundations.md §4.7 H4 table (RULINGS X-M7)'),
+  /** H4: a label or a "×2" tag inflates through the kit bubble (`mb-inflate`) over this. */
+  h4Bubble: t(400, 'foundations.md §4.7 H4 table (RULINGS X-M7)'),
+  /** H4: the counter's pop on "6" at C (scale 1 → 1.12 → 1 on `spring`). */
+  h4Pop: t(320, 'foundations.md §4.7 H4 table (RULINGS X-M7)'),
+  /** A right count settles, then its reveal line inflates (DS §4.10 S1: the line 120 ms after the pop). */
+  countLine: t(120, 'DS §4.10 S1'),
+  /** An L0 arrow grows from the box floor in Lite (Full: `grow`). */
+  landLite: t(200, 'DS §4.2 step 4 (Lite)'),
+  /** The hand's hold on each target of a tap round (DS §4.12). */
+  handTapHold: t(1200, 'DS §4.12'),
 
   // Idle (DS §3 "Electron glow", §4.11)
   glowPulse: t(2400, 'DS §3 "Electron glow"'),

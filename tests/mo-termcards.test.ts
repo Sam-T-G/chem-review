@@ -323,7 +323,8 @@ const HOLD_ROWS: { row: string; open: string[]; held: MoTermId[]; when?: (c: Ctx
   { row: '§3 F1-P1 to F1-P3, plus PM change 9', open: ['screen:F1-P1', 'screen:F1-P2', 'screen:F1-P3'], held: ['sigma', 'pi', 'node', 'overlap', 'in-phase', 'bonding', 'antibonding'] },
   { row: '§3 F2-1 place σ1s and σ*1s', open: ['screen:F2-1'], held: ['mo-diagram', 'energy-level'] },
   { row: '§3 F2-1 part 1: bonding', open: ['screen:F2-1:1'], held: ['bonding'] },
-  { row: '§3 F2-1 part 2: antibonding', open: ['screen:F2-1:2'], held: ['antibonding'] },
+  // M-FOUND (lead 2026-11-28; learning round 3, R3-M2): antibonding stays held through part 1 too, until part 2 is answered
+  { row: '§3 F2-1 part 2: antibonding', open: ['screen:F2-1:1', 'screen:F2-1:2'], held: ['antibonding'] },
   { row: '§3 F2-2 Q1: node, antibonding', open: ['screen:F2-2:Q1'], held: ['node', 'antibonding'] },
   { row: '§3 F2-L, F2-I label the 1s diagram', open: ['screen:F2-L', 'item:label', 'item:tap-bonding', 'item:mo-count'], held: ['bonding', 'antibonding', 'mo-diagram', 'energy-level'] },
   { row: '§3 F2-I how many MOs', open: ['item:mo-count'], held: ['molecular-orbital'] },
@@ -554,6 +555,10 @@ describe('the sweep: every body sentence on every screen it stands on (terms-and
     if (id.startsWith('w.l6.count')) return scr('p-count-atom', 'mo-count-six')
     if (id.startsWith('w.l6.pic')) return scr('p-pair')
     if (id.startsWith('w.l2.')) return scr('label', 'tap-bonding', 'mo-count')
+    // M-FOUND (lead 2026-11-28): the foundations rows stand on the foundations screens (L0, L1, L6's own screens, the
+    // L2 items, F2-5 and F2-6), and each card row (w.fc.<face>, w.fo.<face>) on the screen its face answers
+    const fs = foundRows(id)
+    if (fs) return pick(FOUND.filter((c) => fs.some((k) => c.state.screen === k || c.state.entry === `item:${k}`)))
     const ln = /^w\.l(\d+)\./.exec(id)
     if (ln) return inLesson(`L${ln[1]}` as LessonId)
     const f = /^w\.(f\d(?:-[a-z0-9]+)?)\./i.exec(id)
@@ -569,6 +574,48 @@ describe('the sweep: every body sentence on every screen it stands on (terms-and
     if (head === 'shape3d' || head === 'h4') return pick(GUIDED.filter((c) => c.lesson && L(c) >= lessonIndex('L6') && c.state.step === 'G3'))
     if (head === 'worked') return step('G4.1')
     return []
+  }
+
+  // M-FOUND (lead 2026-11-28): which foundations screens or items a row stands on, or null when the row is not a
+  // foundations row. The face is the part after w.fc. or w.fo. (a card row), or the row's own screen part.
+  const FOUND_FACE: Record<string, string[]> = {
+    l0: ['F0-0', 'F0-1', 'F0-1i', 'F0-2', 'F0-4', 'F0-3', 'F0-3i'],
+    l1: ['F1-1', 'F1-2', 'F1-3', 'F1-4', 'F1-5', 'F1-6', 'F1-I'],
+    l6: ['F1-P1', 'F1-P2', 'F1-P3', 'p-pair', 'p-count-atom', 'mo-count-six'],
+    f1: ['F1-1', 'F1-2'],
+    'f0-1': ['F0-1', 'F0-1i'],
+    'f0-1i': ['F0-1i'],
+    'f0-2': ['F0-2'],
+    'f0-3': ['F0-3'],
+    'f0-3i': ['F0-3i'],
+    'f0-4': ['F0-4'],
+    'f1-4': ['F1-4'],
+    'f1-5': ['F1-5'],
+    'f1-6': ['F1-6'],
+    'f1-i': ['F1-I'],
+    'f2-1': ['F2-1'],
+    'f2-2': ['F2-2'],
+    'f2-3': ['F2-3'],
+    'f2-l': ['F2-L'],
+    'f2-i': ['label', 'tap-bonding', 'mo-count'],
+    'f2-6': ['F2-6'],
+    'l6-pair': ['p-pair'],
+    'l6-count': ['p-count-atom', 'mo-count-six'],
+    h4: ['F1-P2'],
+  }
+  /** Foundations rows that never stand on a foundations screen as body copy, each with its reason. */
+  const FOUND_UNREACHED: Record<string, string> = {
+    'w.l1.nudge': "the lesson map's test-out nudge for L1 (a nav sheet, not built on this branch); no foundations screen shows it",
+    'w.l6.nudge': "the lesson map's test-out nudge for L6 (a nav sheet, not built on this branch); no foundations screen shows it",
+    'w.l6.lewis': "L6's link to N2's Lewis structure: no foundations screen draws it on this branch (an open plan row, foundations.md L6)",
+  }
+  function foundRows(id: string): string[] | null {
+    if (/^w\.l[016]\.nudge|^w\.l6\.lewis$/.test(id)) return []
+    const card = /^w\.f[co]\.([a-z0-9-]+)\./.exec(id)
+    if (card) return FOUND_FACE[card[1]!] ?? null
+    if (/^w\.l[016]\./.test(id)) return FOUND_FACE[/^w\.(l\d)\./.exec(id)![1]!]!
+    const scrn = /^w\.(f1|f0-1i|f0-3i|f2-i)\./.exec(id)
+    return scrn ? FOUND_FACE[scrn[1]!]! : null
   }
 
   /** The row's text on one screen: {slots} filled from the screen's molecule or ion; a "{a / b}" slot gives each choice. */
@@ -610,6 +657,13 @@ describe('the sweep: every body sentence on every screen it stands on (terms-and
   }
   const rows = body.flatMap((id) => screensOf(id).filter((c) => fits(id, c)).map((c) => ({ id, c })))
 
+  it('M-FOUND (lead 2026-11-28): every foundations body row reaches a foundations screen, except the listed ones', () => {
+    const found = body.filter((id) => foundRows(id) !== null)
+    expect(found.length).toBeGreaterThan(150)
+    const none = found.filter((id) => screensOf(id).length === 0)
+    expect(none.filter((id) => !(id in FOUND_UNREACHED) && !/\.(test|go)$/.test(id))).toEqual([])
+    for (const id of Object.keys(FOUND_UNREACHED)) expect(none, id).toContain(id)
+  })
   it('reaches a screen for most body rows (the rest are listed, never silent)', () => {
     const none = body.filter((id) => screensOf(id).length === 0)
     // rows with no screen of their own here: shown only inside cards built by other packages, or nav-like copy
@@ -652,6 +706,7 @@ describe('the sweep: every body sentence on every screen it stands on (terms-and
 
 /** Rows of words.ts that use a term before its lesson, as of W4b: each stays plain there (no card opens early), and the
  *  copy fix goes to the rows' owners (M-FOUND, M-GUIDED; learning reviews). A new row fails until it is reviewed. */
+// M-FOUND (lead 2026-11-28): the two foundations coach rows were reworded (learning round 3), so the list is empty
 const LATER_TERM_ROWS: string[] = []
 
 describe('holds (terms-and-nav.md §3; terms-draft.md hold-table additions; BUILD-LOG lead rulings B4, B5)', () => {
@@ -749,6 +804,24 @@ describe('give-aways: every card that can open on every screen, read against wha
       }
     return bad
   }
+  // M-FOUND (lead 2026-11-28; learning round 3, R3-M2): a card that can open while a screen's earlier part is open is
+  // read against the screen's later parts too, whose question is still to come (the words sweep does the same for F2-6)
+  const LATER_PARTS: { at: string; later: string; re: RegExp }[] = [
+    // F2-1 part 2 places σ*1s: above the 1s levels
+    { at: 'screen:F2-1:1', later: 'σ*1s sits above the 1s levels', re: /higher in energy than the (atomic|1s) orbitals|above the (atomic|1s) (orbitals|levels)/i },
+  ]
+  it('M-FOUND (lead 2026-11-28): no card that opens on an earlier part answers a later part still to come', () => {
+    const bad: string[] = []
+    for (const c of ALL)
+      for (const lp of LATER_PARTS) {
+        if (!isOpen(c, lp.at)) continue
+        for (const id of IDS) {
+          const card = cardFor(id, c.state)
+          if (card && lp.re.test(words(card))) bad.push(`${c.name} / ${id}: says "${lp.later}"`)
+        }
+      }
+    expectNone(bad)
+  })
   it('no card says the open answer in other words (answer phrases per open kind, review M2)', () => {
     expectNone(each((c, _id, card) => answerHit(c, visible(card))))
   })
@@ -1251,5 +1324,50 @@ describe('learning round 3 (R3-B1): no banded diagram, counts line or bonding wo
       }
     }
     expectNone(bad)
+  })
+})
+
+// M-FOUND (lead 2026-11-28; code review of fix round 3, finding 1): the holds read the parts foundations really stores
+// (F1-I q1 and q2, F1-5 flip and tap, F2-1 s and ss, F1-6 count, names and sort), so each case builds its state with
+// the real actions, never hand-written answer keys.
+describe('M-FOUND (lead 2026-11-28): holds on states made by the real foundations actions', async () => {
+  const F = await import('../src/modules/mo/actions')
+  const entryIn = (lesson: LessonId, phase: Phase, entry: string, setup?: string) => {
+    const base: State = { ...initialState('lessons', [], 'full'), lesson, set: 'main', ladder: { main: { phase, streak: { count: 0, on: [] }, coverage: [], known: false } } }
+    const s = F.openFoundEntry(base, entry, () => 0)
+    return setup ? { ...s, draft: { ...s.draft, setup: { kind: 'choice' as const, value: setup } } } : s
+  }
+  it('F1-I: after Q1 the node card is held while Q2 (where the node is) is open', () => {
+    let s = entryIn('L1', 'independent', 'item:F1-I', 'anti-l')
+    s = F.foundAnswer(s, { item: 'F1-I', part: 'q1' }, { kind: 'choice', value: 'antibonding' })
+    expect(F.openPart(s)?.id).toBe('q2')
+    expect(cardFor('node', s)).toBeNull()
+  })
+  it('F1-5: after the flip the node card is held while the tap is open', () => {
+    let s = entryIn('L1', 'faded', 'item:F1-5')
+    expect(s.screen).toBe('F1-5')
+    s = F.foundAct(s, 'flip')
+    expect(F.openPart(s)?.id).toBe('tap')
+    expect(cardFor('node', s)).toBeNull()
+  })
+  it('F2-1: bonding and antibonding are held while σ1s is placed; antibonding stays held for σ*1s, then both open', () => {
+    let s = entryIn('L2', 'worked', 'h2')
+    expect(s.screen).toBe('F2-1')
+    expect(cardFor('bonding', s)).toBeNull()
+    expect(cardFor('antibonding', s)).toBeNull()
+    s = F.foundAnswer(s, { screen: 'F2-1', part: 's' }, { kind: 'choice', value: 'below' })
+    expect(F.openPart(s)?.id).toBe('ss')
+    expect(cardFor('antibonding', s)).toBeNull()
+    s = F.foundAnswer(s, { screen: 'F2-1', part: 'ss' }, { kind: 'choice', value: 'above' })
+    expect(F.openPart(s)).toBeNull()
+    expect(cardFor('antibonding', s)).not.toBeNull()
+  })
+  it('F1-6: bonding and antibonding are held while the label sort is open', () => {
+    let s = entryIn('L1', 'faded', 'item:F1-6')
+    s = F.foundAnswer(s, { screen: 'F1-6', part: 'count' }, { kind: 'choice', value: '2' })
+    s = F.foundNext(s)
+    expect(F.openPart(s)?.id).toBe('sort')
+    expect(cardFor('bonding', s)).toBeNull()
+    expect(cardFor('antibonding', s)).toBeNull()
   })
 })

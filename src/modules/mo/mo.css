@@ -84,7 +84,7 @@
 
 .mo .mo-lede {
   margin: 0 0 12px;
-  color: var(--ink2);
+  color: var(--ink-2);
 }
 
 .mo .mo-lessons {
@@ -95,7 +95,7 @@
 
 .mo .mo-lessons li {
   padding: 6px 0;
-  border-top: 1px solid var(--tint2);
+  border-top: 1px solid var(--tint-2);
 }
 
 /* the safe-area probe (plan platform.md §5): four paddings that read env(safe-area-inset-*) */
@@ -988,6 +988,1362 @@
 }
 .mo .mo-dock-btn .mo-orb {
   margin: 0;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   M-FOUND (W4b): the foundations screens (foundations.md §4; DS §3 "L0 boxes", "Wave sim", V 9.2 lobes). The screen
+   host covers the board while a screen is open; its stage scrolls inside it. Only transform and opacity animate. */
+.mo .mo-screen {
+  /* the screen scrolls up and down only: a wide film or a dragged atom never shifts it sideways (PM check: the Waves
+     tab's row names were cut off after H2) */
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--mint-soft);
+  z-index: 20;
+}
+/* while a screen is open the board's own regions under it take no presses and are not seen */
+.mo [data-host='screen']:not([hidden]) ~ .mo-dock,
+.mo [data-host='screen']:not([hidden]) ~ .mo-ledger,
+.mo [data-host='screen']:not([hidden]) ~ .mo-checks {
+  visibility: hidden;
+}
+/* a phone: while a screen is open the board row takes the screen's own height (part.ts fitPhone), the panel the rest */
+@media (max-width: 880px) and (min-height: 500px) {
+  .mo.mo-fscreen-on,
+  .mo.mo-sized.mo-fscreen-on,
+  .mo.mo-sized.mo-has-seam.mo-fscreen-on {
+    grid-template-rows: auto var(--mo-fscreen-h, minmax(44%, 1fr)) minmax(0, 1fr);
+    grid-template-areas: 'top' 'board' 'panel';
+  }
+}
+.mo .mo-fstage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-height: 100%;
+  padding: 20px 16px 24px;
+}
+.mo .mo-fstage .mo-fstage {
+  min-height: 0;
+  padding: 0;
+}
+/* idle: a slow bob, off while a prediction is open, in Lite and in Still (DS §4.11) */
+@keyframes mo-fbob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+.mo.fx-full .mo-screen [data-bob] {
+  animation: mo-fbob var(--mo-bob) linear infinite;
+}
+.mo .mo-screen .is-frozen [data-bob],
+.mo.fx-lite .mo-screen [data-bob],
+.mo.fx-still .mo-screen [data-bob] {
+  animation: none;
+}
+.mo.fx-still .mo-screen *,
+.mo.fx-still .mo-fpanel * {
+  transition: none !important;
+}
+
+/* L0: the atom and its boxes, 44 px each, groups 56 px apart, upright (1s at the bottom) */
+.mo .mo-fatomrow {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.mo .mo-fatom .mb-ball {
+  width: 44px;
+  height: 44px;
+}
+.mo .mo-fboxes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mo .mo-fgroup {
+  position: relative;
+  display: flex;
+  padding-bottom: 20px;
+}
+.mo .mo-fsub {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  text-align: center;
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.mo .mo-fbox {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  margin-left: -2px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 0 3px 0 var(--paper-lip);
+  cursor: pointer;
+  padding: 0;
+}
+.mo .mo-fgroup .mo-fbox:first-child {
+  margin-left: 0;
+  border-radius: 10px 0 0 10px;
+}
+.mo .mo-fgroup .mo-fbox:last-of-type {
+  border-radius: 0 10px 10px 0;
+}
+.mo .mo-fgroup .mo-fbox:only-of-type {
+  border-radius: 10px;
+}
+.mo .mo-farrow path {
+  pointer-events: visiblePainted;
+}
+/* a student's arrow takes the remove press on half the box, the box's full height (DS §6.1 rule 4: 44 px; design r2);
+   the other half of the box still adds one */
+.mo .mo-farrow[data-who='student']::before {
+  content: '';
+  position: absolute;
+  /* on the arrow's own side of the box, 2 to 22 px from the middle, so a press at the middle still adds one */
+  left: calc(50% + var(--dx) * 0.71);
+  top: 50%;
+  width: 20px;
+  height: 44px;
+  translate: -50% -50%;
+  pointer-events: auto;
+}
+/* only the arrow's own shape takes a tap (it takes the electron out); the rest of the box adds one */
+.mo .mo-farrow {
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  transform: translateX(var(--dx));
+  transform-origin: 50% 100%;
+  line-height: 0;
+}
+.mo .mo-ftray {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  max-width: 320px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--tint);
+}
+.mo .mo-ftray:empty {
+  visibility: hidden;
+}
+/* each tray electron takes a 44 px press around its arrow; neighbours are the same, so an overlap picks any one (design r1) */
+.mo .mo-ftray-e::before {
+  content: '';
+  position: absolute;
+  inset: -6px -10px;
+}
+.mo .mo-ftray-e {
+  position: relative;
+  display: inline-flex;
+  min-width: 24px;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+}
+.mo .mo-fghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 30;
+}
+.mo .mo-fconfig {
+  margin: 0;
+  min-width: 160px;
+  padding: 4px 14px;
+  border-radius: 12px;
+  background: var(--tint);
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 600;
+  text-align: center;
+}
+.mo .mo-fstrip {
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 15px;
+  background: var(--paper);
+  font-weight: 800;
+  font-size: 14px;
+}
+.mo .mo-fone {
+  justify-content: center;
+}
+.mo .mo-fbig .mb-ball {
+  width: 88px;
+  height: 88px;
+  font-size: 30px;
+}
+.mo .mo-fname {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 22px;
+}
+
+/* F0-3: three tiles, the letter at the top left; F0-3i: three p orbitals on the left nucleus */
+.mo .mo-fpics {
+  flex-direction: row;
+  justify-content: center;
+  gap: 24px;
+}
+.mo .mo-ftile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 180px;
+  height: 180px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 3px 0 var(--paper-lip);
+  cursor: pointer;
+}
+.mo .mo-falone {
+  width: 260px;
+  height: 260px;
+}
+.mo .mo-fletter {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.mo .mo-ftwo {
+  display: flex;
+  gap: 2px;
+}
+.mo .mo-foutline {
+  position: absolute;
+  inset: 24px 18px;
+  border: 2px solid var(--ink-2);
+  border-radius: 40px;
+  opacity: 0;
+}
+.mo .mo-foutline.is-on {
+  opacity: 1;
+}
+.mo .mo-fps {
+  position: relative;
+  height: 300px;
+  width: 100%;
+  max-width: 560px;
+}
+.mo .mo-fline-ax {
+  /* the SVG line between the nuclei (l0.ts drawPs); it fills the stage and takes no presses */
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.mo .mo-fnuc {
+  position: absolute;
+  top: 146px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.mo .mo-fnuc[data-nuc='left'] {
+  left: calc(30% - 4px);
+}
+.mo .mo-fnuc[data-nuc='right'] {
+  left: calc(80% - 4px);
+}
+.mo .mo-fps .mo-fporb {
+  position: absolute;
+  left: calc(30% - 80px);
+  top: 70px;
+  width: 160px;
+  height: 160px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  pointer-events: none;
+}
+/* F0-3i: the three orbitals overlap, so a press is judged by its angle around the nucleus (l0.ts pAt; foundations.md
+   K0 phone table: taps by angle with a 24 px dead circle); the pictures take no presses of their own */
+.mo .mo-fps .mo-fporb svg,
+.mo .mo-fps .mo-fporb path {
+  pointer-events: none;
+}
+.mo .mo-fporb.is-ringed svg {
+  outline: 3px solid var(--grape-deep);
+  outline-offset: -6px;
+  border-radius: 50%;
+}
+.mo .mo-fporb.is-right svg {
+  outline-color: var(--mint-deep);
+}
+.mo .mo-fporb.is-wrong svg {
+  outline-color: var(--straw-deep);
+}
+.mo .mo-fsix {
+  flex-direction: row;
+  justify-content: center;
+}
+.mo .mo-fsix-atom {
+  position: relative;
+  width: 140px;
+  height: 140px;
+}
+.mo .mo-fsix-atom .mo-fporb,
+.mo .mo-fdia .mo-fps .mo-fporb {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* L1: three wave rows, tint wells with a dashed center line; wave B drags sideways */
+.mo .mo-frows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  align-items: center;
+}
+.mo .mo-fwell {
+  position: relative;
+  width: var(--w);
+  max-width: 100%;
+  height: var(--row);
+  border-radius: 18px;
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1.5px var(--tint-2);
+  overflow: hidden;
+}
+.mo .mo-fwell-name {
+  position: absolute;
+  left: 8px;
+  top: 5px;
+  z-index: 2;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--tint-2);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink-2);
+}
+.mo .mo-fwave-b {
+  cursor: grab;
+  touch-action: none;
+}
+.mo .mo-fsnap {
+  position: absolute;
+  right: 12px;
+  top: 6px;
+  font-weight: 800;
+  font-size: 13.5px;
+  color: var(--grape-deep);
+}
+.mo .mo-fq {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-family: var(--display);
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.mo .mo-fwell[data-masked] .mo-fq {
+  margin: 6px;
+  height: calc(100% - 12px);
+  border: 1.5px dashed var(--ink-dim);
+  border-radius: 14px;
+}
+.mo .mo-fsum {
+  transform-origin: 0 50%;
+  transform-box: view-box;
+}
+.mo .mo-fcover {
+  position: absolute;
+  inset: 0;
+  background: var(--tint);
+  transform-origin: 100% 50%;
+  transform: scaleX(0);
+}
+.mo .mo-fcursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: var(--ink-2);
+  opacity: 0;
+}
+.mo .mo-frdot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--paper);
+  opacity: 0;
+}
+.mo .mo-frtick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: 1.5px;
+  height: 1px;
+  background: var(--ink-2);
+  transform-origin: 0 0;
+  opacity: 0;
+}
+.mo .mo-fthumb {
+  align-self: flex-start;
+  width: 160px;
+  height: 72px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 3px 0 var(--paper-lip);
+}
+.mo .mo-fthumb .mo-frows {
+  transform: scale(0.18);
+  transform-origin: 0 0;
+  width: 900px;
+}
+
+/* the orbital view: the axis, two atoms with their discs, the profile under it, the density in butter */
+/* the Waves tab's orbital view spans the stage: without a width it shrank to nothing, its atoms were placed from the
+   stage's middle and the right one sat past the screen's edge (PM check: the Waves tab sat shifted at 390) */
+.mo .mo-fwavesorb {
+  align-self: stretch;
+  width: 100%;
+}
+.mo .mo-forb {
+  position: relative;
+  width: 100%;
+}
+.mo .mo-faxisline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 2px solid var(--ink-2);
+}
+.mo .mo-fatomslot {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  touch-action: none;
+}
+.mo .mo-fatomslot > * {
+  grid-area: 1 / 1;
+}
+.mo .mo-fdisc {
+  display: block;
+  line-height: 0;
+}
+.mo .mo-fball .mb-ball {
+  width: 36px;
+  height: 36px;
+}
+.mo .mo-ftick {
+  position: absolute;
+  top: calc(50% - 8px);
+  width: 2px;
+  height: 16px;
+  background: var(--ink-2);
+}
+.mo .mo-fdens {
+  position: absolute;
+  /* butter with a thin butterLip edge, normal blending, above the discs' fills and under the atoms' faces (waves.ts draws
+     the faces in their own layer above it), so it stays butter on both phase colors (design r2) */
+  z-index: 5;
+  top: calc(50% - 40px);
+  height: 80px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--butter), color-mix(in srgb, var(--butter) 80%, var(--paper)) 70%, color-mix(in srgb, var(--butter-soft) 60%, transparent));
+  box-shadow: inset 0 0 0 1.5px var(--butter-lip);
+  /* its own layer: the film scales and fades it every frame without repainting the atoms under it */
+  will-change: transform, opacity;
+  /* the rest state is the end frame (a reveal's films set their start state inline): a redraw keeps it (design r1) */
+  opacity: 0.85;
+  pointer-events: none;
+}
+.mo .mo-fface {
+  z-index: 6;
+}
+/* the signs above the density: the disc badges in the face layer, the lobes' glyphs in their own layer (PM C2) */
+.mo .mo-fdiscsign {
+  grid-area: 1 / 1;
+  pointer-events: none;
+}
+.mo .mo-fpsigns {
+  z-index: 6;
+  pointer-events: none;
+}
+/* the glyph itself answers hit tests (a press on it is a press on its atom), so the layer order can be read */
+.mo .mo-fdiscsign .mo-fsign,
+.mo .mo-fpsigns .mo-fsign {
+  pointer-events: visiblePainted;
+}
+.mo .mo-fpp .mo-fp {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.mo .mo-fnode {
+  position: absolute;
+  top: calc(50% - 60px);
+  width: 2px;
+  height: 120px;
+  background: var(--ink);
+  transform-origin: 50% 0;
+}
+.mo .mo-fnode-word {
+  position: absolute;
+  top: -20px;
+  left: -16px;
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 600;
+}
+.mo .mo-fprof {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+.mo .mo-fprof svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 50% 50%;
+}
+.mo .mo-fprof-axis {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 1.5px dashed var(--ink-dim);
+}
+.mo .mo-fown.is-below {
+  top: calc(50% + 6px);
+}
+/* the atoms' own curves stay drawn over the covers that sweep the sum in (design r2: the reference stays on screen) */
+.mo .mo-fprof .mo-fprof-c {
+  z-index: 2;
+}
+.mo .mo-fcover-l,
+.mo .mo-fcover-r {
+  z-index: 1;
+}
+.mo .mo-fown {
+  position: absolute;
+  z-index: 3;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--paper);
+  right: 8px;
+  top: 4px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-2);
+}
+.mo .mo-fcover-l,
+.mo .mo-fcover-r {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: var(--mint-soft);
+  transform: scaleX(0);
+}
+.mo .mo-fcover-l {
+  left: 0;
+  transform-origin: 100% 50%;
+}
+.mo .mo-fcover-r {
+  right: 0;
+  transform-origin: 0 50%;
+}
+.mo .mo-faxis {
+  position: absolute;
+  top: calc(50% - 22px);
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+}
+.mo .mo-faxis::before {
+  /* a dashed drop from the axis to the ring under the disc */
+  content: '';
+  position: absolute;
+  left: 21px;
+  bottom: 31px;
+  height: var(--up, 0px);
+  border-left: 1.5px dashed var(--ink-dim);
+  pointer-events: none;
+}
+.mo .mo-faxis i {
+  position: absolute;
+  left: 13px;
+  top: 13px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2.5px solid var(--grape-deep);
+  background: transparent;
+}
+/* the tapped spot: a grapeDeep ring with a white gap; its verdict at C + 120 (RULINGS m9; design r2) */
+.mo .mo-faxis.is-picked i {
+  border-color: var(--grape-deep);
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4.5px var(--grape-deep);
+}
+.mo .mo-faxis.is-right i {
+  background: var(--mint);
+  border-color: var(--mint-deep);
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4.5px var(--mint-deep);
+}
+.mo .mo-faxis.is-wrong i {
+  border-color: var(--straw-deep);
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4.5px var(--straw-deep);
+}
+.mo .mo-faxis.is-picked .mo-faxis-label {
+  opacity: 1;
+}
+.mo .mo-faxis-label {
+  position: absolute;
+  top: 46px;
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-2);
+  opacity: 0;
+}
+.mo .mo-faxis:hover .mo-faxis-label,
+.mo .mo-faxis:focus-visible .mo-faxis-label {
+  opacity: 1;
+}
+.mo .mo-fflip {
+  position: absolute;
+  bottom: 6px;
+  translate: -50% 0;
+  min-height: 44px;
+}
+
+/* F1-6: the 1s pair, the two arrows and the two result pictures, the label tray */
+.mo .mo-fpair,
+.mo .mo-farrows {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink-2);
+}
+.mo .mo-fpics2 {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  max-width: 560px;
+}
+.mo .mo-fpicture {
+  position: relative;
+  flex: 1;
+  min-height: 180px;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 3px 0 var(--paper-lip);
+  border: 1.5px dashed var(--ink-dim);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px;
+  gap: 6px;
+}
+.mo .mo-fglow {
+  position: absolute;
+  inset: 8% 0;
+  border-radius: 18px;
+  background: radial-gradient(ellipse 60% 50% at 50% 50%, color-mix(in srgb, var(--butter) 80%, transparent), transparent);
+  opacity: 0.3;
+  pointer-events: none;
+}
+.mo .mo-f16 {
+  align-self: stretch;
+}
+.mo .mo-fpics2.is-masked .mo-fmaskboth {
+  border: 1.5px dashed var(--ink-dim);
+  justify-content: center;
+}
+.mo .mo-fminiorb {
+  position: relative;
+  width: 100%;
+  height: 100px;
+}
+.mo .mo-fminiorb .mo-fdens {
+  opacity: 0.85;
+  left: 10%;
+  width: 80%;
+  top: 10px;
+}
+.mo .mo-fminiorb .mo-flobe[data-side='left'] {
+  left: 2%;
+  width: 44%;
+}
+.mo .mo-fminiorb .mo-flobe[data-side='right'] {
+  left: 54%;
+  width: 44%;
+}
+.mo .mo-fminiorb .mo-fnode {
+  left: 50%;
+  top: 0;
+  height: 100px;
+  transform: none;
+}
+.mo .mo-fchip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1.5px solid var(--ink-2);
+  background: var(--paper);
+  font-weight: 800;
+  font-size: 14px;
+}
+.mo .mo-fsortchip {
+  cursor: grab;
+  touch-action: none;
+}
+.mo .mo-fsortchip.is-picked {
+  outline: 3px solid var(--grape-deep);
+}
+.mo .mo-fname-chip {
+  font-weight: 800;
+  font-size: 14px;
+}
+.mo .mo-fplaced {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+}
+
+/* the p pairs (F1-P, L6): the lobes, the label in the end frame, "See it in 3D" */
+.mo .mo-fpp {
+  max-width: 100%;
+  min-height: 0;
+  margin-bottom: 56px;
+}
+.mo .mo-fpp .mo-fflip {
+  bottom: -52px;
+}
+.mo .mo-fpsvg {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  translate: -50% 0;
+}
+.mo .mo-fpp .mo-fdens {
+  top: auto;
+}
+.mo .mo-fpp .mo-fnode {
+  top: 20%;
+  height: 60%;
+}
+.mo .mo-fzero {
+  position: absolute;
+  border: 1.5px dashed var(--ink-dim);
+  border-radius: 50%;
+}
+.mo .mo-fplabel {
+  /* the name sits right under the picture (design r1) */
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  translate: -50% 0;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--paper);
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 600;
+}
+.mo .mo-fsee {
+  /* on the same baseline as the flip button (which sits under the right orbital), to the left of it */
+  position: absolute;
+  left: 28%;
+  bottom: -52px;
+  translate: -50% 0;
+  min-height: 44px;
+}
+
+/* H4: the energy column of three heights */
+.mo .mo-fh4 {
+  position: relative;
+  width: 300px;
+}
+.mo .mo-fh4.is-phone {
+  width: min(330px, 100%);
+}
+/* under 346 px of board width the tile stays inside the stage at the icons row's right end (PM-2026-11-28 C4) */
+.mo .mo-fh4.is-phone.is-narrow .mo-fh4-tile {
+  right: 0;
+  width: 72px;
+}
+.mo .mo-fh4-row {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  height: 24px;
+}
+/* the rest state is the end frame; H4's film sets the start state inline (design r1) */
+.mo .mo-fh4-bar {
+  position: absolute;
+  top: 10px;
+  width: 56px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ink);
+  box-shadow: 0 2px 0 var(--mint-lip, var(--mint-deep));
+}
+.mo .mo-fh4-label {
+  position: absolute;
+  top: 18px;
+  left: 6px;
+  white-space: nowrap;
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 600;
+  transform-origin: 50% 0;
+}
+/* a phone: the labels in the left label column, right-aligned 6 px from the lines (foundations.md H4 phone row) */
+.mo .mo-fh4.is-phone .mo-fh4-label {
+  top: 2px;
+  left: auto;
+  right: calc(100% + 6px);
+}
+.mo .mo-fh4.is-phone [data-h4='row-ps'] .mo-fh4-label {
+  right: calc(100% + 78px);
+}
+/* σ2p and π2p share the lowest height: σ2p's name takes the label column and π2p's sits under its own pair, inside
+   the box, so the two never print on top of each other (design r2) */
+.mo .mo-fh4.is-phone [data-h4='row-p'] .mo-fh4-label {
+  top: 16px;
+  left: 38px;
+  right: auto;
+}
+.mo .mo-labelsvg {
+  display: inline-block;
+  vertical-align: middle;
+  overflow: visible;
+}
+.mo .mo-fh4-x2 {
+  position: absolute;
+  left: 136px;
+  top: 2px;
+  font-weight: 800;
+  color: var(--ink-2);
+}
+.mo .mo-fh4.is-phone .mo-fh4-x2 {
+  left: 120px;
+}
+.mo .mo-fh4-icon {
+  position: absolute;
+  top: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: 0 2px 0 var(--paper-lip);
+  opacity: 0;
+}
+.mo .mo-fh4-box {
+  position: absolute;
+  width: 260px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--butter-soft);
+  /* the dotted ink2 edge is the box's non-color carrier (DS §3 Order box) */
+  outline: 1.75px dotted var(--ink-2);
+  outline-offset: -2px;
+  opacity: 0.7;
+}
+.mo .mo-fh4-tile {
+  position: absolute;
+  right: -48px;
+  top: 0;
+  display: grid;
+  justify-items: center;
+  width: 72px;
+}
+.mo .mo-fh4.is-phone .mo-fh4-tile {
+  right: -16px;
+}
+.mo .mo-fh4-count {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 3px 0 var(--paper-lip);
+  font-family: var(--display);
+  font-size: 28px;
+  font-weight: 600;
+}
+.mo .mo-fh4-what {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  color: var(--ink-2);
+}
+
+/* the 1s diagram over M-DIAG's still SVG: hidden levels, the waiting line and its heights, taps, label zones */
+.mo .mo-fdia {
+  align-items: center;
+}
+.mo .mo-f2 {
+  position: relative;
+  flex: none;
+}
+.mo .mo-f2 .mo-diagram {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.mo .mo-f2[data-hide~='sigma1s'] [data-level='sigma1s'],
+.mo .mo-f2[data-hide~='sigma1s-star'] [data-level='sigma1s-star'],
+.mo .mo-f2[data-hide~='sigma1s'] [data-k='links'],
+.mo .mo-f2[data-hide~='sigma1s-star'] [data-k='links'] {
+  display: none;
+}
+.mo .mo-fe {
+  position: absolute;
+  line-height: 0;
+}
+.mo .mo-forbzone {
+  position: absolute;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+.mo .mo-fheight {
+  position: absolute;
+  height: 40px;
+  border-radius: 10px;
+  border: 1.5px dashed var(--ink-dim);
+  pointer-events: none;
+}
+.mo .mo-fwait {
+  position: absolute;
+  height: 16px;
+  cursor: grab;
+  touch-action: none;
+}
+.mo .mo-fwait-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 6px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.mo .mo-fwait-name {
+  position: absolute;
+  left: 100%;
+  top: -6px;
+  margin-left: 10px;
+  font-family: var(--display);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mo .mo-fsnaplabel {
+  position: absolute;
+  right: 0;
+  top: 0;
+  font-weight: 800;
+  color: var(--grape-deep);
+}
+.mo .mo-flzone {
+  position: absolute;
+  min-width: 70px;
+  min-height: 40px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--ink-dim);
+}
+.mo .mo-fpvslot {
+  min-height: 52px;
+}
+.mo .mo-fpvboard {
+  /* inside the board's floor, clear of the rim (design r2) */
+  position: absolute;
+  right: 28px;
+  top: 28px;
+  z-index: 3;
+  pointer-events: none;
+}
+.mo .mo-f26 {
+  display: flex;
+  gap: 24px;
+  width: 100%;
+  justify-content: center;
+}
+.mo .mo-f26.is-tab {
+  flex-direction: column;
+  gap: 10px;
+}
+/* F2-6 (PM-2026-11-28 C1): on desktop the two blocks stack, each a head row (tag and chips) over its diagram; on a
+   phone the stage drops its top padding so the diagram keeps the room above the panel */
+.mo .mo-fdia[data-screen='F2-6'] {
+  padding-top: 4px;
+  gap: 6px;
+}
+.mo .mo-fdia[data-screen='F2-6'] .mo-fpvslot {
+  display: none;
+}
+.mo .mo-f26.is-stacked {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.mo .mo-f26head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+}
+.mo .mo-f26one {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* the scaled diagram's own box: the size it shows at, so nothing collapses (design r1) */
+.mo .mo-f26fit {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+}
+.mo .mo-f26one .mo-f2half {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.mo .mo-ftabs {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+.mo .mo-ftab {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--ink-2);
+  background: var(--paper);
+  font-weight: 800;
+}
+.mo .mo-ftab.is-on {
+  background: var(--grape);
+  border-color: var(--grape-deep);
+  color: var(--paper);
+}
+.mo .mo-f26rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.mo .mo-f26row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+}
+.mo .mo-f26who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 84px;
+  flex: none;
+}
+.mo .mo-f26tags {
+  display: flex;
+  gap: 2px;
+}
+.mo .mo-f26tags .mb-ball {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+}
+.mo .mo-f26row .mo-fchip {
+  flex: 1;
+  min-height: 48px;
+  flex-direction: column;
+  justify-content: center;
+  font-size: 13px;
+  text-align: center;
+}
+.mo .mo-f26strip {
+  display: flex;
+  gap: 8px;
+}
+/* F2-6: the open counter's chip is ringed, and the panel names both counters (design r2) */
+.mo .mo-fwaitchip.is-active {
+  box-shadow: 0 0 0 3px var(--grape-deep);
+}
+.mo .mo-fcounts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mo .mo-fcountrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 8px;
+  border-radius: 14px;
+}
+.mo .mo-fcountrow.is-active {
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1.5px var(--grape-deep);
+}
+.mo .mo-fcountname {
+  font-weight: 800;
+}
+.mo .mo-fnum.is-quiet {
+  min-width: 44px;
+  text-align: center;
+  color: var(--ink-2);
+}
+.mo .mo-fwaitchip.is-waiting {
+  border-style: dashed;
+  border-color: var(--ink-dim);
+}
+.mo .mo-f26tag {
+  margin: 0;
+  font-weight: 800;
+  color: var(--ink-2);
+}
+
+/* the foundations panel: the prompt, how-to lines, choices, the counter, the pick pill, reveal lines and cards */
+.mo .mo-fcpic {
+  display: block;
+  margin-top: 6px;
+}
+.mo .mo-fcount-pic {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.mo .mo-fporb.is-ringed.is-right svg {
+  outline-color: var(--mint-deep);
+}
+.mo .mo-fpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+.mo .mo-fprompt {
+  margin: 0;
+  font-weight: 800;
+  font-size: 17px;
+}
+.mo .mo-fline,
+.mo .mo-flede,
+.mo .mo-fnote {
+  margin: 0;
+}
+.mo .mo-fhow {
+  margin: 0;
+  font-size: 14px;
+}
+.mo .mo-fchoices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mo .mo-fchoice {
+  min-height: 44px;
+  text-align: left;
+}
+.mo .mo-fcount {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mo .mo-fstep {
+  width: 44px;
+  height: 44px;
+}
+.mo .mo-fnum {
+  min-width: 40px;
+  text-align: center;
+  font-family: var(--display);
+  font-size: 28px;
+  font-weight: 600;
+}
+.mo .mo-fcheckbtn,
+.mo .mo-fnext {
+  min-height: 44px;
+  align-self: flex-start;
+}
+.mo .mo-fpill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 4px 14px;
+  border-radius: 16px;
+  border: 1.5px solid var(--ink-2);
+  background: var(--paper);
+  font-weight: 800;
+  font-size: 14px;
+  transition: border-color var(--t-fade) var(--ease-ease);
+}
+.mo .mo-fpill.is-right {
+  border-color: var(--mint-deep);
+}
+.mo .mo-fcheck::after {
+  content: '';
+  display: block;
+  width: 5px;
+  height: 9px;
+  margin: 3px 0 0 6px;
+  border: solid var(--paper);
+  border-width: 0 2.5px 2.5px 0;
+  rotate: 45deg;
+}
+.mo .mo-fpill.is-wrong {
+  border-color: var(--straw-deep);
+}
+.mo .mo-fcheck {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--mint);
+}
+@media (max-width: 880px) {
+  .mo .mo-fpics {
+    gap: 14px;
+  }
+  .mo .mo-ftile {
+    /* 110 px at 390, 105 at 375, smaller at 320; each picture fits its tile (foundations.md K0 F0-3 Q1 row; design r1) */
+    width: min(110px, calc((100vw - 60px) / 3));
+    height: min(110px, calc((100vw - 60px) / 3));
+    overflow: hidden;
+  }
+  .mo .mo-ftile .mo-ftwo .mo-fsvg {
+    width: 36px;
+    height: 36px;
+  }
+  .mo .mo-ftile .mo-fsvg {
+    width: 80px;
+    height: 80px;
+  }
+  .mo .mo-falone {
+    width: 200px;
+    height: 200px;
+  }
+  .mo .mo-fps {
+    height: 220px;
+  }
+  .mo .mo-fnuc {
+    top: 106px;
+  }
+  .mo .mo-fnuc[data-nuc='right'] {
+    left: calc(85% - 4px);
+  }
+  .mo .mo-fps .mo-fporb {
+    top: 30px;
+  }
+  .mo .mo-fstage {
+    padding: 12px 16px 16px;
+  }
+  .mo .mo-fpanel {
+    padding: 12px 16px;
+  }
+  .mo .mo-fpicture {
+    min-height: 148px;
+  }
+  .mo .mo-f16[data-part='sort'] .mo-fpicture {
+    min-height: 180px;
+  }
+  .mo .mo-fpaneltray {
+    max-width: none;
+  }
+  /* L0 on a phone (foundations.md K0 phone table: the boxes, the line and the tray fit the board): each group's label
+     sits at its right, so the three groups take 3 × 44 + 2 × 12 px */
+  .mo .mo-fl0 {
+    gap: 6px;
+    padding-top: 8px;
+  }
+  .mo .mo-fgroup {
+    padding: 0 30px 0 0;
+  }
+  .mo .mo-fsub {
+    left: auto;
+    right: 0;
+    top: 12px;
+    bottom: auto;
+    width: 24px;
+  }
+  .mo .mo-fconfig {
+    font-size: 18px;
+    padding: 2px 12px;
+  }
+  .mo .mo-ftray {
+    padding: 4px 10px;
+    gap: 6px;
+  }
+  .mo .mo-fstrip {
+    padding: 2px 10px;
+    font-size: 13px;
+  }
 }
 /* ---- M-3D: the 3D shape card (plan board-and-sim.md §8.2 to §8.4, platform.md §7, DS §6.1 rule 10) ----
    Desktop: a card in the board beside the MO column, inflating from the level's name. Phone: a sheet over the panel

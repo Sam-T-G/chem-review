@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url'
 
 import { acquireLock, baseUrl, countTrace, launch, loadAverage, PressError, releaseLock, sizeOf } from './lib/browser.mjs'
 import { methane } from './lib/lewis-path.mjs'
+import { FOUND_MOMENTS, foundPath } from './lib/mo-found-path.mjs'
 import { termsEvidence } from './lib/mo-terms-path.mjs'
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -55,6 +56,10 @@ const PLANS = {
     // the screens where the census and the idle trace are taken, after 5 s with no input
     census: ['methane-count', 'methane-done'],
   },
+  // M-FOUND (W4b): the foundations screens and the H1, H2 and H4 reveals; `mo-found-lite` pins Lite, Still is the
+  // reduced-motion pass of either
+  'mo-found': { drive: (b, at) => foundPath(b, at, b.reducedMotion ? 'still' : 'full'), moments: FOUND_MOMENTS, ignore: ['.mb-fx'], census: ['f1-1-predict', 'f1-4-predict'] },
+  'mo-found-lite': { drive: (b, at) => foundPath(b, at, b.reducedMotion ? 'still' : 'lite'), moments: FOUND_MOMENTS, ignore: ['.mb-fx'], census: [] },
   // M-TERMS (W4b): the MO key-term cards, one per picture kind, in Full and Lite (motion on) and Still (reduced)
   'mo-terms': {
     drive: (b, at) => termsEvidence(b, at),
@@ -124,6 +129,8 @@ function watchMoments(b, size, dir) {
     for (const m of plan.moments) {
       if (m.sel !== sel || (m.once && done.has(m.id))) continue
       if (m.step && (await b.eval(() => window.__mb?.store.getState().step)) !== m.step) continue
+      // a moment can name the state it belongs to (M-FOUND, PM-2026-11-28 C6: a shared Next press filmed only for H4)
+      if (m.when && !(await b.eval(m.when))) continue
       moment = m
       break
     }

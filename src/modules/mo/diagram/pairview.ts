@@ -106,7 +106,15 @@ export function createPairView(host: HTMLElement, o: { atoms: readonly [MoAtom, 
     const a = target.animate(kf, { duration: ms, delay, easing, fill: 'both' })
     return a.finished.then(
       () => {
-        if (mine === gen) a.commitStyles()
+        // a film that ends while its view is not rendered (a screen opened over the board) keeps no end style; the
+        // next set() writes the state (M-FOUND fix round 3: commitStyles threw InvalidStateError there)
+        if (mine === gen) {
+          try {
+            a.commitStyles()
+          } catch {
+            /* not rendered: nothing to keep */
+          }
+        }
         a.cancel()
       },
       () => undefined,

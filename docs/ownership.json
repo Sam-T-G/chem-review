@@ -59,6 +59,7 @@
     { "dir": "src/modules/lewis/shapes", "files": true },
     { "dir": "src/modules/lewis/exercise", "files": true },
     { "dir": "src/modules/mo", "files": true },
+    { "dir": "src/modules/mo/foundations", "files": true },
     { "dir": "src/modules/mo/orbital3d", "files": true },
     { "dir": "src/kit", "files": true },
     { "dir": "src/app", "files": true },

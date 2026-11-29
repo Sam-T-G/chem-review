@@ -15,7 +15,7 @@ card is not in `OPEN` in `src/modules/registry.ts`, so students cannot reach it 
 - `plug.ts`: the plug-in API: `definePart`, `Part`, `PartCtx`, hosts, regions and the handle's report shapes.
 - `ui/parts.ts`, `ui/mount.ts`, `ui/director.ts`: the parts in order; the generic mount and `window.__mo`; the shot player.
 - `ui/shots.ts`: the shot rows (beats, section, `lite`, `feel`) and `shotVersion()`. The one place for beat times.
-- `ui/panel.ts`, `diagram/part.ts`, `foundations/part.ts`, `orbital3d/part.ts`: the parts of M-GUIDED, M-DIAG, M-FOUND, M-3D (`orbital3d/AGENTS.md`).
+- `ui/panel.ts`, `diagram/part.ts`, `foundations/part.ts`, `orbital3d/part.ts`: the parts of M-GUIDED, M-DIAG, M-FOUND (its own `AGENTS.md`), M-3D (`orbital3d/AGENTS.md`).
 - `mo.css`: the root grid, the regions and the hosts, every rule under `.mo`.
 - `diagram/layout.ts`, `diagram/svg.ts`, `diagram/model.ts`, `diagram/board.ts`, `diagram/layer.ts`, `diagram/dock.ts`, `diagram/glyphs.ts`, `diagram/swap.ts`, `diagram/mini.ts`, `diagram/pairview.ts`: M-DIAG's board: layout and still SVG (pure), what shows when (model), input and films, dock, H5, G2 picks, pair view.
 

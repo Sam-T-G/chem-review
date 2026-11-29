@@ -2,6 +2,101 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-28 (mo) M-FOUND: the PM check's three fixes (plan/reviews/w4b-mfound-pm-check.md)
+
+On `mo/foundations`, each with a check-mo assert written first and seen red.
+- F1-2's end frame: the free sum folds to nothing at peak to trough, so a flat A + B bar (`.mo-fsumflat`, a 5 px rect) stays drawn there and follows |c| during a drag. Assert: a visible shape at least 1 px tall spans the well.
+- The Waves tab at 390: `.mo-fwavesorb` had no width, so the orbital view shrank to nothing, its atoms were placed from the stage's middle and the right one sat off screen; a scroll into view then shifted the whole screen 78 px left. The view now spans the stage, and the screen scrolls itself back if anything scrolls it sideways. Assert: after H2 every row name and both atoms are inside the viewport.
+- F1-P3 c: the phone screen refits after a reveal adds to the stage ("See it in 3D"), and `fitPhone` measures every element. Assert: the chip covers no pill where the panel shows it.
+- H3.forms' end has no Next: that is the planned hand-off to M-GUIDED's G3 (its `next()` takes the fill on).
+
+**Checked.** `CI=true pnpm verify` exits 0 (2349 tests, 0 lint warnings); `check-mo found` 729/0 at 1360x840, 390x664 and 320x568 in three tiers; `found-motion 390x664` 55/0; the F1-2, F1-P3 a to c and Waves tab end frames re-shot into `scratchpad/m-found2/evidence/` (both plans, 1360x840 and 390x664, Full and Still).
+
+## 2026-11-28 (mo) M-FOUND: code review r3 and PM-2026-11-28 section C (the landing patch)
+
+On `mo/foundations`.
+
+**Code review r3.** `terms.ts` (marked "M-FOUND (lead 2026-11-28)"): the holds read foundations' real part ids (`FOUND_PART_IDS`, a part name is answered when its ids are), so F1-I Q2, F1-5's tap, F1-6's sort and F2-6's part 2 holds take effect; termcards cases built with the real actions (red before). One haptic rule per answer (`env.ts commitFeel`), none on F2-5's pick. The var() scan reads the whole TS source. A second visit to the faded He2 entry plays H3.apart again (the reset runs before the subscriber's early returns).
+
+**Section C** (a check-mo assert first for each, red on the old build, in Full, Lite and Still):
+1. F2-6 against the viewport and the panel's top: desktop stacks the two diagrams from a desktop layout at about half the board each; a phone sizes the open tab's diagram to the room above the panel (held sideways, the whole height); part 2 opens on the rows.
+2. Sign glyphs: disc badges in the face layer and lobe glyphs in their own layer, above `.mo-fdens` (`look.ts discGlyphSvg`, `lobeGlyph`).
+3. H3.forms from a real F2-4 fill (σ1s's second electron by a real press); the L3 worked fill has its own panel (`panel.ts f24FillHtml`, `actions.f24Fill`) with H3.forms' line at C + 120; the check reads the pair at the middle spot with one stick, before and after a resize.
+4. H4 at 320: the phone column at min(330 px, 100%); under 346 px of board the icons shrink and the tile stays in the icons row.
+5. F1-4's own-atoms label under the line at the right when both signs match.
+6. Evidence: moments can name their state (`evidence.mjs` `when`), every strip has its own stem, and the end frames of F1-2, F1-P3 a to c, F1-I and the Waves tab are shot, at 1360x840, 390x664, 375x548 and 320x568.
+
+**Checked.** `CI=true pnpm verify` exits 0 (2349 tests, 0 lint warnings). On 6adc1eb: `check-mo found` 1026/9 at 1360x840, 390x664, 375x548, 320x568, 844x340 in three tiers (the 9: F2-6 held sideways at 844x340); after the sideways fix (ec8da79) `found 844x340` 243/0 and `found 375x548` 81/0. `found-motion` 156/0 at 1360x840, 390x664, 375x548. Evidence `mo-found` and `mo-found-lite` at four sizes, Full and Still, 0 failures; every strip stem unique and the six new end frames present (`scratchpad/m-found2/evidence/`).
+
+## 2026-11-28 (mo) M-FOUND fix round 3: custom properties that exist, F0-3i's line, F2-5's verdict after the fill, H2 shorts that play
+
+On `mo/foundations` (design gate r2, code review r2 follow-ups, learning round 3).
+
+**Changed**
+- `tests/mo-color.test.ts` (lead ruling, every MO package): fails on any `var(--name)` in MO CSS or MO inline styles that cssVars(), timingVars(), the kit root, an MO `setProperty`/inline `--name:` or the same rule does not define; planted `var(--ink2)` fails. It found `--ink2` and `--tint2` (the tokens are `--ink-2`, `--tint-2`) in M-FOUND's section and in two base rules (`.mo-lede`, `.mo-lessons li`), all fixed.
+- F0-3i: the line between the nuclei is an SVG line in the nuclei's coordinates; the stage has a screen-reader name (`w.fo.f0-3i.aria.nuclei`); check-mo samples its pixels.
+- F2-5 (L3 faded): no verdict, reveal line or card while the bank is above 0; the panel shows part 2's prompt and the placed count (`panel.ts f25FillHtml`, `actions.f25Fill`); H3.apart's C + 120 brings the verdict and line, its end the card. The L3 pair view now lasts through the entry, so H3.forms' end frame stays. Integration note for M-GUIDED: this panel paints only on that one fill state.
+- p pairs: the committing pick's density or node is in the DOM during its film; H2.zero has its own film (pulse, outline). The spotlight reads its targets each frame and runs only on full versions.
+- H4: σ2p and π2p in separate phone slots; labels drawn with M-DIAG's renderer (`diagram/svg.ts labelSvg`, `layout.ts LOOKS`, additive exports); icons land above their lines; counter ticks, a full 1 → 1.12 → 1 pop, its name follows the number, `role="img"`; Next enters at D and takes presses after the shot.
+- Density: normal blend in butter with a butterLip edge, above the discs and under the atoms' faces (faces in their own layer). Own-atom curves stay over the sweep covers.
+- F2-6: two named counters with the open one's chip ringed. F1-5: the tapped spot keeps its ring and takes the verdict; the second line from D. F1-1: the skip how-to. In-box arrows take the remove press on their own half of the box. Under 600 px tall the wave wells are 72 px.
+- Learning r3: antibonding held on F2-1 from part 1 (`terms.ts`, marked), with a termcard "later part still to come" check; `w.fo.f0-3.aria.p` replaced; fill-order coordinates; H4 counter name; both LATER_TERM_ROWS reworded and the list emptied. Code r2: the f2-l sweep rows carry their label key; the F1-6 count-line check widened.
+
+Also: the pair view keeps no end style when its film ends unrendered (`diagram/pairview.ts`, a try around commitStyles, which threw on a fast entry change); `diagram/svg.ts labelSvg` and `layout.ts LOOKS` are additive exports.
+
+**Checked.** `CI=true pnpm verify` exits 0; `check-mo found` 908/0 at 1360x840, 390x664, 320x568, 844x340 (three tiers) and 375x548 (Full); `found-motion` 156/0 at 1360x840, 390x664, 375x548; evidence `mo-found` and `mo-found-lite` at 1360x840, 390x664, 375x548 and 320x568, Full and Still, 0 failures (`scratchpad/m-found2/evidence/`). An earlier found-motion run had H2.bloom's D stamped about 280 ms late at two sizes under load 9; with the density on its own layer and the spotlight's groups read once it passed.
+
+**Left.** Strip files per moment still share the `h4` stem for later Next presses (evidence plan); the L3 pair view sits above the board's rim on desktop; F1-5's live label while a finger is down; H2.bloom's look, tick marker and hop beats.
+
+**Asks.** Lead: the two base rules fixed outside M-FOUND's section (`.mo-lede`, `.mo-lessons li`) and the M-DIAG touches above.
+
+## 2026-11-28 (mo) M-FOUND fix round 2: end frames that survive a redraw, no label or count leaks, items that reopen clean, films on the director's clock
+
+On `mo/foundations` (W4b M-FOUND, fix round 2 from `plan/reviews/w4b-mfound-design-r1.md`, `w4b-mfound-code.md` and `w4b-mfound-learning.md` round 2).
+
+**Changed**
+- `foundations/shot.ts` `runFilm`: timed from the director's stamp; a skip lands C at once and runs the rest of D in min(left, 200 ms), and the film resolves with the director; an optional spotlight (`spotlightAt`) on a film's non-subject groups.
+- `waves.ts`: the H2 end frame is the CSS rest state (density 0.85, node full, covers at scaleX 0) and each film sets only its start state; no board rebuild during a film; spark origin read once; one spark pool; H1 on tokens (lift on ease, 1.06 to 1 on spring, the butter glow and 3 sparks at C); waves at 0.2 of the row so the sum fits; every well W wide; row names on a paper chip; sign shading split phasePlus above, phaseMinus below; F1-6 one mask over both pictures; F1-5 rings under the discs and the nearest spot taken on a phone; p-pair stage at the picture's width with the name under it; next part's flip button waits for the film.
+- `h4.ts`: times in `timing.ts` (`h4Fly`, `h4Step`, `h4Grow`, `h4LabelAfter`, `h4Bubble`, `h4Pop`), flights on move to each line's center, lines on spring, labels and tags on the kit bubble's curve, box on ease, pictures for icons, a captioned counter tile, phone label column, stacked-star labels; the line only from its film at C + 120 (`part.ts` no longer writes it).
+- `dia.ts`: F2-6's diagrams in boxes of their scaled size with the tag above, the open tab drawn on a phone, numbers from the engine's fill; `.mo-label` and slot names out of the DOM while F2-L's or F2-I's label question is open; hand rounds through `env.ts roundOf`.
+- `l0.ts`: F0-3i orbitals in the setup's shuffled order with direction names; F0-3 tiles named by shape; hand rounds never start or end on a right target; no hand on first-pick-final choices (`part.ts`).
+- `part.ts`: rebuilds when `actions.foundOpened` says the entry opened again; every await checks `ctx.signal`; the panel holds the next part while a film runs; a phone screen takes its stage's height (`mo-fscreen-on`, `--mo-fscreen-h`).
+- `actions.ts` M-FOUND section: `foundOpened`; a first-pick-final miss waits 1 item (Q9); L6's six-orbital count waits for a clean per-atom count; label verdicts carry `last: 1`.
+- `picture.ts`, `coach.ts`, `words-found.ts`: the count picture from try 2 on count cards only; the fill-order picture labeled; m1's four singular slots and rows; new own rows (F0-3i and F0-3 names, H4's counter caption) in `FOUNDATION_OWN`.
+- `look.ts`: rounded lobe ends, sign glyphs on a paper disc, `orbitalLabel`.
+- Tests: `mo-motion` scan catches time-named consts, numbers in a duration's value, `wait(n)`, `span(..., n)`, `tween(n)`; `mo-flow`: runFilm's skip, reopen runs with misses on F0-3i and F1-I, Q9, L6's order; `mo-words`: pictures, singular rows, wider sweep; `check-mo found` and `found-motion`: H2 end frames after a redraw, F2-L labels, F1-6 mask, F2-6 heights, F0-3i names and line, reopen state, well widths, sum fit, skip ending, H4 line timing. Evidence plan adds the L3 board and H3 end frames.
+
+**Checked.** `CI=true pnpm verify` exits 0 (2229 tests; the same 7 lint warnings). Through the lock runner on a build of d7e128e: `check-mo found` 882/0 at 1360x840, 390x664, 320x568 and 844x340 (Full, Lite, Still) and 375x548 (Full); `found-motion` 137/1 at 1360x840, 390x664 and 375x548, the one miss H1.add's B stamped at 622 ms at 375x548 Full with the load average at 6 (a rerun of `found-motion 375x548` then passed 46/0). Evidence `mo-found` and `mo-found-lite` at 1360x840 and 390x664, Full and Still, 0 failures, in `scratchpad/m-found2/evidence/`.
+
+**After the lead's merge of lead/mo-hooks (9698f26).** `tests/mo-termcards.test.ts` (M-FOUND section, lead 2026-11-28): the sweep's `screensOf` now maps every foundations row and card row (`w.fc.<face>`, `w.fo.<face>`) to the foundations screens, so the term and give-away checks run there; three rows are listed unreachable with reasons (the L1 and L6 map nudges, `w.l6.lewis`); two coach rows that use a later lesson's term are reported in `LATER_TERM_ROWS` (they stay plain; rewording goes to learning). `part.ts` names every timed cue change in `again` (the hand's next tap stop and drag round). M-0035 and M-0036 in `docs/mistakes.md`. actions.ts imports merged at the top, so lint has no warnings. Rechecked on e7bc1ea: `CI=true pnpm verify` exits 0 (2341 tests, 0 lint warnings); `check-mo found` 882/0 and `found-motion` 138/0 (same sizes and tiers); evidence re-shot, 0 failures.
+
+**Asks.**
+- Learning: `w.fc.f0-1.p-before-s.why` ("lower in energy", energy-level) and `w.fc.l6-count.p-orbitals-miscounted.why.one` ("the same energy", degenerate) use a later lesson's term.
+- Learning: the new `FOUNDATION_OWN` rows (screen-reader names, H4 caption).
+
+**Next.** Design gate round 2 on `scratchpad/m-found2/evidence/`.
+
+## 2026-11-28 (mo) M-FOUND: the foundations screens (L0 to L3, L6), the Waves tab and H1 to H4
+
+On `mo/foundations` from `lead/mo-hooks` 58048e6 (W4b package M-FOUND; brief `plan/final/W4B-BRIEF.md` on Sam's machine).
+
+**Changed**
+- `src/modules/mo/actions.ts`, M-FOUND section: `openScreen`, `placeAtomElectron`, `removeAtomElectron` (the W4a stubs, removed from the stub block), `screensOf`, `partsOf`, `FOUND_JUDGES` (every foundations item and screen, L4's F2-6, L7's `hold-be2`, L10's `agree-*`; the engine judges), `foundAnswer` (wrong-ideas.md §1.3 and §1.4 try counts), `foundAct`, `foundNext` and the item ladder of L0, L1, L2 and L6 (`foundEndEntry`, `foundNextEntry`, `openFound`: streak, coverage with each item's variant, L0's three sets, L2's rounds).
+- `src/modules/mo/foundations/`: the part and its stages (own `AGENTS.md`, now a scope in `docs/ownership.json`).
+- `words-found.ts`: `FOUNDATION_EXTRA` (the Part A compound rows the W4a generator left out), `FOUNDATION_COACH` (coach-draft Part 1, foundations faces), `FOUNDATION_REWORDED` (3 draft rows the scan fails) and `FOUNDATION_OWN` (cards no draft has); all 4 joined in `words.ts`.
+- `mo.css` M-FOUND section; `scripts/check-mo.mjs` `found` and `found-motion`; `scripts/evidence.mjs` plans `mo-found` and `mo-found-lite` (`scripts/lib/mo-found-path.mjs`); `tests/mo-flow.test.ts` and `tests/mo-words.test.ts` M-FOUND sections; `docs/learning/mo-steps.md`.
+
+**Checked.** `pnpm exec vitest run mo-flow mo-words` (whole L0, L1, L2 and L6 runs to the gate; the give-away sweep of every foundations card; `foundPick` equal to `shotVersion`); `CI=true pnpm verify` exits 0 (2205 tests; 7 lint warnings, all the M-FOUND section's own imports in actions.ts); `check-mo.mjs found` 336/0 (1360x840 and 390x664 in Full, Lite, Still; 375x548 Full) and `found-motion` 72/0 (1360x840 and 390x664, three tiers) through the lock runner; evidence `mo-found` and `mo-found-lite`, 0 failures.
+
+**Asks.**
+- Lead, at the M-GUIDED merge: `Object.assign(ITEM_JUDGES, FOUND_JUDGES)` (M-GUIDED's `judge` reads `ITEM_JUDGES`); `ui/panel.ts` stands down while `state.screen` is set; M-GUIDED's `next` hands L0, L1, L2 and L6 to `foundNext` (its generic item rule has no item variants, L0 sets or L2 rounds).
+- Lead: foundations/ cannot import `ui/shots.ts`, so `foundPick` copies shotVersion for its places (a test holds them equal); a `shotVersion` on `PartCtx` would remove the copy.
+- Learning: review `FOUND_NEEDS_REVIEW` in `words-found.ts`.
+
+**Then (same day).** Spec gaps the lead named: H1's riding dots, F1-6's fold on a phone, F2-6's phone tabs and "H2 and He2" rows, F2-1's snap heights sized to the pitch. Fix round 1 from `plan/reviews/w4b-mfound-learning.md` (9 blockers, 11 majors, minors m2 to m9): every blocker and major with the reviewer's lines; the M-FOUND sweep now reads every try, final cards and the parts still open, checks L6's answers per pair, and proves the 10 planted kinds. Not done: m1 (a singular `{n}`: "1 valence electrons") needs a row per number form.
+
+**Next.** Design gate on the evidence folder; merge after M-TERMS.
+
 ## 2026-11-27 (design) Term card: a close that plays, nothing moves in Still, no tip without a word, 44 px phone buttons
 
 On `design/termcard-polish` from `lead/mo-hooks` 863032e. Four kit-owned M-TERMS gate findings (`plan/reviews/w4b-mterms-design-r1.md` on Sam's machine; spec terms-and-nav.md §1, §8.4, §9.10, §9.12, DESIGN-SPEC §2.4, §6.4).

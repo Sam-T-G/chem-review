@@ -49,6 +49,13 @@ function label(b: LabelBox, look: Look, cube: boolean): string {
   )
 }
 
+/** A level's label on its own, as a small SVG sized to the label (M-FOUND, lead 2026-11-28: H4's column and the F1-P
+ *  name chips draw orbital names with this renderer, so they match the board). */
+export function labelSvg(glyph: { letter: 'σ' | 'π'; star: boolean; sub: '1s' | '2s' | '2p' }, look: Look): string {
+  const w = labelTextWidth(look)
+  return `<svg class="mo-labelsvg" viewBox="0 0 ${n(w)} ${n(look.labelH + look.subDrop + 2)}" width="${n(w)}" height="${n(look.labelH + look.subDrop + 2)}" aria-hidden="true">${label({ x: 0, y: 0, w, h: look.labelH, glyph }, look, false)}</svg>`
+}
+
 /** The 12 px grape cube after a desktop label: the cue that the label opens the 3D view (§2.5). */
 function cubeMark(x: number, cy: number): string {
   const s = CUBE.size / 2
