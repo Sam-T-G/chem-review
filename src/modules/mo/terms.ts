@@ -255,7 +255,8 @@ function placeOfState(s: State): TermPlace {
   const later = (asked: SubStep, last: SubStep) => !!lesson && !!s.step && open.size > 0 && (LESSONS[lesson].steps[asked] === 'N' || LESSONS[lesson].steps[asked] === 'R') && STEP_AT(s.step) <= STEP_AT(last)
   const boAsked =
     any('G4.1', 'G4.2', 'G4.3', 'G4.4', 'G3c.dir', 'G7.1', 'G7.2', 'pred:He2+-holds', 'pred:Be2', 'pred:PR-O2-PLUS', 'pred:PR-N2-PLUS', 'screen:F2-6', 'item:F2-6', 'item:hold-be2', 'screen:F2-5') || later('G4.3', 'G4.4')
-  const unpairedAsked = any('G5.1', 'G5.2', 'pred:B2', 'pred:PR-O2-LEWIS', 'item:PR-O2-LEWIS') || later('G5.1', 'G4.4')
+  // DEMO-ITEMS: L10's compare items ask whether the two pictures agree on the unpaired count
+  const unpairedAsked = any('G5.1', 'G5.2', 'pred:B2', 'pred:PR-O2-LEWIS', 'item:PR-O2-LEWIS', 'item:agree-N2', 'item:agree-F2', 'item:agree-O2') || later('G5.1', 'G4.4')
   return { lesson, inLesson, at: lesson ? L(lesson) : 99, open, species, atoms: [...atoms], pairs, pool: lesson ? poolOf(lesson) : null, solved: s.solved, boAsked, unpairedAsked, step: s.step }
 }
 function screenOfItem(item: string | null): string | null {

@@ -1415,6 +1415,12 @@ export function screensOf(s: State): string[] {
       return e === 'item:F2-6' ? ['F2-6'] : []
     case 'L6':
       return [{ 'p-pair': 'L6-pair', 'p-count-atom': 'L6-count-atom', 'mo-count-six': 'L6-count-six' }[item] ?? item]
+    // DEMO-ITEMS: L7's hold item and L10's compare items run as foundations screens inside M-GUIDED's ladder (ladder L7,
+    // L10); every other entry of those lessons is a species or PR-O2-LEWIS, which the guided panel runs
+    case 'L7':
+      return item === 'hold-be2' ? ['L7-hold'] : []
+    case 'L10':
+      return /^agree-(N2|F2|O2)$/.test(item) ? ['L10-agree'] : []
     default:
       return []
   }
@@ -1480,6 +1486,12 @@ export function partsOf(s: State, screen: string | null = s.screen): FoundPart[]
       return [it('p-count-atom')]
     case 'L6-count-six':
       return [it('mo-count-six')]
+    // DEMO-ITEMS: the hold item asks Be2^+ first, then Be2 (coach-draft W-MO-71: the Be2^+ card can't help with Be2); a
+    // compare item is one pick
+    case 'L7-hold':
+      return [it('hold-be2', 'be2p'), it('hold-be2', 'be2')]
+    case 'L10-agree':
+      return [it(item)]
     default:
       return []
   }

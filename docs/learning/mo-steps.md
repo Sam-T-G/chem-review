@@ -23,3 +23,12 @@ Built in `src/modules/mo/foundations/`; the rules are in `src/modules/mo/actions
 - Card pictures: the count picture ("each brings ...") shows from try 2 on, on F2-3's and F2-L's count cards only; the fill-order picture names its boxes 1s, 2s and 2p. A student number of 1 reads "1 electron" (learning review round 2).
 - While F2-L's or F2-I's label question is open the diagram's own σ1s and σ*1s names are off the board. F1-6's count is asked over one mask that covers both pictures.
 - Every first-pick-final choice is committed as a pill and judged once. A label with two places is placed on its first wrong drop (wrong-ideas.md §1.4); this replaces foundations.md F2-L's "third miss places both".
+
+## L7's hold item and L10's compare items (DEMO-ITEMS)
+
+Built in `src/modules/mo/foundations/items.ts` as two foundations screens inside the guided ladder; the rules are in `actions.ts` (`screensOf`, `partsOf`, `FOUND_JUDGES`). Plan source: `A-ladder/ladder.md` L7 "Hold item" and L10 step 5.
+
+- L7, independent phase: "Does Be2+ hold together? Does Be2?" shows both filled diagrams side by side, with "Holds together" and "Doesn't hold together" under each. Be2+ is asked first, then Be2. Each first pick is final and becomes a pill under its diagram. A right pick gets its line ("... bond order is ½ and it holds together"); a wrong one gets the whole card at once: W-MO-71 for Be2+ "Doesn't hold together", W-MO-32 for Be2 "Holds together". The item covers its coverage kind and leaves the G1 and G3 streak alone.
+- L10, independent phase: for N2, F2 and O2, "Do the Lewis structure and the MO diagram agree about unpaired electrons?" shows the Lewis structure (from the Lewis engine) beside the filled MO diagram. "They agree" or "They don't agree", first pick final, as the pick pill. N2 and F2 agree; O2 does not. A miss resets L10's one-pass streak.
+- Neither screen labels a bond order or an unpaired count; the student reads them off the drawn electrons and dots.
+

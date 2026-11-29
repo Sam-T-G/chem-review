@@ -4,8 +4,9 @@
 // the parts it names for one atom. foundations/coach.ts picks the card and the try; the words live in words-found.ts.
 import type { WordId } from '../words'
 
-/** One card's rows. `final`: a first-pick-final card with no ask. `picture` and `note` are the draft's notes. */
-export type Card = { what: WordId; why?: WordId; ask?: WordId; try2?: WordId; answer?: WordId; final?: boolean; picture?: string; note?: string }
+/** One card's rows. `final`: a first-pick-final card with no ask; `finalAnswer`: a final card that also shows its answer
+ *  row (DEMO-ITEMS: the hold item's cards are what, why and answer at once). `picture` and `note` are the draft's notes. */
+export type Card = { what: WordId; why?: WordId; ask?: WordId; try2?: WordId; answer?: WordId; final?: boolean; finalAnswer?: boolean; picture?: string; note?: string }
 
 export const FOUND_CARDS: Readonly<Record<string, Card>> = {
   'f0-2:atomic-number': { what: 'w.fc.f0-2.atomic-number.what', why: 'w.fc.f0-2.atomic-number.why', ask: 'w.fc.f0-2.atomic-number.ask', try2: 'w.f0-2.try2', answer: 'w.f0-2.try3', picture: 'The student\'s own boxes with 1s grayed.', note: 'Oxygen 8. Coach W-MO-01 says oxygen 8 collides with W-MO-03 and goes to W-MO-91; FD F0-2 and this face route it here.' },
@@ -140,4 +141,7 @@ export const FOUND_CARDS: Readonly<Record<string, Card>> = {
   'l10:N2': { what: 'w.l10.compare.card.N2', final: true, note: 'combined row: split on " / "; row text ends in "(final)", strip it' },
   'l10:F2': { what: 'w.l10.compare.card.F2', final: true, note: 'combined row: split on " / "; row text ends in "(final)", strip it' },
   'l10:O2': { what: 'w.l10.compare.card.O2', final: true, note: 'combined row: split on " / "; row text ends in "(final)", strip it' },
+  // DEMO-ITEMS: the hold item's wrong picks, by part and the engine's idea (coach-draft W-MO-71, W-MO-32)
+  'l7-hold:be2p:any-antibonding-breaks': { what: 'w.fc.l7-hold.be2p.what', why: 'w.fc.l7-hold.be2p.why', answer: 'w.fc.l7-hold.be2p.answer', final: true, finalAnswer: true, note: 'Be2^+ "Doesn\'t hold together" (W-MO-71 hold item row).' },
+  'l7-hold:be2:antibonding-not-all-full': { what: 'w.fc.l7-hold.be2.what', why: 'w.fc.l7-hold.be2.why', answer: 'w.fc.l7-hold.be2.answer', final: true, finalAnswer: true, note: 'Be2 "Holds together" (W-MO-32 Be2 "yes").' },
 }

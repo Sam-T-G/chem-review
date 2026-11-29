@@ -10,6 +10,8 @@ L4's worked H2, and the H1 to H4 shots (plan A-ladder/foundations.md §4, ladder
 - `env.ts`: what the stages share (`Env`, `Ui`, `Stage`, `CueSpec`).
 - `l0.ts`: atom boxes and tray (F0-0, F0-1, F0-1i, F0-2), one atom (F0-4), the pictures (F0-3) and the p orbitals (F0-3i).
 - `waves.ts`: wave rows, orbital view, flip, node targets, F1-6's sort, F1-I, the Waves tab, the p pairs, H4's screen.
+- `items.ts`: DEMO-ITEMS: L7's hold item (Be2+ beside Be2, a pick under each) and L10's compare items (Lewis structure
+  beside the MO diagram), screens inside M-GUIDED's ladder; its Next ends the entry through the guided `next`.
 - `dia.ts`: the 1s diagram screens (F2-1, F2-2, F2-3, F2-L, F2-I, F2-5, F2-6) over M-DIAG's `layout()` and `diagramSvg()`.
 - `h4.ts`: H4's timetable as a frame function.
 - `shot.ts`: `foundPick` (shotVersion for these places) and `runFilm` (a film on the director's clock).

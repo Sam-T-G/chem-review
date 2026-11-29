@@ -132,6 +132,11 @@ export function cardKey(c: FoundCase): string | null {
     case 'L6-count-six':
       // "3 is one orbital for each pair" fits 3 only (review B3)
       return has('pi-one-orbital') ? 'l6-count:pi-one-orbital' : g === 3 ? 'l6-count:fewer-mos' : typeof g === 'number' && g < 6 ? 'fo:l6:fewer' : 'fo:l6:six'
+    // DEMO-ITEMS: the hold item's card follows the part and the engine's idea; a compare item's card its molecule
+    case 'L7-hold':
+      return c.ideas[0] ? `l7-hold:${c.part}:${c.ideas[0]}` : null
+    case 'L10-agree':
+      return `l10:${c.part.replace(/^agree-/, '')}`
     default:
       return null
   }
@@ -259,7 +264,7 @@ export function foundCoach(c: FoundCase, tryN: number, answerTry: number): CardS
   // lithium and beryllium: their try 2 lines end with no question; the question other atoms get follows (review m9)
   const liBe = c.screen === 'F0-4' && (c.atom === 'Li' || c.atom === 'Be')
   let lines: CardLine[]
-  if (final) lines = card.why ? [...line(what, 'what', { lead: true }), ...line(card.why, 'why')] : line(what, 'what', { two: true })
+  if (final) lines = card.why ? [...line(what, 'what', { lead: true }), ...line(card.why, 'why'), ...(card.finalAnswer ? line(answer, 'answer') : [])] : line(what, 'what', { two: true })
   else if (tryN >= answerTry) lines = [...line(what, 'what', { lead: true }), ...line(answer, 'answer')]
   else if (tryN >= 2 && card.try2 && !(c.atom && MO_ATOMS[c.atom].z === MO_ATOMS[c.atom].valence)) lines = [...line(what, 'what', { lead: true }), ...line(card.try2, 'try2'), ...(liBe ? line('w.fo.f0-4.outer-ask', 'ask') : [])]
   else lines = [...line(what, 'what'), ...line(card.why, 'why'), ...line(card.ask, 'ask')]

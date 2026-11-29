@@ -25,8 +25,8 @@ const mode = process.argv[2] ?? 'desktop'
 if (mode === 'terms') process.exit(await termsCheck(process.argv[3] ?? 'desktop'))
 /** Subcommands each W4b package adds in its own section at the end of this file (MO11): name -> async (args) => sessions. */
 const SUBCOMMANDS = {}
-if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion', 'extras', 'predict', 'still', 'lite', 'land', '3d', 'found', 'found-motion'].includes(mode)) {
-  console.log('usage: node scripts/check-mo.mjs desktop|phone|guided|motion|extras|predict|still|lite|land|3d|found|found-motion|terms [sizes] [tiers]')
+if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion', 'extras', 'predict', 'still', 'lite', 'land', '3d', 'found', 'found-motion', 'found-items'].includes(mode)) {
+  console.log('usage: node scripts/check-mo.mjs desktop|phone|guided|motion|extras|predict|still|lite|land|3d|found|found-motion|found-items|terms [sizes] [tiers]')
   process.exit(2)
 }
 const sizes = mode === 'desktop' ? [SIZES.desktop] : PHONE_HEIGHTS
@@ -2003,6 +2003,9 @@ async function* found(args) {
         })
         s.ok(!!tile && tile.in && tile.whole, `${tag}: H4: the counter tile inside the viewport and the board, its caption whole (${JSON.stringify(tile)})`)
 
+        // ---- DEMO-ITEMS: L7's hold item and L10's compare items (section at the end of this file)
+        await demoItems(s, tag, tier)
+
         s.ok(s.errors.length === 0, `${tag}: no page error (${s.errors.slice(0, 2).join(' | ')})`)
       } catch (e) {
         s.failed.push(`${tag}: ${String(e).split('\n')[0]}`)
@@ -2148,3 +2151,172 @@ async function* foundMotion(args) {
     }
 }
 SUBCOMMANDS['found-motion'] = foundMotion
+
+// =============================================================================================
+// DEMO-ITEMS: L7's hold item ("Does Be2^+ hold together? Does Be2?") and L10's three compare items ("Do the Lewis
+// structure and the MO diagram agree about unpaired electrons?") as foundations screens (foundations/items.ts). Part of
+// `found` (each size and tier), and on its own as `found-items [sizes] [tiers]`. Every answer is a real press or key
+// after a hit test (D-0013). With MO_DI_SHOTS=<folder> it saves each item's open and answered screen.
+//   MB_URL=http://localhost:5242 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs found-items 1360x840,390x664 full,still
+async function demoItems(s, tag, tier) {
+  const shotDir = process.env.MO_DI_SHOTS
+  const shoot = async (name) => {
+    if (!shotDir) return
+    const { mkdirSync } = await import('node:fs')
+    mkdirSync(shotDir, { recursive: true })
+    await s.wait(tier === 'still' ? 100 : 500)
+    await s.page.screenshot({ path: `${shotDir}/${tag.replace(/ /g, '-')}-${name}.png` })
+  }
+  const panelRect = () => s.eval(() => { const r = document.querySelector('.mo [data-region="panel"]').getBoundingClientRect(); return { top: r.top, left: r.left } })
+  /** The boxes of `sel` inside the viewport, and on a phone a screen element above the panel (the screen sits over it). */
+  const allInView = async (sel) => {
+    // read the end frame: the panel's pieces have finished inflating in (Full), up to 2 s
+    await s.page.waitForFunction(() => document.querySelector('.mo [data-region="panel"]').getAnimations({ subtree: true }).length === 0, null, { timeout: 2000 }).catch(() => {})
+    const p = await panelRect()
+    return s.eval(({ sel, p }) => {
+      const phone = window.innerWidth <= 880
+      const out = [...document.querySelectorAll(sel)].map((e) => {
+        const r = e.getBoundingClientRect()
+        const inPanel = !!e.closest('[data-region="panel"]')
+        return { ok: r.width > 0 && r.left >= -0.5 && r.right <= window.innerWidth + 0.5 && r.top >= -0.5 && r.bottom <= window.innerHeight + 0.5 && (!phone || inPanel || r.bottom <= p.top + 0.5), box: `${e.className.split(' ').pop()} ${Math.round(r.top)}-${Math.round(r.bottom)}` }
+      })
+      return { ok: out.length > 0 && out.every((x) => x.ok), boxes: out.filter((x) => !x.ok).map((x) => x.box).join('; ') }
+    }, { sel, p })
+  }
+  /** Where the hand goes over a pick's choices: the nearest choice to the finger at 6 samples 600 ms apart (Full only). */
+  const handVisits = async (sel) => {
+    const seen = []
+    for (let i = 0; i < 6; i++) {
+      seen.push(await s.eval((sel) => {
+        const f = document.querySelector('.mo .mb-fx .mb-finger.is-on')?.getBoundingClientRect()
+        if (!f) return 'none'
+        const p = { x: f.left + f.width / 2, y: f.top }
+        let best = null
+        for (const c of document.querySelectorAll(sel)) {
+          const r = c.getBoundingClientRect()
+          const d = Math.hypot(Math.max(r.left - p.x, 0, p.x - r.right), Math.max(r.top - p.y, 0, p.y - r.bottom))
+          if (!best || d < best.d) best = { d, v: c.dataset.value }
+        }
+        return best && best.d < 60 ? best.v : 'off'
+      }, sel))
+      await s.wait(600)
+    }
+    return seen
+  }
+  const leakText = (t) => /bond order|unpaired|holds together|doesn't hold|they agree|don't agree/i.test(t)
+
+  // ---- L7-hold: both diagrams and Be2+'s choices on screen; Be2+ right by a press, Be2 wrong by a press; the card
+  await entryAt(s, { lesson: 'L7', entry: 'item:hold-be2', phase: 'independent' })
+  let st = await fstate(s)
+  s.ok(st.screen === 'L7-hold', `${tag}: L7-hold opens for item:hold-be2 (${st.screen})`)
+  const holdOpen = await s.eval(() => ({
+    blocks: document.querySelectorAll('.mo .mo-dione .mo-difit').length,
+    arrows: [...document.querySelectorAll('.mo .mo-dione')].map((b) => b.querySelectorAll('.mo-fe').length),
+    choices: [...document.querySelectorAll('.mo [data-dchoice]')].map((b) => `${b.dataset.dchoice}:${b.dataset.value}`).join(),
+    cue: window.__mo.cue(),
+    screen: document.querySelector('.mo [data-host="screen"]').textContent,
+    panel: document.querySelector('.mo [data-region="panel"]').textContent,
+  }))
+  s.ok(holdOpen.blocks === 2 && holdOpen.arrows.join() === '3,4', `${tag}: L7-hold: Be2+ (3 electrons) beside Be2 (4) (${JSON.stringify(holdOpen.arrows)})`)
+  s.ok(holdOpen.choices === 'be2p:yes,be2p:no' && holdOpen.cue === 'choices', `${tag}: L7-hold: only Be2+'s two choices are open and glow (${holdOpen.choices}; cue ${holdOpen.cue})`)
+  s.ok(!/bond order|cancel/i.test(holdOpen.screen + holdOpen.panel), `${tag}: L7-hold: no bond order or reveal line on screen while the picks are open`)
+  { const v = await allInView('.mo .mo-dione .mo-difit, .mo [data-dchoice]'); s.ok(v.ok, `${tag}: L7-hold: both diagrams and the choices fit in view${tag.includes('390') ? ', above the panel' : ''} ${v.boxes}`) }
+  if (tier === 'full') {
+    const v = await handVisits('.mo [data-dchoice]')
+    s.ok(v.includes('yes') && v.includes('no'), `${tag}: L7-hold: the hand taps both of Be2+'s choices in turn (${v.join()})`)
+  }
+  await shoot('hold-open')
+  await s.press('.mo [data-dchoice="be2p"][data-value="yes"]', { after: tier === 'still' ? 300 : 700 })
+  st = await fstate(s)
+  const afterOne = await s.eval(() => ({ pill: document.querySelector('.mo [data-pill="be2p"]')?.className ?? '', next: [...document.querySelectorAll('.mo [data-dchoice]')].map((b) => `${b.dataset.dchoice}:${b.dataset.value}`).join(), panel: document.querySelector('.mo [data-region="panel"]').textContent }))
+  s.ok(st.answers['item:hold-be2:be2p']?.right && /is-right/.test(afterOne.pill), `${tag}: L7-hold: a press on Be2+ "Holds together" is right and its pill takes the check (${afterOne.pill})`)
+  s.ok(/bond order is ½ and it holds together/.test(afterOne.panel) && afterOne.next === 'be2:yes,be2:no', `${tag}: L7-hold: Be2+'s line lands and Be2's choices open (${afterOne.next})`)
+  s.ok(!/Be2 has 2 bonding|Be2's bond order/.test(afterOne.panel), `${tag}: L7-hold: nothing on screen answers Be2 while it is open`)
+  await s.press('.mo [data-dchoice="be2"][data-value="yes"]', { after: tier === 'still' ? 400 : 900 })
+  st = await fstate(s)
+  const afterTwo = await s.eval(() => ({ pill: document.querySelector('.mo [data-pill="be2"]')?.className ?? '', card: document.querySelector('.mo .mo-fcard')?.textContent ?? '', next: !!document.querySelector('.mo [data-region="panel"] [data-fact="next"]'), choices: document.querySelectorAll('.mo [data-dchoice]').length }))
+  s.ok(st.answers['item:hold-be2:be2']?.given && /is-wrong/.test(afterTwo.pill) && afterTwo.choices === 0, `${tag}: L7-hold: Be2 "Holds together" is final: handed over, the pill takes the straw border, no choices left`)
+  s.ok(/π\*2p and σ\*2p orbitals are empty/.test(afterTwo.card) && /bond order is 0/.test(afterTwo.card), `${tag}: L7-hold: the W-MO-32 card names the empty orbitals and gives the answer (${afterTwo.card.slice(0, 80)})`)
+  { const v = await allInView('.mo .mo-fcard, .mo [data-region="panel"] [data-fact="next"]'); s.ok(afterTwo.next && v.ok, `${tag}: L7-hold: the card and Next are in view ${v.boxes}`) }
+  const lead = await s.eval(() => { const l = document.querySelector('.mo .mo-fcard .mb-coach-lead'); const sub = l?.querySelector('sub')?.getBoundingClientRect(); const box = l?.getBoundingClientRect(); return { kids: l ? [...l.children].map((c) => c.tagName).join() : '', subLeft: sub ? Math.round(sub.left - box.left) : -1 } })
+  s.ok(lead.kids === 'SPAN' && lead.subLeft >= 0 && lead.subLeft < 40, `${tag}: L7-hold: the card's lead keeps Be2's subscript beside its letters (${JSON.stringify(lead)})`)
+  await shoot('hold-answered')
+  await pressNext(s)
+  st = await fstate(s)
+  s.ok(st.screen === null || st.entry !== 'item:hold-be2', `${tag}: L7-hold: Next closes the screen and hands the entry back to the lesson (${st.screen} ${st.entry})`)
+  // the keys 1 and 2 pick the open part's choices
+  await entryAt(s, { lesson: 'L7', entry: 'item:hold-be2', phase: 'independent' })
+  await s.key('1')
+  await s.wait(tier === 'still' ? 300 : 600)
+  s.ok((await fstate(s)).answers['item:hold-be2:be2p']?.answer?.value === 'yes', `${tag}: L7-hold: the key 1 picks Be2+'s first choice`)
+  await s.key('2')
+  await s.wait(tier === 'still' ? 300 : 600)
+  st = await fstate(s)
+  s.ok(st.answers['item:hold-be2:be2']?.right, `${tag}: L7-hold: the key 2 picks "Doesn't hold together" for Be2, right`)
+
+  s.ok(await s.eval(() => !document.querySelector('.mo .mo-di .mo-cube') || [...document.querySelectorAll('.mo .mo-di .mo-cube')].every((c) => c.getBoundingClientRect().width === 0)), `${tag}: L7-hold: no 3D cube mark on the still diagrams`)
+
+  // ---- L10-agree: the Lewis structure beside the MO diagram; N2 and F2 right, O2 wrong
+  const want = { N2: { dots: 4, arrows: 10, right: 'agree', press: 'agree' }, F2: { dots: 12, arrows: 14, right: 'agree', press: 'agree' }, O2: { dots: 8, arrows: 12, right: 'disagree', press: 'agree' } }
+  for (const [x, w] of Object.entries(want)) {
+    await entryAt(s, { lesson: 'L10', entry: `item:agree-${x}`, phase: 'independent' })
+    st = await fstate(s)
+    const open = await s.eval(() => ({
+      dots: document.querySelectorAll('.mo .mo-dilewis-pic .mb-pic-dot').length,
+      arrows: document.querySelectorAll('.mo .mo-dimo .mo-fe').length,
+      caps: [...document.querySelectorAll('.mo .mo-dicap')].map((e) => e.textContent).join(' | '),
+      cue: window.__mo.cue(),
+      screen: document.querySelector('.mo [data-host="screen"]').textContent,
+      lines: document.querySelectorAll('.mo .mo-freveal, .mo .mo-fcard, .mo .mo-fpill').length,
+    }))
+    s.ok(st.screen === 'L10-agree' && open.dots === w.dots && open.arrows === w.arrows, `${tag}: L10 ${x}: the Lewis structure (${open.dots} dots) beside the MO diagram (${open.arrows} electrons)`)
+    s.ok(/Lewis structure/.test(open.caps) && /MO diagram/.test(open.caps) && open.cue === 'choices', `${tag}: L10 ${x}: both pictures named, the choices glow (${open.caps}; ${open.cue})`)
+    s.ok(!leakText(open.screen) && open.lines === 0, `${tag}: L10 ${x}: no count, verdict or line on screen while the pick is open`)
+    { const v = await allInView('.mo .mo-dilewis-pic, .mo .mo-dimo .mo-difit'); s.ok(v.ok, `${tag}: L10 ${x}: both pictures in view${tag.includes('390') ? ', above the panel' : ''} ${v.boxes}`) }
+    { const v = await allInView('.mo [data-region="panel"] .mo-fprompt, .mo [data-region="panel"] .mo-fchoice'); s.ok(v.ok, `${tag}: L10 ${x}: the question and both choices are in view without a scroll ${v.boxes}`) }
+    if (tier === 'full' && !tag.includes('390')) {
+      const v = await handVisits('.mo [data-region="panel"] .mo-fchoice')
+      s.ok(v.includes('agree') && v.includes('disagree'), `${tag}: L10 ${x}: the hand taps both choices in turn (${v.join()})`)
+    }
+    if (x === 'O2') await shoot('agree-O2-open')
+    await s.press(`.mo [data-region="panel"] .mo-fchoice[data-value="${w.press}"]`, { after: tier === 'still' ? 400 : 900 })
+    st = await fstate(s)
+    const rec = st.answers[`item:agree-${x}`]
+    const after = await s.eval(() => ({ pill: document.querySelector('.mo .mo-fpill')?.className ?? '', pillText: document.querySelector('.mo .mo-fpill')?.textContent ?? '', line: document.querySelector('.mo .mo-freveal')?.textContent ?? '', card: document.querySelector('.mo .mo-fcard')?.textContent ?? '', choices: document.querySelectorAll('.mo .mo-fchoice').length, next: !!document.querySelector('.mo [data-region="panel"] [data-fact="next"]') }))
+    const right = w.press === w.right
+    s.ok(!!rec && rec.tries === 1 && rec.right === right && rec.given === !right, `${tag}: L10 ${x}: "${w.press}" is judged ${right ? 'right' : 'wrong and final'} on the first pick`)
+    s.ok(after.choices === 0 && (right ? /is-right/.test(after.pill) : /is-wrong/.test(after.pill)), `${tag}: L10 ${x}: the pick becomes the pill with its verdict (${after.pillText}: ${after.pill})`)
+    s.ok(right ? /both have 0 unpaired electrons/.test(after.line) : /2 unpaired electrons/.test(after.card) && /every electron paired/.test(after.card), `${tag}: L10 ${x}: ${right ? 'the right line' : 'the card'} lands (${(right ? after.line : after.card).slice(0, 70)})`)
+    { const v = await allInView('.mo .mo-fpill, .mo [data-region="panel"] [data-fact="next"]'); s.ok(after.next && v.ok, `${tag}: L10 ${x}: the pill and Next are in view ${v.boxes}`) }
+    if (x === 'O2') await shoot('agree-O2-answered')
+    if (x === 'N2') await shoot('agree-N2-answered')
+    await pressNext(s)
+    // without M-GUIDED's ladder the lesson waits with the screen closed; with it the next entry is on (another compare
+    // item opens the screen again for its own molecule)
+    { const n = await fstate(s); s.ok(n.screen === null || n.entry !== `item:agree-${x}`, `${tag}: L10 ${x}: Next closes the screen and leaves the item (${n.screen} ${n.entry})`) }
+  }
+}
+
+async function* foundItems(args) {
+  const sizes = args[0] ? args[0].split(',').map((x) => sizeOf(x).name) : [SIZES.desktop, '390x664']
+  const tiers = args[1] ? args[1].split(',') : ['full', 'still']
+  console.log(`check-mo found-items (DEMO-ITEMS: L7 hold item, L10 compare items) against ${baseUrl()}`)
+  for (const size of sizes)
+    for (const tier of tiers) {
+      const s = await launch({ size, reducedMotion: tier === 'still', census: true })
+      const tag = `${size} ${tier}`
+      try {
+        await s.goto(`/mo?fx=${tier}`)
+        await s.page.waitForFunction(() => !!window.__mo, null, { timeout: 15000 })
+        await demoItems(s, tag, tier)
+        s.ok(await s.eval(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${tag}: no sideways scroll`)
+        s.ok(s.errors.length === 0, `${tag}: no page error (${s.errors.slice(0, 2).join(' | ')})`)
+      } catch (e) {
+        s.failed.push(`${tag}: ${String(e).split('\n')[0]}`)
+        console.log(`  ERROR ${tag}: ${String(e).split('\n').slice(0, 3).join(' ')}`)
+      }
+      yield s
+    }
+}
+SUBCOMMANDS['found-items'] = foundItems
+// ---- end DEMO-ITEMS

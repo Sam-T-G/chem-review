@@ -148,6 +148,18 @@ W4b package M-GUIDED on `mo/guided` from `lead/mo-hooks` 9f42a27 (plan platform.
 **Asks.** Design or lead: the cue loop in Still (above). Lead: L14's coverage kind "one series" can never come up, because L14's pool (`CORE_RUN_SPECIES`) holds no series (flow.ts). Learning: review the five reworded rows, the three coach lines above, and the coach lines the card builders wrote where the draft has no text (marked in coach.ts). Lead: the sweep accepts one reviewed leak by name (G1a try 2 on hydrogen and helium, W-MO-02's spec line). M-DIAG: the board moves call `answer` through the panel's watcher (G3 when every electron is placed, G3c on each moved electron); G4.1 drops call `sortLevel`, G5.1 taps `toggleMark`.
 
 **Next.** Merge after M-DIAG, M-3D, M-TERMS and M-FOUND; then rerun the browser subcommands on the real board.
+## 2026-11-29 (mo) DEMO-ITEMS: L7's hold item and L10's compare items get their screens
+
+On `mo/demo-items` (from lead/mo-hooks 41c4679). The judges were M-FOUND's; the items had no screen, so L7 and L10 could not finish in a browser.
+- `actions.ts` (M-FOUND section, marked): `screensOf` opens `L7-hold` for `item:hold-be2` and `L10-agree` for `item:agree-N2/F2/O2`; `partsOf` asks Be2+ then Be2, and a compare item as one pick. Each pick is first pick final.
+- `foundations/items.ts`: Be2+ and Be2 filled diagrams side by side with "Holds together" / "Doesn't hold together" under the open one, then a pill with its verdict at +120 ms; the compare item draws the Lewis engine's structure (`chem/solve.ts`) with the kit's Lewis figure beside the filled MO diagram, choices as the pick pill in the panel. The hand taps both choices in screen order; no bond order or unpaired label is drawn.
+- Words: the draft's choice rows, the W-MO-71 and W-MO-32 hold-item cards (coach-draft, as written; a final card that also shows its answer row, `Card.finalAnswer`), and own rows for the captions and screen-reader names (`w.di.*`, waiting on learning's review). The coach card's lead now wraps its text in a span, so a formula's subscript stays on its line (it was a flex item on every foundations card).
+- `terms.ts` (marked): an open compare item counts as asking the unpaired count (MT4 holds).
+
+**Checked.** Tests first in `mo-flow` and `mo-words` (seen red). `CI=true pnpm verify` exits 0 (2359 tests). `check-mo found-items` (also called inside `found`) at 1360x840 and 390x664 in Full and Still. In a scratch tree of mo/guided with this diff, a ladder test runs L7 and L10 from Start to the gate through the item screens and M-GUIDED's `next` (with and without a first miss); it fails without the screens.
+
+**Asks.** Lead: at the merge with mo/guided, check-mo's mode list line conflicts (union both lists), and the ladder test block in the DEMO-ITEMS return goes into mo-flow. Learning: review the `w.di.*` rows.
+
 ## 2026-11-28 (mo) M-FOUND: the PM check's three fixes (plan/reviews/w4b-mfound-pm-check.md)
 
 On `mo/foundations`, each with a check-mo assert written first and seen red.

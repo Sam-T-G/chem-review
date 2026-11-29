@@ -1576,3 +1576,149 @@ describe('M-FOUND (code review of fix round 3, finding 2): the haptic of a commi
     expect(commitFeel('F1-6', 'screen:F1-6:count', true)).toBe('bond')
   })
 })
+
+// =============================================================================================
+// DEMO-ITEMS: L7's hold item and L10's three compare items as foundations screens (ladder L7 "Hold item", L10 step 5).
+// Each item opens its screen inside the lesson's ladder, is judged by FOUND_JUDGES with its first pick final, and its
+// screen ends with the records the guided ladder reads (item keys, a clean try, the coverage subject). The whole-lesson
+// runs to the gate go through M-GUIDED's `next`, which this branch does not have yet (DEMO-ITEMS return note).
+describe('DEMO-ITEMS: the hold item and the compare items open their screens (ladder L7, L10)', () => {
+  const at = (lesson: LessonId, entry: string, phase: Phase) => ({ ...fresh(), lesson, entry, species: entry.includes(':') ? null : entry, set: 'main', ladder: { main: { phase, streak: { count: 0, on: [] }, coverage: [], known: false } } }) as F.State
+  it('item:hold-be2 opens L7-hold, each item:agree-* opens L10-agree; the species and PR-O2-LEWIS open none', () => {
+    expect(F.screensOf(at('L7', 'item:hold-be2', 'independent'))).toEqual(['L7-hold'])
+    for (const x of ['N2', 'F2', 'O2']) expect(F.screensOf(at('L10', `item:agree-${x}`, 'independent'))).toEqual(['L10-agree'])
+    expect(F.screensOf(at('L7', 'be2-p1', 'independent'))).toEqual([])
+    expect(F.screensOf(at('L10', 'item:PR-O2-LEWIS', 'faded'))).toEqual([])
+    expect(F.screensOf(at('L10', 'o2', 'faded'))).toEqual([])
+  })
+  it('the hold item asks Be2^+ first and then Be2, each part an item ask; a compare item is one pick', () => {
+    const s = F.openScreen(at('L7', 'item:hold-be2', 'independent'), 'L7-hold')
+    expect(s.step).toBeNull()
+    expect(F.partsOf(s).map((p) => askKey(p.ask))).toEqual(['item:hold-be2:be2p', 'item:hold-be2:be2'])
+    const c = F.openScreen(at('L10', 'item:agree-O2', 'independent'), 'L10-agree')
+    expect(F.partsOf(c).map((p) => askKey(p.ask))).toEqual(['item:agree-O2'])
+  })
+  it('Be2 waits until Be2^+ is answered', () => {
+    const s = F.openScreen(at('L7', 'item:hold-be2', 'independent'), 'L7-hold')
+    expect(F.foundAnswer(s, { item: 'hold-be2', part: 'be2' }, chooseF('no'))).toBe(s)
+  })
+})
+
+describe('DEMO-ITEMS: each pick is judged once, first pick final (ladder L7 hold item, L10 G-L12)', () => {
+  const open = (lesson: LessonId, entry: string, screen: string) => F.openScreen({ ...fresh(), lesson, entry, set: 'main', ladder: { main: { phase: 'independent', streak: { count: 0, on: [] }, coverage: [], known: false } } }, screen)
+  it('Be2^+ holds together (bond order ½), Be2 does not (bond order 0); two right picks are a clean try that leads on', () => {
+    let s = open('L7', 'item:hold-be2', 'L7-hold')
+    s = F.foundAnswer(s, { item: 'hold-be2', part: 'be2p' }, chooseF('yes'))
+    expect(s.answers['item:hold-be2:be2p']).toMatchObject({ tries: 1, right: true, given: false })
+    expect(F.foundCanNext(s)).toBe(false)
+    s = F.foundAnswer(s, { item: 'hold-be2', part: 'be2' }, chooseF('no'))
+    expect(s.answers['item:hold-be2:be2']).toMatchObject({ tries: 1, right: true, given: false })
+    expect(F.foundClean(s)).toBe(true)
+    expect(F.foundCanNext(s)).toBe(true)
+    expect(F.foundSubject(s)).toEqual({ kind: 'item', item: 'hold-be2' })
+    expect(LESSONS.L7.coverage.find((k) => k.id.includes('hold-be2'))!.test(F.foundSubject(s)!)).toBe(true)
+    // the screen closes and hands the entry back to the lesson's own ladder (M-GUIDED's next)
+    const out = F.foundNext(s)
+    expect(out.screen).toBeNull()
+    expect(out.entry).toBe('item:hold-be2')
+  })
+  it('a wrong pick is final: the answer is handed over on the first try, the engine names the idea, a second pick is refused', () => {
+    let s = open('L7', 'item:hold-be2', 'L7-hold')
+    s = F.foundAnswer(s, { item: 'hold-be2', part: 'be2p' }, chooseF('no'))
+    expect(s.answers['item:hold-be2:be2p']).toMatchObject({ tries: 1, right: false, given: true })
+    expect(F.judgeFound(s, { item: 'hold-be2', part: 'be2p' }, chooseF('no'))!.ideas).toEqual(['any-antibonding-breaks'])
+    expect(F.foundAnswer(s, { item: 'hold-be2', part: 'be2p' }, chooseF('yes'))).toBe(s)
+    s = F.foundAnswer(s, { item: 'hold-be2', part: 'be2' }, chooseF('yes'))
+    expect(s.answers['item:hold-be2:be2']).toMatchObject({ tries: 1, right: false, given: true })
+    expect(F.judgeFound(s, { item: 'hold-be2', part: 'be2' }, chooseF('yes'))!.ideas).toEqual(['antibonding-not-all-full'])
+    expect(F.foundClean(s)).toBe(false)
+    expect(F.foundNext(s).screen).toBeNull()
+  })
+  it('N2 and F2 agree, O2 does not; each compare item is clean on a right first pick and given on a wrong one', () => {
+    for (const [x, right, wrong] of [['N2', 'agree', 'disagree'], ['F2', 'agree', 'disagree'], ['O2', 'disagree', 'agree']] as const) {
+      const s0 = open('L10', `item:agree-${x}`, 'L10-agree')
+      const r = F.foundAnswer(s0, { item: `agree-${x}` }, chooseF(right))
+      expect(r.answers[`item:agree-${x}`], x).toMatchObject({ tries: 1, right: true, given: false })
+      expect(F.foundClean(r)).toBe(true)
+      expect(LESSONS.L10.coverage.find((k) => k.id.includes(`agree-${x}`))!.test(F.foundSubject(r)!)).toBe(true)
+      const w = F.foundAnswer(s0, { item: `agree-${x}` }, chooseF(wrong))
+      expect(w.answers[`item:agree-${x}`], x).toMatchObject({ tries: 1, right: false, given: true })
+      expect(F.foundClean(w)).toBe(false)
+      expect(F.foundNext(r).screen).toBeNull()
+    }
+  })
+})
+
+describe('DEMO-ITEMS: on a compare item the unpaired count is the question (terms.ts holds, MT4)', () => {
+  it('the term place of an open compare item marks the unpaired count as asked, and not once it is answered', async () => {
+    const { placeOf } = await import('../src/modules/mo/terms')
+    const s = F.openScreen({ ...fresh(), lesson: 'L10', entry: 'item:agree-N2', set: 'main', ladder: { main: { phase: 'independent', streak: { count: 0, on: [] }, coverage: [], known: false } } }, 'L10-agree')
+    expect(placeOf(s).unpairedAsked).toBe(true)
+    expect(placeOf(F.foundAnswer(s, { item: 'agree-N2' }, chooseF('agree'))).unpairedAsked).toBe(false)
+  })
+})
+
+// DEMO-ITEMS (needs M-GUIDED's `next`): L7 and L10 from Start to the gate with the hold item and the compare items
+// answered on their screens, the way foundations/part.ts runs them: the screen opens on the item entry, each part is
+// pressed, Next closes the screen (foundNext) and the guided `next` ends the entry. A first miss on each item resets the
+// streak (L10) or leaves it alone (L7: the hold item sits outside the G1 and G3 streak), and the gate still closes.
+describe('DEMO-ITEMS: L7 and L10 close their gates through the item screens', () => {
+  const RIGHT: Record<string, string> = { be2p: 'yes', be2: 'no', 'agree-N2': 'agree', 'agree-F2': 'agree', 'agree-O2': 'disagree' }
+  const WRONG: Record<string, string> = { be2p: 'no', be2: 'yes', 'agree-N2': 'disagree', 'agree-F2': 'disagree', 'agree-O2': 'agree' }
+  const run = (lesson: LessonId, missFirst: boolean) => {
+    let s = A.openLesson(initialState('lessons'), lesson)
+    const seen: string[] = []
+    const missed = new Set<string>()
+    for (let moves = 0; moves < 3000 && !s.solved.includes(lesson); moves++) {
+      if (s.entry === 'item:PR-O2-LEWIS') {
+        if (!A.settled(s.answers['item:PR-O2-LEWIS'])) s = A.answer(s, { item: 'PR-O2-LEWIS' }, num(0))
+        else if (A.openPrediction(s)) s = A.commitHook(s, 'paired')
+        else s = A.next(s)
+        continue
+      }
+      if (A.openPrediction(s)) {
+        s = A.commitHook(s, A.openPrediction(s)!.choices[0]!.value)
+        continue
+      }
+      const due = A.screensOf(s)[0]
+      if (due && !s.screen) {
+        // the part opens the item's screen (foundations/part.ts screenDue)
+        s = A.openScreen(s, due)
+        seen.push(`${s.entry}>${s.screen}`)
+        continue
+      }
+      if (s.screen) {
+        const p = A.openPart(s)
+        if (p) {
+          const miss = missFirst && !missed.has(p.id)
+          missed.add(p.id)
+          const out = A.foundAnswer(s, p.ask, pick(miss ? WRONG[p.id]! : RIGHT[p.id]!))
+          expect(out, `${s.screen} ${p.id}`).not.toBe(s)
+          s = out
+          continue
+        }
+        const closed = A.foundNext(s)
+        expect(closed.screen).toBeNull()
+        s = A.next(closed)
+        continue
+      }
+      const before = s
+      s = s.step || A.worked(s) ? rightMove(s) : A.next(s)
+      if (s === before) throw new Error(`${lesson} stuck at ${s.entry} ${s.step} move ${s.move}`)
+    }
+    return { s, seen }
+  }
+  for (const missFirst of [false, true]) {
+    it(`L7 reaches its gate with the hold item on its screen${missFirst ? ' after a miss on both picks' : ''}`, () => {
+      const { s, seen } = run('L7', missFirst)
+      expect(seen).toContain('item:hold-be2>L7-hold')
+      expect(s.solved).toContain('L7')
+      expect(here(s).coverage).toContain("item('hold-be2')")
+    })
+    it(`L10 reaches its gate with the three compare items on their screen${missFirst ? ' after a miss on each' : ''}`, () => {
+      const { s, seen } = run('L10', missFirst)
+      for (const x of ['N2', 'F2', 'O2']) expect(seen).toContain(`item:agree-${x}>L10-agree`)
+      expect(s.solved).toContain('L10')
+    })
+  }
+})

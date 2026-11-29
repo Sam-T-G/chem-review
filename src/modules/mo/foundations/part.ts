@@ -12,6 +12,7 @@ import { createPairView, PAIR_LOOK, type PairView } from '../diagram/pairview'
 import { definePart, type PartCtx } from '../plug'
 import { ms } from '../timing'
 import { createDia } from './dia'
+import { createItems } from './items'
 import { centerOf, commitFeel, haloOf, roundOf, type CueSpec, type Env, type Stage, type Ui } from './env'
 import { createL0 } from './l0'
 import { f24FillHtml, f25FillHtml, isCount, panelHtml } from './panel'
@@ -67,7 +68,7 @@ function createFound(ctx: PartCtx): Found {
           }),
   }
   const gone = () => ctx.signal.aborted
-  const stages: Stage[] = [createL0(env), createWaves(env), createDia(env)]
+  const stages: Stage[] = [createL0(env), createWaves(env), createDia(env), createItems(env)]
   let stage: Stage | null = null
   let shownScreen: string | null = null
 
@@ -108,8 +109,15 @@ function createFound(ctx: PartCtx): Found {
       // the newest line first, then Next at the panel's foot, so both end in view (design r2)
       const last = [...ctx.regions.panel.querySelectorAll<HTMLElement>('.mo-fcard, .mo-freveal')].pop()
       const nxt = ctx.regions.panel.querySelector<HTMLElement>('[data-fact="next"]')
-      last?.scrollIntoView({ block: 'nearest' })
-      nxt?.scrollIntoView({ block: 'end' })
+      const settle = () => {
+        last?.scrollIntoView({ block: 'nearest' })
+        nxt?.scrollIntoView({ block: 'end' })
+      }
+      settle()
+      // DEMO-ITEMS: pieces still inflating in grow the panel after this scroll and pushed Next 16 px under a phone's
+      // bottom edge (check-mo found-items, Full at 390x664): scroll once more when they have finished
+      const growing = ctx.regions.panel.getAnimations({ subtree: true }).filter((x) => Number.isFinite(x.effect?.getComputedTiming().endTime ?? Infinity))
+      if (growing.length) void Promise.allSettled(growing.map((x) => x.finished)).then(() => !gone() && !ctx.shots.running() && settle())
     }
     ctx.cue.wake()
   }
@@ -245,7 +253,7 @@ function createFound(ctx: PartCtx): Found {
     if (!s.screen || e.altKey || e.metaKey || e.ctrlKey) return
     const k = Number(e.key)
     if (!Number.isInteger(k) || k < 1 || k > 5) return
-    const btn = ctx.regions.panel.querySelector<HTMLElement>(`.mo-fchoice[data-key="${k}"]`) ?? host.querySelector<HTMLElement>(`.mo-ftile[data-key="${k}"]`)
+    const btn = ctx.regions.panel.querySelector<HTMLElement>(`.mo-fchoice[data-key="${k}"]`) ?? host.querySelector<HTMLElement>(`.mo-ftile[data-key="${k}"], .mo-dichoice[data-key="${k}"]`)
     if (!btn) return
     e.preventDefault()
     btn.click()

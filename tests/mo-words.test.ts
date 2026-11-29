@@ -1096,3 +1096,39 @@ describe('M-GUIDED land check B1: F2-5 hands back to the guided Next once H3.apa
     expect({ entry: n.entry, screen: n.screen, phase: A.phaseOfState(n) }).toEqual({ entry: 'h2-p1', screen: null, phase: 'independent' })
   })
 })
+
+// =============================================================================================
+// DEMO-ITEMS: the cards of L7's hold item and L10's compare items. Each pick is first pick final, so each wrong pick shows
+// its whole card at once (what the pick missed, why, and the answer); the Be2^+ card and the Be2^+ right line show
+// while Be2 is still open, so neither may say whether Be2 holds together.
+describe('DEMO-ITEMS: the hold item and compare item cards', () => {
+  const be2Open: FOpen = { what: 'Be2 holds or not', re: /Be2(?![\^+])\b[^.]*\b(bond order is 0|doesn't hold|don't hold|no bond|holds? together)|cancel (both|all|the 2 bonding)/ }
+  const render = (c: Omit<FoundCase, 'ideas'>, ask: FAsk, pick: string) => {
+    const v = FOUND_JUDGES['item' in ask ? ask.item : '']!(fInit('lessons'), ask, { kind: 'choice', value: pick })!
+    expect(v.right, `${c.part} ${pick}`).toBe(false)
+    const shown = foundCoach({ ...c, ideas: v.ideas }, 1, answerTryOf(v))
+    return { shown, text: shown ? cardText(shown, (wid, sl) => text_(wid, sl)) : [] }
+  }
+  it('Be2^+ "Doesn\'t hold together": W-MO-71 in three lines, and nothing about Be2', () => {
+    const { shown, text: t } = render({ screen: 'L7-hold', part: 'be2p', given: 'no' }, { item: 'hold-be2', part: 'be2p' }, 'no')
+    expect(shown?.gives).toBe(true)
+    expect(t).toEqual(['Be2^+ has 1 electron in σ*2s, an antibonding orbital.', 'That 1 antibonding electron cancels only 1 of the 2 bonding electrons in σ2s. 1 bonding electron is left.', 'Be2^+\'s bond order is ½, so the two beryllium atoms hold together.'])
+    expect(t.join(' ')).not.toMatch(be2Open.re)
+    expect(text('w.l7.hold.right.be2p')).not.toMatch(be2Open.re)
+  })
+  it('Be2 "Holds together": W-MO-32 in three lines', () => {
+    const { text: t } = render({ screen: 'L7-hold', part: 'be2', given: 'yes' }, { item: 'hold-be2', part: 'be2' }, 'yes')
+    expect(t[0]).toBe('Be2\'s π*2p and σ*2p orbitals are empty.')
+    expect(t[2]).toBe('Be2\'s bond order is 0, so the two beryllium atoms don\'t hold together.')
+    expect(t).toHaveLength(3)
+  })
+  it('each compare item\'s wrong pick shows its card (lead and why), with no draft notes', () => {
+    for (const [x, pick] of [['N2', 'disagree'], ['F2', 'disagree'], ['O2', 'agree']] as const) {
+      const { shown, text: t } = render({ screen: 'L10-agree', part: `agree-${x}`, given: pick }, { item: `agree-${x}` }, pick)
+      expect(shown?.final, x).toBe(true)
+      expect(t, x).toHaveLength(2)
+      expect(t.join(' '), x).not.toMatch(/\(final\)| \/ |[{}]/)
+      expect(t[0], x).toBe(`${x}'s Lewis structure has every electron paired.`)
+    }
+  })
+})

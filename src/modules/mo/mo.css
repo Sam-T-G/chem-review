@@ -3074,3 +3074,129 @@
 @media (max-width: 880px) and (max-height: 499px) {
   .mo .mo-panel .mo-coach:not([data-sheet='short']) { max-height: var(--mo-coach-room, calc(100vh - 140px)); overflow-y: auto; overscroll-behavior: contain; }
 }
+
+/* ---- DEMO-ITEMS: L7's hold item and L10's compare items (foundations/items.ts) ----
+   The hold item: Be2+ and Be2 side by side, each a formula over its filled diagram and its two choices (then its pill)
+   under it. A compare item: the Lewis structure beside the MO diagram on desktop, over it on a phone. */
+.mo .mo-di {
+  justify-content: center;
+}
+/* the still diagrams open no 3D card here, so the level names carry no cube mark */
+.mo .mo-di .mo-cube {
+  display: none;
+}
+.mo .mo-dihold {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  width: 100%;
+}
+.mo .mo-dione {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.mo .mo-ditag,
+.mo .mo-dicap {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 18px;
+  color: var(--ink);
+  text-align: center;
+}
+.mo .mo-difit {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+}
+.mo .mo-difit .mo-dihalf {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+/* the choices under a diagram, or the pill they become; the slot keeps its height so nothing moves under it */
+.mo .mo-dipick {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 96px;
+  width: 100%;
+}
+.mo .mo-dichoice {
+  min-height: 44px;
+  text-align: center;
+}
+.mo .mo-dipill {
+  align-self: flex-start;
+}
+.mo .mo-dicmp {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  width: 100%;
+}
+.mo .mo-difig {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.mo .mo-dilewis-pic {
+  display: block;
+  width: 190px;
+  line-height: 0;
+}
+.mo .mo-dilewis-pic svg {
+  width: 100%;
+  height: auto;
+}
+@media (max-width: 880px) {
+  .mo .mo-dihold {
+    gap: 12px;
+  }
+  .mo .mo-ditag,
+  .mo .mo-dicap {
+    font-size: 15px;
+  }
+  .mo .mo-dipick {
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .mo .mo-dichoice {
+    padding: 4px 8px;
+    font-size: 14px;
+  }
+  .mo .mo-dipill {
+    align-self: center;
+  }
+  .mo .mo-dicmp {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .mo .mo-difig {
+    gap: 4px;
+  }
+  .mo .mo-dilewis-pic {
+    width: 124px;
+  }
+  /* a compare item's two choices side by side, so the question, the how-to line and both fit the panel */
+  .mo .mo-fpanel[data-screen='L10-agree'] .mo-fchoices {
+    flex-direction: row;
+  }
+  .mo .mo-fpanel[data-screen='L10-agree'] .mo-fchoice {
+    flex: 1 1 0;
+    text-align: center;
+  }
+}
+/* ---- end DEMO-ITEMS ---- */

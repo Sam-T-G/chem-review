@@ -24,6 +24,8 @@ export function choicesOf(s: State, p: FoundPart, a: A): { value: string; label:
   if (sc === 'F2-6' && p.id === 'rule') return [{ value: 'more', label: 'w.f2-6.choice.more' }, { value: 'any', label: 'w.f2-6.choice.any' }, { value: 'none', label: 'w.f2-6.choice.none' }]
   if (sc?.startsWith('F1-P') && !p.id.includes('next')) return [{ value: 'bonding', label: 'w.f1-p.choice.b' }, { value: 'antibonding', label: 'w.f1-p.choice.a' }, { value: 'none', label: 'w.f1-p.choice.none' }]
   if (sc === 'L6-pair') return ['sigma', 'sigma-star', 'pi', 'pi-star', 'none'].map((value, i) => ({ value, label: `#${i}` }))
+  // DEMO-ITEMS: a compare item's two choices (the hold item's sit under its diagrams, foundations/items.ts)
+  if (sc === 'L10-agree') return [{ value: 'agree', label: 'w.l10.compare.yes' }, { value: 'disagree', label: 'w.l10.compare.no' }]
   void a
   return []
 }
@@ -32,7 +34,7 @@ export function choicesOf(s: State, p: FoundPart, a: A): { value: string; label:
 export const isCount = (s: State, p: FoundPart): boolean =>
   ['F0-2', 'F0-4', 'F2-3', 'L6-count-atom', 'L6-count-six'].includes(s.screen ?? '') || (s.screen === 'F2-L' && p.id === 'count') || (s.screen === 'F2-6' && p.id !== 'rule')
 /** First-pick-final picks: committed as the pick pill (foundations.md §4 conventions). */
-export const isPill = (s: State, p: FoundPart): boolean => ['F0-3:q2', 'F1-1:pick', 'F1-2:pick', 'F1-4:pick', 'F1-6:count', 'F1-I:q1', 'F2-5:1', 'F2-I:mo-count'].includes(`${s.screen}:${p.id}`) || !!s.screen?.startsWith('F1-P')
+export const isPill = (s: State, p: FoundPart): boolean => ['F0-3:q2', 'F1-1:pick', 'F1-2:pick', 'F1-4:pick', 'F1-6:count', 'F1-I:q1', 'F2-5:1', 'F2-I:mo-count'].includes(`${s.screen}:${p.id}`) || !!s.screen?.startsWith('F1-P') || s.screen === 'L10-agree'
 
 const itemOf = (s: State) => (s.entry?.startsWith('item:') ? s.entry.slice(5) : '')
 const atomOf = (s: State): MoAtom | null => (/^(?:valence|boxes)-(\w+)$/.exec(itemOf(s))?.[1] as MoAtom | undefined) ?? s.atom?.el ?? null
@@ -102,6 +104,11 @@ function promptOf(s: State, p: FoundPart | null, a: A): { id: WordId; slots?: Sl
       return { id: 'w.l6.count.atom' }
     case 'L6-count-six':
       return { id: 'w.l6.count.six' }
+    // DEMO-ITEMS
+    case 'L7-hold':
+      return { id: 'w.l7.hold.prompt' }
+    case 'L10-agree':
+      return { id: 'w.l10.compare.prompt' }
     default:
       return null
   }
@@ -121,6 +128,8 @@ function howtoOf(s: State, p: FoundPart | null): WordId[] {
   if ((sc === 'F1-5' || sc?.startsWith('F1-P')) && p.id === 'flip') return ['w.f1-5.howto']
   if ((sc === 'F1-6' && p.id === 'sort') || (sc === 'F2-L' && p.id === 'labels') || (sc === 'F2-I' && s.entry === 'item:label')) return ['w.f1-6.howto.drag', 'w.f1-6.howto.tap']
   if (sc === 'F2-1') return ['w.f2-1.howto.drag', 'w.f2-1.howto.keys']
+  // DEMO-ITEMS: a two-way pick, by tap or by the keys 1 and 2 (the reviewed G4.4 line)
+  if (sc === 'L7-hold' || sc === 'L10-agree') return ['w.g4-4.howto']
   return []
 }
 
@@ -177,6 +186,11 @@ function revealOf(s: State, p: FoundPart, rec: StepRecord, a: A): { id: WordId; 
       return p.id === 'p1' ? [{ id: 'w.f1-p2.reveal1' }] : p.id === 'p2' ? [{ id: 'w.f1-p2.reveal2' }] : p.id === 'z' ? [{ id: 'w.f1-p2.z' }] : p.id === 'h4' ? [{ id: 'w.h4.line' }] : []
     case 'F1-P3':
       return p.id.includes('next') ? [] : [{ id: `w.f1-p3.reveal.${p.id}` as WordId }]
+    // DEMO-ITEMS: a right pick's line; a wrong pick's card carries the answer (first pick final)
+    case 'L7-hold':
+      return rec.right ? [{ id: p.id === 'be2p' ? 'w.l7.hold.right.be2p' : 'w.l7.hold.right.be2' }] : []
+    case 'L10-agree':
+      return rec.right ? [{ id: `w.l10.compare.right.${p.id.replace(/^agree-/, '')}` as WordId }] : []
     default:
       return []
   }
@@ -229,6 +243,13 @@ export function panelHtml(env: Env, s: State): string {
   const line = (id: WordId, slots?: Slots, cls = 'mo-fline') => `<p class="mo-piece ${cls}">${w.html(id, slots)}</p>`
   // the Waves tab: free play, nothing asked (foundations.md §3)
   if (s.screen === 'waves') return `<div class="mo-scroll mo-fpanel" data-screen="waves">${line('w.f1-2.free', undefined, 'mo-fprompt')}${line('w.f1-3.howto.drag', undefined, 'mo-fhow')}${line('w.f1-5.howto', undefined, 'mo-fhow')}</div>`
+  // DEMO-ITEMS: the hold item's and a compare item's question stays on top, over the pills and lines it gathers
+  const topAsk = s.screen === 'L7-hold' || s.screen === 'L10-agree'
+  if (topAsk) {
+    const pr = promptOf(s, open ?? parts[0] ?? null, a)
+    if (pr) out.push(`<p class="mo-piece mo-fprompt">${w.html(pr.id, pr.slots)}</p>`)
+    if (open && !env.ui.busy) for (const h of howtoOf(s, open)) out.push(`<p class="mo-piece mb-how mo-fhow"><span class="mb-how-mark" aria-hidden="true"></span>${w.html(h)}</p>`)
+  }
   if (s.screen === 'F0-0' || (s.lesson === 'L0' && s.screen === a.screensOf(s)[0] && s.set === 'boxes' && s.screen === 'F0-0')) out.push(line('w.l0.header', undefined, 'mo-flede'))
   // the worked moves of F0-0: each press's own line (electron 4 keeps electron 3's line)
   if (s.screen === 'F0-0' && open?.kind === 'move' && s.move > 0) {
@@ -262,10 +283,10 @@ export function panelHtml(env: Env, s: State): string {
   // the next part's prompt and controls wait until the reveal's film is over (foundations.md §4.7 F1-P step 3; DS §5.1:
   // the next control enters after the shot; design r1)
   if (open && !env.ui.busy) {
-    const pr = promptOf(s, open, a)
+    const pr = topAsk ? null : promptOf(s, open, a)
     if (pr) out.push(`<p class="mo-piece mo-fprompt">${w.html(pr.id, pr.slots)}</p>`)
     if (s.screen === 'F2-3' && !s.solved.includes('L0')) out.push(line('w.f2-3.reminder', undefined, 'mo-fnote'))
-    for (const h of howtoOf(s, open)) out.push(`<p class="mo-piece mb-how mo-fhow"><span class="mb-how-mark" aria-hidden="true"></span>${w.html(h)}</p>`)
+    for (const h of topAsk ? [] : howtoOf(s, open)) out.push(`<p class="mo-piece mb-how mo-fhow"><span class="mb-how-mark" aria-hidden="true"></span>${w.html(h)}</p>`)
     const key = a.askKey(open.ask)
     const rec = s.answers[key]
     if (open.kind === 'ask') {
@@ -360,7 +381,7 @@ function labelHtml(env: Env, id: WordId | string): string {
 function cardHtml(lines: string[]): string {
   const [lead, ...rest] = lines
   // a line that starts with \u0000 is the card's picture (picture.ts)
-  return `<div class="mo-piece mb-coach mo-fcard" role="status"><p class="mb-coach-lead">${lead ?? ''}</p>${rest.map((x) => (x.startsWith('\u0000') ? x.slice(1) : `<p class="mb-coach-why">${x}</p>`)).join('')}</div>`
+  return `<div class="mo-piece mb-coach mo-fcard" role="status"><p class="mb-coach-lead"><span>${lead ?? ''}</span></p>${rest.map((x) => (x.startsWith('\u0000') ? x.slice(1) : `<p class="mb-coach-why">${x}</p>`)).join('')}</div>`
 }
 
 export type { Ask }

@@ -349,6 +349,12 @@ export const FOUNDATION_EXTRA = {
   'w.h4.label.p': 'π2p', // one label per height
   'w.h4.label.ps': 'π*2p', // one label per height
   'w.h4.label.ss': 'σ*2p', // one label per height
+  // DEMO-ITEMS: the L7 hold item's and the L10 compare items' choices (words-draft.md Part A, "w.l7.hold.yes / .no" and
+  // "w.l10.compare.yes / .no", split on " / " in order)
+  'w.l7.hold.yes': 'Holds together', // choices under each diagram
+  'w.l7.hold.no': 'Doesn\'t hold together', // choices under each diagram
+  'w.l10.compare.yes': 'They agree', // choices, first pick final
+  'w.l10.compare.no': 'They don\'t agree', // choices, first pick final
 } as const
 
 // M-FOUND (W4b): the foundations coach cards from plan/words/coach-draft.md Part 1 (the F0, F1, F2 and L6 faces of
@@ -495,6 +501,14 @@ export const FOUNDATION_COACH = {
   'w.fc.l6-count.pi-one-orbital.ask': 'Which labels stand for 2 orbitals at the same height?',
   'w.fc.l6-count.pi-one-orbital.try2': 'Each π label stands for 2 orbitals: one from the 2py pair and one from the 2pz pair.',
   'w.fc.l6-count.pi-one-orbital.answer': 'Six 2p orbitals make 6 molecular orbitals.',
+  // DEMO-ITEMS: the hold item's two wrong picks (coach-draft.md W-MO-71 "Hold item, Be2^+ \"no\"" and W-MO-32 "Be2
+  // \"yes\""), row for row: what, why and the answer, all at once (first pick final)
+  'w.fc.l7-hold.be2p.what': 'Be2^+ has 1 electron in σ*2s, an antibonding orbital.',
+  'w.fc.l7-hold.be2p.why': 'That 1 antibonding electron cancels only 1 of the 2 bonding electrons in σ2s. 1 bonding electron is left.',
+  'w.fc.l7-hold.be2p.answer': 'Be2^+\'s bond order is ½, so the two beryllium atoms hold together.',
+  'w.fc.l7-hold.be2.what': 'Be2\'s π*2p and σ*2p orbitals are empty.',
+  'w.fc.l7-hold.be2.why': 'Empty orbitals hold no electrons, so they don\'t change the bond. Be2 has 2 electrons in σ2s and 2 in σ*2s, and the 2 antibonding electrons cancel the 2 bonding ones.',
+  'w.fc.l7-hold.be2.answer': 'Be2\'s bond order is 0, so the two beryllium atoms don\'t hold together.',
 } as const
 
 // M-FOUND (W4b): three coach-draft rows the wording scan fails (tests/mo-words), reworded here with the smallest change.
@@ -581,6 +595,20 @@ export const FOUNDATION_OWN = {
   'w.fo.f0-3.aria.two-s': 'Picture {L}: two round balls side by side',
   // H4's counter tile names what it counts (design r1)
   'w.fo.h4.count': 'molecular orbitals',
+  // DEMO-ITEMS: the captions over the L10 compare item's two pictures, and screen-reader names for every picture on the
+  // hold item and the compare items (the drawn electrons and dots, said in words; nothing more than the picture shows)
+  'w.di.cap.lewis': '{S}\'s Lewis structure',
+  'w.di.cap.mo': '{S}\'s MO diagram',
+  'w.di.aria.lewis.N2': 'N2\'s Lewis structure: a triple bond between the two nitrogen atoms, and 1 lone pair on each nitrogen.',
+  'w.di.aria.lewis.F2': 'F2\'s Lewis structure: a single bond between the two fluorine atoms, and 3 lone pairs on each fluorine.',
+  'w.di.aria.lewis.O2': 'O2\'s Lewis structure: a double bond between the two oxygen atoms, and 2 lone pairs on each oxygen.',
+  'w.di.aria.mo': '{S}\'s MO diagram, lowest level first: {levels}.',
+  'w.di.aria.level': '{orb} has {electrons}',
+  'w.di.aria.level.each': '{orb} has {electrons} in each of its 2 orbitals',
+  'w.di.aria.level.split': '{orb} has {left} in one orbital and {right} in the other',
+  'w.di.aria.level.empty': '{orb} is empty',
+  'w.di.aria.hold.be2p': 'Does Be2^+ hold together?',
+  'w.di.aria.hold.be2': 'Does Be2 hold together?',
 } as const
 /** The rows learning still has to review: the reworded draft rows and the own rows. */
 export const FOUND_NEEDS_REVIEW: readonly string[] = [...Object.keys(FOUNDATION_REWORDED), ...Object.keys(FOUNDATION_OWN)]
