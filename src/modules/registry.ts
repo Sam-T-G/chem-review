@@ -49,24 +49,26 @@ export function moMark(ids: readonly string[]): CardMark {
   if (known(ids, 'L2')) return 'mo-bars'
   return 'mo-bank'
 }
-/** A lesson id: a lesson known ("L4") or a species finished inside one ("L4:he2-p1"). */
-const LESSON_ID = /^L\d+(:|$)/
+/** A lesson id: a lesson known ("L4") or a species finished inside one ("L4:he2-p1"), for the lessons of MO_LESSONS
+ *  only, so "L15" or "L01" is not one (M-MAP, W5: BUILD-LOG follow-up of the moNext fix). */
+const isLessonId = (id: string) => MO_LESSONS.some((l) => id === l.id || id.startsWith(`${l.id}:`))
 /** The card's next line (plan C-practice words-draft.md w.home.next*, OQ-C-01). The ready check never blocks,
  *  so its line shows only on a first visit, while no lesson id is saved. After that the line names the
  *  lowest-numbered of lessons 1 to 14 not finished, even if L0 is missing (a student who opened Lesson 3
  *  first). A "Practice again" lesson coming first is session state the saved ids do not hold; the module's
  *  own lesson map shows it. */
 export function moNext(ids: readonly string[]): string {
-  if (!ids.some((id) => LESSON_ID.test(id))) {
+  if (!ids.some(isLessonId)) {
     return 'Start with the ready check: valence electrons and orbital boxes for H to Ne.'
   }
   const lesson = MO_LESSONS.find((l) => l.id !== 'L0' && !known(ids, l.id))
   if (!lesson) return 'All 14 lessons finished. Practice has every molecule and ion now.'
   return `Next: Lesson ${lesson.id.slice(1)}, ${lesson.title}`
 }
-/** "Start" until anything is saved, then "Continue". */
+/** "Start" while the next line is the ready check's (no lesson id saved), then "Continue", so the button says what the
+ *  line says (M-MAP, W5: BUILD-LOG follow-up; practice ids alone leave the student on a first visit). */
 export function moAction(ids: readonly string[]): string {
-  return ids.length === 0 ? 'Start' : 'Continue'
+  return ids.some(isLessonId) ? 'Continue' : 'Start'
 }
 
 const ALL: ModuleInfo[] = [

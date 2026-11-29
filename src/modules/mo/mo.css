@@ -2866,6 +2866,1039 @@
 }
 /* ---- end M-3D ---- */
 
+/* ---- M-MAP (W5): the lesson map, its tray picture, the lock line, H9's done screen and H10's lineup
+   (terms-and-nav.md §9.4 to §9.6, DS §4.9, §5.2). Only transform and opacity animate; Lite drops the idle loops
+   (the Up next hop, the picture's bob); Still drops every animation and transition and shows each end state. ---- */
+
+/* the map's board: the mint tray with the Up next lesson's picture; a 150 px strip on a phone (§9.5 Layout) */
+.mo .mo-mapboard {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: none;
+  padding: 18px;
+  background: var(--sky);
+}
+.mo[data-mo-view='map'] .mo-mapboard,
+.mo[data-mo-end='h10'] .mo-mapboard {
+  display: block;
+}
+.mo .mo-maptray {
+  position: relative;
+  height: 100%;
+  border-radius: 34px;
+  background: var(--mint-soft);
+  box-shadow: 0 8px 0 var(--mint-lip), var(--drop);
+}
+.mo .mo-maptray-floor {
+  position: absolute;
+  inset: 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 24px;
+  background: linear-gradient(180deg, var(--mint-soft), var(--mint));
+  box-shadow: inset 0 3px 0 color-mix(in srgb, var(--paper) 70%, transparent), inset 0 -3px 0 var(--mint-line);
+  overflow: hidden;
+  container-type: size;
+}
+.mo[data-mo-end='h10'] .mo-maptray-floor > * {
+  display: none;
+}
+.mo .mo-mp {
+  position: relative;
+  /* the largest 240 x 140 box the floor holds, with a margin: the picture scales as one piece (§9.5) */
+  width: min(90cqw, 150cqh, 760px);
+  aspect-ratio: 240 / 140;
+  container-type: inline-size;
+  animation: mo-mp-in var(--t-enter) var(--ease-spring) both;
+}
+.mo .mo-mp.is-leaving {
+  opacity: 0;
+  transition: opacity var(--t-fade) var(--ease-ease);
+  animation: none;
+}
+@keyframes mo-mp-in {
+  from { opacity: 0; scale: 0.92; }
+}
+.mo .mo-mp-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.mo .mo-mp-atom {
+  position: absolute;
+  aspect-ratio: 1;
+}
+.mo .mo-mp-atom .mb-ball {
+  width: 100%;
+  height: 100%;
+  font-size: 5.5cqw;
+}
+.mo .mo-mp-bar { stroke: var(--ink); stroke-width: 3.4; stroke-linecap: round; fill: none; }
+.mo .mo-mp-dash { stroke: var(--ink-2); stroke-width: 1.4; stroke-dasharray: 4 3; opacity: 0.8; fill: none; }
+.mo .mo-mp-axis { stroke: var(--ink-2); stroke-width: 1.2; stroke-dasharray: 3 4; fill: none; }
+.mo .mo-mp-e polygon { fill: var(--butter); stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; }
+.mo .mo-mp-shaft { stroke: var(--ink); stroke-width: 2.7; stroke-linecap: round; fill: none; }
+.mo .mo-mp-electrons {
+  /* the board's own bob (DS §4.11): 1.5 px on the 3.2 s sine, a phase per level (design blocker) */
+  animation: mo-bob var(--mo-bob) linear infinite;
+  animation-delay: calc(var(--lv, 0) * var(--mo-bob-phase) * -1);
+  will-change: transform;
+}
+.mo .mo-mp-well { fill: var(--tint-2); }
+.mo .mo-mp-box { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.6; }
+.mo .mo-mp-order { fill: none; stroke: var(--ink-2); stroke-width: 1.4; stroke-dasharray: 5 4; }
+.mo .mo-mp-wave.is-a,
+.mo .mo-mp-wave.is-b { fill: none; stroke-width: 3; stroke-linecap: round; }
+.mo .mo-mp-wave.is-a { stroke: var(--phase-plus-deep); }
+.mo .mo-mp-wave.is-b { stroke: var(--phase-minus-deep); }
+.mo .mo-mp-lobe.is-plus { fill: var(--phase-plus-soft); stroke: var(--phase-plus-deep); stroke-width: 1.4; }
+.mo .mo-mp-lobe.is-minus { fill: var(--phase-minus-soft); stroke: var(--phase-minus-deep); stroke-width: 1.4; }
+.mo .mo-mp-stick { stroke: var(--grape); stroke-width: 4; stroke-linecap: round; }
+.mo .mo-mp-shadow { fill: var(--ink); opacity: 0.18; }
+.mo .mo-mp-mag { fill: var(--grape); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
+.mo .mo-mp-mag-tip { fill: var(--paper); stroke: var(--ink); stroke-width: 1.6; }
+.mo .mo-mp-sym { font: 600 24px var(--display); fill: var(--ink); }
+.mo .mo-mp-dot { fill: var(--ink); }
+.mo .mo-mp-card,
+.mo .mo-mp-chip { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.6; }
+.mo .mo-mp-q { font: 600 30px var(--display); fill: var(--ink-2); }
+.mo .mo-mp-q.is-small { font-size: 16px; }
+
+/* the list (§9.5 "The ladder look"): a rail, number nodes, row cards, pills */
+.mo .mo-map .mo-howto {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.mo .mo-place {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.mo .mo-ladder {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mo .mo-ladder::before {
+  content: '';
+  position: absolute;
+  left: 34px;
+  top: 30px;
+  bottom: 30px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--tint-2);
+}
+.mo .mo-group {
+  margin: 20px 0 8px 64px;
+  font: 600 15px var(--display);
+  color: var(--ink-2);
+}
+.mo .mo-group:first-child {
+  margin-top: 4px;
+}
+.mo .mo-maprow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 72px;
+  margin: 0 0 10px;
+  padding: 0 0 0 64px;
+  border: 0;
+}
+.mo .mo-node {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 0 0 2px var(--tint-2);
+  font: 600 17px var(--display);
+  color: var(--ink-2);
+}
+.mo .mo-node svg,
+.mo .mo-pill svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mo .mo-node-tag {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--tint-2);
+  font: 600 12px var(--display);
+  color: var(--ink-2);
+}
+.mo .mo-maprow[data-status='finished'] .mo-node,
+.mo .mo-maprow[data-status='again'] .mo-node {
+  background: var(--mint-soft);
+  color: var(--mint-deep);
+  box-shadow: 0 0 0 2px var(--mint-line);
+}
+.mo .mo-maprow[data-status='again'] .mo-node::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border: 2px dashed var(--grape);
+  border-radius: 50%;
+}
+.mo .mo-maprow[data-next] .mo-node {
+  background: var(--grape-deep);
+  color: var(--paper);
+  box-shadow: 0 3px 0 var(--grape-lip);
+  animation: mo-hop var(--mo-map-hop) var(--ease-ease) infinite;
+}
+.mo .mo-maprow[data-status='progress'] .mo-node {
+  color: var(--grape-deep);
+  box-shadow: 0 0 0 3px var(--grape);
+}
+/* the Lewis rail's mb-hop and mb-yes values (styles.css 411 and 462; MD1 keeps the module from importing them) */
+@keyframes mo-hop {
+  0%, 62%, 100% { translate: 0 0; scale: 1 1; }
+  72% { translate: 0 -6px; scale: 0.96 1.06; }
+  84% { translate: 0 0; scale: 1.06 0.94; }
+  92% { translate: 0 -2px; scale: 1 1; }
+}
+.mo .mo-maprow.is-pop .mo-node {
+  animation: mo-yes var(--mo-map-yes) var(--ease-spring) var(--mo-pop-delay) both;
+}
+.mo .mo-maprow.is-pop .mo-pill {
+  animation: mo-yes var(--mo-map-yes) var(--ease-spring) var(--mo-pop-delay) both;
+}
+@keyframes mo-yes {
+  0% { scale: 0.9 0.86; }
+  55% { scale: 1.07 1.1; }
+  100% { scale: 1 1; }
+}
+.mo .mo-rowcard {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(9em, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
+  min-height: 72px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: 0 4px 0 var(--paper-lip), var(--drop);
+  text-align: left;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition: translate var(--t-press) var(--ease-ease);
+}
+.mo .mo-rowcard:active {
+  translate: 0 3px;
+}
+/* the Up next lift (§9.5): 2 px over t.slide, with --shadow-lift on its own layer that fades in (DS §6.3) */
+.mo .mo-rowcard {
+  transition: translate var(--t-slide) var(--ease-ease);
+}
+.mo .mo-rowcard::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--shadow-lift);
+  opacity: 0;
+  transition: opacity var(--t-slide) var(--ease-ease);
+  pointer-events: none;
+}
+.mo .mo-maprow[data-next] .mo-rowcard {
+  translate: 0 -2px;
+}
+.mo .mo-maprow[data-next] .mo-rowcard::after {
+  opacity: 1;
+}
+.mo .mo-rowtitle {
+  grid-column: 1;
+  font: 500 18.5px var(--display);
+}
+.mo .mo-mols {
+  grid-column: 1;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.mo .mo-pill {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1.5px var(--tint-2);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.mo .mo-pill[data-pill='finished'] {
+  background: var(--mint-soft);
+  color: var(--mint-deep);
+  box-shadow: inset 0 0 0 1.5px var(--mint-line);
+}
+.mo .mo-pill[data-pill='again'] {
+  color: var(--grape-deep);
+}
+.mo .mo-pill[data-pill='next'] {
+  background: var(--grape-deep);
+  color: var(--paper);
+  box-shadow: none;
+}
+.mo .mo-pill[data-pill='progress'] {
+  background: var(--tint);
+  color: var(--grape-deep);
+}
+.mo .mo-start {
+  flex: none;
+  min-height: 48px;
+  margin-bottom: 4px;
+}
+.mo .mo-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 16px 0 8px 64px;
+}
+.mo .mo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font: 800 14.5px var(--font);
+  color: var(--grape-deep);
+  cursor: pointer;
+}
+.mo .mo-link[data-locked='1'] {
+  background: var(--tint-2);
+  color: var(--ink-2);
+}
+.mo .mo-link .mo-lock {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+.mo .mo-link[data-locked='0'] .mo-lock {
+  display: none;
+}
+.mo .mo-link.is-unlocking .mo-link-word {
+  animation: mo-yes var(--mo-map-yes) var(--ease-spring) both;
+}
+.mo .mo-link.is-no {
+  animation: mb-no var(--t-enter) var(--ease-ease);
+}
+.mo .mo-link-place {
+  margin: 0 0 12px;
+  padding: 0;
+}
+.mo .mo-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* after a finished lesson the rows are placed at once (§9.5 "No entrance") */
+.mo .mo-scroll[data-quiet] .is-new {
+  animation: none;
+}
+
+/* the lock line: an overlay under the top bar, 0 px of layout (gate G-06), the kit toast look */
+.mo .mo-lockline {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  z-index: 8;
+  max-width: 420px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 3px 0 var(--paper-lip), var(--drop);
+  font-size: 14.5px;
+  font-weight: 700;
+  transform-origin: var(--mo-origin-x, 50%) 0;
+  animation: mb-inflate var(--t-enter) var(--ease-spring) both;
+}
+.mo .mo-lockline p {
+  margin: 0 0 8px;
+}
+.mo .mo-lockline .mb-btn {
+  white-space: normal;
+}
+.mo .mo-lockline.is-going {
+  animation: mb-deflate var(--t-fade) var(--ease-fall) both;
+}
+
+/* H9's done screen (§9.6): the head with the mint check chip, the dots and marks merging into one bar, the done
+   table, the end line and the main button. Each beat's film runs when its data-a to data-d lands (the director's
+   stamp); data-cut puts B and C at their end at once and D runs over 200 ms */
+.mo .mo-done {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.mo .mo-donehead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 15px var(--display);
+}
+.mo .mo-donechip {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--mint-soft);
+  color: var(--mint-deep);
+  opacity: 0;
+  scale: 0;
+}
+.mo .mo-donechip svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.mo .mo-done[data-b] .mo-donechip {
+  opacity: 1;
+  scale: 1;
+  animation: mo-chip var(--mo-done-chip-in) var(--ease-spring) both;
+}
+@keyframes mo-chip {
+  from { opacity: 0; scale: 1.6; }
+}
+.mo .mo-dots {
+  position: relative;
+  height: 24px;
+}
+.mo .mo-dotrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+}
+.mo .mo-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--mint-deep);
+}
+.mo .mo-dot[data-dot='now'] {
+  width: 12px;
+  height: 12px;
+  background: var(--grape-deep);
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--grape-deep);
+}
+.mo .mo-marks {
+  display: flex;
+  gap: 4px;
+  margin-left: 8px;
+}
+.mo .mo-mark {
+  display: grid;
+  place-items: center;
+  width: 10px;
+  height: 10px;
+  border-radius: 4px;
+  background: var(--tint-2);
+}
+.mo .mo-mark svg {
+  width: 7px;
+  height: 7px;
+  fill: none;
+  stroke: var(--mint-deep);
+  stroke-width: 4;
+  opacity: 0;
+}
+.mo .mo-mark[data-on='1'],
+.mo .mo-done[data-a] .mo-mark.is-last {
+  background: var(--mint-soft);
+}
+.mo .mo-mark[data-on='1'] svg,
+.mo .mo-done[data-a] .mo-mark.is-last svg {
+  opacity: 1;
+}
+.mo .mo-done[data-a] .mo-mark.is-last {
+  animation: mo-mark var(--mo-streak-fill) var(--ease-spring) both;
+}
+@keyframes mo-mark {
+  from { scale: 0.4; }
+}
+.mo .mo-mergebar {
+  position: absolute;
+  left: 0;
+  top: 7px;
+  display: flex;
+  width: var(--mo-bar-w);
+  height: 10px;
+  opacity: 0;
+}
+.mo .mo-bar-cap {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--mint-deep);
+}
+.mo .mo-bar-cap.is-l {
+  margin-right: -5px;
+}
+.mo .mo-bar-cap.is-r {
+  margin-left: -5px;
+}
+.mo .mo-bar-body {
+  flex: 1;
+  background: var(--mint-deep);
+}
+.mo .mo-done[data-b] .mo-dotrow {
+  opacity: 0;
+  animation: mo-merge-out var(--t-enter) var(--ease-move) both;
+}
+@keyframes mo-merge-out {
+  0%, 62% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.mo .mo-done[data-b] .mo-mergebar {
+  opacity: 1;
+}
+.mo .mo-done[data-b] .mo-bar-body {
+  animation: mo-bar-grow var(--t-enter) var(--ease-move) both;
+}
+.mo .mo-done[data-b] .mo-bar-cap.is-l {
+  animation: mo-cap-l var(--t-enter) var(--ease-move) both;
+}
+.mo .mo-done[data-b] .mo-bar-cap.is-r {
+  animation: mo-cap-r var(--t-enter) var(--ease-move) both;
+}
+@keyframes mo-bar-grow {
+  from { scale: 0 1; }
+}
+@keyframes mo-cap-l {
+  from { translate: calc(var(--mo-bar-w) / 2 - 5px) 0; }
+}
+@keyframes mo-cap-r {
+  from { translate: calc(5px - var(--mo-bar-w) / 2) 0; }
+}
+.mo .mo-donetable {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: var(--mint-soft);
+  box-shadow: 0 4px 0 var(--mint-lip);
+  font-size: 14.5px;
+  font-weight: 700;
+  opacity: 0;
+}
+.mo .mo-donetable th,
+.mo .mo-donetable td {
+  padding: 4px 6px;
+  text-align: left;
+}
+.mo .mo-donetable thead th {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.mo .mo-donetable tbody th {
+  font: 600 16px var(--display);
+}
+.mo .mo-done[data-c] .mo-donetable {
+  opacity: 1;
+  animation: mb-inflate var(--t-enter) var(--ease-spring) both;
+}
+.mo .mo-done[data-c] .mo-donetable tbody tr {
+  animation: mb-inflate var(--t-enter) var(--ease-spring) calc(var(--mo-row, 0) * var(--st-item)) both;
+}
+.mo .mo-doneend {
+  margin: 0;
+  font: 600 17px var(--display);
+  opacity: 0;
+}
+.mo .mo-done[data-c] .mo-doneend {
+  opacity: 1;
+  animation: mb-inflate var(--t-enter) var(--ease-spring) calc(var(--st-item) * 2) both;
+}
+.mo .mo-donebtns {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  opacity: 0;
+}
+.mo .mo-done[data-d] .mo-donebtns {
+  opacity: 1;
+  animation: mb-inflate var(--mo-done-button-in) var(--ease-spring) both;
+}
+.mo .mo-done[data-again] .mo-donechip,
+.mo .mo-done[data-again] .mo-mark.is-last,
+.mo .mo-done[data-again] .mo-dotrow,
+.mo .mo-done[data-again] .mo-bar-body,
+.mo .mo-done[data-again] .mo-bar-cap,
+.mo .mo-done[data-cut] .mo-donechip,
+.mo .mo-done[data-cut] .mo-mark.is-last,
+.mo .mo-done[data-cut] .mo-dotrow,
+.mo .mo-done[data-cut] .mo-bar-body,
+.mo .mo-done[data-cut] .mo-bar-cap,
+.mo .mo-done[data-cut] .mo-donetable,
+.mo .mo-done[data-cut] .mo-donetable tbody tr,
+.mo .mo-done[data-cut] .mo-doneend {
+  animation: none;
+}
+.mo .mo-done[data-cut] .mo-donebtns {
+  animation-duration: var(--t-fade);
+}
+
+/* H10's lineup (§9.6): ten pairs in rows on desktop, in two columns with the labels beside on a phone */
+.mo .mo-lineup-host {
+  position: absolute;
+  inset: 32px 30px;
+  display: none;
+}
+.mo[data-mo-end='h10'] .mo-lineup-host {
+  display: grid;
+  place-items: center;
+}
+.mo .mo-lineup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+}
+.mo .mo-lu-row {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mo .mo-lineup[data-layout='columns'] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 8px;
+  width: 100%;
+}
+.mo .mo-lineup[data-layout='columns'] .mo-lu-row {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 6px;
+}
+.mo .mo-lu-pair {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--d) calc(var(--d) * 1.2) var(--d);
+  align-items: center;
+  justify-items: center;
+  padding-top: 8px;
+  opacity: 0;
+}
+.mo .mo-lu-pair[data-apart='1'] {
+  grid-template-columns: var(--d) calc(var(--d) * 2.4) var(--d);
+}
+.mo .mo-lineup[data-layout='columns'] .mo-lu-pair {
+  grid-template-columns: var(--d) calc(var(--d) * 1.2) var(--d) auto;
+  justify-items: start;
+}
+.mo .mo-lu-atom {
+  width: var(--d);
+  height: var(--d);
+}
+.mo .mo-lu-atom.is-l {
+  grid-column: 1;
+  grid-row: 1;
+}
+.mo .mo-lu-atom.is-r {
+  grid-column: 3;
+  grid-row: 1;
+}
+.mo .mo-lu-atom .mb-ball {
+  width: 100%;
+  height: 100%;
+  font-size: calc(var(--d) * 0.42);
+}
+.mo .mo-lu-stick {
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--grape);
+  translate: 0 calc(var(--k) * 6px);
+}
+.mo .mo-lu-ring {
+  position: absolute;
+  /* centered between the two balls: the middle of the stick column, 1.6 d in (2.2 d for a pair drawn apart) */
+  left: calc(var(--d) * 1.6);
+  top: 0;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin-left: calc(var(--k) * 18px - 8px);
+  border: 2px solid var(--grape);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.mo .mo-lu-ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mo .mo-lu-ring polygon {
+  fill: var(--ink);
+  opacity: 0.8;
+}
+.mo .mo-lu-shadow {
+  grid-column: 1 / span 3;
+  grid-row: 2;
+  width: calc(var(--d) * 2.8);
+  height: calc(var(--d) * 0.35);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+.mo .mo-lu-label {
+  grid-column: 1 / span 3;
+  grid-row: 3;
+  margin-top: 6px;
+  font: 600 15px var(--display);
+}
+.mo .mo-lineup[data-layout='columns'] .mo-lu-label {
+  grid-column: 4;
+  grid-row: 1;
+  margin: 0 0 0 6px;
+  font-size: 13px;
+}
+.mo [data-b] > .mo-lineup .mo-lu-pair {
+  opacity: 1;
+  animation: mb-inflate var(--mo-done-button-in) var(--ease-spring) calc(var(--i) * var(--st-fly)) both;
+}
+.mo [data-b] > .mo-lineup .mo-lu-ring {
+  animation: mo-ring var(--t-pop) var(--ease-spring) calc(var(--i) * var(--st-fly)) both;
+}
+/* a bonded pair hops once as it lands; an apart pair blinks once (§9.6 H10 B); then each atom bobs on the board's
+   loop in Full and blinks on its own in Full and Lite (n4) */
+.mo [data-b] > .mo-lineup .mo-lu-pair[data-apart='0'] .mo-lu-atom {
+  animation: mo-lu-hop var(--mo-map-yes) var(--ease-spring) calc(var(--i) * var(--st-fly) + var(--mo-done-button-in)) both, mo-bob var(--mo-bob) linear calc(var(--i) * var(--mo-bob-phase) * -1) infinite;
+}
+.mo [data-b] > .mo-lineup .mo-lu-pair[data-apart='1'] .mb-eyes {
+  animation: mb-blink var(--t-enter) linear calc(var(--i) * var(--st-fly) + var(--mo-done-button-in)) 1;
+}
+@keyframes mo-lu-hop {
+  0%, 100% { translate: 0 0; }
+  45% { translate: 0 -6px; }
+}
+.mo.fx-lite [data-b] > .mo-lineup .mo-lu-pair[data-apart='0'] .mo-lu-atom {
+  animation: mo-lu-hop var(--mo-map-yes) var(--ease-spring) calc(var(--i) * var(--st-fly) + var(--mo-done-button-in)) both;
+}
+@keyframes mo-ring {
+  from { scale: 0.6; }
+}
+.mo [data-cut] > .mo-lineup .mo-lu-pair,
+.mo [data-cut] > .mo-lineup .mo-lu-ring {
+  animation: none;
+}
+/* the board under the lineup fades as one layer in H10's A (§9.6); the tray stays, so the map's own tray and sky
+   stay out of the way (the lineup sits over the lesson board's tray) */
+.mo[data-mo-end='h10'] .mo-host[data-host='board'] {
+  opacity: 0;
+  transition: opacity var(--t-fade) var(--ease-ease);
+}
+.mo[data-mo-end='h10'] .mo-mapboard {
+  background: none;
+}
+.mo[data-mo-end='h10'] .mo-maptray {
+  /* MF3 (design r2): the floor stays under the lineup; only the drawing above it fades */
+  animation: mo-tray-in var(--t-fade) var(--ease-ease) both;
+}
+@keyframes mo-tray-in {
+  from { opacity: 0; }
+}
+
+/* a phone: the map keeps a 150 px strip at the top and the list takes the rest (§9.5 Layout) */
+@media (max-width: 880px) and (min-height: 500px) {
+  .mo.mo[data-mo-view='map'] {
+    grid-template-rows: auto 150px minmax(0, 1fr);
+    grid-template-areas: 'top' 'board' 'panel';
+  }
+  .mo .mo-mapboard {
+    padding: 8px 16px 12px;
+  }
+  .mo .mo-maptray {
+    border-radius: 24px;
+  }
+  .mo .mo-maptray-floor {
+    inset: 8px;
+    border-radius: 18px;
+  }
+  .mo .mo-ladder::before {
+    left: 28px;
+  }
+  .mo .mo-node {
+    left: 12px;
+    width: 36px;
+    height: 36px;
+    margin-top: -18px;
+  }
+  .mo .mo-group,
+  .mo .mo-links {
+    margin-left: 56px;
+  }
+  .mo .mo-maprow {
+    min-height: 68px;
+    padding-left: 56px;
+  }
+  .mo .mo-rowcard {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 68px;
+  }
+  .mo .mo-rowtitle {
+    font-size: 17px;
+  }
+  .mo .mo-mols {
+    font-size: 13.5px;
+  }
+  .mo .mo-pill {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+  }
+  .mo .mo-start {
+    padding: 0 14px;
+  }
+}
+
+/* Lite: the idle loops stop (the Up next hop, the picture's bob). Still: no animation or transition anywhere here */
+.mo.fx-lite .mo-mp-electrons {
+  animation: none;
+}
+.mo.fx-still .mo-host[data-host='board'] {
+  transition: none !important;
+}
+.mo.fx-still .mo-mapboard *,
+.mo.fx-still .mo-map *,
+.mo.fx-still .mo-done *,
+.mo.fx-still .mo-lockline,
+.mo.fx-still .mo-lineup-host * {
+  animation: none !important;
+  transition: none !important;
+}
+/* M-MAP fix round 1 (design r1, code and learning reviews) */
+/* the target row keeps its card full width: Start sits inside the card's right side, the pill under the title */
+.mo .mo-maprow[data-target] .mo-rowcard {
+  grid-template-columns: minmax(0, 1fr);
+  padding-right: 120px;
+}
+.mo .mo-maprow[data-target] .mo-pill {
+  grid-column: 1;
+  grid-row: auto;
+  justify-self: start;
+}
+/* placed by top and margin, not translate: the kit's :active press moves the button by translate, and a press must
+   not carry it out from under the pointer (Still has no transition to soften that) */
+.mo .mo-maprow .mo-start {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  margin: -26px 0 0;
+  min-height: 48px;
+}
+.mo .mo-maprow[data-next] .mo-start {
+  margin-top: -28px;
+}
+.mo .mo-start.is-gone {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-fade) var(--ease-ease);
+}
+.mo .mo-again-why {
+  grid-column: 1;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+/* the mintDeep rail segment to the row above, over the tint-2 rail, faded in by opacity (§9.5, G-m2) */
+.mo .mo-rail-seg {
+  position: absolute;
+  left: 34px;
+  bottom: 50%;
+  height: calc(100% + 60px);
+  width: 4px;
+  border-radius: 2px;
+  background: var(--mint-deep);
+  opacity: 0;
+  transition: opacity var(--t-fade) var(--ease-ease);
+}
+.mo .mo-rail-seg[data-on] {
+  opacity: 1;
+}
+.mo .mo-group {
+  position: relative;
+  z-index: 1;
+}
+.mo .mo-node {
+  z-index: 1;
+}
+/* the picture's levels draw in from their centers, bottom up (DS §4.8 "diagram drawn in") */
+.mo .mo-mp-bar {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mo-grow var(--t-enter) var(--ease-spring) calc(var(--k, 0) * var(--st-item)) both;
+}
+@keyframes mo-grow {
+  from { transform: scaleX(0); }
+}
+.mo .mo-mp {
+  animation: none;
+}
+/* the done screen: the head and the bar stay at the top of the panel; long button words wrap (design) */
+/* the head and bar sit above the table; a sticky head covered the table's column names on a phone, so it scrolls, and
+   the phone table is compact so the head, the table and the main button fit at 390 x 664 */
+.mo .mo-donetop {
+  display: grid;
+  gap: 10px;
+}
+@media (max-width: 880px) {
+  .mo .mo-done {
+    gap: 10px;
+  }
+  .mo .mo-donetable {
+    padding: 6px 10px;
+    font-size: 13.5px;
+  }
+  .mo .mo-donetable thead th {
+    font-size: 11.5px;
+    line-height: 1.2;
+  }
+  .mo .mo-doneend {
+    font-size: 15.5px;
+  }
+}
+.mo .mo-done {
+  overflow-x: clip;
+}
+.mo .mo-donemain,
+.mo .mo-donequiet,
+.mo .mo-place .mb-btn {
+  white-space: normal;
+  max-width: 100%;
+  text-align: left;
+  min-height: 44px;
+}
+/* the note a lesson opens with: the probe's lines, the nudge, "I've done this before" (merge seam: M-GUIDED's panel) */
+.mo .mo-mapnote {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: var(--r-m);
+  background: var(--tint);
+  font-weight: 700;
+  animation: mb-inflate var(--t-enter) var(--ease-spring) both;
+}
+.mo .mo-notetext {
+  margin: 0;
+}
+.mo .mo-notebtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mo .mo-notebtns .mb-btn {
+  white-space: normal;
+}
+/* a probe shows no Hint button (ladder §5 item 3); M-GUIDED's hint pieces carry data-act="hint" */
+.mo[data-mo-probe] [data-act='hint'] {
+  display: none;
+}
+.mo.fx-still .mo-mapnote {
+  animation: none;
+}
+/* MF2 (design r2): the status pill sits under the title on every row, so it never runs past the card's edge */
+.mo .mo-rowcard {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mo .mo-pill {
+  grid-column: 1;
+  grid-row: auto;
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+}
+/* MF4 (design r2): on a short phone the head and the bar share one row, and the table scrolls inside a capped box, so
+   the check, the bar and the main button stay in view at the end frame */
+@media (max-width: 880px) and (max-height: 600px) {
+  .mo .mo-done {
+    gap: 6px;
+  }
+  .mo .mo-donetop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+  }
+  .mo .mo-donetop .mo-dots {
+    width: var(--mo-bar-w);
+  }
+  .mo .mo-tablewrap {
+    max-height: 80px;
+    overflow-y: auto;
+    border-radius: 18px;
+  }
+  .mo .mo-donetable thead th {
+    position: sticky;
+    top: 0;
+    background: var(--mint-soft);
+  }
+  .mo .mo-doneend {
+    font-size: 14px;
+  }
+}
+.mo.fx-still .mo-maptray {
+  animation: none !important;
+}
+/* ---- end M-MAP ---- */
 /* ===== M-GUIDED design fix round 1 (review w4b-mguided-design-r1) ===== */
 /* label orbital names: the drawn letter, star over subscript (kit orbHtml), the same as on the board */
 .mo .mo-lorb { display: inline; }

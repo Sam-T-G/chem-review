@@ -224,7 +224,7 @@ export const FOUNDATION_WORDS = {
   'w.l9.why': 'In Li2 through N2, the 2s and 2p orbitals mix, which pushes σ2p up above the two π2p orbitals. From O2 on they mix less, and σ2p sits below π2p.',
   'w.l9.why.b2n2': 'In B2, C2 and N2, the 2s and 2p orbitals mix, which pushes σ2p up above the two π2p orbitals. From O2 on they mix less, and σ2p sits below π2p.',
   'w.l9.b2.other-order': 'In the O2 to Ne2 order, B2\'s last 2 electrons would have paired in σ2p, and B2 would come out diamagnetic.',
-  'w.l10.title': 'Oxygen: Lewis structure vs MO diagram',
+  'w.l10.title': 'Oxygen: Lewis structure and MO diagram',
   'w.l10.compare.prompt': 'Do the Lewis structure and the MO diagram agree about unpaired electrons?',
   'w.l10.compare.right.N2': 'N2\'s Lewis structure and its MO diagram both have 0 unpaired electrons.',
   'w.l10.compare.right.F2': 'F2\'s Lewis structure and its MO diagram both have 0 unpaired electrons.',

@@ -2,6 +2,52 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-29 (mo) M-MAP code review round 3 fixes
+
+On `mo/map` from b32b67c. B1: a test-out miss is an ended entry whose streak was reset ({ count 0, on [] }), so a clean L2 item no longer counts as one. Debt 1: the nudge to the ready check opens L0 (`nudgeAct`). Debt 2: a probe commits L12's predictions with no pick, and the panel prints no prediction line for them. Tests first in `mo-flow` (each failed before). Checked: verify 2524; `map` 147/0 and `guided` 146/0 at 1360 x 840 and 390 x 664, Full.
+
+## 2026-11-29 (mo) M-MAP merge seams 1 to 12 after M-GUIDED landed
+
+On `mo/map` after the lead's merge 06224f3, each in a marked "M-MAP (lead 2026-11-29)" section. Seams 1 to 4 in `ui/panel.ts` (no map list or gate-closed panel, `mapOwns`; the `map` act skips the map's own buttons; `playGate` removed); 5 M-GUIDED's `openLesson` used as is; 6 `actions.ts` `testOut` opens L1, L2 and L6 through M-FOUND, the map drops any missed test-out to the worked phase, and any visit that started independent and changes phase ends with H9 (code review debt 4); the map's fallback deleted; 7 probe tests open through `openFoundEntry` with pinned F1-I and p-pair setups or `openEntryAt`, with L12's prediction hooks committed and their masks lifted, and item answers judged by their `screen:` keys too; 8 the panel hides Hint and plays shorts ('spiral') while `probeStatus()` runs; 9 only the map calls onSolved; 10 M-GUIDED's cue stays null on the done screen (the map's glow wins: checked); 11 lineup d on the merged board: 44 (rows) at 1360 x 840, 30 (columns) at 390 x 664; 12 the map's note is published (`lessonNote()`) and drawn by M-GUIDED's panel, and by the map on a foundations screen. `check-mo-guided.mjs`, `check-mo.mjs` and `evidence.mjs` press the map's rows in place of the removed stub list. Seam 13 stays as post-demo debt.
+
+## 2026-11-29 (mo) M-MAP must-fix round MF1 to MF7
+
+On `mo/map`. MF1: H9's map part swaps the changed rows in place at C (no painter pass, so no leaving Start and the new Up next row's pill, node, lift and Start come together). MF2: status pills under the title on every row. MF3: the map's tray stays as H10's floor. MF4: on a short phone the head and bar share a row and the done table scrolls in an 80 px box. MF5: the probe stop line names where the student starts, with plain step names for items, G3c and G7, and the intro to match. MF6: `w.map.aria.afterlesson` and `afterprobe` in OWN_WORDS (mo/guided's reviewed text), out of HELD. MF7: a review-step miss with the block finished goes on to the next probe; after P4 the student starts at the first unfinished lesson with the no-lesson stop line. Checked: `docs/verified.md`, M-MAP must-fix round. Merge seams: the list in the fix round 1 entry below.
+
+## 2026-11-28 (mo) M-MAP fix round 1: code, design r1 and learning reviews
+
+On `mo/map`. Reviews: `plan/reviews/w5-mmap-code.md`, `w5-mmap-design-r1.md`, `w5-mmap-learning.md`; lead rulings of 2026-11-28 in the fix brief.
+
+**Changed.** Probes: each test opens where its step shows (P4 in L12), repeated entries end on a new ladder, a miss goes to the block's first unfinished lesson (ruling 3), leaving ends on what ran with nothing opened, a stale run is cleared, and `map/status.ts` publishes the probe (terms.ts keeps the block's terms plain in a marked M-MAP section; `data-mo-probe` hides Hint). The map saves every finished id through onSolved (ruling 1). Fresh memory per mount; an alive flag. A test-out miss drops to the worked phase in the map's fallback (ruling 4). Reopened lessons end on H9's end frame with no paper. Continue keeps its visit. H9.chips has variants 1 to 14. Learning's rows as given. Design: the lift layer, the board's bob per level, the Lewis hop and pop, rail segments, the bar per streak, H10's line and button on their beats, rows and hops, live from skip + 450 and on Enter, wrapped buttons, the head kept at the top, the target row scrolled into view from above or below.
+
+**Merge seams with M-GUIDED (the lead merges the tip into mo/map; M-MAP makes these in marked sections then).**
+1. `ui/panel.ts`: paint nothing on the map (`!s.lesson`); delete its `mapHtml` and the `lesson` click case.
+2. `ui/panel.ts`: no gate-closed panel (`!s.entry` after the gate); the map's done screen is the one.
+3. `ui/panel.ts`: its `map` click case must not fire on the map's done buttons (scope or rename the act).
+4. Remove M-GUIDED's `playGate` (a test-out or probe gate would play H9 full over the map).
+5. `openLesson` dispatches by lesson: L0, L1, L2 and L6 through M-FOUND's `openFound`.
+6. `testOut`: the same dispatch for L1, L2 and L6, plus the miss-to-worked rule; then delete the map's try/catch fallback.
+7. `openTest`: species through `openEntryAt(…, 'independent')`, items through `openFoundEntry` with pinned setups (F1-I two of each kind, p-pair S20's three), G3c species in L12 with PR-O2-PLUS and PR-N2-PLUS skipped.
+8. The probe flag: M-GUIDED reads `probeStatus()` (or `data-mo-probe`) to leave out Hint and return `placement` from its shot context.
+9. onSolved stays with the map; no other part calls it.
+10. M-GUIDED's cue stays null on the gate-closed screen.
+11. Re-measure the lineup d on the merged board.
+12. The lesson note (probe intro and stop line, the nudge, "I've done this before") moves into M-GUIDED's first-screen panel; the map's `.mo-mapnote` insert goes.
+13. The board swap FLIP (map to lesson) and the picture's fade on leaving: board-swap rule §9.5, not built; the lead names its owner.
+
+**Checked.** `docs/verified.md`, M-MAP fix round 1.
+
+## 2026-11-28 (mo) M-MAP (W5): the lesson map, H9 and H10, test-out and the placement probes
+
+On `mo/map` from `lead/mo-hooks` fefc7be, started before M-GUIDED and M-FOUND merge. Spec: terms-and-nav.md §9.4 to §9.14, ladder.md §2.3 to §2.6 and §5, DESIGN-SPEC §4.9, §4.10 S4 and S5, §5.2 H9 and H10.
+
+**Changed.** New `src/modules/mo/map/` (`model.ts`, `probes.ts`, `picture.ts`, `part.ts`). The map part is the sixth part (`plug.ts` PartId gains `map`, `ui/parts.ts` lists it last, as the lead's brief asked). Rows with statuses (Finished, Practice again, In progress, Up next, Uses Lesson N), one glow on the target's Start button and, on desktop, the hand; the Up next lesson's picture on the tray (a 150 px strip on a phone); placement buttons; quiet links with the lock line. H9's map part (pop 120, next row 420, links open 620, glow 870) and H9.chips; the done screen follows the H9 stamp (dots and marks merge into the mint bar, check chip, 34 + 40 paper, done table, end line, main button live at D + 320); L14 plays H9.lead then H10's lineup. Test-out and Practice again through the frozen `testOut`; the probe runner P1 to P4. `shots.ts` H9.chips gets beats (t.pop, 120 ms apart, variants 1 to 5, one `done` at the end). `timing.ts`, `mo.css`, `words.ts` (three own rows for learning), `check-mo.mjs` (`map` section; six parts in the skeleton check), `evidence.mjs` (`mo-map` plan), `scripts/lib/mo-map-path.mjs`. Registry: `moNext` reads MO_LESSONS, and `moAction` says Start while the ready-check line shows.
+
+**Checked.** `docs/verified.md`, entry M-MAP of 2026-11-28.
+
+**Asks.** Lead: at M-GUIDED's merge its panel stands down on the map (`!s.lesson`) and on the closed-gate screen (`!s.entry` after the gate), its `playGate` can stay (M-MAP follows a running H9 and plays only when none started), and its `openLesson` is used by the map when present. Learning: review the three M-MAP own word rows.
+
+**Next.** Design gate on the evidence; the merge after M-GUIDED.
 ## 2026-11-29 (mo) M-GUIDED small-phone fixes from the lead's full matrix
 
 - G6 at 320x568 and held sideways at 844x340: the dock's grid column and its rows shrink to the panel's width (`minmax(0, 1fr)`, Check may wrap), so the 8 tray chips and Check stay inside it.

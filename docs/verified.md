@@ -2,6 +2,32 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-11-29: M-MAP must-fix round MF1 to MF7 (builder session, team mo)
+
+On `mo/map`, the lead's must-fix list from design r2 and code review r2. Browser runs through `--locked`, build in the session scratch folder on 5234.
+- `CI=true pnpm verify`: exit 0, 2334 tests. MF5, MF6 and MF7 tests in `mo-flow` failed before their fixes (stop line wording and step names, the held aria stubs, the run going on after a finished block).
+- `check-mo.mjs map` at 1360 x 840, 390 x 664 and 375 x 548 in Full and Still: 388 passed, 0 failed; `desktop` 45/0. On the build before these fixes, the MF2 (pills past the card), MF3 (no tray floor at H10's end) and MF4 (375 x 548 end frame without the check and bar) rows failed. The MF1 rows (no Start on a Finished row, the lifted row's pill reads Up next, sampled every ~40 ms with the effects layer's leaving copies) passed on the old build too: the review's 620 ms frame did not reproduce in this sampling, so MF1's fix (rows swapped in place at C, no painter pass) rests on the code reading.
+- Not covered: Lite and the other phone heights (the lead runs the full matrix at landing).
+
+## 2026-11-29: M-MAP fix round 1 (builder session, team mo)
+
+On `mo/map`, fixes for the code, design r1 and learning reviews of 2026-11-28 under the lead's rulings. Build in the session's scratch folder, served on 5234; every browser run through `scripts/lib/browser.mjs --locked`.
+- `CI=true pnpm verify`: exit 0, 2332 tests. New `mo-flow` and `mo-termcards` tests failed before their fixes (probe lessons, block routing, repeated entries, abandon, chips to 14, test-out drop, reopened, first visit, end lines, L10 title, row names, probe lines, the running probe's term cards). The picture leak tests catch all 11 of the code review's planted leaks, each planted and reverted one at a time.
+- `check-mo.mjs map` at all 8 sizes in Full, Lite and Still: 1506 passed, 0 failed (before the last CSS change, which only touched the done screen's phone table; that change was rechecked with `map` at 1360 x 840 and 390 x 664 in Full and Still: 238/0). New rows: the main button shut until skip + 450 ms, the save through onSolved, H10's line and button waiting for their beats, the practice link's glow on a finished module, no paper on a reopened lesson, Tab and Enter on the done button, the nudge and its test-out, the Practice again reason and row name, leaving the check, and a second mount inside the app.
+- `check-mo.mjs desktop` 45/0, `phone` 301/0.
+- Evidence (`evidence.mjs m-map --plan mo-map`): 1360 x 840, and 390 x 664, 375 x 548 and 320 x 568, motion on and reduced; 100 screens, 48 strips, 0 failures; 0 loops, layouts and paints at rest on the map, the done screen and the lineup.
+- Not covered: everything that needs M-GUIDED merged (the seam list in HANDOFF), the board-swap FLIP, and a real device.
+
+## 2026-11-28: M-MAP, the lesson map, H9 and H10 (builder session, team mo)
+
+On `mo/map` from fefc7be (no M-GUIDED or M-FOUND yet: gates are closed through `__mo.store`, setup only; presses are real). Build exported to the session's scratch folder and served on port 5234; every browser run through `scripts/lib/browser.mjs --locked`.
+- `CI=true pnpm verify`: exit 0, 2314 tests. New tests in `mo-flow` (map rows and statuses, Up next, needs, gate events, gate picks equal to `shotVersion` for every lesson, place and tier, H9.chips beats, done table, end line, lineup and layout, probes P1 to P4 and their verdict, each map picture against its lesson's first answer) and `shell-cards` (moNext reads MO_LESSONS; the button matches the line); each failed before its code.
+- `check-mo.mjs map` at 1360 x 840 and all seven phone sizes in Full, Lite and Still: 1210 passed, 0 failed. It covers the first visit (one target, glow, desktop hand, 150 px strip, target on screen), statuses and links, the lock line (moves nothing; its button opens the lesson), H9 (version and cuts, T-SHOT beats within 10%, 74 / 37 / 0 paper, done table, end line, end frame, main button on screen and live), the map after H9 (Lesson 5's Start on screen with the glow, practice open), a skip, Practice again and H9.again (14 / 7 / 0), a test-out and H9.chips, the placement run's first P1 tests, and L14's H9.lead then H10 (320 ms apart, T-SHOT, 40 / 20 / 0 paper, ten pairs inside the floor with rings only on B2 and O2, labels fit, Open practice live).
+- `check-mo.mjs desktop` 45/0 and `phone` 301/0 (six parts mounted; the map's glow stands down for the `?cue=probe` target).
+- Evidence (`evidence.mjs m-map --plan mo-map`, 1360 x 840 and 390 x 664, motion on and reduced, Lite screens in the motion-on pass): 46 screens, 24 strips, 0 failures; at idle on the map: 0 loops, 0 layouts, 0 paints in every tier.
+- Lineup d measured: 44 at 1360 (rows), 30 at 390, 28 at 375 x 667, 17 at 320 x 568, 15 at 375 x 548, 13 at 844 x 340 (columns). On this branch the lesson board has no species, so the floor is not the G4 to G7 board of `board-and-sim.md` §13.1; re-measure after M-GUIDED merges.
+- Not covered: a whole lesson run by M-GUIDED ending in its gate (it is not merged), the probe runner past P1's second test, the phase dots and streak marks inside a running lesson (M-GUIDED's head), frame timing on a real phone.
+
 ## 2026-11-28: the kit cue runs no frame loop at rest with motion on (design session, cue-idle, M-0032)
 
 On `design/cue-idle` from 8047b91. Builds exported to the session's scratch folder and served on ports 5340 (8047b91) and 5341 (branch); every browser run through `scripts/lib/browser.mjs --locked`.

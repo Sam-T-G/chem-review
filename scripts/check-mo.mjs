@@ -25,8 +25,8 @@ const mode = process.argv[2] ?? 'desktop'
 if (mode === 'terms') process.exit(await termsCheck(process.argv[3] ?? 'desktop'))
 /** Subcommands each W4b package adds in its own section at the end of this file (MO11): name -> async (args) => sessions. */
 const SUBCOMMANDS = {}
-if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion', 'extras', 'predict', 'still', 'lite', 'land', '3d', 'found', 'found-motion', 'found-items'].includes(mode)) {
-  console.log('usage: node scripts/check-mo.mjs desktop|phone|guided|motion|extras|predict|still|lite|land|3d|found|found-motion|found-items|terms [sizes] [tiers]')
+if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion', 'extras', 'predict', 'still', 'lite', 'land', '3d', 'found', 'found-motion', 'found-items', 'map'].includes(mode)) {
+  console.log('usage: node scripts/check-mo.mjs desktop|phone|guided|motion|extras|predict|still|lite|land|3d|found|found-motion|found-items|map|terms [sizes] [tiers]')
   process.exit(2)
 }
 const sizes = mode === 'desktop' ? [SIZES.desktop] : PHONE_HEIGHTS
@@ -86,7 +86,8 @@ async function oneSize(size, tier) {
     s.ok(root.moFeel === '100ms', `${tag}: timing variables on the root (--mo-feel-gap ${root.moFeel})`)
     s.ok(root.regions.length === 6, `${tag}: all six regions (${root.regions.join(', ')})`)
     s.ok(root.hosts.length === 3, `${tag}: the three part hosts board, screen, sheet (${root.hosts.join(', ')})`)
-    s.ok(root.parts.join(',') === 'found,diagram,guided,shape3d,terms', `${tag}: the five parts mounted in order (${root.parts.join(', ')})`)
+    // M-MAP (W5) adds the map part last (ui/parts.ts)
+    s.ok(root.parts.join(',') === 'found,diagram,guided,shape3d,terms,map', `${tag}: the six parts mounted in order (${root.parts.join(', ')})`)
     s.ok(Array.isArray(root.diagram.levels) && Array.isArray(root.diagram.copies) && root.shape.contexts === 0, `${tag}: diagram() and shape() answer in their frozen shapes`)
     s.ok(root.scrollW <= root.innerW, `${tag}: no sideways scroll (${root.scrollW} > ${root.innerW})`)
     const z = root.safe
@@ -106,7 +107,8 @@ async function oneSize(size, tier) {
       // glow only (steps-g1-g3.md §1.4: the panel fills the width, D-0026); nothing running at rest. The read waits
       // for rest: the hand's free time (700 ms) and any finite fade; an endless animation never ends and fails here.
       // The waits poll on a timer, so they add no frame loop to the census.
-      await s.press('.mo [data-act="lesson"][data-v="L3"]', { after: 300 })
+      // M-MAP (lead 2026-11-29), seam 1: the lesson rows are the map's
+      await s.press('.mo .mo-rowcard[data-v="L3"]', { after: 300 })
       const glowFrom = await s.pageNow()
       const desk = s.size.width > 880
       await s.page.waitForFunction((desk) => window.__mo.cue() === 'stepper:H' && !!document.querySelector('.mo .mb-fx .mb-halo.is-on') && (!desk || document.querySelector('.mo .mb-fx .mb-finger')?.classList.contains('is-on')), desk, { timeout: 4000, polling: 100 }).catch(() => undefined)
@@ -2320,3 +2322,431 @@ async function* foundItems(args) {
 }
 SUBCOMMANDS['found-items'] = foundItems
 // ---- end DEMO-ITEMS
+
+// =============================================================================================================
+// M-MAP (W5): `map`, the lesson map, H9 and H10 (plan terms-and-nav.md §9.4 to §9.6 and §9.14, DS §4.9, §5.2, §7.2
+// T-SHOT). Saved ids are seeded in the shell's storage and the gates are closed through __mo.store (setup only,
+// MO5: M-GUIDED runs the lessons once it merges); every press is a real press after a hit test. Each DS §6.2 size in
+// Full, Lite and Still.
+//   MB_URL=http://localhost:5234 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs map [sizes] [tiers]
+
+const MAP_KEY = 'chem-review:progress:mo'
+const upTo = (n) => Array.from({ length: n + 1 }, (_, i) => `L${i}`)
+/** Opens /mo with these saved ids in the tier, and waits for the map. */
+async function mapOpen(s, tier, ids) {
+  await s.goto(`/mo?fx=${tier}`)
+  await s.eval(({ key, ids }) => localStorage.setItem(key, JSON.stringify(ids)), { key: MAP_KEY, ids })
+  await s.goto(`/mo?fx=${tier}`)
+  await s.page.waitForFunction(() => !!window.__mo && document.querySelector('.mo')?.dataset.moView === 'map', null, { timeout: 15000 })
+}
+const mapState = (s) =>
+  s.eval(() => {
+    const rows = [...document.querySelectorAll('.mo .mo-maprow')]
+    const t = document.querySelector('.mo [data-cue="next"]')
+    const halo = document.querySelector('.mo .mb-fx .mb-halo.is-on')?.getBoundingClientRect()
+    const tb = t?.getBoundingClientRect()
+    return {
+      view: document.querySelector('.mo').dataset.moView,
+      rows: rows.map((r) => ({ id: r.dataset.lesson, status: r.dataset.status, next: !!r.dataset.next, pill: r.querySelector('.mo-pill')?.textContent ?? '' })),
+      target: t?.closest('.mo-maprow')?.dataset.lesson ?? null,
+      cue: window.__mo.cue(),
+      inView: !!tb && (() => {
+        const sc = document.querySelector('.mo .mo-scroll').getBoundingClientRect()
+        return tb.top >= sc.top - 1 && tb.bottom <= Math.min(sc.bottom, innerHeight) + 1
+      })(),
+      glow: !!halo && !!tb && Math.abs(halo.left - (tb.left - 5)) < 7 && Math.abs(halo.top - (tb.top - 5)) < 7,
+      hand: document.querySelector('.mo .mb-fx .mb-finger')?.classList.contains('is-on') ?? false,
+      board: document.querySelector('.mo [data-region="board"]').getBoundingClientRect().height,
+      picture: document.querySelector('.mo .mo-mp')?.dataset.lesson ?? null,
+      sideways: document.scrollingElement.scrollWidth > innerWidth,
+      links: Object.fromEntries([...document.querySelectorAll('.mo .mo-link[data-act="link"]')].map((l) => [l.dataset.v, l.dataset.locked])),
+      anims: document.getAnimations().map((a) => a.animationName ?? 'waapi'),
+    }
+  })
+/** Polls the shot stamps until the last of `names` is done: each one's start and beats on the page clock, and the most
+ *  paper on screen at once. */
+async function followChain(s, names, limit = 6000) {
+  const seen = {}
+  let paper = 0
+  const t0 = Date.now()
+  while (Date.now() - t0 < limit) {
+    const r = await s.eval(() => ({ st: window.__mo.shot(), paper: document.querySelectorAll('.mo .mb-fx > i').length }))
+    paper = Math.max(paper, r.paper)
+    if (r.st && names.includes(r.st.name)) seen[r.st.name] = r.st
+    if (seen[names[names.length - 1]]?.done) break
+    await s.wait(30)
+  }
+  return { seen, paper }
+}
+const rel = (st) => st && Object.fromEntries(Object.entries(st.beats).map(([k, v]) => [k, Math.round(v - st.startedAt)]).concat([['end', st.endedAt === null ? null : Math.round(st.endedAt - st.startedAt)]]))
+/** T-SHOT: each beat within 10% of the table, or two frames under 340 ms. */
+function beatsOk(s, tag, name, got, want) {
+  for (const [k, v] of Object.entries(want)) {
+    const g = got?.[k]
+    const tol = Math.max(TWO_FRAMES, v * 0.1)
+    s.ok(g !== undefined && g !== null && Math.abs(g - v) <= tol, `${tag}: T-SHOT ${name} ${k} at ${g} ms (want ${v} ± ${Math.round(tol)})`)
+  }
+}
+/** Opens a lesson on the store as a lesson visit would leave it, then closes its gate (setup, MO5). */
+async function closeGate(s, { lesson, entries = [], again = null, start = 'worked', streak = 2 }) {
+  await s.eval(({ lesson, entries, again, start }) => {
+    const st = window.__mo.store
+    const lad = { phase: start, streak: { count: 0, on: [] }, coverage: [], known: false }
+    const g = st.getState()
+    st.set({ ...g, mode: 'lessons', lesson, set: 'main', entry: entries[0] ?? null, species: entries[0]?.includes(':') ? null : (entries[0] ?? null), step: null, ladder: { main: lad }, refresher: again ? { ...g.refresher, again } : g.refresher })
+    // the lesson runs on to its independent phase, where the gate closes
+    for (const e of entries.slice(1)) st.set({ ...st.getState(), entry: e, species: e, ladder: { main: { ...lad, phase: 'independent' } } })
+    if (entries.length < 2) st.set({ ...st.getState(), ladder: { main: { ...lad, phase: 'independent' } } })
+  }, { lesson, entries, again, start })
+  // a gate closes minutes into a lesson, never while the map's text is still leaving
+  await s.wait(900)
+  return s.eval(({ lesson, streak }) => {
+    const st = window.__mo.store
+    const g = st.getState()
+    st.set({ ...g, entry: null, species: null, solved: [...g.solved, lesson], ladder: { main: { ...g.ladder.main, streak: { count: streak, on: [] }, known: true } }, refresher: { ...g.refresher, again: g.refresher.again.filter((x) => x !== lesson) } })
+    return performance.now()
+  }, { lesson, streak })
+}
+
+async function mapCase(s, size, tier) {
+  const tag = `${size} ${tier}`
+  const desk = sizeOf(size).width > 880
+  const portraitPhone = !desk && sizeOf(size).height >= 500
+  const want = (full, lite) => (tier === 'full' ? full : tier === 'lite' ? lite : 0)
+
+  // ---- a first visit (§9.5, §9.14 "Map"): the ready check is the one target, the placement buttons are there
+  await mapOpen(s, tier, [])
+  await s.wait(1500)
+  let m = await mapState(s)
+  s.ok(m.rows.length === 15 && m.rows.filter((r) => r.next).map((r) => r.id).join() === 'L0', `${tag}: 15 rows, the ready check is the one Up next (${m.rows.filter((r) => r.next).map((r) => r.id)})`)
+  s.ok(m.target === 'L0' && m.cue === 'next', `${tag}: the Start button on the ready check is the target (${m.target}, cue ${m.cue})`)
+  s.ok(m.glow, `${tag}: the glow sits on the Start button`)
+  s.ok(m.inView, `${tag}: the ready check's Start is on screen on a first visit`)
+  s.ok(m.hand === desk, `${tag}: the hand ${desk ? 'pokes the Start button on desktop' : 'stays away on a phone'} (${m.hand})`)
+  s.ok(m.picture === 'L0', `${tag}: the tray shows the ready check's picture (${m.picture})`)
+  if (portraitPhone) s.ok(Math.abs(m.board - 150) <= 1, `${tag}: the map's board is the 150 px strip (${m.board})`)
+  s.ok(!m.sideways, `${tag}: no sideways scroll on the map`)
+  s.ok(await s.eval(() => document.querySelectorAll('.mo .mo-place [data-act^="place-"]').length === 2), `${tag}: the two placement buttons show on a first visit`)
+  if (tier === 'still') s.ok(m.anims.length === 0, `${tag}: Still: no animation on the map (${m.anims.slice(0, 4)})`)
+  // Lite keeps the Up next hop (§9.5, DS §6.4) and drops the picture's electron bob (design r1)
+  if (tier === 'lite') s.ok(!(await s.eval(() => document.querySelector('.mo .mo-mp-electrons')?.getAnimations().length ?? 0)), `${tag}: Lite: the picture's electrons do not bob`)
+  await s.press('.mo [data-cue="next"]')
+  s.ok((await s.eval(() => window.__mo.store.getState().lesson)) === 'L0', `${tag}: a real press on Start opens the ready check`)
+
+  // ---- lessons 0 to 3 finished: statuses, links, the lock line (§9.4, §9.5)
+  await mapOpen(s, tier, upTo(3))
+  await s.wait(1200)
+  m = await mapState(s)
+  const by = Object.fromEntries(m.rows.map((r) => [r.id, r]))
+  s.ok(['L0', 'L1', 'L2', 'L3'].every((id) => by[id].status === 'finished') && by.L4.next && m.target === 'L4', `${tag}: L0 to L3 finished, L4 Up next and the target`)
+  s.ok(by.L5.status === 'uses' && /Uses Lesson 4/.test(by.L5.pill), `${tag}: L5 says it uses Lesson 4 (${by.L5.pill})`)
+  s.ok(m.links.build === '0' && m.links.practice === '1', `${tag}: free build open, practice locked (${JSON.stringify(m.links)})`)
+  // MF2 (design r2): every status pill sits inside its card
+  const pillsOut = await s.eval(() => [...document.querySelectorAll('.mo .mo-maprow')].filter((r) => {
+    const p = r.querySelector('.mo-pill')?.getBoundingClientRect()
+    const c = r.querySelector('.mo-rowcard').getBoundingClientRect()
+    return p && (p.left < c.left - 0.5 || p.right > c.right + 0.5 || p.top < c.top - 0.5 || p.bottom > c.bottom + 0.5)
+  }).map((r) => r.dataset.lesson))
+  s.ok(pillsOut.length === 0, `${tag}: every status pill sits inside its card (${pillsOut.join(',')})`)
+  await s.aim('.mo .mo-link[data-v="practice"]')
+  const before = await s.eval(() => [document.querySelector('.mo [data-region="board"]').getBoundingClientRect().top, document.querySelector('.mo .mo-maprow').getBoundingClientRect().top])
+  await s.press('.mo .mo-link[data-v="practice"]', { after: 60 })
+  const line = await s.eval(() => ({ text: document.querySelector('.mo .mo-lockline p')?.textContent ?? '', moved: [document.querySelector('.mo [data-region="board"]').getBoundingClientRect().top, document.querySelector('.mo .mo-maprow').getBoundingClientRect().top], view: window.__mo.store.getState().mode }))
+  s.ok(/Practice opens after Lesson 4/.test(line.text) && line.view === 'lessons', `${tag}: a locked link shows its lock line and does not switch (${line.text.slice(0, 40)})`)
+  s.ok(line.moved[0] === before[0] && line.moved[1] === before[1], `${tag}: the lock line moves nothing (${before} -> ${line.moved})`)
+  await s.wait(tier === 'still' ? 50 : 450)
+  await s.press('.mo .mo-lockline [data-act="lock-go"]')
+  s.ok((await s.eval(() => window.__mo.store.getState().lesson)) === 'L4', `${tag}: the lock line's "Go to Lesson 4" opens Lesson 4`)
+
+  // ---- H9: Lesson 4's gate closes on its second clean try (§9.6, DS §5.2, T-SHOT)
+  await mapOpen(s, tier, upTo(3))
+  await closeGate(s, { lesson: 'L4', entries: ['h2-p1', 'he2'] })
+  const h9 = await followChain(s, ['H9'])
+  const st9 = h9.seen.H9
+  s.ok(st9 && st9.version === (tier === 'still' ? 'end' : 'full') && st9.cuts === (tier === 'lite' ? 'lite' : 'none'), `${tag}: __mo.shot() reports H9 ${st9?.version} cuts ${st9?.cuts}`)
+  if (tier !== 'still') beatsOk(s, tag, 'H9', rel(st9), { B: 320, C: 1000, D: 1500, end: 2400 })
+  s.ok(h9.paper === want(74, 37), `${tag}: H9 throws ${want(74, 37)} paper pieces (${h9.paper})`)
+  const inView = () => s.eval(() => {
+    const r = document.querySelector('.mo .mo-donemain').getBoundingClientRect()
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+    return r.top >= 0 && r.bottom <= innerHeight && !!hit?.closest('.mo-donemain')
+  })
+  s.ok(await inView(), `${tag}: H9's main button is on screen at its end frame with no scroll by the student`)
+  // MF4 (design r2): the head's check, the merged bar and the main button all in view at the end frame
+  const endView = await s.eval(() => {
+    const sc = document.querySelector('.mo .mo-scroll').getBoundingClientRect()
+    const vis = (sel) => {
+      const r = document.querySelector(sel)?.getBoundingClientRect()
+      return !!r && r.height > 0 && r.top >= Math.max(0, sc.top) - 1 && r.bottom <= Math.min(innerHeight, sc.bottom) + 1
+    }
+    return { chip: vis('.mo .mo-donechip'), bar: vis('.mo .mo-mergebar'), main: vis('.mo .mo-donemain') }
+  })
+  s.ok(endView.chip && endView.bar && endView.main, `${tag}: H9's end frame shows the check, the bar and the main button (${JSON.stringify(endView)})`)
+  const d9 = await s.eval(() => ({ rows: document.querySelectorAll('.mo .mo-donetable tbody tr').length, line: document.querySelector('.mo .mo-doneend')?.textContent ?? '', bar: getComputedStyle(document.querySelector('.mo .mo-mergebar')).opacity, chip: getComputedStyle(document.querySelector('.mo .mo-donechip')).opacity, cue: window.__mo.cue() }))
+  s.ok(d9.rows === 2 && /Lesson 4 finished: you found the bond order of H2\+ and He2/.test(d9.line.replace(/−/g, '-')), `${tag}: the done table lists H2+ and He2 and the end line names them (${d9.rows}, ${d9.line})`)
+  s.ok(d9.bar === '1' && d9.chip === '1' && d9.cue === 'next', `${tag}: end frame: the merged bar, the mint check and the main button the target (${JSON.stringify(d9)})`)
+  // ruling 1 (code review B6): the gate's lesson is saved through onSolved, so the shell's list holds it
+  await s.wait(300)
+  const saved = await s.eval((key) => JSON.parse(localStorage.getItem(key) ?? '[]'), MAP_KEY)
+  s.ok(saved.includes('L4'), `${tag}: the finished lesson is saved (${saved.join(',')})`)
+  await s.press('.mo .mo-donequiet[data-act="map"]', { after: 0 })
+  // MF1 (design r2 blocker): through H9's map part no Finished row shows a Start, and a lifted row's pill reads Up next
+  const film = []
+  let ghosts = 0
+  for (let k = 0; k < 30; k++) {
+    const f = await s.eval(() => ({
+      rows: [...document.querySelectorAll('.mo .mo-maprow')].map((r) => {
+        const st = r.querySelector('.mo-start')
+        const shown = !!st && st.isConnected && getComputedStyle(st).opacity !== '0' && !st.classList.contains('is-gone')
+        return { id: r.dataset.lesson, status: r.dataset.status, start: shown, next: !!r.dataset.next, pill: r.querySelector('.mo-pill')?.textContent ?? '' }
+      }),
+      // the painter's leaving copies are drawn in the effects layer: a Start or an old "Uses" pill there is on screen too
+      ghosts: [...document.querySelectorAll('.mo .mb-fx > *')].filter((g) => !g.matches('.mb-halo, .mb-finger, .mb-cue-ball, .mb-cue-line, i') && /^Start$|Uses Lesson/.test((g.textContent ?? '').trim()) && Number(getComputedStyle(g).opacity) > 0.2).length,
+    }))
+    film.push(f.rows)
+    ghosts = Math.max(ghosts, f.ghosts)
+    await s.wait(40)
+  }
+  const badStart = film.flat().filter((r) => r.status === 'finished' && r.start).map((r) => r.id)
+  const badPill = film.flat().filter((r) => r.next && !/Up next/.test(r.pill)).map((r) => `${r.id}:${r.pill}`)
+  s.ok(badStart.length === 0 && ghosts === 0, `${tag}: no Finished row shows a Start in H9's map part (${[...new Set(badStart)].join(',')}; leaving copies ${ghosts})`)
+  s.ok(badPill.length === 0, `${tag}: the lifted row's pill reads Up next at every beat (${[...new Set(badPill)].join(',')})`)
+  await s.wait(tier === 'still' ? 100 : 300)
+  m = await mapState(s)
+  const b2 = Object.fromEntries(m.rows.map((r) => [r.id, r]))
+  s.ok(b2.L4.status === 'finished' && b2.L5.next && m.target === 'L5' && m.glow, `${tag}: back on the map, L4 finished and the glow on Lesson 5's Start (${b2.L4.status}, ${m.target}, glow ${m.glow})`)
+  s.ok(m.links.practice === '0', `${tag}: finishing Lesson 4 unlocks practice on the map`)
+  s.ok(m.inView, `${tag}: after the map's scroll, Lesson 5's Start is on screen with no scroll by the student`)
+
+  // ---- a skip (DS §5.1): one press on the panel during H9's B lands on C's end and runs D in 200 ms
+  if (tier !== 'still') {
+    await closeGate(s, { lesson: 'L5', entries: ['h2-p1', 'he2'] })
+    await s.wait(500)
+    const p = await s.eval(() => {
+      const r = document.querySelector('.mo .mo-donehead').getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    })
+    await s.tapAt(p, '.mo [data-region="panel"]', { after: 0 })
+    const sk = await followChain(s, ['H9'], 2000)
+    const k = sk.seen.H9
+    s.ok(k?.skipped && k.endedAt - k.beats.D <= 260, `${tag}: a press in B skips H9 to C's end and D ends ${Math.round(k?.endedAt - k?.beats.D)} ms later`)
+    const early = await s.eval(() => ({ shut: document.querySelector('.mo .mo-donemain')?.disabled, t: performance.now() - window.__mo.shot().beats.D }))
+    s.ok(early.shut === true || early.t >= 430, `${tag}: after a skip the main button stays shut until 450 ms after the press (live at ${Math.round(early.t)} ms)`)
+    await s.wait(300)
+    await s.press('.mo .mo-donemain')
+    s.ok((await s.eval(() => window.__mo.store.getState().lesson)) === 'L6', `${tag}: after the skip the main button opens Lesson 6`)
+  }
+
+  // ---- "Practice again" (§9.5, §9.6 H9.again)
+  await mapOpen(s, tier, upTo(5))
+  await s.eval(() => {
+    const st = window.__mo.store
+    st.set({ ...st.getState(), refresher: { ...st.getState().refresher, again: ['L3'] } })
+  })
+  await s.wait(900)
+  m = await mapState(s)
+  s.ok(m.rows.find((r) => r.id === 'L3').status === 'again' && m.target === 'L3', `${tag}: a Practice again lesson shows its pill and takes the glow (${m.target})`)
+  await s.press('.mo [data-cue="next"]')
+  const ag = await s.eval(() => ({ lesson: window.__mo.store.getState().lesson, phase: window.__mo.store.getState().ladder.main?.phase }))
+  s.ok(ag.lesson === 'L3' && ag.phase === 'independent', `${tag}: Practice again opens Lesson 3's independent part (${JSON.stringify(ag)})`)
+  await s.wait(900)
+  await s.eval(() => {
+    const st = window.__mo.store
+    const g = st.getState()
+    st.set({ ...g, entry: null, species: null, ladder: { main: { ...g.ladder.main, known: true } }, refresher: { ...g.refresher, again: [] } })
+  })
+  const ha = await followChain(s, ['H9.again'], 3000)
+  s.ok(ha.seen['H9.again'] && ha.paper === want(14, 7), `${tag}: H9.again plays with ${want(14, 7)} pieces (${ha.seen['H9.again']?.name}, ${ha.paper})`)
+  if (tier !== 'still') beatsOk(s, tag, 'H9.again', rel(ha.seen['H9.again']), { C: 0, D: 500, end: 900 })
+
+  // ---- "I've done this before" (H9.chips): the gate closes after an independent start, and the map pops the chip
+  await mapOpen(s, tier, upTo(5))
+  await closeGate(s, { lesson: 'L6', entries: ['item:p-pair'], start: 'independent' })
+  const ch = await followChain(s, ['H9.chips'], 3000)
+  await s.wait(200)
+  m = await mapState(s)
+  s.ok(ch.seen['H9.chips'] && m.view === 'map' && m.rows.find((r) => r.id === 'L6').status === 'finished' && ch.paper === 0, `${tag}: a test-out pops Lesson 6's chip on the map with no paper (${ch.seen['H9.chips']?.name}, ${m.view})`)
+  if (tier !== 'still') beatsOk(s, tag, 'H9.chips', rel(ch.seen['H9.chips']), { end: 360 })
+
+  // ---- the placement run (ladder §5): the ready check first, then P1's tests one entry at a time; a miss sends the
+  // student to the lesson that owns the step and marks only the lessons whose whole gate came before it
+  await mapOpen(s, tier, [])
+  await s.press('.mo [data-act="place-check"]')
+  s.ok((await s.eval(() => window.__mo.store.getState().lesson)) === 'L0', `${tag}: "Check what I know" starts with the ready check`)
+  await s.eval(() => {
+    const st = window.__mo.store
+    const g = st.getState()
+    const set = (known) => ({ phase: 'independent', streak: { count: 2, on: [] }, coverage: [], known })
+    st.set({ ...g, ladder: { valence: set(false), shapes: set(false), boxes: set(false) } })
+    st.set({ ...st.getState(), solved: [...g.solved, 'L0'], ladder: { valence: set(true), shapes: set(true), boxes: set(true) } })
+  })
+  await s.wait(100)
+  let pr = await s.eval(() => ({ lesson: window.__mo.store.getState().lesson, entry: window.__mo.store.getState().entry }))
+  s.ok(pr.lesson === 'L1' && pr.entry === 'item:F1-I', `${tag}: after the ready check, P1 opens its first phase picture (${JSON.stringify(pr)})`)
+  // seam 7: through M-FOUND's opener, on its screen, with the setup pinned; and seam 8: the probe flag is up
+  const f1 = await s.eval(() => ({ screen: window.__mo.store.getState().screen, setup: window.__mo.store.getState().draft.setup?.value, probe: document.querySelector('.mo').dataset.moProbe }))
+  s.ok(!!f1.screen && ['same+', 'same-', 'anti-l', 'anti-r'].includes(f1.setup) && f1.probe === 'P1', `${tag}: P1's picture opens on M-FOUND's screen with a pinned setup and the probe flag (${JSON.stringify(f1)})`)
+  // a clean first picture, then a miss on the second
+  const answerAndLeave = (right) =>
+    s.eval((right) => {
+      const st = window.__mo.store
+      const g = st.getState()
+      st.set({ ...g, answers: { 'item:F1-I': { tries: 1, right, answer: null, given: false } } })
+      st.set({ ...st.getState(), entry: 'item:next', answers: {} })
+    }, right)
+  await answerAndLeave(true)
+  await s.wait(100)
+  pr = await s.eval(() => ({ lesson: window.__mo.store.getState().lesson, entry: window.__mo.store.getState().entry }))
+  s.ok(pr.entry === 'item:F1-I', `${tag}: a clean test moves to the next one (${JSON.stringify(pr)})`)
+  await answerAndLeave(false)
+  await s.wait(150)
+  pr = await s.eval(() => ({ lesson: window.__mo.store.getState().lesson, solved: window.__mo.store.getState().solved }))
+  s.ok(pr.lesson === 'L1' && !pr.solved.includes('L1'), `${tag}: a missed picture sends the student to Lesson 1 and marks nothing (${JSON.stringify(pr)})`)
+
+  // ---- L14's gate: H9.lead then H10 (§9.6, DS §5.2, T-SHOT, gate G2-02)
+  await mapOpen(s, tier, upTo(13))
+  const gateAt = await closeGate(s, { lesson: 'L14', entries: ['o2'] })
+  const chain = followChain(s, ['H9.lead', 'H10'], 6000)
+  if (tier !== 'still') {
+    await s.wait(700)
+    const early10 = await s.eval(() => ({ line: getComputedStyle(document.querySelector('.mo .mo-doneend')).opacity, btn: getComputedStyle(document.querySelector('.mo .mo-donebtns')).opacity }))
+    s.ok(early10.line === '0' && early10.btn === '0', `${tag}: H10's line and button wait for their own beats (at 700 ms: ${JSON.stringify(early10)})`)
+  }
+  const h10 = await chain
+  const lead = h10.seen['H9.lead']
+  const ten = h10.seen.H10
+  // in Still both are end frames drawn in one frame, so the poll may see only H10
+  s.ok(tier === 'still' ? !!ten : !!lead && !!ten, `${tag}: L14's gate plays H9.lead then H10 (${Object.keys(h10.seen)})`)
+  if (tier !== 'still' && lead && ten) {
+    s.ok(Math.abs(lead.startedAt - gateAt) < 80 && Math.abs(ten.startedAt - lead.startedAt - 320) <= 40, `${tag}: H10 starts 320 ms after H9.lead (${Math.round(ten.startedAt - lead.startedAt)})`)
+    beatsOk(s, tag, 'H10', rel(ten), { B: 400, C: 1540, D: 2040, end: 2640 })
+  }
+  s.ok(h10.paper === want(40, 20), `${tag}: one burst of ${want(40, 20)} paper on L14's gate (${h10.paper})`)
+  await s.wait(500)
+  const lu = await s.eval(() => {
+    const host = document.querySelector('.mo .mo-lineup-host').getBoundingClientRect()
+    const list = document.querySelector('.mo .mo-lineup')
+    const pairs = [...document.querySelectorAll('.mo .mo-lu-pair')].map((p) => ({ key: p.dataset.key, rings: p.querySelectorAll('.mo-lu-ring').length, box: p.getBoundingClientRect(), label: p.querySelector('.mo-lu-label'), opacity: getComputedStyle(p).opacity }))
+    const inside = (b) => b.left >= host.left - 1 && b.right <= host.right + 1 && b.top >= host.top - 1 && b.bottom <= host.bottom + 1
+    const overlap = pairs.some((a, i) => pairs.some((b, j) => j > i && a.box.left < b.box.right - 1 && b.box.left < a.box.right - 1 && a.box.top < b.box.bottom - 1 && b.box.top < a.box.bottom - 1))
+    return {
+      layout: list?.dataset.layout, d: Number(list?.dataset.d), n: pairs.length,
+      rings: pairs.filter((p) => p.rings).map((p) => `${p.key}:${p.rings}`).join(),
+      inside: pairs.every((p) => inside(p.box)), overlap, shown: pairs.every((p) => p.opacity === '1'),
+      labels: pairs.every((p) => p.label.scrollWidth <= p.label.clientWidth + 1),
+      done: document.querySelectorAll('.mo .mo-donetable').length, line: document.querySelector('.mo .mo-doneend')?.textContent,
+      button: document.querySelector('.mo .mo-donemain')?.disabled === false,
+    }
+  })
+  console.log(`  ${tag}: lineup ${lu.layout} d ${lu.d}`)
+  // MF3 (design r2): a tray floor is visible behind the lineup at H10's end
+  const floor = await s.eval(() => {
+    const f = document.querySelector('.mo .mo-maptray-floor')
+    const t = document.querySelector('.mo .mo-maptray')
+    const lu = document.querySelector('.mo .mo-lineup')?.getBoundingClientRect()
+    if (!f || !t || !lu) return { ok: false }
+    const r = f.getBoundingClientRect()
+    const cs = getComputedStyle(t)
+    const cx = lu.left + lu.width / 2
+    const cy = lu.top + lu.height / 2
+    return { ok: cs.visibility === 'visible' && Number(cs.opacity) === 1 && getComputedStyle(document.querySelector('.mo .mo-mapboard')).display !== 'none' && cx > r.left && cx < r.right && cy > r.top && cy < r.bottom, vis: cs.visibility }
+  })
+  s.ok(floor.ok, `${tag}: the tray floor is visible behind H10's lineup (${JSON.stringify(floor)})`)
+  s.ok(lu.n === 10 && lu.shown && lu.rings === 'b2:2,o2:2', `${tag}: ten pairs landed, rings only on B2 and O2 (${lu.n}, ${lu.rings})`)
+  s.ok(lu.layout === (desk ? 'rows' : 'columns'), `${tag}: lineup in ${desk ? 'rows' : 'columns'} (${lu.layout}, d ${lu.d})`)
+  s.ok(lu.inside && !lu.overlap && lu.labels, `${tag}: every pair inside the floor, none overlapping, every label fits`)
+  s.ok(lu.done === 0 && /You finished all 14 lessons/.test(lu.line ?? '') && lu.button, `${tag}: no done table on L14, the module line, Open practice live`)
+  s.ok(await inView(), `${tag}: Open practice is on screen at H10's end frame`)
+  await s.press('.mo .mo-donemain')
+  s.ok((await s.eval(() => window.__mo.store.getState().mode)) === 'practice', `${tag}: Open practice opens the Practice tab`)
+
+  // ---- M-MAP fix round 1
+  // a finished module: the practice link carries the glow (learning M4)
+  await mapOpen(s, tier, upTo(14))
+  await s.wait(900)
+  m = await mapState(s)
+  s.ok(m.cue === 'next' && (await s.eval(() => !!document.querySelector('.mo .mo-link[data-v="practice"][data-cue="next"]'))) && m.glow, `${tag}: with every lesson finished, Open practice carries the glow`)
+  // a finished lesson done again closes on its end frame with no paper (code review H4)
+  await closeGate(s, { lesson: 'L4', entries: ['h2-p1', 'he2'] })
+  const re = await followChain(s, ['H9'], 3000)
+  s.ok(re.seen.H9?.version === 'end' && re.paper === 0, `${tag}: a finished lesson done again plays H9's end frame with no paper (${re.seen.H9?.version}, ${re.paper})`)
+  // Enter on the live main button is the button's, not the kit's skip key (code review M1, design blocker)
+  await s.wait(400)
+  let focused = false
+  for (let i = 0; i < 12 && !focused; i++) {
+    await s.key('Tab')
+    focused = await s.eval(() => document.activeElement?.classList.contains('mo-donemain') ?? false)
+  }
+  if (focused) await s.key('Enter')
+  await s.wait(200)
+  s.ok(focused && (await s.eval(() => window.__mo.store.getState().lesson)) === null, `${tag}: Tab to the done screen's main button (Back to all lessons) and Enter presses it (focused ${focused})`)
+
+  // the nudge and the test-out (ladder §2.5, §2.6; code review H1): Lesson 4 with Lesson 3 unfinished
+  await mapOpen(s, tier, upTo(2))
+  await s.press('.mo .mo-rowcard[data-v="L4"]')
+  const nudge = await s.eval(() => ({ text: document.querySelector('.mo .mo-mapnote')?.textContent ?? '' }))
+  // the nudge's buttons take presses 0.7 s after the lesson opens: an earlier real press does nothing
+  await s.press('.mo .mo-mapnote [data-act="test"]', { after: 60 })
+  nudge.shut = (await s.eval(() => window.__mo.store.getState().lesson)) === 'L4'
+  s.ok(/Lesson 4 starts from filled diagrams/.test(nudge.text) && /Try 2 fills/.test(nudge.text) && /Go to Lesson 3/.test(nudge.text), `${tag}: Lesson 4 opens with the nudge (${nudge.text.slice(0, 50)})`)
+  s.ok(nudge.shut === true, `${tag}: the nudge's buttons wait 0.7 s`)
+  await s.wait(800)
+  await s.press('.mo .mo-mapnote [data-act="test"]')
+  const to = await s.eval(() => ({ lesson: window.__mo.store.getState().lesson, phase: window.__mo.store.getState().ladder.main?.phase }))
+  s.ok(to.lesson === 'L3' && to.phase === 'independent', `${tag}: "Try 2 fills" runs Lesson 3's test-out (${JSON.stringify(to)})`)
+
+  // Practice again says why (learning M3), and the row's name carries its status (learning M5)
+  await mapOpen(s, tier, upTo(5))
+  await s.eval(() => {
+    const st = window.__mo.store
+    st.set({ ...st.getState(), refresher: { ...st.getState().refresher, again: ['L3'] } })
+  })
+  await s.wait(900)
+  const ag2 = await s.eval(() => ({ why: document.querySelector('.mo .mo-maprow[data-lesson="L3"] .mo-again-why')?.textContent ?? '', name: document.querySelector('.mo .mo-rowcard[data-v="L3"]')?.getAttribute('aria-label') }))
+  s.ok(/wrong on 2 of your last 3/.test(ag2.why) && /Practice again$/.test(ag2.name ?? ''), `${tag}: the Practice again row says why, and its name ends with its status (${ag2.name})`)
+  m = await mapState(s)
+  s.ok(m.inView, `${tag}: the Practice again row's Start is on screen`)
+
+  // leaving a probe mid-test is not a miss: the map stays, nothing opens, the probe ends (ruling 3; code review B3, B4)
+  await mapOpen(s, tier, [])
+  await s.press('.mo [data-act="place-check"]')
+  // the student leaves the ready check for the map (setup through the store: All lessons is M-GUIDED's button)
+  await s.eval(() => window.__mo.store.set({ ...window.__mo.store.getState(), mode: 'lessons', lesson: null, entry: null, species: null, step: null }))
+  await s.wait(300)
+  const ab = await s.eval(() => ({ lesson: window.__mo.store.getState().lesson, probe: document.querySelector('.mo').dataset.moProbe ?? null, view: document.querySelector('.mo').dataset.moView }))
+  s.ok(ab.lesson === null && ab.probe === null && ab.view === 'map', `${tag}: leaving the check stays on the map and ends the probe (${JSON.stringify(ab)})`)
+
+  // a second mount of the module starts fresh (code review B5): leave by the back button, come back
+  await mapOpen(s, tier, upTo(3))
+  await s.press('.mo [data-act="back"]')
+  // back to /mo inside the app (the router's own history entry, no reload), so the module mounts a second time
+  await s.page.waitForFunction(() => location.pathname === '/', null, { timeout: 5000 }).catch(() => {})
+  await s.eval((tier) => {
+    window.__mountMark = 1
+    history.pushState({}, '', `/mo?fx=${tier}`)
+    dispatchEvent(new PopStateEvent('popstate'))
+  }, tier)
+  await s.page.waitForFunction(() => !!window.__mo && document.querySelector('.mo')?.dataset.moView === 'map', null, { timeout: 15000 }).catch(() => {})
+  await s.wait(900)
+  const again2 = await s.eval(() => ({ url: location.pathname, rows: document.querySelectorAll('.mo .mo-maprow').length, view: document.querySelector('.mo')?.dataset.moView, sameDocument: window.__mountMark === 1 }))
+  s.ok(again2.rows === 15 && again2.sameDocument, `${tag}: the map draws again on the module's second mount (${JSON.stringify(again2)})`)
+}
+
+async function* mapCheck(args) {
+  const sizes = args[0] ? args[0].split(',').map((x) => sizeOf(x).name) : [SIZES.desktop, ...PHONE_HEIGHTS]
+  const tiers = args[1] ? args[1].split(',') : ['full', 'lite', 'still']
+  console.log(`check-mo map (M-MAP) against ${baseUrl()} (${sizes.join(', ')}; ${tiers.join(', ')})`)
+  for (const size of sizes)
+    for (const tier of tiers) {
+      const s = await launch({ size, reducedMotion: tier === 'still' })
+      try {
+        await mapCase(s, size, tier)
+      } catch (e) {
+        s.failed.push(`${size} ${tier}: ${String(e).split('\n')[0]}`)
+        console.log(`  FAIL ${size} ${tier}: ${String(e).split('\n')[0]}`)
+      }
+      yield s
+    }
+}
+SUBCOMMANDS.map = mapCheck
+// ---- end M-MAP

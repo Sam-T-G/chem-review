@@ -10,9 +10,18 @@ import { describe, expect, it } from 'vitest'
 
 import { fill, nextMove, orderFor, parseMoKey, parseSpecies } from '../src/chem/mo'
 import { addElectron, askKey, clearBoard, commitPrediction, fillForMe, goTo, here, initialState, moveElectron, predict, removeElectron, selectOrbital, setDraft, setMode, setTier, undo, type State } from '../src/modules/mo/actions'
-import { LESSON_IDS, LESSONS, MODULE_SHOTS, phasesOf, SHOT_CONTEXTS, SUB_STEPS, type LessonId, type Phase, type ShotContext, type ShotId } from '../src/modules/mo/flow'
+import { LESSON_IDS, LESSONS, MODULE_SHOTS, phasesOf, SHOT_CONTEXTS, SUB_STEPS, type LessonId, type Phase, type ShotContext, type ShotId, type SubStep } from '../src/modules/mo/flow'
 import { createStore } from '../src/modules/mo/store'
 import { beatsOf, SHOT_ROWS, shotVersion, type ShotPick, type ShotResult } from '../src/modules/mo/ui/shots'
+// M-MAP (W5)
+import { changedSince, doneTable, endLine, firstVisit, gateEvent, gatePick, glowTarget, GROUPS, LINEUP, lineupLayout, MAP_IDS, mapRows, molsOf, needsOf, notation, nudgeAct, placementLink, probeStop, rowLabel, tabOpen, testOutMissed, upNext, type Progress } from '../src/modules/mo/map/model'
+import { mapPicture } from '../src/modules/mo/map/picture'
+import { abandon, afterProbe, entryEnded, PROBES, probeLesson, probeStepName, probeTests, verdict } from '../src/modules/mo/map/probes'
+import { MO_LESSONS } from '../src/modules/mo/contract'
+import { testOut } from '../src/modules/mo/actions'
+import { mapOwns, panelHtml } from '../src/modules/mo/ui/panel'
+import { markup, text, WORDS } from '../src/modules/mo/words'
+import { motion } from '../src/theme/tokens'
 
 type Expect = { play: string | null; part?: string | null; version?: string; cuts?: string; then?: Expect }
 type Entry = {
@@ -964,6 +973,411 @@ describe('M-DIAG: the board moves', () => {
   })
 })
 
+// ---------------------------------------------------------------------------------------------
+// M-MAP (W5): the lesson map's logic (terms-and-nav.md §9.5 to §9.7), the gate events and the H9 and H10 picks
+// (§9.6, DS §5.2), test-out and the placement probes (ladder.md §2.5, §5), the lineup (§9.6 H10).
+
+const L = (...n: number[]) => n.map((k) => `L${k}`)
+const ALL14 = L(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
+
+describe('M-MAP: the map rows (terms-and-nav.md §9.5)', () => {
+  it('lists the ready check and lessons 1 to 14 once each, in the group order of §9.13', () => {
+    expect(MAP_IDS).toEqual(L(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14))
+    expect(GROUPS.flatMap((g) => g.ids)).toEqual(MAP_IDS)
+    expect(GROUPS.map((g) => g.word)).toEqual(['w.map.group.ready', 'w.map.group.waves', 'w.map.group.fill', 'w.map.group.p2', 'w.map.group.o2', 'w.map.group.capstone'])
+  })
+  it('Up next is the ready check on a first visit, then the lowest unfinished of lessons 1 to 14 (the home card rule)', () => {
+    expect(upNext([])).toBe('L0')
+    expect(upNext(['x:o2', 'q:o2', 'L15'])).toBe('L0')
+    expect(upNext(['L0'])).toBe('L1')
+    expect(upNext(['L3'])).toBe('L1')
+    expect(upNext(['L3:h2'])).toBe('L1')
+    expect(upNext(L(0, 1, 2, 3, 5))).toBe('L4')
+    expect(upNext(ALL14)).toBeNull()
+  })
+  it('names the lesson each one needs (ladder §2.6, the nudge rows of words-draft part A)', () => {
+    const need = Object.fromEntries(MAP_IDS.filter((id) => id !== 'L14').map((id) => [id, needsOf(id as LessonId, [])]))
+    expect(need).toEqual({ L0: null, L1: 'L0', L2: 'L1', L3: 'L2', L4: 'L3', L5: 'L4', L6: 'L1', L7: 'L6', L8: 'L7', L9: 'L8', L10: 'L9', L11: 'L9', L12: 'L11', L13: 'L12' })
+    expect(needsOf('L14', L(1, 2, 3, 4, 5))).toBe('L6')
+    expect(needsOf('L14', ALL14.slice(0, 13))).toBeNull()
+    expect(needsOf('L4', ['L3'])).toBeNull()
+  })
+  it('a first visit: the ready check is Up next with Start, lessons that need an unfinished one say so', () => {
+    const rows = mapRows([], [], null)
+    const by = Object.fromEntries(rows.map((r) => [r.id, r]))
+    expect(rows.filter((r) => r.next).map((r) => r.id)).toEqual(['L0'])
+    expect(by.L0!.pill).toEqual({ word: 'w.map.pill.next', slots: {} })
+    expect(by.L0!.action).toBe('start')
+    expect(by.L4!.status).toBe('uses')
+    expect(by.L4!.pill).toEqual({ word: 'w.map.pill.uses', slots: { N: 3 } })
+    // the ready check never blocks (§9.7), so no row says it uses the ready check; the lesson's own nudge still does
+    expect(by.L1!.status).toBe('open')
+    expect(by.L1!.pill).toBeNull()
+  })
+  it('finished, practice again, in progress and plain rows', () => {
+    const progress: Progress = { lesson: 'L4', phase: 'faded', species: 'h2-p1', streak: 0, total: 2 }
+    const rows = mapRows(L(0, 1, 2, 3), ['L2'], progress)
+    const by = Object.fromEntries(rows.map((r) => [r.id, r]))
+    expect(['L0', 'L1', 'L3'].map((id) => by[id]!.status)).toEqual(['finished', 'finished', 'finished'])
+    expect(by.L0!.pill?.word).toBe('w.map.pill.finished')
+    expect(by.L2!.status).toBe('again')
+    expect(by.L2!.pill?.word).toBe('w.map.pill.again')
+    expect(by.L4!.next).toBe(true)
+    expect(by.L4!.status).toBe('progress')
+    expect(by.L4!.pill).toEqual({ word: 'w.map.pill.faded', slots: { S: 'H2^+' } })
+    expect(by.L4!.action).toBe('continue')
+    expect(by.L5!.status).toBe('uses')
+    // L6 needs L1, which is finished: no pill
+    expect(by.L6!.status).toBe('open')
+    expect(by.L6!.pill).toBeNull()
+    expect(rows.filter((r) => r.next)).toHaveLength(1)
+    // practice again comes first (§9.2: during the visit that marked it)
+    expect(glowTarget(rows)).toBe('L2')
+    expect(glowTarget(mapRows(L(0, 1, 2, 3), [], progress))).toBe('L4')
+  })
+  it('the in-progress pill per phase, and the streak in the independent phase', () => {
+    const at = (p: Partial<Progress>) => mapRows(L(0, 1, 2), [], { lesson: 'L3', phase: 'worked', species: 'h2', streak: 0, total: 2, ...p }).find((r) => r.id === 'L3')!.pill
+    expect(at({})).toEqual({ word: 'w.map.pill.worked', slots: { S: 'H2' } })
+    expect(at({ phase: 'independent', streak: 1, total: 2 })).toEqual({ word: 'w.map.pill.indep', slots: { k: 1, total: 2 } })
+  })
+  it('every row and pill word is a reviewed row of words.ts and fills its slots', () => {
+    for (const ids of [[], L(0, 1, 2, 3), ALL14])
+      for (const r of mapRows(ids, ['L1'], { lesson: 'L5', phase: 'worked', species: 'h2', streak: 0, total: 2 })) if (r.pill) expect(() => text(r.pill!.word, r.pill!.slots), r.id).not.toThrow()
+  })
+  it('the molecules line: the pools as formulas, "two atoms\' orbitals" on the sim lessons', () => {
+    expect(molsOf('L4')).toEqual(['H2', 'H2^+', 'H2^-', 'He2^+', 'He2'])
+    expect(molsOf('L1')).toBe('sim')
+    expect(molsOf('L6')).toBe('sim')
+    expect(molsOf('L0')).toEqual([])
+    expect(molsOf('L13').length).toBeGreaterThan(3)
+    expect(markup(notation('o2-p2'))).toBe('O<sub>2</sub><sup>2+</sup>')
+    expect(notation('n2-m1')).toBe('N2^-')
+    expect(markup(notation('n2-m1'))).toBe('N<sub>2</sub><sup>−</sup>')
+  })
+  it('free build opens with Lesson 3 and practice with Lesson 4 (§9.4)', () => {
+    expect([tabOpen('build', ['L2']), tabOpen('build', ['L3']), tabOpen('practice', ['L3']), tabOpen('practice', ['L4'])]).toEqual([false, true, false, true])
+  })
+  it('what changed since the map was last seen: newly finished lessons and the links they open', () => {
+    expect(changedSince(L(0, 1, 2), [...L(0, 1, 2, 3), 'x:o2'])).toEqual({ finished: ['L3'], unlocks: ['build'] })
+    expect(changedSince(L(0, 1, 2, 3), L(0, 1, 2, 3))).toEqual({ finished: [], unlocks: [] })
+    expect(changedSince([], L(0, 1, 2, 3, 4))).toEqual({ finished: L(0, 1, 2, 3, 4), unlocks: ['build', 'practice'] })
+  })
+})
+
+describe('M-MAP: the gate and its shot (terms-and-nav.md §9.6, DS §5.2 H9 and H10)', () => {
+  const at = (lesson: LessonId, patch: Partial<State> = {}, known = false): State => {
+    const s = initialState('lessons', [])
+    return { ...s, lesson, set: 'main', ladder: { main: { phase: 'independent', streak: { count: 0, on: [] }, coverage: [], known } }, ...patch }
+  }
+  it('a gate closes when the set turns known on the same lesson; nothing else is a gate', () => {
+    const before = at('L4')
+    expect(gateEvent(before, at('L4', {}, true), { firstPhase: 'worked' })).toEqual({ lesson: 'L4', context: 'gate' })
+    expect(gateEvent(at('L4', {}, true), at('L4', {}, true), { firstPhase: 'worked' })).toBeNull()
+    expect(gateEvent(before, at('L5', {}, true), { firstPhase: 'worked' })).toBeNull()
+    expect(gateEvent(before, before, { firstPhase: 'worked' })).toBeNull()
+  })
+  it('the place picks the part: practice again, I\'ve done this before, a probe, L14', () => {
+    const again = { ...at('L4'), refresher: { misses: {}, pending: null, again: ['L4' as LessonId] } }
+    expect(gateEvent(again, at('L4', {}, true), { firstPhase: 'worked' })?.context).toBe('practice-again')
+    expect(gateEvent(at('L4'), at('L4', {}, true), { firstPhase: 'independent' })?.context).toBe('done-before')
+    expect(gateEvent(at('L4'), at('L4', {}, true), { firstPhase: 'independent', probe: true })?.context).toBe('placement')
+    // L14 runs only its independent phase, so starting there is not a test-out
+    expect(gateEvent(at('L14'), at('L14', {}, true), { firstPhase: 'independent' })?.context).toBe('gate')
+  })
+  it('gatePick gives what shotVersion gives for every lesson, place and tier', () => {
+    const contexts: ShotContext[] = ['gate', 'practice-again', 'done-before', 'placement', 'reopened']
+    for (const lesson of MAP_IDS as LessonId[])
+      for (const context of contexts)
+        for (const tier of ['full', 'lite', 'still'] as const) {
+          const ask = { shot: 'H9' as const, part: lesson === 'L14' && (context === 'gate' || context === 'reopened') ? 'lead' : context === 'gate' || context === 'reopened' ? 'main' : null }
+          const want = shotVersion(ask, { lesson, phase: null, context }, tier)
+          expect(gatePick(lesson, context, tier), `${lesson} ${context} ${tier}`).toEqual(want)
+        }
+  })
+  it('H9.chips has its duration: pops st.item × 2 apart (120 ms), each t.pop long, one variant per count; one done at the end', () => {
+    const row = SHOT_ROWS.find((r) => r.id === 'H9.chips')!
+    expect(row.tbd).toBeUndefined()
+    for (let n = 1; n <= 5; n++) expect(row.variants?.[String(n)]?.end, String(n)).toBe(2 * motion.st.item * (n - 1) + motion.t.pop)
+    expect(row.full!.end).toBe(motion.t.pop)
+    expect(row.feel).toEqual([{ at: 'end', kind: 'done' }])
+  })
+  it('the done table names what the student found in this run, and the end line lists the run', () => {
+    const t4 = doneTable('L4', ['h2-p1', 'he2'])
+    expect(t4.cols).toEqual(['w.results.tile.bond', 'w.results.tile.anti', 'w.results.row.bo'])
+    expect(t4.rows).toEqual([
+      { key: 'h2-p1', formula: 'H2^+', values: ['1', '0', '½'] },
+      { key: 'he2', formula: 'He2', values: ['2', '2', '0'] },
+    ])
+    expect(doneTable('L5', ['h2-p1']).rows[0]!.values).toEqual(['1', { word: 'w.g5-2.btn.para' }])
+    expect(doneTable('L1', []).rows).toEqual([])
+    expect(endLine('L4', ['h2-p1', 'he2'])).toEqual({ word: 'w.nav.end.line', slots: { N: 4, 'S list': 'H2^+ and He2' } })
+    // fix round 1 (learning B4, lead ruling 7): each lesson has its own end line in place of w.map.end.plain
+    expect(endLine('L3', ['h2'])).toEqual({ word: 'w.l3.end', slots: { 'S list': 'H2' } })
+    expect(endLine('L0', [])).toEqual({ word: 'w.map.end.ready', slots: {} })
+  })
+})
+
+describe('M-MAP: H10\'s lineup (terms-and-nav.md §9.6)', () => {
+  it('ten pairs H2 to Ne2 with the sticks of their bond orders and rings only on B2 and O2', () => {
+    expect(LINEUP.map((p) => p.key)).toEqual(['h2', 'he2', 'li2', 'be2', 'b2', 'c2', 'n2', 'o2', 'f2', 'ne2'])
+    expect(LINEUP.map((p) => p.sticks)).toEqual([1, 0, 1, 0, 1, 2, 3, 2, 1, 0])
+    expect(LINEUP.filter((p) => p.rings > 0).map((p) => [p.key, p.rings])).toEqual([['b2', 2], ['o2', 2]])
+    // against the engine (HW Q41, OS 8.4): sticks = bond order, rings = unpaired electrons
+    for (const p of LINEUP) {
+      const s = parseMoKey(p.key)
+      if (!s.ok) throw new Error(p.key)
+      expect([p.sticks, p.rings], p.key).toEqual([fill(s.s).bondOrder, fill(s.s).unpaired])
+    }
+  })
+  it('rows on a wide floor, columns on a phone, d from §9.6\'s table', () => {
+    expect(lineupLayout(880, 500, true)).toEqual({ layout: 'rows', d: 44 })
+    expect(lineupLayout(640, 500, true)).toEqual({ layout: 'rows', d: 31 })
+    expect(lineupLayout(322, 288, false)).toEqual({ layout: 'columns', d: 27 })
+    expect(lineupLayout(307, 288, false)).toEqual({ layout: 'columns', d: 25 })
+    expect(lineupLayout(252, 238, false)).toEqual({ layout: 'columns', d: 19 })
+  })
+})
+
+describe('M-MAP: the placement probes (ladder.md §5)', () => {
+  const pick0 = (list: readonly string[]) => list[0]!
+  it('the four probes run in order and mark lessons 1 to 13 once each', () => {
+    expect(PROBES.map((p) => p.id)).toEqual(['P1', 'P2', 'P3', 'P4'])
+    expect(PROBES.flatMap((p) => p.marks)).toEqual(L(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13))
+  })
+  it('each lesson a probe marks gets at least its own streak of clean tries (ladder §5 item 6)', () => {
+    for (const p of PROBES)
+      for (const l of p.marks) {
+        const n = probeTests(p, pick0).filter((t) => t.gates.includes(l)).length
+        expect(n, `${p.id} ${l}`).toBeGreaterThanOrEqual(LESSONS[l].streak)
+      }
+  })
+  it('a probe with every test clean marks its block known', () => {
+    for (const p of PROBES) {
+      const tests = probeTests(p, pick0)
+      expect(verdict(p, tests, tests.map(() => true))).toEqual({ known: p.marks, sendTo: null, passed: true })
+    }
+  })
+  // lead ruling 2026-11-28 (fix round 1, learning B1, code B3): a miss sends the student to the first unfinished lesson
+  // of the probe's block, never into a finished lesson
+  it('a probe stops at its first fail: only lessons whose whole gate came before the fail stay known, and the student goes to the first unfinished lesson of its block', () => {
+    const p1 = PROBES[0]!
+    const tests = probeTests(p1, pick0)
+    const failAt = (pred: (t: (typeof tests)[number]) => boolean) => {
+      const i = tests.findIndex(pred)
+      return verdict(p1, tests, tests.slice(0, i + 1).map((_, k) => k !== i))
+    }
+    expect(failAt((t) => t.owner === 'L1')).toEqual({ known: [], sendTo: 'L1', passed: false })
+    expect(failAt((t) => t.owner === 'L2')).toEqual({ known: ['L1'], sendTo: 'L2', passed: false })
+    expect(failAt((t) => t.step === 'G4')).toEqual({ known: ['L1', 'L2'], sendTo: 'L3', passed: false })
+    expect(failAt((t) => t.step === 'G1')).toEqual({ known: ['L1', 'L2'], sendTo: 'L3', passed: false })
+    // the fail on the second species' G5: L3 and L4 had both their species before it
+    const lastG5 = tests.map((t) => t.step).lastIndexOf('G5')
+    expect(verdict(p1, tests, tests.slice(0, lastG5 + 1).map((_, k) => k !== lastG5))).toEqual({ known: ['L1', 'L2', 'L3', 'L4'], sendTo: 'L5', passed: false })
+  })
+  it('the drawn species come from the ladder\'s lists', () => {
+    const p1 = probeTests(PROBES[0]!, (list) => list[list.length - 1]!)
+    expect([...new Set(p1.filter((t) => t.step === 'G3').map((t) => t.entry))]).toEqual(['he2', 'h2-p1'])
+  })
+})
+
+describe('M-MAP: the map picture asks the Up next lesson\'s question, never its answer (§9.5, §9.14 T-LEAK)', () => {
+  const count = (h: string, cls: string) => (h.match(new RegExp(`class="${cls}[ "]`, 'g')) ?? []).length
+  const arrowsY = (h: string) => [...h.matchAll(/class="mo-mp-shaft" d="M[\d.]+ ([\d.]+)V([\d.]+)"/g)].map((m) => (Number(m[1]) + Number(m[2])) / 2)
+  it('every lesson has a picture, with no orbital name and no answer text in any', () => {
+    for (const id of MAP_IDS) {
+      const h = mapPicture(id, ALL14)
+      expect(h, id).toContain('<svg')
+      expect(h, id).not.toMatch(/σ|π|sigma|pi2p|\d\s*unpaired|paramagnetic|diamagnetic/i)
+    }
+  })
+  it('L2 shows only the two atom lines (no MO heights before F2-1); L3 keeps both electrons in the bank', () => {
+    expect(count(mapPicture('L2'), 'mo-mp-bar')).toBe(2)
+    const l3 = mapPicture('L3')
+    expect(count(l3, 'mo-mp-bar')).toBe(4)
+    // both arrows sit in the bank under the bars (the lowest bar is at y 80)
+    expect(arrowsY(l3)).toHaveLength(2)
+    for (const y of arrowsY(l3)) expect(y).toBeGreaterThan(110)
+  })
+  it('L8 holds its electron above the π pair, not on it; L10 draws no electron of O2', () => {
+    const y = arrowsY(mapPicture('L8'))
+    expect(y).toHaveLength(1)
+    expect(y[0]!).toBeLessThan(60)
+    expect(count(mapPicture('L10'), 'mo-mp-e')).toBe(0)
+    expect(count(mapPicture('L11'), 'mo-mp-e')).toBe(0)
+  })
+  it('L14\'s lineup shows only the pairs of lessons the student has finished', () => {
+    expect(count(mapPicture('L14', []), 'mo-mp-stick')).toBe(0)
+    expect(mapPicture('L14', ['L4']).match(/mb-ball/g)).toHaveLength(4)
+  })
+})
+
+// ---------------------------------------------------------------------------------------------
+// M-MAP fix round 1 (reviews w5-mmap-code, -design-r1, -learning; lead rulings 2026-11-28)
+describe('M-MAP fix round 1: the probes', () => {
+  const pick0 = (list: readonly string[]) => list[0]!
+  const SHOWS: Record<string, SubStep[]> = { G1: ['G1a', 'G1b'], G2: ['G2'], G3: ['G3'], G3c: ['G3c.move', 'G3c.dir'], G4: ['G4.1', 'G4.2', 'G4.3'], G5: ['G5.1'], G6: ['G6'], G7: ['G7.1'] }
+  it('code B1: every species and series test opens in a lesson whose steps show the step it tests (P4 G3c in L12)', () => {
+    for (const p of PROBES)
+      for (const t of probeTests(p, pick0).filter((x) => !x.entry.startsWith('item:'))) {
+        const l = probeLesson(p, t)
+        expect(SHOWS[t.step]!.some((st) => LESSONS[l].steps[st] !== 'H'), `${p.id} ${t.entry} ${t.step} in ${l}`).toBe(true)
+      }
+    const p4 = PROBES[3]!
+    expect(probeLesson(p4, probeTests(p4, pick0)[0]!)).toBe('L12')
+  })
+  it('ruling 3: a miss goes to the first lesson of the block that is neither known now nor finished before', () => {
+    const p2 = PROBES[1]!
+    const tests = probeTests(p2, pick0)
+    const i = tests.findIndex((t) => t.step === 'G4')
+    expect(verdict(p2, tests, tests.slice(0, i + 1).map((_, k) => k !== i), ['L7']).sendTo).toBe('L8')
+  })
+  it('code B2: an entry ends when its entry changes, or when the ladder moves on with the same entry (a repeated item)', () => {
+    const s = { ...initialState('lessons', []), lesson: 'L1' as LessonId, set: 'main', entry: 'item:F1-I', ladder: { main: { phase: 'independent' as Phase, streak: { count: 0, on: [] }, coverage: [], known: false } } }
+    expect(entryEnded(s, s)).toBe(false)
+    expect(entryEnded(s, { ...s, answers: { x: { tries: 1, right: true, answer: null, given: false } } })).toBe(false)
+    expect(entryEnded(s, { ...s, ladder: { main: { ...s.ladder.main, streak: { count: 1, on: ['item:F1-I'] } } } })).toBe(true)
+    expect(entryEnded(s, { ...s, entry: 'item:F1-I2' })).toBe(true)
+  })
+  it('code B3, ruling 3: leaving a probe mid-test is not a miss: the lessons whose whole gate ran stay known and nothing opens', () => {
+    const p1 = PROBES[0]!
+    const tests = probeTests(p1, pick0)
+    // the four pictures and the first round of L2's items clean, then the student leaves
+    const left = abandon(p1, tests, tests.slice(0, 7).map(() => true))
+    expect(left).toEqual({ known: ['L1'], sendTo: null, passed: false })
+  })
+  it('code H5: H9.chips has a variant for every count a full placement can pop (the ready check and 13 lessons)', () => {
+    const row = SHOT_ROWS.find((r) => r.id === 'H9.chips')!
+    const most = 1 + PROBES.reduce((n, p) => n + p.marks.length, 0)
+    for (let n = 1; n <= most; n++) expect(row.variants?.[String(n)]?.end, String(n)).toBe(2 * motion.st.item * (n - 1) + motion.t.pop)
+  })
+})
+
+describe('M-MAP fix round 1: the gate and the map', () => {
+  const at = (lesson: LessonId, patch: Partial<State> = {}, known = false, phase: Phase = 'independent'): State => {
+    const s = initialState('lessons', [])
+    return { ...s, lesson, set: 'main', ladder: { main: { phase, streak: { count: 0, on: [] }, coverage: [], known } }, ...patch }
+  }
+  it('code H2, ruling 4: a test-out that dropped to the worked phase ends with H9, not chips', () => {
+    expect(gateEvent(at('L4'), at('L4', {}, true), { firstPhase: 'independent', leftIndependent: true })?.context).toBe('gate')
+    expect(gateEvent(at('L4'), at('L4', {}, true), { firstPhase: 'independent' })?.context).toBe('done-before')
+  })
+  it('code H2, ruling 4: a test-out miss is an ended entry in the independent phase with the streak back at 0 after a try', () => {
+    const before = at('L4', { entry: 'h2-m1', answers: { 'G4.3': { tries: 1, right: false, answer: null, given: false } } })
+    const miss = at('L4', { entry: 'he2-p1' })
+    expect(testOutMissed(before, miss)).toBe(true)
+    const clean = { ...miss, ladder: { main: { ...miss.ladder.main!, streak: { count: 1, on: ['h2-m1'] } } } }
+    expect(testOutMissed(before, clean)).toBe(false)
+    expect(testOutMissed(before, before)).toBe(false)
+  })
+  it('code H4: closing the gate of a lesson already finished is a reopened lesson (no paper)', () => {
+    const was = at('L4', { solved: ['L4'] })
+    expect(gateEvent(was, { ...at('L4', { solved: ['L4'] }, true) }, { firstPhase: 'worked' })?.context).toBe('reopened')
+    expect(gatePick('L4', 'reopened', 'full').version).toBe('end')
+  })
+  it('code L2, learning m3: a first visit is no lesson id saved, and the placement link stays until one of lessons 1 to 14 is finished', () => {
+    expect([firstVisit([]), firstVisit(['x:o2', 'q:o2']), firstVisit(['L0']), firstVisit(['L3:h2'])]).toEqual([true, true, false, false])
+    expect([placementLink(['L0']), placementLink(['L0', 'L1']), placementLink(['x:o2'])]).toEqual([true, false, true])
+  })
+  it('learning B4, M1: each lesson has its own end line naming what the student found', () => {
+    for (const id of MAP_IDS.filter((x) => x !== 'L14')) {
+      const line = endLine(id, ['h2-p1', 'he2'])
+      const want = id === 'L0' ? 'w.map.end.ready' : id === 'L4' ? 'w.nav.end.line' : `w.l${id.slice(1)}.end`
+      expect(line.word, id).toBe(want)
+      expect(() => text(line.word, line.slots), id).not.toThrow()
+      expect(text(line.word, line.slots), id).not.toMatch(/\?\.|: [A-Z][^:]*\?/)
+    }
+    expect(text('w.map.end.ready')).toBe('Ready check finished: you counted valence electrons, picked out p orbitals and filled orbital boxes for atoms.')
+    expect(text('w.l3.end', endLine('L3', ['h2', 'he2']).slots)).toBe('Lesson 3 finished: you filled the 1s diagram for H2 and He2.')
+  })
+  it('learning m2: Lesson 10 is "Oxygen: Lewis structure and MO diagram" everywhere', () => {
+    expect(LESSONS.L10.title).toBe('Oxygen: Lewis structure and MO diagram')
+    expect(MO_LESSONS.find((l) => l.id === 'L10')!.title).toBe('Oxygen: Lewis structure and MO diagram')
+    expect(text('w.l10.title')).toBe('Oxygen: Lewis structure and MO diagram')
+    for (const t of Object.values(WORDS)) expect(t).not.toMatch(/Lewis structure vs MO diagram/)
+  })
+  it('learning M5, design: a row\'s accessible name carries its status', () => {
+    const rows = mapRows(L(0, 1, 2), [], null)
+    const name = (id: string) => rowLabel(rows.find((r) => r.id === id)!).map((w) => text(w.word, w.slots)).join(', ')
+    expect(name('L3')).toBe('Lesson 3 · Fill the levels, Up next')
+    expect(name('L0')).toBe('Ready check, Finished')
+    expect(name('L4')).toBe('Lesson 4 · Bond order, Uses Lesson 3')
+    expect(name('L6')).toBe('Lesson 6 · Two ways p orbitals combine')
+  })
+  // MF5 (lead, code review r2 debt): the stop line names where the student starts, not a lesson that teaches the step
+  it('learning B3, MF5: the probe lines, by how many lessons the check marked, name the lesson the student starts at', () => {
+    const many = probeStop(['L1', 'L2', 'L3'], 'Bond order', 'L4')
+    expect(text(many.word, many.slots)).toBe('Your first try at Bond order was wrong, so the check stopped there. The check marked Lessons 1 to 3 finished. You start at Lesson 4: Bond order.')
+    const one = probeStop(['L1'], 'Fill', 'L3')
+    expect(text(one.word, one.slots)).toBe('Your first try at Fill was wrong, so the check stopped there. The check marked Lesson 1 finished. You start at Lesson 3: Fill the levels.')
+    const none = probeStop([], 'Count', 'L1')
+    expect(text(none.word, none.slots)).toBe('Your first try at Count was wrong, so the check stopped there. You start at Lesson 1: In phase or out of phase.')
+    expect(WORDS['w.map.probe.intro']).not.toMatch(/lesson that teaches it/)
+    // the names a miss can give its step: every probe test has one, items and G3c included
+    for (const pr of PROBES) for (const t of probeTests(pr, (l) => l[0]!)) expect(text(probeStepName(t)), `${pr.id} ${t.entry} ${t.step}`).not.toMatch(/^\[/)
+    expect(text(probeStepName({ entry: 'o2-p1', step: 'G3c', owner: 'L12', gates: ['L12'], place: 0 }))).toBe('adding or taking away an electron')
+    expect(WORDS['w.map.probe.intro']).toBeTruthy()
+    expect(WORDS['w.map.again.why']).toBeTruthy()
+    expect(WORDS['w.map.aria.afterready']).toBe('Ready check finished. The Start button now opens Lesson 1: In phase or out of phase.')
+    expect(WORDS['w.map.howto']).toBe('Tap Start or any lesson to open it. With a keyboard, press Tab to reach a lesson and Enter to open it.')
+    expect(WORDS['w.map.aria.finished']).toBeUndefined()
+  })
+})
+
+describe('M-MAP fix round 1: the map pictures hold no answer (code L1, 11 planted leaks)', () => {
+  const count = (h: string, cls: string) => (h.match(new RegExp(`class="${cls}[ "]`, 'g')) ?? []).length
+  const texts = (h: string) => [...h.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1])
+  const shaftY = (h: string) => [...h.matchAll(/class="mo-mp-shaft" d="M[\d.]+ ([\d.]+)V([\d.]+)"/g)].map((m) => Math.max(Number(m[1]), Number(m[2])))
+  const barsY = (h: string) => [...h.matchAll(/class="mo-mp-bar[^"]*"[^>]*? d="M[\d.]+ ([\d.]+)h/g)].map((m) => Number(m[1]))
+  it('every picture: no SVG text but "O" and "?"', () => {
+    for (const id of MAP_IDS) for (const t of texts(mapPicture(id, ALL14))) expect(['O', '?'], `${id}: ${t}`).toContain(t)
+  })
+  it('L1 two waves and no sum; L2 no MO bars; L5, L6 and L7 no electron; L6 no bar; L9 no pick; L13 only "?"', () => {
+    expect(count(mapPicture('L1'), 'mo-mp-wave')).toBe(2)
+    expect(count(mapPicture('L2'), 'mo-mp-bar')).toBe(2)
+    for (const id of ['L5', 'L6', 'L7'] as const) expect(count(mapPicture(id), 'mo-mp-e'), id).toBe(0)
+    expect(count(mapPicture('L6'), 'mo-mp-bar')).toBe(0)
+    expect(mapPicture('L9')).not.toMatch(/is-picked|mo-mp-pick/)
+    expect(texts(mapPicture('L13')).every((t) => t === '?')).toBe(true)
+  })
+  it('L12: the two electrons stand on the π* pair, none lifted', () => {
+    const h = mapPicture('L12')
+    const bars = barsY(h)
+    expect(shaftY(h)).toHaveLength(2)
+    for (const y of shaftY(h)) expect(bars, String(y)).toContain(y)
+  })
+})
+
+describe('M-MAP must-fix round (lead 2026-11-29)', () => {
+  it('MF6: no line the map announces is a held stub', () => {
+    for (const id of ['w.map.aria.afterlesson', 'w.map.aria.afterprobe', 'w.map.aria.afterready', 'w.map.aria.again', 'w.nav.unlock.aria', 'w.nav.module.end'] as const) {
+      const out = text(id, { N: 4, N2: 5, N3: 6, title: 'Unpaired electrons', tab: 'Practice' })
+      expect(out, id).not.toMatch(/^\[w\./)
+    }
+    expect(text('w.map.aria.afterlesson', { N: 4, N2: 5, title: 'Unpaired electrons' })).toBe('Lesson 4 finished. The Start button now opens Lesson 5: Unpaired electrons.')
+  })
+  it('MF7: a miss with the whole block already finished goes on to the next probe; after the last, the no-lesson stop line', () => {
+    const p1 = PROBES[0]!
+    const tests = probeTests(p1, (l) => l[0]!)
+    const i = tests.findIndex((t) => t.step === 'G1')
+    const all = L(0, 1, 2, 3, 4, 5)
+    const v = verdict(p1, tests, tests.slice(0, i + 1).map((_, k) => k !== i), all)
+    expect(v.sendTo).toBeNull()
+    expect(afterProbe(0, v, all)).toEqual({ go: 'probe', to: null })
+    const p4 = PROBES[3]!
+    const t4 = probeTests(p4, (l) => l[0]!)
+    const solved = L(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
+    const v4 = verdict(p4, t4, [false], solved)
+    // the last probe: the student starts at the first lesson not finished (the stop line's no-lesson form), or the map
+    expect(afterProbe(3, v4, solved)).toEqual({ go: 'lesson', to: 'L14' })
+    expect(afterProbe(3, v4, L(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12))).toEqual({ go: 'lesson', to: 'L13' })
+    expect(afterProbe(3, v4, [...solved, 'L14'])).toEqual({ go: 'map', to: null })
+    // a miss that sends the student somewhere goes there; a pass goes on
+    expect(afterProbe(0, { known: [], sendTo: 'L1', passed: false }, [])).toEqual({ go: 'lesson', to: 'L1' })
+    expect(afterProbe(0, { known: p1.marks.slice(), sendTo: null, passed: true }, [])).toEqual({ go: 'probe', to: null })
+    expect(afterProbe(3, { known: p4.marks.slice(), sendTo: null, passed: true }, [])).toEqual({ go: 'map', to: null })
+  })
+})
+
 describe('M-GUIDED: the refresher (ladder §2.4)', () => {
   /** L9's independent phase with L3 known, so G3 is a review step of a known lesson. */
   const onL9 = () => {
@@ -1577,6 +1991,30 @@ describe('M-FOUND (code review of fix round 3, finding 2): the haptic of a commi
   })
 })
 
+// M-MAP (lead 2026-11-29): the merge seams with M-GUIDED and M-FOUND
+describe('M-MAP merge seams (lead 2026-11-29)', () => {
+  it('seam 6: a foundations lesson\'s test-out opens its independent part on its first screen', () => {
+    for (const id of ['L1', 'L2', 'L6'] as const) {
+      const s = testOut(initialState('lessons', []), id)
+      expect(s.lesson, id).toBe(id)
+      expect(s.ladder.main?.phase, id).toBe('independent')
+      expect(s.entry, id).toBe(LESSONS[id].pools.independent[0])
+      expect(s.screen, id).not.toBeNull()
+    }
+    const g = testOut(initialState('lessons', []), 'L4')
+    expect([g.lesson, g.ladder.main?.phase]).toEqual(['L4', 'independent'])
+  })
+  it('seams 1 and 2: the guided panel paints nothing on the map or on a closed gate', () => {
+    const map = initialState('lessons', [])
+    expect(mapOwns(map)).toBe(true)
+    expect(panelHtml(map)).not.toMatch(/data-lesson|mo-lessons/)
+    const closed = { ...map, lesson: 'L4' as LessonId, set: 'main', entry: null, ladder: { main: { phase: 'independent' as Phase, streak: { count: 2, on: [] }, coverage: [], known: true } } }
+    expect(mapOwns(closed)).toBe(true)
+    expect(panelHtml(closed)).not.toMatch(/w\.lesson\.done|Back to the lessons/)
+    expect(mapOwns({ ...closed, entry: 'h2-p1' })).toBe(false)
+  })
+})
+
 // =============================================================================================
 // DEMO-ITEMS: L7's hold item and L10's three compare items as foundations screens (ladder L7 "Hold item", L10 step 5).
 // Each item opens its screen inside the lesson's ladder, is judged by FOUND_JUDGES with its first pick final, and its
@@ -1721,4 +2159,30 @@ describe('DEMO-ITEMS: L7 and L10 close their gates through the item screens', ()
       expect(s.solved).toContain('L10')
     })
   }
+})
+
+// M-MAP code review round 3 (lead 2026-11-29)
+describe('M-MAP round 3 fixes', () => {
+  const at = (patch: Partial<State>, streak: { count: number; on: string[] }, known = false): State => {
+    const s = initialState('lessons', [])
+    return { ...s, lesson: 'L2', set: 'main', entry: 'item:label', ladder: { main: { phase: 'independent', streak, coverage: [], known } }, ...patch }
+  }
+  it('B1: an L2 test-out item that ran clean is not a miss; a reset streak is', () => {
+    const before = at({ answers: { 'screen:F2-1': { tries: 1, right: true, answer: null, given: false } } }, { count: 0, on: [] })
+    const clean = at({ entry: 'item:tap-bonding' }, { count: 0, on: ['item:label'] })
+    expect(testOutMissed(before, clean)).toBe(false)
+    const miss = at({ entry: 'item:tap-bonding' }, { count: 0, on: [] })
+    expect(testOutMissed(before, miss)).toBe(true)
+  })
+  it('debt 1: the nudge to the ready check opens it; other nudges run the earlier lesson\'s test-out', () => {
+    expect(nudgeAct('L0')).toBe('open')
+    expect(nudgeAct('L3')).toBe('test')
+  })
+  it('debt 2: a probe\'s skipped prediction prints no prediction line', () => {
+    const s0 = initialState('lessons', [])
+    const s: State = { ...s0, lesson: 'L12', set: 'main', entry: 'o2-p1', species: 'o2-p1', step: 'G4.1', predictions: { 'PR-O2-PLUS': { pick: null, committed: true } }, answers: { 'G3c.move': { tries: 1, right: true, answer: null, given: false }, 'G3c.dir': { tries: 1, right: true, answer: { kind: 'choice', value: 'stronger' }, given: false } }, ladder: { main: { phase: 'independent', streak: { count: 0, on: [] }, coverage: [], known: false } } }
+    expect(panelHtml(s)).not.toMatch(/data-k="pr-plus-PR-O2-PLUS"/)
+    const made = { ...s, predictions: { 'PR-O2-PLUS': { pick: 'stronger', committed: true } } }
+    expect(panelHtml(made)).toMatch(/data-k="pr-plus-PR-O2-PLUS"/)
+  })
 })

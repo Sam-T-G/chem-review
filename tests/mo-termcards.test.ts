@@ -28,6 +28,7 @@ import {
   type MoTermId,
 } from '../src/modules/mo/terms'
 import { WORDS } from '../src/modules/mo/words'
+import { setProbeStatus } from '../src/modules/mo/map/status'
 import { voiceProblems } from './helpers'
 import { MO_WORKED, type MoWorked } from './mo-pool'
 
@@ -1324,6 +1325,42 @@ describe('learning round 3 (R3-B1): no banded diagram, counts line or bonding wo
       }
     }
     expectNone(bad)
+  })
+})
+
+// M-MAP (lead 2026-11-28, learning review B2): while a placement probe runs, the terms of its block's unfinished
+// lessons stay plain and their cards shut, so no card answers what the probe tests
+describe('M-MAP: no term card answers a running probe', () => {
+  const probeAt = (lesson: LessonId, entry: string, step: SubStep, solved: string[]): State => ({
+    ...initialState('lessons', solved),
+    lesson,
+    set: 'main',
+    entry,
+    species: entry,
+    step,
+    ladder: { main: { phase: 'independent', streak: { count: 0, on: [] }, coverage: [], known: false } },
+  })
+  it('P3 in L11: s-p mixing and MO configuration stay shut until the probe ends', () => {
+    const s = probeAt('L11', 'b2', 'G3', ['L0', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'L8'])
+    setProbeStatus({ probe: 'P3', lessons: ['L9', 'L10', 'L11'], hints: false, shorts: true })
+    try {
+      expect(cardFor('sp-mixing', s)).toBeNull()
+      expect(cardFor('mo-config', s)).toBeNull()
+      expect(plainTerms(s)).toEqual(expect.arrayContaining(['sp-mixing', 'mo-config']))
+    } finally {
+      setProbeStatus(null)
+    }
+    const after = { ...s }
+    expect(cardFor('sp-mixing', after)).not.toBeNull()
+  })
+  it('P2 in L8: the equal-energy card stays shut during B2\'s fill', () => {
+    const s = probeAt('L8', 'b2', 'G3', ['L0', 'L1', 'L2', 'L3', 'L4', 'L5'])
+    setProbeStatus({ probe: 'P2', lessons: ['L6', 'L7', 'L8'], hints: false, shorts: true })
+    try {
+      expect(cardFor('degenerate', s)).toBeNull()
+    } finally {
+      setProbeStatus(null)
+    }
   })
 })
 

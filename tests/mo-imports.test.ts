@@ -62,6 +62,8 @@ function allowed(file: string, to: string): boolean {
   if (file === 'store') return to === 'actions'
   if (file === 'actions') return ['flow', 'contract'].includes(to)
   if (file === 'words' || file.startsWith('words-')) return to === 'flow' || to.startsWith('words-')
+  // M-MAP (lead 2026-11-28): terms.ts reads the probe's read-only status
+  if (file === 'terms' && to === 'map/status') return true
   if (['cue', 'coach', 'terms'].includes(file)) return to === 'flow' || to === 'plug'
   if (file === 'plug') return false
   // lead ruling R2-B1: foundations/ may import diagram/

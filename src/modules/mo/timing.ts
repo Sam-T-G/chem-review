@@ -185,6 +185,18 @@ export const TIMING = {
   combineFull: t(1600, 'board-and-sim.md §8.5 full, ends'),
   combineNodeFrom: t(800, 'board-and-sim.md §8.5 full, the node plane fades in'),
   combineNodeTo: t(1100, 'board-and-sim.md §8.5 full, the node plane at 0.3'),
+  // M-MAP (W5): H9's map part on its own clock (terms-and-nav.md §9.5 "After a finished lesson", gate G-07), the lock
+  // line's life (§9.4, DS §4.9 F-23) and the done screen's main button entrance (§9.6 D: mb-inflate, 320 ms)
+  mapPop: t(120, 'terms-and-nav.md §9.5 H9 map part B: the finished row pops'),
+  mapGlowOut: t(370, 'terms-and-nav.md §9.5 H9 map part: the old glow fades out'),
+  mapNext: t(420, 'terms-and-nav.md §9.5 H9 map part C: the next row becomes Up next'),
+  mapUnlock: t(620, 'terms-and-nav.md §9.5 H9 map part: a link this lesson opens unlocks (§9.4)'),
+  mapGlowIn: t(870, 'terms-and-nav.md §9.5 H9 map part D: the new glow fades in'),
+  doneButtonIn: t(320, 'terms-and-nav.md §9.6 H9 D and H10 D: the main button inflates over 320 ms, then takes presses'),
+  doneChipIn: t(450, 'terms-and-nav.md §9.6 H9 B: the mint check chip scales 1.6 to 1 over 450 ms'),
+  mapHop: t(2600, 'terms-and-nav.md §9.5 Up next: the Lewis rail hop (styles.css mb-hop, 2.6 s)'),
+  mapYes: t(420, 'terms-and-nav.md §9.5 H9 map part B: the node pop (Lewis mb-yes, 0.42 s)'),
+  doneMergeFade: t(150, 'terms-and-nav.md §9.6 H9 B: the dots and marks fade over the merge\'s last 150 ms'),
 } as const satisfies Record<string, Timing>
 
 export type TimingName = keyof typeof TIMING

@@ -29,7 +29,7 @@ const SETTLED = { tries: 0, right: true, answer: null, given: false }
 /** Opens /mo at a tier and waits for the handle. */
 async function open(s, tier) {
   await s.goto(`/mo?fx=${tier}`)
-  return s.page.waitForFunction(() => !!window.__mo && !!document.querySelector('.mo [data-act="lesson"]'), null, { timeout: 15000 }).then(
+  return s.page.waitForFunction(() => !!window.__mo && !!document.querySelector('.mo .mo-rowcard') /* M-MAP (lead 2026-11-29), seam 1: the map's rows */, null, { timeout: 15000 }).then(
     () => true,
     () => false,
   )
@@ -91,7 +91,7 @@ const noSideScroll = (s) => s.eval(() => document.scrollingElement.scrollWidth <
 
 async function guided(s, tag, tier) {
   s.ok(await open(s, tier), `${tag}: /mo opens`)
-  await s.press('.mo [data-act="lesson"][data-v="L3"]', { after: 900 })
+  await s.press('.mo .mo-rowcard[data-v="L3"]', { after: 900 })
   let x = await st(s)
   s.ok(x.lesson === 'L3' && x.entry === 'h2' && x.step === 'G1a', `${tag}: L3 opens on H2 at G1a (${x.lesson} ${x.entry} ${x.step})`)
   s.ok((await cue(s)) === 'stepper:H', `${tag}: the cue is the hydrogen stepper (${await cue(s)})`)
@@ -160,7 +160,7 @@ async function guided(s, tag, tier) {
 
 async function extras(s, tag, tier) {
   s.ok(await open(s, tier), `${tag}: /mo opens`)
-  await s.press('.mo [data-act="lesson"][data-v="L3"]', { after: 900 })
+  await s.press('.mo .mo-rowcard[data-v="L3"]', { after: 900 })
   // a wrong count: the card, and the same wrong answer again is not a new try
   await s.press('.mo [data-cue="check"], .mo [data-act="check"]', { after: 900 })
   let x = await st(s)
@@ -846,7 +846,7 @@ async function handoff(s, tag, tier) {
     // the saved place is read after load; the press comes once the list is at rest on no lesson
     await s.page.waitForFunction(() => window.__mo.store.getState().lesson === null, null, { timeout: 4000 }).catch(() => undefined)
     await s.wait(800)
-    await s.press(`.mo [data-act="lesson"][data-v="${lesson}"]`, { after: 1200 })
+    await s.press(`.mo .mo-rowcard[data-v="${lesson}"]`, { after: 1200 })
     const x = await st(s)
     const g = await guidedGone(s)
     s.ok(x.lesson === lesson && x.screen === screen && x.step === null, `${tag}: W3: Start on ${lesson} opens ${screen} (${x.lesson} ${x.screen} ${x.step})`)
@@ -856,7 +856,7 @@ async function handoff(s, tag, tier) {
   s.ok(await open(s, tier), `${tag}: /mo opens`)
   await s.page.waitForFunction(() => window.__mo.store.getState().lesson === null, null, { timeout: 4000 }).catch(() => undefined)
   await s.wait(800)
-  await s.press('.mo [data-act="lesson"][data-v="L4"]', { after: 1200 })
+  await s.press('.mo .mo-rowcard[data-v="L4"]', { after: 1200 })
   // F2-6 answered by real presses: the four counters, then the rule (as check-mo found does)
   for (const n of [2, 0, 2, 2]) {
     for (let i = 0; i < n; i++) await s.press('.mo [data-fact="plus"]', { after: 50 })

@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url'
 
 import { acquireLock, baseUrl, countTrace, launch, loadAverage, PressError, releaseLock, sizeOf } from './lib/browser.mjs'
 import { methane } from './lib/lewis-path.mjs'
+import { mapEvidence } from './lib/mo-map-path.mjs'
 import { FILL, placeFill, setUp } from './check-mo-guided.mjs'
 import { FOUND_MOMENTS, foundPath } from './lib/mo-found-path.mjs'
 import { termsEvidence } from './lib/mo-terms-path.mjs'
@@ -44,9 +45,9 @@ if (!pkg || pkg.startsWith('--')) {
  *  M-DIAG's board lands. `tier` pins ?fx= (the reduced-motion pass shows Still either way). */
 async function moGuided(b, at, tier) {
   await b.goto(`/mo?fx=${tier}`)
-  await b.page.waitForFunction(() => !!window.__mo && !!document.querySelector('.mo [data-act="lesson"]'), null, { timeout: 15000 })
+  await b.page.waitForFunction(() => !!window.__mo && !!document.querySelector('.mo .mo-rowcard'), null, { timeout: 15000 })
   await at('mo-lessons')
-  await b.press('.mo [data-act="lesson"][data-v="L3"]', { after: 900 })
+  await b.press('.mo .mo-rowcard[data-v="L3"]', { after: 900 })
   await at('g1a')
   await b.press('.mo [data-act="check"]', { after: 900 })
   await at('g1a-card')
@@ -200,6 +201,14 @@ const PLANS = {
     ignore: ['.mb-fx'],
     census: ['terms-bond-order-full', 'terms-bond-order-still'],
   },
+  // M-MAP (W5): the lesson map, H9 and H10. The shots start from a gate closing (no press), so the plan films them
+  // itself through `film` at their DS §5.2 beat times; moments stay for the presses it makes.
+  'mo-map': {
+    drive: (b, at, film) => mapEvidence(b, at, film),
+    moments: [{ id: 'map-start', sel: '.mo [data-cue="next"]', once: true, beats: [0, 120, 240, 480], next: null }],
+    ignore: ['.mb-fx'],
+    census: ['map-first', 'map-first-lite', 'h9-end', 'h10-end'],
+  },
 }
 
 const planName = flag('--plan', 'lewis-methane')
@@ -294,6 +303,11 @@ try {
       const b = await launch({ size, reducedMotion: motion === 'reduced', census: true, seed: 20261126 })
       if (motion === 'full') watchMoments(b, size, dir)
       try {
+        // M-MAP: `film(id, beats, act)` films an act that is not a press (a gate closing) at the beat times given
+        const film = async (id, beats, act) => {
+          const { beats: got } = await strip(b, dir, { id, beats }, act)
+          index.strips.push({ size, motion, moment: id, beats: got })
+        }
         await plan.drive(b, async (screen) => {
           const file = `${dir}/${screen}.png`
           await b.wait(400)
@@ -317,7 +331,7 @@ try {
             webgl: await b.webgl(),
             trace: countTrace(events, { rect: panel }),
           })
-        })
+        }, film)
         if (b.errors.length) index.failures.push(`${dir}: page errors: ${b.errors.join(' | ')}`)
       } catch (e) {
         const why = e instanceof PressError ? e.message : String(e.stack ?? e)

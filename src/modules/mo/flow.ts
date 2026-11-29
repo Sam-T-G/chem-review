@@ -486,7 +486,7 @@ export const LESSONS: Readonly<Record<LessonId, Lesson>> = {
   },
   L10: {
     id: 'L10',
-    title: 'Oxygen: Lewis structure vs MO diagram',
+    title: 'Oxygen: Lewis structure and MO diagram',
     k: LESSON_K.L10,
     steps: states({ ...R_G1, G2: 'R', G3: 'R', ...R_G4, ...R_G5 }),
     items: ['agree-N2', 'agree-F2', 'agree-O2'],

@@ -92,14 +92,20 @@ export const SHOT_ROWS: readonly ShotRow[] = [
   { id: 'H8.rank', feel: BOND, shot: 'H8', part: 'rank', ds: 'steps-g4-g7.md §7.1', full: b(0, 250, 1050, 1450, 2000), short: b(0, 0, 400, 700, 900), lite: 'short' },
   { id: 'H8.length', feel: NONE, shot: 'H8', part: 'length', ds: 'steps-g4-g7.md §7.2', full: b(0, 200, 1000, 1300, 1500), short: b(0, 0, 400, 600, 600), lite: 'short' },
   { id: 'H9', feel: DONE, shot: 'H9', part: 'main', ds: 'terms-and-nav.md §9.6', full: b(0, 320, 1000, 1500, 2400), lite: 'full', confetti: [34, 40] },
+  // M-MAP (W5): the chips' length. terms-and-nav.md §9.5 and ladder §5 item 7 give the pops 120 ms apart (2 x st.item)
+  // and no pop length; M-MAP takes the map node's pop as t.pop (360 ms, the mb-yes pop of §9.5's finished row) and one
+  // variant per count of lessons marked at once (a test-out marks 1, a whole placement up to 14): C at the last pop's start, the end
+  // when it settles. Ladder §5 item 7's one 'done' at the end; no spotlight on the map.
   {
-    id: 'H9.chips', feel: NONE,
+    id: 'H9.chips', feel: [{ at: 'end', kind: 'done' }],
     shot: 'H9',
     part: 'chips',
-    ds: 'terms-and-nav.md §9.5, §9.6 "Other places"',
-    full: b(0, 0, 0, 0, 0),
+    ds: 'terms-and-nav.md §9.5, §9.6 "Other places"; ladder.md §5 item 7 (pop length: M-MAP, t.pop)',
+    full: b(0, 0, 0, 0, 360),
+    // one variant per count a placement can pop at once: the ready check and lessons 1 to 13 (code review H5)
+    variants: Object.fromEntries(Array.from({ length: 14 }, (_, i) => [String(i + 1), b(0, 0, 120 * i, 120 * i, 120 * i + 360)])),
     lite: 'full',
-    tbd: 'terms-and-nav.md gives the chip pops 120 ms apart and no pop length; the end is 0 until it does',
+    spotlight: false,
   },
   { id: 'H9.again', feel: DONE, shot: 'H9', part: 'again', ds: 'terms-and-nav.md §9.6 "Other places"', full: b(0, 0, 0, 500, 900), lite: 'full', confetti: [14] },
   { id: 'H9.lead', feel: NONE, shot: 'H9', part: 'lead', ds: 'terms-and-nav.md §9.6 "Hand-off from H9 on L14"', full: b(0, 320, 320, 320, 320), lite: 'full' },

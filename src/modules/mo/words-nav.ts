@@ -21,7 +21,7 @@ export const NAV_WORDS = {
   'w.nav.lock.aria': 'Locked',
   'w.map.title': 'Lessons',
   'w.map.lede': 'Each lesson teaches one new skill and uses the skills from the lessons before it. You can open any lesson.',
-  'w.map.howto': 'Tap a lesson to open it. With a keyboard, press Tab to reach a lesson and Enter to open it.',
+  'w.map.howto': 'Tap Start or any lesson to open it. With a keyboard, press Tab to reach a lesson and Enter to open it.',
   'w.map.group.ready': 'Ready check',
   'w.map.group.waves': 'Waves and the 1s diagram',
   'w.map.group.fill': 'Filling and counting',

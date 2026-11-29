@@ -24,8 +24,8 @@ export type Region = 'top' | 'ledger' | 'checks' | 'dock' | 'panel'
  *  opens (M-3D). Each host element carries `data-host="<name>"`. */
 export type HostName = 'board' | 'screen' | 'sheet'
 
-/** The five W4b parts (platform.md §13 W4b). */
-export type PartId = 'diagram' | 'guided' | 'found' | 'shape3d' | 'terms'
+/** The five W4b parts (platform.md §13 W4b), and W5's map (M-MAP: the lesson map, H9 and H10; lead brief 2026-11-28). */
+export type PartId = 'diagram' | 'guided' | 'found' | 'shape3d' | 'terms' | 'map'
 
 export type Box = { x: number; y: number; w: number; h: number }
 

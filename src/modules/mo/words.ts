@@ -56,6 +56,43 @@ export const OWN_WORDS = {
   'w.g3.given.full-one': 'the {left / right} {lvl} orbital',
   'w.list.pair': '{a} and {b}',
   'w.list.more': '{a}, {b}',
+  // M-MAP (W5), fix round 1: learning's rows as given (w5-mmap-learning B3, B4, M1, M2, M3, m1; lead ruling 7). One
+  // end line per lesson (L4's is words-nav's w.nav.end.line), the ready check's, the probe lines, the Practice again
+  // reason, the ready check's map announcement and the ready check's Start name.
+  'w.map.end.ready': 'Ready check finished: you counted valence electrons, picked out p orbitals and filled orbital boxes for atoms.',
+  'w.l1.end': 'Lesson 1 finished: you told bonding from antibonding on 4 pictures in a row.',
+  'w.l2.end': 'Lesson 2 finished: on the 1s diagram you labeled σ1s and σ*1s, tapped the bonding orbital and counted the molecular orbitals.',
+  'w.l3.end': 'Lesson 3 finished: you filled the 1s diagram for {S list}.',
+  'w.l5.end': 'Lesson 5 finished: you counted the unpaired electrons in {S list} and called each one paramagnetic or diamagnetic.',
+  'w.l6.end': "Lesson 6 finished: you found which p orbital pairs make σ, which make π, and which don't combine.",
+  'w.l7.end': 'Lesson 7 finished: you filled the period 2 diagram and found the bond order of {S list}.',
+  'w.l8.end': 'Lesson 8 finished: you filled {S list} and counted their unpaired electrons.',
+  'w.l9.end': 'Lesson 9 finished: you picked the right diagram for {S list}.',
+  'w.l10.end': "Lesson 10 finished: you found O2's 2 unpaired electrons, which its Lewis structure doesn't show.",
+  'w.l11.end': 'Lesson 11 finished: you wrote the MO configuration of {S list}.',
+  'w.l12.end': 'Lesson 12 finished: you added or took away an electron for {S list} and found how the bond order changed.',
+  'w.l13.end': 'Lesson 13 finished: you put each series in order of bond order and used it to compare their bonds.',
+  'w.map.probe.intro': "The check starts with the ready check, then asks questions from Lessons 1 to 13 with no examples and no hints. A question counts only when your first try is right. The first one you miss ends the check, and you start at the first lesson the check didn't finish.",
+  // MF5 (lead 2026-11-29): the stop line names the lesson the student starts at
+  'w.map.probe.stop': 'Your first try at {step} was wrong, so the check stopped there. The check marked Lessons {N} to {N2} finished. You start at Lesson {N3}: {title}.',
+  'w.map.probe.stop.one': 'Your first try at {step} was wrong, so the check stopped there. The check marked Lesson {N} finished. You start at Lesson {N3}: {title}.',
+  'w.map.probe.stop.none': 'Your first try at {step} was wrong, so the check stopped there. You start at Lesson {N3}: {title}.',
+  'w.map.probe.step.picture': 'a phase picture',
+  'w.map.probe.step.l2': 'a 1s diagram question',
+  'w.map.probe.step.pair': 'a p orbital pair',
+  'w.map.probe.step.count': 'a count of orbitals',
+  'w.map.probe.step.hold': "the Be2 question",
+  'w.map.probe.step.agree': 'an agree or disagree question',
+  'w.map.probe.step.g3c': 'adding or taking away an electron',
+  'w.map.probe.step.g7': 'ranking a series',
+  'w.map.again.why': 'Your first try at {step} was wrong on 2 of your last 3 molecules, and on the extra Lesson {N} one after that. Get 2 right in a row on your own to finish it again.',
+  'w.map.aria.afterready': 'Ready check finished. The Start button now opens Lesson 1: In phase or out of phase.',
+  'w.map.btn.start.ready': 'Start the ready check',
+  // M-MAP fix round 1 (design minor): what a screen reader hears for each H10 pair (first wording, for learning)
+  'w.map.lu.bonded': '{S}: {lines}',
+  'w.map.lu.unpaired': '{S}: {lines}, {unpaired}',
+  'w.map.lu.apart': '{S}: no bond',
+  'w.map.phases.done': 'All 3 phases done',
 } as const
 /** The rows learning still has to review (all of OWN_WORDS). */
 export const NEEDS_REVIEW: readonly (keyof typeof OWN_WORDS)[] = Object.keys(OWN_WORDS) as (keyof typeof OWN_WORDS)[]
@@ -70,8 +107,6 @@ export const REWORDED = {
   'w.g5.pred.paired': { draft: 'Your prediction: O2\'s MO diagram has every electron paired, like the Lewis structure.', why: 'voiceProblems() bans \'like\'' },
   'w.g6.howto.worked': { draft: 'Tap the orbital that goes next in the configuration.', why: 'copy.md no-ref list: \'next\' in body copy' },
   'w.worked.g6.2': { draft: 'Tap the orbital that goes next in the configuration.', why: 'copy.md no-ref list: \'next\' in body copy' },
-  'w.map.aria.afterlesson': { draft: 'Lesson {N} finished. Up next: Lesson {N2}, {title}.', why: 'copy.md no-ref list: \'next\' in body copy' },
-  'w.map.aria.afterprobe': { draft: 'Lessons {N} to {N2} finished. Up next: Lesson {N3}, {title}.', why: 'copy.md no-ref list: \'next\' in body copy' },
 } as const satisfies Record<string, { draft: string; why: string }>
 
 export type WordId = keyof typeof FOUNDATION_WORDS | keyof typeof FOUNDATION_EXTRA | keyof typeof FOUNDATION_COACH | keyof typeof FOUNDATION_REWORDED | keyof typeof FOUNDATION_OWN | keyof typeof STEP_WORDS | keyof typeof NAV_WORDS | keyof typeof OWN_WORDS | keyof typeof HELD

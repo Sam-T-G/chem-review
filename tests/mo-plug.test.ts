@@ -59,6 +59,8 @@ describe('the five parts (plug.ts, ui/parts.ts)', () => {
       ['guided', null],
       ['shape3d', 'sheet'],
       ['terms', null],
+      // M-MAP (W5): the lesson map, H9 and H10, last so its paint of the map and the done screen lands last
+      ['map', null],
     ])
   })
   it('each reader has one owner package', () => {
@@ -66,7 +68,8 @@ describe('the five parts (plug.ts, ui/parts.ts)', () => {
     for (const p of PARTS) for (const k of ['diagram', 'shape', 'checks', 'showTerm', 'termPicture'] as const) if (p[k]) (owners[k] ??= []).push(p.id)
     expect(owners).toEqual({ diagram: ['diagram'], shape: ['shape3d'], checks: ['guided'], showTerm: ['terms'], termPicture: ['terms'] })
     // cue and cueFrame: the foundations screen first, then the guided panel (foundations.md §6, board-and-sim.md §6)
-    expect(PARTS.filter((p) => p.cue).map((p) => p.id)).toEqual(['found', 'guided'])
+    // M-MAP (W5): then the map, which answers only on the map and the done screen
+    expect(PARTS.filter((p) => p.cue).map((p) => p.id)).toEqual(['found', 'guided', 'map'])
   })
   it('definePart keeps the object', () => {
     const p: Part = { id: 'diagram', host: 'board', mount: () => undefined }

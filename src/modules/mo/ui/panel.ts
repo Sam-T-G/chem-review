@@ -17,7 +17,7 @@ import * as A from '../actions'
 import type { Answer, State } from '../actions'
 import { coachShown, formula, slots as slotsOf, type CoachCase, type Face } from '../coach'
 import { cueName, cueSelector, type CueView } from '../cue'
-import { LESSON_IDS, LESSONS, placeSpecies, type LessonId, type ShotContext, type SubStep } from '../flow'
+import { LESSON_IDS, LESSONS, placeSpecies, type ShotContext, type SubStep } from '../flow'
 import type { CheckReport, PartCtx } from '../plug'
 import { decorateHtml, makeRich } from '../terms'
 import { html, lessonTitle, markup, text, type WordId } from '../words'
@@ -30,6 +30,7 @@ import * as words from '../words'
 import { feelsAt, shotRow, shotVersion, type ShotAsk } from './shots'
 import { SHOT } from '../../../kit/shot'
 import { settleTime, springStep } from '../../../kit/motion'
+import { lessonNote, probeStatus } from '../map/status'
 import { ms } from '../timing'
 
 // ---------------------------------------------------------------------------------------------
@@ -451,7 +452,8 @@ function bodyOf(s: State, step: SubStep, sp: MoSpecies, open: boolean): string {
       const P = formula(A.parentOf(s)!)
       if (A.worked(s)) break
       out.push(p('g3c-q', say(t(ch[0]!.delta < 0 ? (s.lesson === 'L12' && mode === 'faded' ? 'w.g3c.prompt.faded' : 'w.g3c.prompt.remove') : ch.length > 1 ? 'w.g3c.prompt.add2' : 'w.g3c.prompt.add', { S: z.S, P }))))
-      if (!settled) out.push(piece('g3c-hint', btn('hint', h('w.g47.btn.hint'), null, '', 'mb-btn mb-btn-quiet')))
+      // M-MAP (lead 2026-11-29), seam 8: a probe shows no Hint (ladder §5 item 3)
+      if (!settled && probeStatus().hints) out.push(piece('g3c-hint', btn('hint', h('w.g47.btn.hint'), null, '', 'mb-btn mb-btn-quiet')))
       break
     }
     case 'G3c.dir': {
@@ -466,7 +468,8 @@ function bodyOf(s: State, step: SubStep, sp: MoSpecies, open: boolean): string {
       const how: HowTo[] = [{ gesture: 'drag', text: t('w.g3.howto.drag') }, { gesture: 'drag', text: t('w.g3.howto.off') }]
       if (!settled) out.push(howRich(how))
       if (!settled) {
-        out.push(piece('g3-hint', btn('hint', h('w.g47.btn.hint'), null, '', 'mb-btn mb-btn-quiet')))
+        // M-MAP (lead 2026-11-29), seam 8: a probe shows no Hint (ladder §5 item 3)
+        if (probeStatus().hints) out.push(piece('g3-hint', btn('hint', h('w.g47.btn.hint'), null, '', 'mb-btn mb-btn-quiet')))
         const used = s.hints.G3 ?? 0
         const k = A.hintOrbital(s)
         if (used === 1) out.push(p('g3-h1', say(t('w.g3.hint1')), 'mo-hint'))
@@ -830,9 +833,15 @@ export function panelHtml(s: State, row = rowWidth): string {
   richNow = s
   rich.screen([])
   howCollapse = !deskMode && !!s.step && ['G4', 'G5', 'G6', 'G7'].includes(A.groupOf(s.step))
-  if (!s.lesson) return mapHtml()
+  // ---- M-MAP (lead 2026-11-29), seam 1: no map list here (the map part draws the map)
+  if (!s.lesson || mapOwns(s)) return '<div class="mo-scroll"></div>'
+  // ---- end M-MAP
   const sp = A.speciesOf(s)
   const out: string[] = []
+  // ---- M-MAP (lead 2026-11-29), seam 12: the map's note opens the lesson's first screen
+  const mapNote = noteHtml(s)
+  if (mapNote) out.push(mapNote)
+  // ---- end M-MAP
   const hook = A.openPrediction(s)
   if (!s.entry) {
     // the gate closed (H9): the lesson stays on screen with its line
@@ -962,7 +971,8 @@ function PRED_SETTLE(s: State, sp: MoSpecies): string {
   }
   for (const id of ['PR-O2-PLUS', 'PR-N2-PLUS']) {
     const pr = s.predictions[id]
-    if (!pr?.committed || !A.settled(s.answers['G3c.dir'])) continue
+    // M-MAP (lead 2026-11-29, round 3 debt 2): a prediction committed with no pick is one a probe skipped: no line
+    if (!pr?.committed || pr.pick === null || !A.settled(s.answers['G3c.dir'])) continue
     const o2 = sp.atoms[0] === 'O'
     const right = o2 ? 'stronger' : 'weaker'
     return good(`pr-plus-${id}`, pr.pick === right ? `${t('w.pr-plus.match')} ${t(o2 ? 'w.pr-plus.settle.o2' : 'w.pr-plus.settle.n2')}` : t(o2 ? 'w.pr-plus.settle.o2' : 'w.pr-plus.settle.n2'))
@@ -1010,13 +1020,20 @@ function footHtml(s: State): string {
   return show ? piece(`foot-${s.step}-${s.move}`, btn('next', label, 'next', '', 'mb-btn mb-btn-main mo-foot'), 'mo-footrow') : ''
 }
 
-/** The lesson list until W5's map: each lesson a button that opens it (the map is M-MAP's, W5). */
-function mapHtml(): string {
-  const rows = LESSON_IDS.filter((id) => id !== 'X1' && id !== 'X2')
-    .map((id) => `<li class="mo-piece" data-k="map-${id}" data-lesson="${id}"><button type="button" class="mo-lesson" data-act="lesson" data-v="${id}">${markup(lessonTitle(id))}</button></li>`)
-    .join('')
-  return `<div class="mo-scroll"><h2 class="mo-piece" data-k="map-h">${h('w.map.title')}</h2><p class="mo-piece mo-lede" data-k="map-l">${h('w.map.lede')}</p><ul class="mo-lessons">${rows}</ul></div>`
+// ---- M-MAP (lead 2026-11-29), seams 1, 2 and 12: what the map part owns, and the map's lesson note
+/** The map (no lesson) and a lesson whose gate has closed (no entry, every set known): the map part paints both. */
+export function mapOwns(s: State): boolean {
+  if (!s.lesson) return true
+  if (s.entry) return false
+  const sets = LESSONS[s.lesson].sets
+  return sets ? sets.every((x) => s.ladder[x.id]?.known === true) : s.ladder[s.set ?? 'main']?.known === true
 }
+/** The map's note on the lesson's first screen (the probe's lines, the nudge, "I've done this before"; seam 12). */
+function noteHtml(s: State): string {
+  const n = lessonNote()
+  return n && n.lesson === s.lesson && n.html ? `<div class="mo-mapnote mo-piece" data-k="mapnote">${n.html}</div>` : ''
+}
+// ---- end M-MAP
 
 // ---------------------------------------------------------------------------------------------
 // the check strip and the ledger (D-0024; steps-g1-g3.md §5.6, steps-g4-g7.md §2.3)
@@ -1191,6 +1208,15 @@ export const guidedPart = definePart({
     let touching = false
     let snapOwn = false
     const paint = (s: State, before: State | null) => {
+      // ---- M-MAP (lead 2026-11-29), seams 1 and 2: the map part paints the lesson map and the gate-closed (done)
+      // screen; the guided panel paints neither, so it never covers or deflates them
+      if (mapOwns(s)) {
+        ctx.painter.paint('checks', '')
+        lastCue = null
+        ctx.cue.wake()
+        return
+      }
+      // ---- end M-MAP
       // W2 and W6: a foundations screen or an L3 fill M-FOUND's panel paints. No guided piece, glow or film stays.
       if (standsDown(s, handBack === s.entry)) {
         // F2-5 handed back: the foot's Next goes under M-FOUND's panel, which keeps the screen (B1)
@@ -1582,10 +1608,11 @@ export const guidedPart = definePart({
         const v = el.dataset.v ?? ''
         const s = store.getState()
         switch (act) {
-          case 'lesson':
-            return update((x) => A.openLesson(x, v as LessonId))
+          // ---- M-MAP (lead 2026-11-29), seams 1 and 3: the map's rows and its done buttons are the map part's
           case 'map':
+            if (el.closest('.mo-done, .mo-map, .mo-mapnote')) return
             return update((x) => A.toMap(x))
+          // ---- end M-MAP
           case 'inc':
           case 'dec':
             return bump(el.dataset.id!, (act === 'inc' ? 1 : -1) * Number(el.dataset.step ?? 1))
@@ -1603,8 +1630,9 @@ export const guidedPart = definePart({
             const btnEl = el
             const was = store.getState()
             update((x) => A.next(x))
-            const now = store.getState()
-            if (now !== was && now.solved.length > was.solved.length) playGate(ctx, now)
+            // ---- M-MAP (lead 2026-11-29), seam 4: the map part plays every gate's shot (H9, its parts, H10)
+            void was
+            // ---- end M-MAP
             void btnEl
             return
           }
@@ -2099,6 +2127,9 @@ function contextOf(s: State, step: SubStep): ShotContext {
   const rec = s.answers[step]
   if (rec?.given) return rec.tries >= 3 ? 'third-miss' : 'last-miss'
   if (A.stepMode(s, step) === 'filled') return 'filled-in'
+  // M-MAP (lead 2026-11-29), seam 8: a probe plays shorts only (ladder §5 item 7); R5's 'spiral' gives the short, and
+  // nothing for a shot that has none (H4, H7's main film)
+  if (probeStatus().shorts) return 'spiral'
   const l = s.lesson ? LESSONS[s.lesson] : null
   if (l && s.entry && A.phaseOfState(s) === 'independent' && l.pools.spiral.includes(s.entry) && !l.pools.independent.includes(s.entry)) return 'spiral'
   return 'step'
@@ -2572,8 +2603,4 @@ function shotsFor(ctx: PartCtx, s: State, before: State) {
     }
   }
 }
-function playGate(ctx: PartCtx, s: State) {
-  // L14's gate plays H9's lead then H10 (ladder L14; review w4b-mguided-code B5)
-  const res = shotVersion({ shot: 'H9', part: s.lesson === 'L14' ? 'lead' : 'main' }, { lesson: s.lesson, phase: null, context: 'gate' }, s.tier)
-  if (res.play !== null) void ctx.shots.play(res, { context: 'gate' })
-}
+// ---- M-MAP (lead 2026-11-29), seam 4: playGate removed; map/part.ts plays the gate's shot

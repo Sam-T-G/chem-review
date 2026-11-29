@@ -206,7 +206,7 @@ export const STEP_WORDS = {
   'w.free.howto-auto': 'Tap Fill for me to watch the levels fill in order.',
   'w.free.swap': 'Swap σ2p and π2p',
   'w.free.locked.li': 'Lithium opens in free build after Lesson 7: Li2 and Be2.',
-  'w.free.locked.o2': 'O2 opens in free build after Lesson 10, Oxygen: Lewis structure vs MO diagram.',
+  'w.free.locked.o2': 'O2 opens in free build after Lesson 10, Oxygen: Lewis structure and MO diagram.',
   'w.free.locked': '{Xc} opens in free build after Lesson {L}: {title}.',
   'w.free.goto': 'Go to Lesson {L}',
   'w.free.ne2-limit': 'Ne2\'s 16 electrons fill all 8 orbitals on this diagram. A 17th electron would need orbitals made from 3s, which this diagram doesn\'t show.',

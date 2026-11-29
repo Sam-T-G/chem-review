@@ -349,6 +349,15 @@ export function nextSpecies(s: State): State {
 }
 /** "I've done this before": straight to the independent phase (ladder §2.5). */
 export function testOut(s: State, lesson: LessonId): State {
+  // ---- M-MAP (lead 2026-11-29), seam 6: a foundations lesson's test-out opens its independent part through M-FOUND's
+  // screens (L1, L2, L6; L0's ready check has no test-out). A miss there drops to the worked phase: map/part.ts
+  // watches the visit and reopens the lesson from its start (ladder §2.5 item 5, lead ruling 4).
+  if (FOUND_LESSONS.includes(lesson) && lesson !== 'L0') {
+    const at = openFound(s, lesson)
+    const first = LESSONS[lesson].pools.independent[0]
+    return first ? openFoundEntry({ ...at, ladder: { ...at.ladder, main: { ...at.ladder.main!, phase: 'independent' } } }, first) : at
+  }
+  // ---- end M-MAP
   return guidedTestOut(s, lesson)
 }
 

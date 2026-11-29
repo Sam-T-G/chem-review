@@ -121,6 +121,21 @@ describe('the MO card', () => {
     expect(mo.action(EVERY)).toBe('Continue')
   })
 
+  // M-MAP (W5), BUILD-LOG follow-ups of the moNext fix: the lesson id test reads MO_LESSONS, and the button says
+  // what the line says (Start beside the ready check line, Continue beside a "Next:" line)
+  it('M-MAP: only the ids of MO_LESSONS are lesson ids', () => {
+    for (const ids of [['L15'], ['L99:o2-p1'], ['L'], ['L01'], ['l3'], ['X1']]) {
+      expect(mo.next(ids), ids.join(',')).toBe(READY)
+      expect(mo.action(ids), ids.join(',')).toBe('Start')
+    }
+    expect(mo.next(['L14:o2'])).toBe('Next: Lesson 1, In phase or out of phase')
+  })
+  it('M-MAP: the button says Start beside the ready check line and Continue beside a Next line', () => {
+    const cases = [EMPTY, ['x:o2-p2'], ['q:o2', 'xm:n2'], ['xs:c2'], ['L0'], ['L3:h2'], TO_L3, EVERY]
+    for (const ids of cases) expect(mo.action(ids), ids.join(',')).toBe(mo.next(ids) === READY ? 'Start' : 'Continue')
+    expect(mo.action(['x:o2-p2', 'q:o2'])).toBe('Start')
+  })
+
   it('every line the card can show follows the wording rules', () => {
     const lines = new Set<string>()
     for (const ids of [EMPTY, ['L0', 'L1'], ['L3'], TO_L3, EVERY, ...EVERY.map((_, i) => EVERY.slice(0, i))]) {

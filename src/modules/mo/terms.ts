@@ -22,6 +22,7 @@ import { termCardHtml } from '../../kit/termcard'
 import { createRich, makeTermFinder, type Rich, type TermCard, type TermEntry, type TermFinder, type TermPiece, type TermSkip } from '../../kit/terms'
 import type { State } from './actions'
 import { LESSON_IDS, LESSONS, SUB_STEPS, type LessonId, type SubStep } from './flow'
+import { probeStatus } from './map/status'
 import { definePart, type PartCtx } from './plug'
 import { motion } from '../../theme/tokens'
 
@@ -1012,12 +1013,22 @@ function heldOf(s: State): MoTermId[] {
  *  on in the lessons (§4.2). */
 const PLAIN = new WeakMap<State, MoTermId[]>()
 export function plainTerms(s: State): MoTermId[] {
+  // M-MAP (lead 2026-11-28): a running probe is read outside the state, so its screens are not cached
+  if (probeStatus().lessons.length) return [...new Set([...plainOf(s), ...probePlain()])]
   const hit = PLAIN.get(s)
   if (hit) return hit
   const out = plainOf(s)
   PLAIN.set(s, out)
   return out
 }
+
+// ---- M-MAP (lead 2026-11-28): while a placement probe runs, the terms of its block's unfinished lessons stay plain
+// and their cards stay shut, the way a later lesson's terms do (learning review B2; map/status.ts)
+function probePlain(): MoTermId[] {
+  const block = probeStatus().lessons
+  return block.length ? TERM_IDS.filter((id) => block.includes(MO_TERMS[id].from)) : []
+}
+// ---- end M-MAP
 function plainOf(s: State): MoTermId[] {
   const p = placeOf(s)
   const out = new Set<MoTermId>(heldTerms(s))
@@ -1033,6 +1044,8 @@ export function cardFor(id: MoTermId, s: State): TermCard<MoTermId, MoTermPictur
   const p = placeOf(s)
   const held = heldOn(p)
   if (held.has(id)) return null
+  // M-MAP (lead 2026-11-28): a running probe's unfinished lessons keep their cards shut
+  if (probePlain().includes(id)) return null
   // a term from a later lesson stays plain in a lesson (§4.5), and its card does not open there either
   if (p.inLesson && L(MO_TERMS[id].from) > p.at) return null
   const b = BUILD[id](p)

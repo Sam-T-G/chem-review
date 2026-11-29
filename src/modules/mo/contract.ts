@@ -20,7 +20,7 @@ export const MO_LESSONS: readonly { readonly id: `L${0 | 1 | 2 | 3 | 4 | 5 | 6 |
   { id: 'L7', title: 'Li2 and Be2' },
   { id: 'L8', title: 'Two orbitals at the same height' },
   { id: 'L9', title: 'Which diagram?' },
-  { id: 'L10', title: 'Oxygen: Lewis structure vs MO diagram' },
+  { id: 'L10', title: 'Oxygen: Lewis structure and MO diagram' },
   { id: 'L11', title: 'Write the MO configuration' },
   { id: 'L12', title: 'Add or take away an electron' },
   { id: 'L13', title: 'Compare a series' },
