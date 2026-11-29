@@ -114,7 +114,8 @@ export function createBoard(ctx: PartCtx): BoardApi {
   // held sideways the top bar sits in the panel's head, so it takes nothing from the board's height
   const topExcess = () => (window.innerHeight < 500 && window.innerWidth > window.innerHeight ? 0 : Math.max(0, ctx.regions.top.getBoundingClientRect().height - TOP_BAR))
   function frameOf(v: BoardView): Frame {
-    return { width: window.innerWidth, height: window.innerHeight - topExcess(), step: v.step, asks: v.asks, orderBox: v.orderBox }
+    // M-GUIDED (PM-2026-11-28 item 6, lead ruling): G6 gives the board's height back to the 36 px pitch floor (§13.1)
+    return { width: window.innerWidth, height: window.innerHeight - topExcess(), step: v.step, asks: v.asks, orderBox: v.orderBox, giveBack: v.step === 'G6' }
   }
 
   /** On a phone the board takes its height from the pitch rule (§13.1); the dock moves to the seam row from G3 on. */

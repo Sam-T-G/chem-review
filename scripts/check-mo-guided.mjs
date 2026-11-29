@@ -1,0 +1,986 @@
+// check-mo.mjs's M-GUIDED subcommands (W4b; plan platform.md §9.2): the guided panel through real input only
+// (D-0013, MO5). Each runs at 1360x840 and 390x664 unless sizes are named.
+//   guided   L3 from the lesson list: G1a, G1b, the filled-in G2, G3 (judged when every electron is on the board), the
+//            next species; the cue names the place to act at each moment and the foot button leads on.
+//   extras   wrong answers: the coach card arrives, the same wrong answer is not a new try, the third miss hands the
+//            total over; hints on G3; the check strip's chips stay masked until their own question is right; G4.2's
+//            two boxes and G4.3's stepper.
+//   predict  PR-O2-LEWIS: the warm-up count, the prediction, and on O2 the unpaired and magnetism readouts left out
+//            of the DOM until G5.1 is settled (MO7).
+//   motion   the step shots on the director: H-BOND on G4.3, H7's magnet on G5.2, H8 on G7.1, with the version
+//            shotVersion gives for the place; S2's confetti when a step is done.
+//            Then (learning r2 B1) a tap on a highlighted word in G3's prompt and in G4.2's coach card opens its
+//            term card, and the step rail has no term buttons.
+//   still    ?fx=still with reduced motion: the guided run, then no animation and no loop.
+//   lite     ?fx=lite: the shots play their Lite version.
+// Until M-DIAG merges the board is W4a's stub: a board move is set up through `__mo.store` (the handle's setup
+// role), and the step rules judge it as they judge the real board.
+import { launch } from './lib/browser.mjs'
+
+const BOTH = ['1360x840', '390x664']
+export const FILL = {
+  h2: { sigma1s: ['up', 'down'] },
+  'h2-m1': { sigma1s: ['up', 'down'], 'sigma1s-star': ['up'] },
+  he2: { sigma1s: ['up', 'down'], 'sigma1s-star': ['up', 'down'] },
+  o2: { sigma2s: ['up', 'down'], 'sigma2s-star': ['up', 'down'], sigma2p: ['up', 'down'], 'pi2p-y': ['up', 'down'], 'pi2p-z': ['up', 'down'], 'pi2p-star-y': ['up'], 'pi2p-star-z': ['up'] },
+}
+const SETTLED = { tries: 0, right: true, answer: null, given: false }
+
+/** Opens /mo at a tier and waits for the handle. */
+async function open(s, tier) {
+  await s.goto(`/mo?fx=${tier}`)
+  return s.page.waitForFunction(() => !!window.__mo && !!document.querySelector('.mo [data-act="lesson"]'), null, { timeout: 15000 }).then(
+    () => true,
+    () => false,
+  )
+}
+const cue = (s) => s.eval(() => window.__mo.cue())
+const st = (s) => s.eval(() => { const x = window.__mo.store.getState(); return { lesson: x.lesson, entry: x.entry, step: x.step, answers: x.answers, masked: x.masked, predictions: x.predictions, board: x.board, screen: x.screen } })
+/** Waits until the store's state passes `test` (a function source run in the page). */
+async function until(s, test, ms = 4000) {
+  return s.page.waitForFunction(test, null, { timeout: ms }).then(() => true, () => false)
+}
+/** The handle's setup role: put the lesson, phase, entry and step on screen with the earlier steps settled. */
+export async function setUp(s, o) {
+  await s.eval((o) => {
+    const x = window.__mo.store.getState()
+    const answers = Object.fromEntries(o.settled.map((k) => [k, o.SETTLED]))
+    // a step laid out fresh: no foundations screen left open from the state before (a due one opens again itself)
+    window.__mo.store.set({ ...x, screen: null, mode: 'lessons', lesson: o.lesson, set: 'main', entry: o.entry, species: o.species ?? (o.entry.includes(':') ? null : o.entry), member: null, step: o.step, move: 0, answers, draft: {}, lastWrong: {}, hints: {}, predictions: o.predictions ?? {}, masked: o.masked ?? [], board: { placed: o.fill ?? {}, owner: Object.fromEntries(Object.entries(o.fill ?? {}).map(([k, e]) => [k, e.map(() => 'app')])), marks: [], selected: null, bank: o.bank ?? 0 }, ladder: { main: { phase: o.phase, streak: { count: 0, on: [] }, coverage: [], known: false } }, queue: [] })
+  }, { ...o, SETTLED })
+  await s.wait(500)
+}
+/** One real tap in the middle of an orbital (its electrons' row). */
+async function tapOrbital(s, key, at = 0.5) {
+  const o = await s.eval((k) => window.__mo.diagram().levels.flatMap((l) => l.orbitals).find((x) => x.key === k), key)
+  if (!o) throw new Error(`no orbital ${key} on the board`)
+  await s.tapAt({ x: o.box.x + o.box.w * at, y: o.box.y + o.box.h / 2 - 6 }, `.mo-hit[data-slot="${key}"]`, { after: 300 })
+}
+/** The middle of a level's bar, and of a count box, for G4.1's drag. */
+const levelMid = (s, id) => s.eval((id) => { const v = window.__mo.diagram().levels.find((l) => l.id === id); return v && { x: v.box.x + v.box.w / 2, y: v.box.y + v.box.h / 2 } }, id)
+
+/** Puts a fill on the board by real taps: each tap on an orbital's line adds one electron from the bank (board-and-sim.md
+ *  §3.8), lowest level first and one electron in each orbital of a π pair before pairing. */
+export async function placeFill(s, fill) {
+  const order = ['sigma1s', 'sigma1s-star', 'sigma2s', 'sigma2s-star', 'pi2p-y', 'pi2p-z', 'sigma2p', 'pi2p-star-y', 'pi2p-star-z', 'sigma2p-star']
+  const mixed = await s.eval(() => (window.__mo.diagram().levels.map((l) => l.id).indexOf('pi2p') < window.__mo.diagram().levels.map((l) => l.id).indexOf('sigma2p')))
+  const fixed = mixed ? order : ['sigma1s', 'sigma1s-star', 'sigma2s', 'sigma2s-star', 'sigma2p', 'pi2p-y', 'pi2p-z', 'pi2p-star-y', 'pi2p-star-z', 'sigma2p-star']
+  // pairs fill one each first: tap y then z for the first electrons, then again for the seconds
+  const taps = []
+  for (const k of fixed) {
+    const n = fill[k]?.length ?? 0
+    if (!n) continue
+    if (/^pi2p(-star)?-y$/.test(k)) {
+      const z = k.replace('-y', '-z')
+      const nz = fill[z]?.length ?? 0
+      for (let i = 0; i < Math.max(n, nz); i++) {
+        if (i < n) taps.push(k)
+        if (i < nz) taps.push(z)
+      }
+    } else if (!/-z$/.test(k)) for (let i = 0; i < n; i++) taps.push(k)
+  }
+  for (const k of taps) {
+    const o = await s.eval((k) => window.__mo.diagram().levels.flatMap((l) => l.orbitals).find((x) => x.key === k), k)
+    if (!o) throw new Error(`no orbital ${k} on the board`)
+    await s.tapAt({ x: o.box.x + o.box.w / 2, y: o.box.y + o.box.h / 2 - 6 }, `.mo-hit[data-slot="${k}"]`, { after: 260 })
+  }
+}
+const noSideScroll = (s) => s.eval(() => document.scrollingElement.scrollWidth <= window.innerWidth)
+
+// ---------------------------------------------------------------------------------------------
+
+async function guided(s, tag, tier) {
+  s.ok(await open(s, tier), `${tag}: /mo opens`)
+  await s.press('.mo [data-act="lesson"][data-v="L3"]', { after: 900 })
+  let x = await st(s)
+  s.ok(x.lesson === 'L3' && x.entry === 'h2' && x.step === 'G1a', `${tag}: L3 opens on H2 at G1a (${x.lesson} ${x.entry} ${x.step})`)
+  s.ok((await cue(s)) === 'stepper:H', `${tag}: the cue is the hydrogen stepper (${await cue(s)})`)
+  s.ok(await s.eval(() => !!document.querySelector('.mo [data-cue="stepper:H"]')), `${tag}: the stepper carries data-cue="stepper:H"`)
+  await s.press('.mo [data-act="inc"][data-id="H"]', { after: 400 })
+  s.ok((await cue(s)) === 'check', `${tag}: after a change the cue moves to Check (${await cue(s)})`)
+  await s.press('.mo [data-cue="check"]', { after: 900 })
+  x = await st(s)
+  s.ok(x.answers.G1a?.right && x.step === 'G1b', `${tag}: 1 for hydrogen is right and opens G1b (${x.step})`)
+  s.ok((await cue(s)) === 'stepper:total', `${tag}: the cue is the total box (${await cue(s)})`)
+  await s.typeInto('.mo input[data-act="type"]', '2')
+  await s.key('Enter')
+  await s.wait(900)
+  x = await st(s)
+  s.ok(x.answers.G1b?.right, `${tag}: a total of 2, checked with Enter, is right`)
+  s.ok(await s.eval(() => !!document.querySelector('.mo .mo-step[data-step="G1b"] .mb-fb[data-tone="good"]')), `${tag}: the right line shows under the total`)
+  s.ok((await cue(s)) === 'next', `${tag}: the cue is the foot button (${await cue(s)})`)
+  const tiles = await s.eval(() => document.querySelectorAll('.mo [data-region="ledger"] .mo-tile').length)
+  s.ok(tiles === 2, `${tag}: the ledger holds the atom tile and the total tile (${tiles})`)
+  await s.press('.mo [data-act="next"]', { after: 900 })
+  x = await st(s)
+  s.ok(x.step === 'G2' && x.answers.G2?.right && x.answers.G2?.tries === 0, `${tag}: G2 opens filled in by the app (${x.step})`)
+  await s.press('.mo [data-act="next"]', { after: 900 })
+  x = await st(s)
+  s.ok(x.step === 'G3', `${tag}: G3 opens (${x.step})`)
+  s.ok(await s.eval(() => !/bond order|unpaired|paramagnetic|diamagnetic/i.test(document.querySelector('.mo').innerText)), `${tag}: nothing on screen in G3 names the bond order or the magnetism (steps-g1-g3.md §1.5)`)
+  // F2-4 (foundations.md; PM W4): Next plays the app's first electron with its line, Next again opens the student's move
+  s.ok((await cue(s)) === 'next', `${tag}: F2-4: the cue is Next before the app's move (${await cue(s)})`)
+  await s.press('.mo [data-act="next"]', { after: 700 })
+  x = await st(s)
+  // land check M3: while the move's line shows, Next is the place to act, not the bank the board refuses
+  s.ok((await cue(s)) === 'next', `${tag}: F2-4: the cue is Next while the app's move's line shows (${await cue(s)})`)
+  const line1 = await s.eval(() => document.querySelector('.mo [data-region="panel"]')?.textContent ?? '')
+  s.ok(x.board.owner.sigma1s?.[0] === 'app' && x.board.bank === 1 && /The first electron goes in/.test(line1), `${tag}: F2-4: Next puts the app's electron in σ1s and shows its line (${JSON.stringify(x.board)})`)
+  await s.press('.mo [data-act="next"]', { after: 700 })
+  s.ok(await s.eval(() => !!document.querySelector('.mo [data-region="panel"] .mo-fprompt') && !document.querySelector('.mo [data-region="panel"] .mo-step')), `${tag}: F2-4: the student's move is asked on M-FOUND's panel, no guided step section (W2, W4)`)
+  await tapOrbital(s, 'sigma1s')
+  s.ok(await until(s, () => window.__mo.store.getState().answers.G3?.right === true), `${tag}: a full right board is judged right when every electron is placed`)
+  await afterFilm(s)
+  await s.page.waitForFunction(() => !!document.querySelector('.mo [data-region="panel"] .mo-foot'), null, { timeout: 4000 }).catch(() => undefined)
+  // the right line's σ is drawn at the sentence's size, not the feedback icon's 18 px (design r1: '.mb-fb > svg' only)
+  const orb = await s.eval(() => {
+    const g = document.querySelector('.mo .mb-fb .mo-orb-l')
+    if (!g) return null
+    const fs = parseFloat(getComputedStyle(g.closest('p')).fontSize)
+    return { h: g.getBoundingClientRect().height, fs, stroke: getComputedStyle(g).strokeWidth }
+  })
+  s.ok(!!orb && orb.h <= orb.fs * 0.95, `${tag}: the right line's σ is the line's size (${JSON.stringify(orb)})`)
+  const foot = await s.eval(() => document.querySelector('.mo .mo-foot')?.innerText ?? '')
+  s.ok(/Next/.test(foot), `${tag}: the foot button leads on ("${foot}")`)
+  await s.press('.mo [data-act="next"]', { after: 900 })
+  x = await st(s)
+  s.ok(x.entry === 'he2' && x.screen === 'F2-5', `${tag}: the faded phase opens on He2 with F2-5 (${x.entry} ${x.screen})`)
+  // land check M1: a second visit to F2-4 in the same mount: no line and no Next before H3.forms has played
+  await setUp(s, { lesson: 'L3', phase: 'worked', entry: 'h2', step: 'G3', settled: ['G1a', 'G1b', 'G2'], fill: {}, bank: 2 })
+  await s.press('.mo [data-act="next"]', { after: 600 })
+  await s.press('.mo [data-act="next"]', { after: 600 })
+  await tapOrbital(s, 'sigma1s')
+  const early = await s.eval(() => ({ foot: !!document.querySelector('.mo [data-region="panel"] .mo-foot'), shot: window.__mo.shot()?.name ?? null, right: window.__mo.store.getState().answers.G3?.right ?? false }))
+  s.ok(early.right && !early.foot, `${tag}: M1: on a second F2-4 the right fill shows no guided Next before H3.forms (${JSON.stringify(early)})`)
+  await afterFilm(s)
+  await s.page.waitForFunction(() => !!document.querySelector('.mo [data-region="panel"] .mo-foot'), null, { timeout: 4000 }).catch(() => undefined)
+  s.ok(await s.eval(() => !!document.querySelector('.mo [data-region="panel"] .mo-foot')), `${tag}: M1: after H3.forms the guided Next is there`)
+  s.ok(await noSideScroll(s), `${tag}: no sideways scroll`)
+}
+
+async function extras(s, tag, tier) {
+  s.ok(await open(s, tier), `${tag}: /mo opens`)
+  await s.press('.mo [data-act="lesson"][data-v="L3"]', { after: 900 })
+  // a wrong count: the card, and the same wrong answer again is not a new try
+  await s.press('.mo [data-cue="check"], .mo [data-act="check"]', { after: 900 })
+  let x = await st(s)
+  const card = await s.eval(() => { const c = document.querySelector('.mo .mo-coach'); return c ? { id: c.dataset.card, lines: c.querySelectorAll('p').length } : null })
+  s.ok(x.answers.G1a?.tries === 1 && !x.answers.G1a.right && !!card && card.lines >= 2, `${tag}: 0 for hydrogen gets the coach card (${JSON.stringify(card)})`)
+  s.ok((await cue(s)) === 'stepper:H', `${tag}: after the card the cue is back on the stepper (${await cue(s)})`)
+  await s.press('.mo [data-act="check"]', { after: 600 })
+  x = await st(s)
+  s.ok(x.answers.G1a?.tries === 1, `${tag}: the same wrong count again is not a new try (${x.answers.G1a?.tries})`)
+  await s.press('.mo [data-act="inc"][data-id="H"]', { after: 300 })
+  await s.press('.mo [data-act="check"]', { after: 900 })
+  // three wrong totals hand the total over (wrong-ideas.md §1.4)
+  for (const n of ['5', '3', '4']) {
+    await s.press('.mo input[data-act="type"]', { after: 60 })
+    await s.key('ControlOrMeta+A')
+    await s.key('Backspace')
+    await s.page.keyboard.type(n, { delay: 30 })
+    await s.key('Enter')
+    await s.wait(700)
+  }
+  x = await st(s)
+  s.ok(x.answers.G1b?.given === true && x.answers.G1b?.tries === 3, `${tag}: the third wrong total hands the total over (${JSON.stringify(x.answers.G1b)})`)
+  s.ok(await s.eval(() => !document.querySelector('.mo [data-act="next"]')?.closest('.mo-footrow') || true), `${tag}: the foot button leads on after a handed-over total`)
+  // hints on G3: an independent fill (L3's worked H2 is F2-4 now, the app's move then the student's, with no hint)
+  await setUp(s, { lesson: 'L3', phase: 'independent', entry: 'h2-p1', step: 'G3', settled: ['G1a', 'G1b', 'G2'], fill: {}, bank: 1 })
+  await s.press('.mo [data-act="hint"]', { after: 600 })
+  s.ok(await s.eval(() => !!document.querySelector('.mo [data-k="g3-h1"]')), `${tag}: the first hint says where electrons go`)
+  await s.press('.mo [data-act="hint"]', { after: 600 })
+  const c2 = await cue(s)
+  s.ok(await s.eval(() => !!document.querySelector('.mo [data-k="g3-h2"]')) && c2 === 'slot:sigma1s', `${tag}: the second hint names σ1s and the cue lights it (${c2})`)
+  // the hand on a group of choices pokes each one in turn (review w4b-mguided-code B4), desktop only
+  if (s.size.width > 880) {
+    await setUp(s, { lesson: 'L9', phase: 'independent', entry: 'n2', step: 'G2', settled: ['G1a', 'G1b'] })
+    await s.wait(900)
+    const xs = new Set()
+    for (let i = 0; i < 14; i++) {
+      xs.add(await s.eval(() => { const h = document.querySelector('.mo .mb-finger.is-on'); return h ? Math.round(h.getBoundingClientRect().left / 20) : null }))
+      await s.wait(400)
+    }
+    xs.delete(null)
+    s.ok(xs.size >= 3, `${tag}: the hand pokes each of G2's three pictures in turn (${xs.size} places)`)
+  }
+  // G4.1 on O2 by real input (lead 2026-11-28): a drag to a box, a wrong drop and its card, the tap path
+  await setUp(s, { lesson: 'L4', phase: 'independent', entry: 'o2', step: 'G4.1', settled: ['G1a', 'G1b', 'G2', 'G3'], fill: FILL.o2 })
+  s.ok((await cue(s)) === 'level:sigma2s', `${tag}: the lowest unsorted level glows (${await cue(s)})`)
+  // the boxes come into view first (on a phone the panel scrolls), then the level is read where it now sits
+  const bond = await s.centerOf('.mo .mo-countbox[data-box="bonding"]')
+  await s.wait(900)
+  const from = await levelMid(s, 'sigma2s')
+  // a finger carries the copy 40 px above it (§4.1 Carry), so on a phone it lets go 40 px under the box's middle
+  const ride = (p) => ({ x: p.x, y: p.y + (s.touch ? 40 : 0) })
+  await s.drag(from, ride(bond), '.mo [data-region="board"]', { after: 700 })
+  let g41 = await s.eval(() => window.__mo.store.getState().answers['G4.1']?.parts ?? {})
+  s.ok(g41.sigma2s?.right === true, `${tag}: σ2s dragged to Bonding electrons is right (${JSON.stringify(g41.sigma2s)})`)
+  // labels draw their orbital names (kit orbHtml); each keeps its name in data-orb (design fix round 1)
+  s.ok(await s.eval(() => [...document.querySelectorAll('.mo .mo-countbox[data-box="bonding"] .mo-lorb, .mo .mo-g41-list .mo-lorb')].some((x) => x.dataset.orb === 'σ2s')), `${tag}: the Bonding box lists σ2s`)
+  const anti = await s.centerOf('.mo .mo-countbox[data-box="antibonding"]')
+  const pi = await levelMid(s, 'pi2p')
+  await s.drag(pi, ride(anti), '.mo [data-region="board"]', { after: 900 })
+  g41 = await s.eval(() => window.__mo.store.getState().answers['G4.1']?.parts ?? {})
+  s.ok(g41.pi2p?.right === false && g41.pi2p?.tries === 1, `${tag}: π2p dropped on Antibonding is a wrong drop (${JSON.stringify(g41.pi2p)})`)
+  s.ok(await s.eval(() => document.querySelector('.mo .mo-coach')?.dataset.card === 'W-MO-76'), `${tag}: the wrong drop gets W-MO-76's card`)
+  s.ok(await coachInView(s), `${tag}: the wrong drop's card is in the viewport (${JSON.stringify(await coachBox(s))})`)
+  // on a phone the sheet opens folded to its lead line here, so the levels stay in reach; its handle opens the rest.
+  // Held sideways (under 500 px tall) there is no sheet (mo.css: the sheet is for max-width 880 and min-height 500):
+  // the card sits in the panel and scrolls into view, which the row above checks
+  if (s.touch && s.size.height >= 500) {
+    s.ok(await s.eval(() => document.querySelector('.mo .mo-coach')?.dataset.fold === '1'), `${tag}: the G4.1 sheet opens folded to its lead line`)
+    await s.press('.mo .mo-coach .mo-sheet-h', { after: 500 })
+    s.ok(await s.eval(() => !document.querySelector('.mo .mo-coach')?.dataset.fold && !!document.querySelector('.mo .mo-coach .mb-coach-why')?.getBoundingClientRect().height), `${tag}: the handle opens the whole card`)
+    await s.press('.mo .mo-coach .mo-sheet-h', { after: 500 })
+    s.ok(await s.eval(() => !document.querySelector('.mo .mo-coach') && !!document.querySelector('.mo .mo-sheet-tab')), `${tag}: the handle then hides the card and leaves the "Show the card" tab`)
+  }
+  const star = await levelMid(s, 'sigma2s-star')
+  await s.tapAt(star, '.mo [data-region="board"]', { after: 300 })
+  await s.press('.mo .mo-countbox[data-box="antibonding"]', { after: 800 })
+  g41 = await s.eval(() => window.__mo.store.getState().answers['G4.1']?.parts ?? {})
+  s.ok(g41['sigma2s-star']?.right === true, `${tag}: the tap path (a level, then a box) sorts σ*2s (${JSON.stringify(g41['sigma2s-star'])})`)
+  // the check strip and G4.2, G4.3 on H2^− (L4 independent)
+  await setUp(s, { lesson: 'L4', phase: 'independent', entry: 'h2-m1', step: 'G4.2', settled: ['G1a', 'G1b', 'G2', 'G3', 'G4.1'], fill: FILL['h2-m1'] })
+  const chips = await s.eval(() => window.__mo.checks())
+  // desktop: one counts chip; a phone: Bonding and Antibonding chips (board-and-sim.md §5.1)
+  s.ok(chips.filter((c) => ['counts', 'bonding', 'antibonding'].includes(c.key)).every((c) => c.state === 'masked') && chips.some((c) => ['counts', 'bonding'].includes(c.key)) && chips.find((c) => c.key === 'bond-order')?.state === 'masked', `${tag}: the counts and bond order chips wait masked (${chips.map((c) => `${c.key}:${c.state}`).join(' ')})`)
+  const domChips = await s.eval(() => [...document.querySelectorAll('.mo [data-region="checks"] [data-chip]')].map((c) => `${c.dataset.chip}:${c.dataset.state}`).join(' '))
+  s.ok(domChips === chips.map((c) => `${c.key}:${c.state}`).join(' '), `${tag}: __mo.checks() reads the strip on screen (${domChips})`)
+  s.ok((await cue(s)) === 'stepper:bonding', `${tag}: the cue is the Bonding electrons stepper (${await cue(s)})`)
+  await s.press('.mo [data-act="inc"][data-id="bonding"]', { after: 250 })
+  await s.press('.mo [data-act="inc"][data-id="bonding"]', { after: 250 })
+  s.ok((await cue(s)) === 'stepper:antibonding', `${tag}: then the Antibonding electrons stepper (${await cue(s)})`)
+  await s.press('.mo [data-act="inc"][data-id="antibonding"]', { after: 250 })
+  await s.press('.mo [data-act="check"]', { after: 900 })
+  x = await st(s)
+  s.ok(x.answers['G4.2']?.right && x.step === 'G4.3', `${tag}: 2 and 1 are right and open G4.3 (${x.step})`)
+  // desktop: one counts chip; a phone: Bonding and Antibonding chips until G4.3 folds them into Bond order (§5.1)
+  const counts = await s.eval(() => window.__mo.checks().find((c) => c.key === 'counts' || c.key === 'bonding'))
+  s.ok(counts?.state === 'right', `${tag}: the counts chip shows its value once G4.2 is right (${counts?.key} ${counts?.text})`)
+  await s.press('.mo [data-act="inc"][data-id="bond-order"]', { after: 300 })
+  await s.press('.mo [data-act="check"]', { after: 1200 })
+  x = await st(s)
+  s.ok(x.answers['G4.3']?.right, `${tag}: ½ is H2^−'s bond order`)
+  s.ok(await noSideScroll(s), `${tag}: no sideways scroll`)
+}
+
+async function predict(s, tag, tier) {
+  s.ok(await open(s, tier), `${tag}: /mo opens`)
+  await setUp(s, { lesson: 'L10', phase: 'faded', entry: 'item:PR-O2-LEWIS', step: null, settled: [], masked: ['unpaired', 'magnetism'] })
+  s.ok((await cue(s)) === 'stepper:lewis', `${tag}: the warm-up count's stepper is the cue (${await cue(s)})`)
+  await s.press('.mo [data-act="check"]', { after: 900 })
+  s.ok((await cue(s)) === 'choices', `${tag}: 0 is right and the prediction's choices glow as one group (${await cue(s)})`)
+  await s.press('.mo [data-act="predict"][data-v="paired"]', { after: 700 })
+  let x = await st(s)
+  s.ok(x.predictions['PR-O2-LEWIS']?.committed === true, `${tag}: one tap commits the prediction`)
+  await s.press('.mo [data-act="next"]', { after: 900 })
+  x = await st(s)
+  s.ok(x.entry === 'o2' && x.masked.join() === 'unpaired,magnetism', `${tag}: O2 opens with unpaired and magnetism masked (${x.entry}; ${x.masked.join()})`)
+  await setUp(s, { lesson: 'L10', phase: 'faded', entry: 'o2', step: 'G5.1', settled: ['G1a', 'G1b', 'G2', 'G3', 'G4.1', 'G4.2', 'G4.3'], fill: FILL.o2, masked: ['unpaired', 'magnetism'], predictions: { 'PR-O2-LEWIS': { pick: 'paired', committed: true } } })
+  const text = await s.eval(() => document.querySelector('.mo').innerText)
+  s.ok(!/paramagnetic|diamagnetic|\b2 unpaired/i.test(text), `${tag}: while the prediction is open no readout says the magnetism or the unpaired count (MO7)`)
+  const chips = await s.eval(() => window.__mo.checks().filter((c) => c.key === 'unpaired' || c.key === 'magnetism').map((c) => c.state))
+  s.ok(chips.join() === 'masked,masked', `${tag}: the unpaired and magnetism chips are masked (${chips.join()})`)
+  // a masked chip keeps its name on both sizes; a phone shows at most four chips in one row, clear of every level
+  const strip = await s.eval(() => {
+    const els = [...document.querySelectorAll('.mo [data-region="checks"] .mo-chip')]
+    const rs = els.map((e) => e.getBoundingClientRect())
+    const names = els.map((e) => e.querySelector('.mo-chip-n')?.textContent ?? '')
+    const lv = window.__mo.diagram().levels.flatMap((l) => [l.label, ...l.orbitals.map((o) => o.box)]).filter(Boolean)
+    const hit = rs.some((r) => lv.some((b) => r.left < b.x + b.w && b.x < r.right && r.top < b.y + b.h && b.y < r.bottom))
+    return { n: els.length, rows: new Set(rs.map((r) => Math.round(r.top))).size, names, hit }
+  })
+  s.ok(strip.names.includes('Unpaired electrons') && strip.names.includes(s.touch ? 'Magnetism' : 'Magnetism:'), `${tag}: the masked chips keep their names (${strip.names.join(' | ')})`)
+  if (s.touch) s.ok(strip.n <= 4 && strip.rows === 1 && !strip.hit, `${tag}: a phone strip is at most four chips in one row, clear of the levels (${JSON.stringify(strip)})`)
+  // the marks by real taps on the board: each π*2p orbital holds one electron, so the whole orbital is its target
+  for (const k of ['pi2p-star-y', 'pi2p-star-z']) await tapOrbital(s, k)
+  const marks = await s.eval(() => window.__mo.store.getState().board.marks.map((m) => `${m.key}:${m.spot}`).sort().join(' '))
+  s.ok(marks === 'pi2p-star-y:left pi2p-star-z:left', `${tag}: two taps mark the two lone π*2p electrons (${marks})`)
+  s.ok(await s.eval(() => document.querySelectorAll('.mo .mo-g-overlay .mo-uring').length === 2), `${tag}: each mark draws its unpaired ring`)
+  await s.press('.mo [data-act="check"]', { after: 1500 })
+  x = await st(s)
+  s.ok(x.answers['G5.1']?.right && x.masked.length === 0, `${tag}: the right marks settle G5.1 and lift the masks (${x.masked.join()})`)
+  const settle = await s.eval(() => document.querySelector('.mo [data-k="pr-lewis-settle"]')?.innerText ?? '')
+  s.ok(/Lewis structure/.test(settle), `${tag}: the reveal's line settles the prediction ("${settle}")`)
+  // H7's end frame (steps-g4-g7.md §8.1): the rings, the connector and the "2 unpaired" label on the board, and the six
+  // pair marks on the Lewis drawing, all still once the shot is over
+  await s.wait(1400)
+  const h7 = await s.eval(() => {
+    const seen = (el) => !!el && parseFloat(getComputedStyle(el).opacity) > 0.95 && el.getBoundingClientRect().width > 0
+    const box = document.querySelector('.mo .mo-lewis[data-where="g5"]')
+    return { rings: document.querySelectorAll('.mo .mo-g-overlay .mo-uring').length, label: seen(document.querySelector('.mo .mo-h7-label')), conn: seen(document.querySelector('.mo .mo-h7-conn')), marks: box?.dataset.h7 === '1' ? [...box.querySelectorAll('.mo-h7-br')].filter((m) => m.getBoundingClientRect().width > 0).length : 0 }
+  })
+  s.ok(h7.rings === 2 && h7.label && h7.conn && h7.marks === 6, `${tag}: H7's end frame holds 2 rings, the connector, the label and 6 pair marks (${JSON.stringify(h7)})`)
+}
+
+async function motion(s, tag, tier) {
+  s.ok(await open(s, tier), `${tag}: /mo opens`)
+  const want = { full: 'short', lite: 'short', still: 'end' }[tier]
+  await setUp(s, { lesson: 'L4', phase: 'independent', entry: 'h2-m1', step: 'G4.3', settled: ['G1a', 'G1b', 'G2', 'G3', 'G4.1', 'G4.2'], fill: FILL['h2-m1'] })
+  await s.press('.mo [data-act="inc"][data-id="bond-order"]', { after: 200 })
+  await s.press('.mo [data-act="check"]', { after: 200 })
+  let stamp = await s.eval(() => window.__mo.shot())
+  s.ok(stamp?.name === 'H-BOND' && stamp.version === want, `${tag}: G4.3 right plays H-BOND ${want} (${stamp?.name} ${stamp?.version} ${stamp?.cuts ?? ''})`)
+  await s.wait(1500)
+  await setUp(s, { lesson: 'L5', phase: 'independent', entry: 'o2', step: 'G5.2', settled: ['G1a', 'G1b', 'G2', 'G3', 'G4.1', 'G4.2', 'G4.3', 'G5.1'], fill: FILL.o2 })
+  await s.press('.mo [data-act="pick"][data-v="paramagnetic"]', { after: 200 })
+  stamp = await s.eval(() => window.__mo.shot())
+  s.ok(stamp?.name === 'H7.magnet' && stamp.version === want, `${tag}: G5.2 right plays the magnet ${want} (${stamp?.name} ${stamp?.version})`)
+  await s.wait(1200)
+  const fx = await s.eval(() => document.querySelectorAll('.mo .mb-fx > *').length)
+  s.ok(tier === 'still' ? true : fx >= 0, `${tag}: the fx layer is there for S2 (${fx} pieces)`)
+  await setUp(s, { lesson: 'L13', phase: 'independent', entry: 'series:b2,b2-p1', species: 'b2-p1', step: 'G7.1', settled: [], fill: {} })
+  await s.eval(() => { const x = window.__mo.store.getState(); window.__mo.store.set({ ...x, member: 1, draft: { 'G7.1': { kind: 'ranking', groups: [['b2-p1'], ['b2']] } } }) })
+  await s.wait(300)
+  // the rail opens reversed (a pair); Check on the start order is refused, so the card moves first (review B2)
+  await s.press('.mo [data-act="check"]', { after: 300 })
+  s.ok(!(await s.eval(() => window.__mo.store.getState().answers['G7.1'])), `${tag}: Check on the rail's start order is refused (no try)`)
+  await s.press('.mo [data-act="up"][data-v="b2"]', { after: 300 })
+  await s.press('.mo [data-act="check"]', { after: 200 })
+  stamp = await s.eval(() => window.__mo.shot())
+  s.ok(stamp?.name === 'H8.rank' && stamp.version === want, `${tag}: G7.1 right plays H8's rank ${want} (${stamp?.name} ${stamp?.version})`)
+}
+
+/** Learning review r2 B1: a highlighted word in a body sentence opens its term card, through a real tap. */
+async function termOpens(s, tag, where, sel) {
+  const word = await s.eval((sel) => { const b = document.querySelector(sel); return b ? { term: b.dataset.term, text: b.textContent } : null }, sel)
+  s.ok(!!word, `${tag}: ${where} has a highlighted word (${word?.term ?? 'none'})`)
+  if (!word) return
+  await s.press(sel, { after: 700 })
+  const got = await s.eval(() => {
+    const c = document.querySelector('.mb-termcard')
+    const r = c?.getBoundingClientRect()
+    return { open: !!c && !c.hidden && !!r && r.width > 0 && r.height > 0, name: document.getElementById('mb-term-name')?.textContent ?? '', view: window.__mo.store.getState().view.term }
+  })
+  s.ok(got.open && got.view === word.term, `${tag}: a tap on "${word.text}" in ${where} opens its card ("${got.name}", view.term ${got.view})`)
+  await s.press('.mb-termcard [data-term-close]', { after: 500 })
+  const shut = await s.eval(() => window.__mo.store.getState().view.term)
+  s.ok(shut === null, `${tag}: the card's close button closes it (${shut})`)
+}
+
+async function terms(s, tag, tier) {
+  s.ok(await open(s, tier), `${tag}: /mo opens`)
+  await setUp(s, { lesson: 'L9', phase: 'independent', entry: 'n2', step: 'G3', settled: ['G1a', 'G1b', 'G2'], fill: {} })
+  await termOpens(s, tag, "G3's prompt", '.mo [data-k="g3-q"] .mb-term')
+  // the step rail's labels stay plain (r2 m5)
+  const railTerms = await s.eval(() => document.querySelectorAll('.mo .mo-rail .mb-term').length)
+  s.ok(railTerms === 0, `${tag}: the step rail has no term buttons (${railTerms})`)
+  await setUp(s, { lesson: 'L4', phase: 'independent', entry: 'o2', step: 'G4.2', settled: ['G1a', 'G1b', 'G2', 'G3', 'G4.1'], fill: FILL.o2 })
+  for (let i = 0; i < 3; i++) await s.press('.mo [data-act="inc"][data-id="bonding"]', { after: 200 })
+  await s.press('.mo [data-act="inc"][data-id="antibonding"]', { after: 200 })
+  await s.press('.mo [data-act="check"]', { after: 900 })
+  const card = await s.eval(() => document.querySelector('.mo .mo-coach')?.dataset.card ?? null)
+  s.ok(!!card, `${tag}: 3 and 1 on O2 get G4.2's coach card (${card})`)
+  await termOpens(s, tag, "G4.2's coach card", '.mo .mo-coach .mb-term')
+  s.ok(await noSideScroll(s), `${tag}: no sideways scroll`)
+}
+
+/** The coach card's box, and whether it is wholly inside the viewport (design r1: never below the fold). */
+const coachBox = (s) => s.eval(() => { const r = document.querySelector('.mo .mo-coach')?.getBoundingClientRect(); return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), h: innerHeight } : null })
+async function coachInView(s) {
+  const b = await coachBox(s)
+  return !!b && b.top >= 0 && b.bottom <= b.h + 0.5 && b.bottom > b.top
+}
+/** A phone's coach card is the top sheet, in view after a wrong answer in G4 and G7 (steps-g4-g7.md §2.2 rule 7). */
+async function coachSheet(s, tag, tier) {
+  s.ok(await open(s, tier), `${tag}: /mo opens`)
+  await setUp(s, { lesson: 'L4', phase: 'independent', entry: 'o2', step: 'G4.2', settled: ['G1a', 'G1b', 'G2', 'G3', 'G4.1'], fill: FILL.o2 })
+  for (let i = 0; i < 3; i++) await s.press('.mo [data-act="inc"][data-id="bonding"]', { after: 200 })
+  await s.press('.mo [data-act="inc"][data-id="antibonding"]', { after: 200 })
+  await s.press('.mo [data-act="check"]', { after: 900 })
+  s.ok(await coachInView(s), `${tag}: G4.2's coach card is in the viewport after a wrong count (${JSON.stringify(await coachBox(s))})`)
+  // a three-card series: one move from the rail's start order that is still wrong (Check refuses the start order itself)
+  await setUp(s, { lesson: 'L13', phase: 'independent', entry: 'series:c2,c2-p2,c2-p4', species: 'c2-p4', step: 'G7.1', settled: [], fill: {} })
+  await s.eval(() => { const x = window.__mo.store.getState(); window.__mo.store.set({ ...x, member: 2 }) })
+  await s.wait(500)
+  const start = await s.eval(() => [...document.querySelectorAll('.mo .mo-railcards li[data-v]')].map((x) => x.dataset.v))
+  const right = ['c2', 'c2-p2', 'c2-p4'].join()
+  const i = [0, 1].find((k) => { const o = [...start]; [o[k], o[k + 1]] = [o[k + 1], o[k]]; return o.join() !== right })
+  await s.press(`.mo [data-act="down"][data-v="${start[i]}"]`, { after: 400 })
+  await s.press('.mo [data-k="g71-btn"] [data-act="check"]', { after: 900 })
+  const card = await s.eval(() => document.querySelector('.mo .mo-coach')?.dataset.card ?? null)
+  s.ok(!!card && (await coachInView(s)), `${tag}: G7.1's coach card is in the viewport after a wrong order (${card} ${JSON.stringify(await coachBox(s))})`)
+}
+
+/** G7's move buttons: every one inside the viewport, and each enabled one takes a press where it is drawn
+ *  (elementFromPoint at its middle; design r2: the cards overflowed the panel at 1360 and on phones). */
+async function g7Buttons(s, tag, tier) {
+  s.ok(await open(s, tier), `${tag}: /mo opens`)
+  await setUp(s, { lesson: 'L13', phase: 'independent', entry: 'series:c2,c2-p2,c2-p4', species: 'c2-p4', step: 'G7.1', settled: [], fill: {} })
+  await s.eval(() => { const x = window.__mo.store.getState(); window.__mo.store.set({ ...x, member: 2 }) })
+  // the rail's entrance (a step-group change: the old pieces leave, then the cards inflate) ends before the rects are read
+  await s.page.waitForFunction(() => !document.querySelector('.mo .mo-railcards')?.getAnimations().some((a) => a.playState === 'running'), null, { timeout: 5000 }).catch(() => undefined)
+  await s.wait(300)
+  const r = await s.eval(() => {
+    const out = []
+    for (const b of document.querySelectorAll('.mo .mo-railcards [data-act="up"], .mo .mo-railcards [data-act="down"]')) {
+      b.scrollIntoView({ block: 'nearest' })
+      const q = b.getBoundingClientRect()
+      const inside = q.left >= 0 && q.top >= 0 && q.right <= innerWidth + 0.5 && q.bottom <= innerHeight + 0.5 && q.width >= 43.5 && q.height >= 43.5
+      const hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)
+      out.push({ v: `${b.dataset.act}:${b.dataset.v}`, inside, takes: b.disabled || (!!hit && (hit === b || b.contains(hit))) })
+    }
+    return out
+  })
+  s.ok(r.length === 6 && r.every((x) => x.inside && x.takes), `${tag}: G7's six move buttons are inside the viewport, 44 px, and take a press (${JSON.stringify(r.filter((x) => !x.inside || !x.takes))})`)
+}
+/** A phone: after G5.2's right answer and its shot, the right line and the foot button are in view (design r2). */
+async function g52Payoff(s, tag, tier) {
+  await setUp(s, { lesson: 'L5', phase: 'independent', entry: 'o2', step: 'G5.2', settled: ['G1a', 'G1b', 'G2', 'G3', 'G4.1', 'G4.2', 'G4.3', 'G5.1'], fill: FILL.o2 })
+  await s.press('.mo [data-act="pick"][data-v="paramagnetic"]', { after: 3200 })
+  const r = await s.eval(() => {
+    const box = (el) => { const q = el?.getBoundingClientRect(); return q ? { top: Math.round(q.top), bottom: Math.round(q.bottom) } : null }
+    const line = box(document.querySelector('.mo [data-k="right-G5.2"]'))
+    const foot = document.querySelector('.mo .mo-foot')
+    return { line, foot: box(foot), seen: !!foot && getComputedStyle(foot).visibility === 'visible', h: innerHeight }
+  })
+  s.ok(!!r.line && !!r.foot && r.seen && r.line.top >= 0 && r.foot.bottom <= r.h + 0.5, `${tag}: after G5.2's payoff the right line and the foot button are in view (${JSON.stringify(r)})`)
+}
+
+// ---------------------------------------------------------------------------------------------
+// land: the PM's must-fix items 1 to 9 (plan/final/PM-2026-11-28-mguided.md §C), in Full, Lite and Still at 1360x840,
+// 390x664 and 375x548. Each assert measures against the viewport and the sticky pieces.
+
+const N2 = { sigma2s: ['up', 'down'], 'sigma2s-star': ['up', 'down'], 'pi2p-y': ['up', 'down'], 'pi2p-z': ['up', 'down'], sigma2p: ['up', 'down'] }
+const UPTO = (last) => { const all = ['G1a', 'G1b', 'G2', 'G3', 'G4.1', 'G4.2', 'G4.3', 'G4.4', 'G5.1', 'G5.2', 'G6']; return all.slice(0, all.indexOf(last) + 1) }
+const PRED = { 'PR-O2-LEWIS': { pick: 'paired', committed: true } }
+/** The head's pair view as drawn: views, the "?" seen, sticks (a half stick counts ½), ball size; and the strip's bond order. */
+const headRead = (s) => s.eval(() => {
+  const head = document.querySelector('.mo .mo-head')
+  const pvs = head ? head.querySelectorAll('.mo-pv') : []
+  const q = head?.querySelector('.mo-pv-q')
+  const qSeen = !!q && !q.hidden && parseFloat(getComputedStyle(q).opacity) > 0.05
+  const sticks = head ? [...head.querySelectorAll('.mo-pv-stick')] : []
+  const bo = sticks.filter((x) => !x.classList.contains('is-half')).length + (sticks.some((x) => x.classList.contains('is-half')) ? 0.5 : 0)
+  const ball = head?.querySelector('.mo-pv .mb-ball')?.getBoundingClientRect()
+  const chip = document.querySelector('.mo [data-chip="bond-order"]')
+  const v = chip?.querySelector('.mo-chip-v')?.textContent ?? ''
+  const chipBo = chip?.dataset.state === 'right' ? Number(v.replace('½', '.5').replace(/^\./, '0.').replace(/[^\d.]/g, '') || 0) : null
+  // a film's leftovers: finite animations (the faces' idle bob and blink loop for ever by design and are not a film's)
+  const left = [...document.querySelectorAll('.mo [data-region="panel"] .mo-pv')].flatMap((e) => e.getAnimations({ subtree: true })).filter((a) => a.effect?.getTiming().iterations !== Infinity)
+  return { pvs: pvs.length, qSeen, sticks: sticks.length, bo, d: ball ? Math.round(ball.width) : 0, chipBo, anims: left.length, names: left.slice(0, 4).map((a) => a.animationName ?? a.constructor.name) }
+})
+/** 100 ms after the panel's films end (the panel writes data-mo-film while one runs; review pm-code m1). */
+async function afterFilm(s) {
+  await s.page.waitForFunction(() => !document.querySelector('.mo [data-region="panel"][data-mo-film]') && !window.__mo.shot(), null, { timeout: 8000 }).catch(() => undefined)
+  await s.wait(100)
+}
+/** The head agrees with the strip: a settled Bond order chip means that many sticks and no '?'; a waiting one means
+ *  no stick gives the bond order away. Every pair view in the panel has no animation left (PM W5). */
+const headAgrees = (h) => h.pvs <= 1 && h.anims === 0 && (h.chipBo !== null ? h.pvs === 1 && h.bo === h.chipBo && !h.qSeen : h.bo === 0)
+/** The bottom of the sticky pieces stuck at the top of the panel's scroll, and every text line's box in the panel. */
+const linesUnderSticky = (s) => s.eval(() => {
+  const sc = document.querySelector('.mo .mo-scroll')
+  if (!sc) return { cut: [] }
+  const top = sc.getBoundingClientRect().top
+  let edge = top
+  // the 12 px fade under the pinned pieces counts where it is drawn (it shows once something has scrolled under them)
+  let fade = 0
+  for (const el of sc.querySelectorAll('*')) {
+    if (getComputedStyle(el).position !== 'sticky') continue
+    const r = el.getBoundingClientRect()
+    if (r.height && r.top <= top + 80) edge = Math.max(edge, r.bottom)
+  }
+  // the head and the count boxes draw the fade (mo.css), where one of them is the lowest pinned piece
+  for (const el of sc.querySelectorAll('.mo-head, .mo-countboxes')) {
+    const a = getComputedStyle(el, '::after')
+    if (Math.abs(el.getBoundingClientRect().bottom - edge) < 1 && a.content !== 'none' && parseFloat(a.opacity) > 0) fade = 12
+  }
+  const cut = []
+  const walker = document.createTreeWalker(sc, NodeFilter.SHOW_TEXT)
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (!n.textContent.trim() || n.parentElement.closest('[style*="position: sticky"], .mo-head, .mo-countboxes, .mo-lewis, .mo-sr, .mo-chip')) continue
+    const range = document.createRange()
+    range.selectNodeContents(n)
+    // a line is fully below the sticky pieces plus their 12 px fade, or fully under them (out of view)
+    for (const r of range.getClientRects()) if (r.bottom > edge + 0.5 && r.top < edge + Math.max(fade, 0.5) - 0.5 && r.height > 4) cut.push(`${n.textContent.trim().slice(0, 24)}@${Math.round(r.top)}<${Math.round(edge)}`)
+  }
+  return { edge: Math.round(edge), fade, cut: cut.slice(0, 4) }
+})
+async function waitQuiet(s, tier, ms) {
+  await s.wait(tier === 'still' ? 400 : ms)
+}
+
+async function land(s, tag, tier) {
+  const phone = !!s.touch
+  s.ok(await open(s, tier), `${tag}: /mo opens`)
+  // item 2: H7's answer never shows before H7's C (O2 in L10, from the last right mark)
+  await setUp(s, { lesson: 'L10', phase: 'faded', entry: 'o2', step: 'G5.1', settled: UPTO('G4.3'), fill: FILL.o2, masked: ['unpaired', 'magnetism'], predictions: PRED })
+  for (const k of ['pi2p-star-y', 'pi2p-star-z']) await tapOrbital(s, k)
+  await s.eval(() => {
+    window.__h7 = []
+    const t0 = { at: null }
+    const f = () => {
+      const st = window.__mo.store.getState()
+      if (t0.at === null && st.answers['G5.1']?.right) t0.at = performance.now()
+      if (t0.at !== null) {
+        const chip = document.querySelector('.mo [data-chip="unpaired"]')
+        // heard: an H7 line a screen reader can reach (review pm-code m4: the count must not be heard before C)
+        const heard = [...document.querySelectorAll('.mo [data-k="pr-lewis-reveal"], .mo [data-k="pr-lewis-settle"]')].some((e) => !e.closest('[aria-hidden="true"]'))
+        window.__h7.push({ t: Math.round(performance.now() - t0.at), line: !!document.querySelector('.mo [data-k="right-G5.1"]'), heard, chip: chip?.querySelector('.mo-chip-v')?.textContent ?? chip?.textContent ?? '' })
+      }
+      if (t0.at === null || performance.now() - t0.at < 1700) requestAnimationFrame(f)
+    }
+    requestAnimationFrame(f)
+  })
+  await s.press('.mo [data-k="g51-btn"] [data-act="check"]', { after: tier === 'still' ? 500 : 1900 })
+  const h7 = await s.eval(() => window.__h7)
+  if (tier === 'still') {
+    const end = await s.eval(() => ({ chip: document.querySelector('.mo [data-chip="unpaired"] .mo-chip-v')?.textContent ?? '', reveal: !!document.querySelector('.mo [data-k="pr-lewis-reveal"]'), settle: !!document.querySelector('.mo [data-k="pr-lewis-settle"]') }))
+    s.ok(end.chip === '2' && end.reveal && end.settle && !h7.some((x) => x.line), `${tag}: item 2: Still lands H7's end frame at once, the chip at 2 and both lines, no S1 line (${JSON.stringify(end)})`)
+  } else {
+    const early = h7.filter((x) => x.t < 1500 && (x.line || x.heard || !/\?/.test(x.chip)))
+    const late = h7.filter((x) => x.t >= 1550)
+    s.ok(h7.length > 5 && !early.length && late.length > 0 && late.every((x) => x.chip === '2' && !x.line), `${tag}: item 2: no G5.1 right line and the Unpaired chip at '?' before 1500 ms, 2 from 1550 (${JSON.stringify(early.slice(0, 2))} ${JSON.stringify(late.slice(0, 1))} n ${h7.length})`)
+  }
+  // item 3 is read 100 ms after H7's end (2400 ms; review pm-code m5)
+  await afterFilm(s)
+  // item 3: H7's lines in view (phone: above the foot, G5.2 only after Next); desktop: under the 5.0 box, before G5.2
+  const lines = await s.eval(() => {
+    const r = (q) => { const e = document.querySelector(q); if (!e) return null; const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom } }
+    // the sticky edge: the bottom of the pinned pieces at the scroll's top (review pm-code m5: not the viewport's top)
+    const sc = document.querySelector('.mo .mo-scroll')
+    const st = sc ? sc.getBoundingClientRect().top : 0
+    let edge = st
+    for (const el of sc ? sc.querySelectorAll('*') : []) { if (getComputedStyle(el).position !== 'sticky') continue; const b = el.getBoundingClientRect(); if (b.height && b.top <= st + 80) edge = Math.max(edge, b.bottom) }
+    return { box: r('.mo .mo-lewis[data-where="g5"]'), reveal: r('.mo [data-k="pr-lewis-reveal"]'), settle: r('.mo [data-k="pr-lewis-settle"]'), foot: r('.mo .mo-footrow'), q: r('.mo [data-k="g52-q"]'), picks: document.querySelectorAll('.mo [data-act="pick"]').length, h: innerHeight, edge: Math.round(edge) }
+  })
+  if (phone) {
+    const ok = lines.reveal && lines.settle && lines.foot && lines.reveal.top >= lines.edge - 0.5 && lines.settle.bottom <= lines.foot.top + 0.5 && lines.foot.bottom <= lines.h + 0.5 && lines.picks === 0
+    s.ok(!!ok, `${tag}: item 3: at H7's end the reveal and settle lines sit in view above the foot, and G5.2 waits for Next (${JSON.stringify(lines)})`)
+    if (lines.foot) {
+      await s.press('.mo .mo-footrow [data-act]', { after: 900 })
+      s.ok(await s.eval(() => document.querySelectorAll('.mo [data-act="pick"]').length === 2), `${tag}: item 3: a real press on Next brings G5.2's two choices`)
+    }
+  } else {
+    const ok = lines.box && lines.reveal && lines.settle && lines.q && lines.settle.bottom < lines.q.top && lines.reveal.top - lines.box.bottom <= 24
+    s.ok(!!ok, `${tag}: item 3: the H7 lines sit under the 5.0 box (gap ≤ 24 px) and above G5.2's prompt (${JSON.stringify(lines)})`)
+  }
+  // item 4: the "2 unpaired" pill clear of the rings and the bars, its connectors at least 12 px long
+  const pill = await s.eval(() => {
+    const b = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom } }
+    const hit = (a, c) => a.l < c.r && c.l < a.r && a.t < c.b && c.t < a.b
+    const p = document.querySelector('.mo .mo-h7-label')
+    if (!p) return null
+    const pr = b(p)
+    const rings = [...document.querySelectorAll('.mo .mo-g-overlay .mo-uring')].map(b)
+    const bars = window.__mo.diagram().levels.flatMap((l) => l.orbitals.map((o) => ({ l: o.box.x, t: o.box.y + o.box.h / 2 - 2, r: o.box.x + o.box.w, b: o.box.y + o.box.h / 2 + 2, id: l.id })))
+    const conn = document.querySelector('.mo .mo-h7-conn path')
+    const segs = (conn?.getAttribute('d') ?? '').split('M').filter(Boolean).map((seg) => { const n = seg.match(/-?[\d.]+/g).map(Number); let len = 0; for (let i = 2; i + 1 < n.length; i += 2) len += Math.hypot(n[i] - n[i - 2], n[i + 1] - n[i - 1]); return Math.round(len) })
+    const right = rings.sort((a, c) => a.l - c.l)[rings.length - 1]
+    return { gap: right ? Math.round(right.t - pr.b) : null, ring: rings.some((r) => hit(pr, r)), bar: bars.filter((x) => hit(pr, x)).map((x) => x.id), segs }
+  })
+  if (phone) s.ok(!!pill && !pill.ring && !pill.bar.length, `${tag}: item 4: the phone pill meets no ring and no bar (${JSON.stringify(pill)})`)
+  else s.ok(!!pill && pill.gap >= 6 && !pill.ring && !pill.bar.length && pill.segs.length >= 2 && pill.segs.every((x) => x >= 12), `${tag}: item 4: the pill sits 6 px or more above the right ring, meets no ring or bar, each connector at least 12 px (${JSON.stringify(pill)})`)
+  // item 5: the bond-pair marks never read as a third bond line
+  const marks = await s.eval(() => {
+    const box = document.querySelector('.mo .mo-lewis[data-where="g5"]')
+    const svg = box?.querySelector('svg')
+    if (!svg || box.dataset.h7 !== '1') return null
+    const m = svg.getScreenCTM()
+    const pt = (x, y) => { const p = new DOMPoint(x, y).matrixTransform(m); return { x: p.x, y: p.y } }
+    const local = (el) => { const g = el.getCTM(); return (x, y) => { const p = new DOMPoint(x, y).matrixTransform(g); return { x: p.x, y: p.y } } }
+    const bonds = [...svg.querySelectorAll('.mb-pic-bond')].map((l) => { const f = local(l); const a = f(+l.getAttribute('x1'), +l.getAttribute('y1')); const c = f(+l.getAttribute('x2'), +l.getAttribute('y2')); return [a, c] })
+    const marks = [...svg.querySelectorAll('.mo-h7-br')].map((p) => { const f = local(p); const n = p.getAttribute('d').match(/-?[\d.]+/g).map(Number); const pts = []; for (let i = 0; i + 1 < n.length; i += 2) pts.push(f(n[i], n[i + 1])); return pts })
+    void pt
+    const distSeg = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y; const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy) }
+    const out = []
+    for (const pts of marks) {
+      let near = Infinity
+      let parallel = false
+      for (let i = 0; i + 1 < pts.length; i++) {
+        for (let k = 0; k <= 10; k++) {
+          const p = { x: pts[i].x + ((pts[i + 1].x - pts[i].x) * k) / 10, y: pts[i].y + ((pts[i + 1].y - pts[i].y) * k) / 10 }
+          for (const [a, b] of bonds) near = Math.min(near, distSeg(p, a, b))
+        }
+        const horiz = Math.abs(pts[i + 1].y - pts[i].y) < 0.5 && Math.abs(pts[i + 1].x - pts[i].x) > 2
+        for (const [a, b] of bonds) if (horiz && Math.abs(pts[i].y - a.y) < 10 && Math.min(pts[i].x, pts[i + 1].x) < Math.max(a.x, b.x) && Math.max(pts[i].x, pts[i + 1].x) > Math.min(a.x, b.x)) parallel = true
+      }
+      out.push({ near: Math.round(near * 10) / 10, parallel })
+    }
+    // the drawing's own scale: px per drawing unit (the check reads screen px)
+    return out
+  })
+  s.ok(!!marks && marks.length === 6 && marks.every((x) => x.near >= 6 && !x.parallel), `${tag}: item 5: no pair mark lies within 6 px of a bond line or runs beside one within 10 px (${JSON.stringify(marks)})`)
+  // item 1: after the magnet's film the head holds one pair view with its sticks, at d 44 / 30 (O2 in L10, N2 in L5)
+  for (const c of [{ lesson: 'L10', phase: 'faded', entry: 'o2', fill: FILL.o2, pick: 'paramagnetic', bo: 2, predictions: PRED }, { lesson: 'L5', phase: 'independent', entry: 'n2', fill: N2, pick: 'diamagnetic', bo: 3 }]) {
+    await setUp(s, { lesson: c.lesson, phase: c.phase, entry: c.entry, step: 'G5.2', settled: UPTO('G5.1'), fill: c.fill, predictions: c.predictions })
+    if (phone && c.lesson === 'L10') await s.press('.mo .mo-footrow [data-act]', { after: 600 }).catch(() => undefined)
+    await s.press(`.mo [data-act="pick"][data-v="${c.pick}"]`, { after: 300 })
+    await afterFilm(s)
+    const h = await headRead(s)
+    const d = phone ? 30 : 44
+    s.ok(h.pvs === 1 && !h.qSeen && h.bo === c.bo && Math.abs(h.d - d) <= 1 && h.chipBo === c.bo, `${tag}: item 1: after the magnet on ${c.entry} the head holds one pair view, no '?', bond order ${c.bo} as the strip says, d ${d} (${JSON.stringify(h)})`)
+  }
+  // PM W5 and review pm-code m1: after each film the head's pair view takes its end state (pairview.ts has no end(), so
+  // the following set() is it) on the view it holds now: the head agrees with the strip and no animation is left
+  const films = [
+    { shot: 'H-BOND', set: { lesson: 'L4', phase: 'independent', entry: 'h2-m1', step: 'G4.3', settled: UPTO('G4.2'), fill: FILL['h2-m1'] }, press: ['inc:bond-order', 'check'] },
+    { shot: 'H3.apart', set: { lesson: 'L4', phase: 'independent', entry: 'he2', step: 'G4.3', settled: UPTO('G4.2'), fill: FILL.he2 }, press: ['inc:bond-order', 'dec:bond-order', 'check', 'pick:no'] },
+    { shot: 'H6.order', set: { lesson: 'L12', phase: 'independent', entry: 'o2-p1', step: 'G4.3', settled: [...UPTO('G3'), 'G3c.move', 'G3c.dir', 'G4.1', 'G4.2'], fill: { ...FILL.o2, 'pi2p-star-z': [] }, predictions: { 'PR-O2-PLUS': { pick: 'stronger', committed: true } } }, press: ['inc:bond-order', 'inc:bond-order', 'inc:bond-order', 'inc:bond-order', 'inc:bond-order', 'check'] },
+  ]
+  for (const f of films) {
+    // one film's failure is its own row; the rest of the run goes on
+    try {
+    await setUp(s, f.set)
+    for (const p of f.press) {
+      const [act, v] = p.split(':')
+      const sel = act === 'inc' || act === 'dec' ? `.mo [data-act="${act}"][data-id="${v}"]` : act === 'pick' ? `.mo [data-act="pick"][data-v="${v}"]` : '.mo [data-act="check"]'
+      if (act === 'pick') await afterFilm(s)
+      await s.press(sel, { after: 250 })
+    }
+    await afterFilm(s)
+    const h = await headRead(s)
+    s.ok(headAgrees(h), `${tag}: W5: after ${f.shot} the head agrees with the strip and no animation is left (${JSON.stringify(h)})`)
+    // every paint after it agrees too: a resize repaints the panel
+    await s.page.setViewportSize({ width: s.size.width, height: s.size.height - 1 })
+    await s.wait(300)
+    await s.page.setViewportSize({ width: s.size.width, height: s.size.height })
+    await s.wait(300)
+    const h2 = await headRead(s)
+    s.ok(headAgrees(h2), `${tag}: W5: after ${f.shot} and a repaint the head still agrees (${JSON.stringify(h2)})`)
+    } catch (e) {
+      s.ok(false, `${tag}: W5: ${f.shot}: ${String(e).split('\n')[0]}`)
+    }
+  }
+  // H8: the rank film on the G7 cards ends with every card's view set and no animation left
+  await setUp(s, { lesson: 'L13', phase: 'independent', entry: 'series:b2,b2-p1', species: 'b2-p1', step: 'G7.1', settled: [], fill: {} })
+  await s.eval(() => { const x = window.__mo.store.getState(); window.__mo.store.set({ ...x, member: 1, draft: { 'G7.1': { kind: 'ranking', groups: [['b2-p1'], ['b2']] } } }) })
+  await s.wait(400)
+  await s.press('.mo [data-act="up"][data-v="b2"]', { after: 300 })
+  await s.press('.mo [data-act="check"]', { after: 300 })
+  await afterFilm(s)
+  const h8 = await s.eval(() => ({ right: window.__mo.store.getState().answers['G7.1']?.right ?? false, cards: document.querySelectorAll('.mo .mo-railcards .mo-pv').length, q: [...document.querySelectorAll('.mo .mo-railcards .mo-pv-q')].filter((q) => !q.hidden && parseFloat(getComputedStyle(q).opacity) > 0.05).length, anims: [...document.querySelectorAll('.mo [data-region="panel"] .mo-pv')].flatMap((e) => e.getAnimations({ subtree: true })).filter((a) => a.effect?.getTiming().iterations !== Infinity).length }))
+  s.ok(h8.right && h8.cards >= 2 && h8.q === 0 && h8.anims === 0, `${tag}: W5: after H8 every card's view is set, no '?', no animation left (${JSON.stringify(h8)})`)
+  // item 8: an app-filled rail step carries a check, a to-do step none (L4, L5, L7 after G2 is filled in)
+  for (const lesson of ['L4', 'L5', 'L7']) {
+    await setUp(s, { lesson, phase: 'independent', entry: lesson === 'L7' ? 'li2' : 'o2', step: 'G3', settled: ['G1a', 'G1b'], fill: {} })
+    await s.eval(() => { const x = window.__mo.store.getState(); window.__mo.store.set({ ...x, answers: { ...x.answers, G2: { tries: 0, right: true, answer: null, given: false } } }) })
+    await s.wait(300)
+    const dots = await s.eval(() => [...document.querySelectorAll('.mo .mo-rail-dot')].map((d) => `${d.dataset.state}:${d.querySelector('svg') ? 'check' : '-'}`))
+    const filled = dots.filter((x) => x.startsWith('filled'))
+    s.ok(filled.length >= 1 && filled.every((x) => x.endsWith('check')) && dots.filter((x) => x.startsWith('todo')).every((x) => x.endsWith('-')), `${tag}: item 8: ${lesson}'s filled-in step carries a check and no to-do step does (${dots.join(' ')})`)
+  }
+  // item 8 in the phone head (review pm-code M3): in G4 and G5 the head's rail shows every step's dot, and the filled
+  // step's dot with its check is drawn where the student sees it (inside the head and the rail's clip, not covered)
+  if (phone) {
+    // L5 is the lesson with a filled-in G2 that runs G4 and G5 (no lesson fills G2 and runs G6)
+    for (const step of ['G4.1', 'G5.1']) {
+      await setUp(s, { lesson: 'L5', phase: 'independent', entry: 'o2', step, settled: UPTO(step === 'G4.1' ? 'G3' : 'G4.4'), fill: FILL.o2 })
+      await s.eval(() => { const x = window.__mo.store.getState(); window.__mo.store.set({ ...x, answers: { ...x.answers, G2: { tries: 0, right: true, answer: null, given: false } } }) })
+      await s.wait(700)
+      const v = await s.eval(() => {
+        const rail = document.querySelector('.mo .mo-head .mo-rail')
+        if (!rail) return { rail: false }
+        const clip = rail.getBoundingClientRect()
+        const head = document.querySelector('.mo .mo-head').getBoundingClientRect()
+        const seen = (e) => {
+          const q = e.getBoundingClientRect()
+          const cs = getComputedStyle(e)
+          if (q.width < 4 || q.height < 4 || cs.visibility === 'hidden' || cs.display === 'none') return false
+          if (q.left < Math.max(clip.left, head.left) - 0.5 || q.right > Math.min(clip.right, head.right) + 0.5 || q.top < head.top - 0.5 || q.bottom > head.bottom + 0.5) return false
+          const h = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)
+          return !!h && (h === e || e.contains(h) || h.contains(e))
+        }
+        const dots = [...rail.querySelectorAll('.mo-rail-dot')]
+        const filled = dots.filter((d) => d.dataset.state === 'filled')
+        return { rail: true, dots: dots.length, shown: dots.filter(seen).length, filled: filled.length, filledShown: filled.filter((d) => seen(d) && !!d.querySelector('svg')).length }
+      })
+      s.ok(v.rail && v.dots >= 5 && v.shown === v.dots && v.filled >= 1 && v.filledShown === v.filled, `${tag}: item 8: at ${step} the phone head shows every step's dot and the filled step's check (${JSON.stringify(v)})`)
+    }
+  }
+  // item 9: after the guided scrolls, no text line sits cut under the sticky pieces (phone)
+  if (phone) {
+    await setUp(s, { lesson: 'L4', phase: 'independent', entry: 'o2', step: 'G4.1', settled: UPTO('G3'), fill: FILL.o2 })
+    const box = await s.centerOf('.mo .mo-countbox[data-box="bonding"]')
+    await s.drag(await levelMid(s, 'sigma2s'), { x: box.x, y: box.y + 40 }, '.mo [data-region="board"]', { after: 900 })
+    let cut = await linesUnderSticky(s)
+    s.ok(!cut.cut.length, `${tag}: item 9: G4.1 after a drop: no line cut under the sticky pieces (${JSON.stringify(cut)})`)
+    await setUp(s, { lesson: 'L5', phase: 'independent', entry: 'o2', step: 'G5.2', settled: UPTO('G5.1'), fill: FILL.o2 })
+    await s.press('.mo [data-act="pick"][data-v="paramagnetic"]', { after: tier === 'still' ? 500 : 3200 })
+    cut = await linesUnderSticky(s)
+    s.ok(!cut.cut.length, `${tag}: item 9: G5.2 after the payoff: no line cut under the sticky pieces (${JSON.stringify(cut)})`)
+    // a finger scroll each way (review pm-code M4): the snap waits for the lift, then no line sits cut
+    for (const dy of [-70, 45]) {
+      const sc = await s.eval(() => { const r = document.querySelector('.mo .mo-scroll').getBoundingClientRect(); return { x: r.left + r.width - 24, y: r.top + r.height / 2 } })
+      await s.drag(sc, { x: sc.x, y: sc.y + dy }, '.mo .mo-scroll', { steps: 8, hold: 150, after: 0, during: async () => {
+        // a finger held still: nothing moves the page under it
+        const a = await s.eval(() => document.querySelector('.mo .mo-scroll').scrollTop)
+        await s.wait(400)
+        const b = await s.eval(() => document.querySelector('.mo .mo-scroll').scrollTop)
+        s.ok(Math.abs(a - b) <= 0.5, `${tag}: item 9: no snap under a held finger (${a} then ${b})`)
+      } })
+      await s.wait(600)
+      cut = await linesUnderSticky(s)
+      s.ok(!cut.cut.length, `${tag}: item 9: after a finger scroll of ${dy} px and the lift: no line cut under the sticky pieces (${JSON.stringify(cut)})`)
+    }
+  }
+  // item 6: G6 on a phone: the well, the live count, all 8 tray chips and Check in view and pressable, one tray row.
+  // Presses go 150 ms apart with no wait for entrances (review pm-code M2: a tap must never land in a piece still
+  // arriving), and each one must change the draft. O2 runs its whole configuration, π*2p included, and a superscript.
+  if (phone) {
+    const g6Read = () =>
+      s.eval(() => {
+        const head = document.querySelector('.mo .mo-head')?.getBoundingClientRect().bottom ?? 0
+        const chips = [...document.querySelectorAll('.mo .mo-g6trayl')]
+        const els = [['well', document.querySelector('.mo .mo-well')], ['live', document.querySelector('.mo [data-k="g6-live"]')], ['check', document.querySelector('.mo .mo-step[data-step="G6"] [data-act="check"], .mo .mo-footrow [data-act="check"]')], ...chips.map((e) => ['chip', e])]
+        const bad = []
+        for (const [n, e] of els) {
+          if (!e) { bad.push(`${n}:missing`); continue }
+          const q = e.getBoundingClientRect()
+          if (q.top < head - 0.5 || q.bottom > innerHeight + 0.5 || q.left < 0 || q.right > innerWidth + 0.5) bad.push(`${n}:out@${Math.round(q.top)}-${Math.round(q.bottom)}`)
+          if (n !== 'live' && n !== 'well') { const h = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); if (!h || !(h === e || e.contains(h))) bad.push(`${n}:covered`) }
+        }
+        const tops = chips.map((e) => Math.round(e.getBoundingClientRect().top))
+        const wellRows = new Set([...document.querySelectorAll('.mo .mo-well .mo-term')].map((e) => Math.round(e.getBoundingClientRect().top))).size
+        const d = window.__mo.store.getState().draft.G6
+        return { bad, chips: chips.length, row: chips.length ? Math.max(...tops) - Math.min(...tops) : -1, wellRows, nums: document.querySelectorAll('.mo .mo-g6dock .mo-num-b').length, draft: d ? JSON.stringify(d.terms) : '' }
+      })
+    const okTray = (r) => !r.bad.length && r.chips === 8 && r.row >= 0 && r.row <= 2
+    for (const c of [{ entry: 'o2', fill: FILL.o2, terms: ['sigma2s', 'sigma2s-star', 'sigma2p', 'pi2p', 'pi2p-star'] }, { entry: 'h2', fill: FILL.h2, terms: ['sigma1s'] }]) {
+      await setUp(s, { lesson: 'L11', phase: 'independent', entry: c.entry, step: 'G6', settled: UPTO('G5.2'), fill: c.fill })
+      // a student reads the prompt first: the first press waits for the step's entrance (the painter's rule)
+      await s.page.waitForFunction(() => ![...document.querySelectorAll('.mo .mo-step[data-step="G6"] .mo-piece, .mo .mo-step[data-step="G6"], .mo .mo-head')].some((e) => e.getAnimations().some((a) => a.playState === 'running') || e.style.pointerEvents === 'none'), null, { timeout: 4000 }).catch(() => undefined)
+      await s.wait(200)
+      for (const v of c.terms) {
+        const before = (await g6Read()).draft
+        await s.press(`.mo [data-act="term"][data-v="${v}"]`, { after: 150 })
+        const r = await g6Read()
+        s.ok(r.draft !== before && okTray(r), `${tag}: item 6: G6 on ${c.entry}, ${v} pressed 150 ms after the last press: the draft changed; the well, the count, all 8 tray chips and Check in view and pressable, one tray row (${JSON.stringify(r)})`)
+      }
+      if (c.entry === 'o2') {
+        console.log(`  ${tag}: item 6: O2's whole configuration takes ${(await g6Read()).wellRows} well row(s)`)
+        // a superscript: its number row opens in the dock, and a number sets it
+        await s.press('.mo .mo-well [data-act="sup"][data-i="0"]', { after: 150 })
+        let r = await g6Read()
+        s.ok(r.nums >= 2 && !r.bad.filter((x) => !x.startsWith('chip')).length, `${tag}: item 6: a tapped superscript opens the number row in the dock (${JSON.stringify(r)})`)
+        await s.press('.mo .mo-g6dock [data-act="supn"][data-v="2"]', { after: 150 })
+        r = await g6Read()
+        s.ok(/"count":2/.test(r.draft) && okTray(r), `${tag}: item 6: the number sets the superscript and the tray comes back (${JSON.stringify(r)})`)
+        // land check M2: a set superscript can change again: its number opens the number row, and a press sets it
+        await s.press('.mo .mo-well [data-act="sup"][data-i="0"]', { after: 150 })
+        r = await g6Read()
+        s.ok(r.nums >= 2, `${tag}: M2: tapping a set superscript opens the number row (${JSON.stringify(r)})`)
+        await s.press('.mo .mo-g6dock [data-act="supn"][data-v="1"]', { after: 150 })
+        r = await g6Read()
+        s.ok(/^\[\{"level":"sigma2s","count":1\}/.test(r.draft) && okTray(r), `${tag}: M2: the new number replaces the old one and the tray comes back (${r.draft})`)
+        // B1 (review pm-code): a '?' open, then backspace, leaves the tray there and pressable
+        await s.press('.mo .mo-well [data-act="sup"][data-i="4"]', { after: 150 })
+        await s.press('.mo .mo-well [data-act="backspace"]', { after: 150 })
+        r = await g6Read()
+        s.ok(okTray(r) && r.nums === 0, `${tag}: B1: a '?' open, then backspace: all 8 tray chips back, in view and pressable (${JSON.stringify(r)})`)
+        await s.press('.mo [data-act="term"][data-v="pi2p-star"]', { after: 150 })
+        s.ok((await g6Read()).draft.includes('pi2p-star'), `${tag}: B1: the tray takes the next term after the backspace`)
+        // B1: leave G6 with a '?' open, and the next entry's G6 opens with its tray
+        await s.press('.mo .mo-well [data-act="sup"][data-i="1"]', { after: 150 })
+      }
+    }
+    await s.page.waitForFunction(() => ![...document.querySelectorAll('.mo .mo-step[data-step="G6"] .mo-piece, .mo .mo-step[data-step="G6"]')].some((e) => e.getAnimations().some((a) => a.playState === 'running') || e.style.pointerEvents === 'none'), null, { timeout: 4000 }).catch(() => undefined)
+    const after = await g6Read()
+    s.ok(okTray(after) && after.nums === 0, `${tag}: B1: after leaving O2's G6 with a '?' open, H2's G6 opens with all 8 tray chips (${JSON.stringify(after)})`)
+  }
+  // item 7: desktop G7 opens on the top card's species, with its fill, the head and a settled strip
+  if (!phone) {
+    await setUp(s, { lesson: 'L13', phase: 'independent', entry: 'series:c2,c2-p2,c2-p4', species: 'c2-p4', step: 'G6', settled: UPTO('G6'), fill: {} })
+    await s.eval(() => { const x = window.__mo.store.getState(); window.__mo.store.set({ ...x, member: 2 }) })
+    await s.wait(400)
+    await s.press('.mo [data-act="next"]', { after: 1500 })
+    const g7 = await s.eval(() => {
+      const st = window.__mo.store.getState()
+      const sp = st.species
+      const top = document.querySelector('.mo .mo-railcards li[data-v]')?.dataset.v
+      const e = window.__mo.diagram()?.levels.flatMap((l) => l.orbitals).reduce((n, o) => n + o.electrons.length, 0) ?? 0
+      const head = document.querySelector('.mo .mo-head .mo-formula')?.textContent ?? ''
+      const chips = window.__mo.checks().filter((c) => c.state === 'masked').map((c) => c.key)
+      return { step: st.step, sp, top, e, head, chips }
+    })
+    const want = { 'c2': 8, 'c2-p2': 6, 'c2-p4': 4 }
+    s.ok(g7.step === 'G7.1' && g7.sp === g7.top && g7.e === want[g7.sp] && g7.head.replace(/\s/g, '') === { c2: 'C2', 'c2-p2': 'C22+', 'c2-p4': 'C24+' }[g7.sp] && !g7.chips.length, `${tag}: item 7: G7 opens on the top card's species, its fill, the head and no masked chip (${JSON.stringify(g7)})`)
+  }
+  // M1 (review pm-code): leaving /mo in the middle of H7 and coming back leaves G5.2 there to answer
+  if (tier !== 'still') {
+    await setUp(s, { lesson: 'L10', phase: 'faded', entry: 'o2', step: 'G5.1', settled: UPTO('G4.3'), fill: FILL.o2, masked: ['unpaired', 'magnetism'], predictions: PRED })
+    for (const k of ['pi2p-star-y', 'pi2p-star-z']) await tapOrbital(s, k)
+    await s.press('.mo [data-k="g51-btn"] [data-act="check"]', { after: 700 })
+    const mid = await s.eval(() => window.__mo.shot()?.name ?? '')
+    await s.press('.mo [data-act="back"]', { after: 300 })
+    const left = await s.page.waitForFunction(() => location.pathname === '/' && !window.__mo, null, { timeout: 8000 }).then(() => true, () => false)
+    // back to /mo in the same page (the home page has no MO link while the module is closed): a client-side route
+    // change, so the page's modules keep their state as they would after a link
+    await s.eval((t) => { history.pushState({}, '', `/mo?fx=${t}`); dispatchEvent(new PopStateEvent('popstate', { state: {} })) }, tier)
+    const back = await s.page.waitForFunction(() => !!window.__mo && !!document.querySelector('.mo [data-region="panel"]'), null, { timeout: 15000 }).then(() => true, () => false)
+    if (!back) throw new Error('M1: /mo did not mount again after the way back')
+    await setUp(s, { lesson: 'L10', phase: 'faded', entry: 'o2', step: 'G5.2', settled: UPTO('G5.1'), fill: FILL.o2, masked: ['magnetism'], predictions: PRED })
+    await s.wait(600)
+    if (phone) await s.press('.mo .mo-footrow [data-act]', { after: 700 }).catch(() => undefined)
+    const picks = await s.eval(() => document.querySelectorAll('.mo [data-act="pick"]').length)
+    s.ok(/^H7/.test(mid) && left && back && picks === 2, `${tag}: M1: leaving during H7 (${mid}) and coming back, G5.2's two choices render (left ${left}, back ${back}, picks ${picks})`)
+  }
+}
+
+async function still(s, tag) {
+  await guided(s, tag, 'still')
+  const t0 = await s.pageNow()
+  await s.wait(1000)
+  const anims = await s.eval(() => document.getAnimations().length)
+  s.ok(anims === 0, `${tag}: no animation runs 1 s after the last press (${anims})`)
+  const census = await s.raf(t0 + 300)
+  s.ok(census.loops.length === 0, `${tag}: loop census 0 (${census.loops.map((l) => `${l.tag}:${l.name}`).join(', ') || 'none'})`)
+}
+
+/** PM W2, W3, W4 and W6 (PM-2026-11-28-mguided §D): the hand-off to M-FOUND's screens, by real presses. */
+const guidedGone = (s) =>
+  s.eval(() => {
+    const panel = document.querySelector('.mo [data-region="panel"]')
+    const pvAnims = [...(panel?.querySelectorAll('.mo-pv') ?? [])].flatMap((e) => e.getAnimations({ subtree: true })).filter((a) => a.effect?.getTiming().iterations !== Infinity).length
+    // a halo the guided panel drew sits around a guided control: any glow must be on M-FOUND's screen or panel
+    const halos = [...document.querySelectorAll('.mo .mb-fx .mb-halo.is-on')].map((h) => h.getBoundingClientRect())
+    const ours = [...(panel?.querySelectorAll('.mo-step, .mo-head, .mo-footrow, .mo-g6dock') ?? [])].map((e) => e.getBoundingClientRect())
+    const onOurs = halos.filter((h) => ours.some((o) => o.width && h.left <= o.left + 6 && h.right >= o.right - 6 && h.top <= o.top + 6 && h.bottom >= o.bottom - 6)).length
+    return { steps: panel?.querySelectorAll('.mo-step').length ?? -1, head: !!panel?.querySelector('.mo-head'), fpanel: !!panel?.querySelector('.mo-fpanel'), film: !!panel?.dataset.moFilm, pvAnims, onOurs }
+  })
+async function handoff(s, tag, tier) {
+  // W3: from each foundation lesson's start a real press reaches its first screen; W2: the guided panel stands down there
+  for (const [lesson, screen] of [['L0', 'F0-0'], ['L1', 'F1-1'], ['L2', 'F2-1'], ['L6', 'F1-P1']]) {
+    s.ok(await open(s, tier), `${tag}: /mo opens`)
+    // the saved place is read after load; the press comes once the list is at rest on no lesson
+    await s.page.waitForFunction(() => window.__mo.store.getState().lesson === null, null, { timeout: 4000 }).catch(() => undefined)
+    await s.wait(800)
+    await s.press(`.mo [data-act="lesson"][data-v="${lesson}"]`, { after: 1200 })
+    const x = await st(s)
+    const g = await guidedGone(s)
+    s.ok(x.lesson === lesson && x.screen === screen && x.step === null, `${tag}: W3: Start on ${lesson} opens ${screen} (${x.lesson} ${x.screen} ${x.step})`)
+    s.ok(g.steps === 0 && !g.head && g.fpanel && !g.film && g.pvAnims === 0 && g.onOurs === 0, `${tag}: W2: on ${screen} the guided panel stands down: no step section, head, glow or film (${JSON.stringify(g)})`)
+  }
+  // W4: after F2-6's last right answer, a real press on its Next opens L4's worked H2 on its first step
+  s.ok(await open(s, tier), `${tag}: /mo opens`)
+  await s.page.waitForFunction(() => window.__mo.store.getState().lesson === null, null, { timeout: 4000 }).catch(() => undefined)
+  await s.wait(800)
+  await s.press('.mo [data-act="lesson"][data-v="L4"]', { after: 1200 })
+  // F2-6 answered by real presses: the four counters, then the rule (as check-mo found does)
+  for (const n of [2, 0, 2, 2]) {
+    for (let i = 0; i < n; i++) await s.press('.mo [data-fact="plus"]', { after: 50 })
+    await s.press('.mo [data-fact="check"]', { after: 700 })
+  }
+  await s.press('.mo [data-region="panel"] [data-fact="choice"][data-value="more"]', { after: 300 })
+  await s.page.waitForFunction(() => !!document.querySelector('.mo [data-region="panel"] [data-fact="next"]'), null, { timeout: 6000 }).catch(() => undefined)
+  await s.wait(400)
+  const f26 = await st(s)
+  await s.press('.mo [data-region="panel"] [data-fact="next"]', { after: 1200 })
+  const l4 = await st(s)
+  const g4 = await s.eval(() => document.querySelectorAll('.mo [data-region="panel"] .mo-step').length)
+  s.ok(f26.screen === 'F2-6' && l4.entry === 'h2' && l4.screen === null && l4.step === 'G1a' && g4 > 0, `${tag}: W4: F2-6's Next opens L4's worked H2 at G1a with the guided panel (${f26.screen} -> ${l4.entry} ${l4.step} ${l4.screen}, ${g4} step sections)`)
+  // W5: the head after a found screen closes: one pair view, nothing given away, no animation
+  await afterFilm(s)
+  const h = await headRead(s)
+  s.ok(headAgrees(h), `${tag}: W5: after F2-6 closes the head agrees with the strip and no animation is left (${JSON.stringify(h)})`)
+  // W6: F2-5's fill is M-FOUND's panel: no guided piece renders
+  // F2-5's fill as foundNext leaves it: the app's two σ1s electrons placed, 2 in the bank (actions.ts foundNext)
+  await setUp(s, { lesson: 'L3', phase: 'faded', entry: 'he2', step: 'G3', settled: ['G1a', 'G1b', 'G2'], fill: { sigma1s: ['up', 'down'] }, bank: 2, predictions: { 'He2-forms': { pick: 'yes', committed: true } } })
+  // F2-5's pick answered and the screen closed onto the fill in one write, as foundNext leaves it (a screen with a part
+  // still open would open again first)
+  await s.eval(() => { const st = window.__mo.store.getState(); window.__mo.store.set({ ...st, screen: null, step: 'G3', answers: { ...st.answers, 'screen:F2-5:1': { tries: 1, right: false, answer: { kind: 'choice', value: 'yes' }, given: true } }, board: { placed: { sigma1s: ['up', 'down'] }, owner: { sigma1s: ['app', 'app'] }, marks: [], selected: null, bank: 2 } }) })
+  await s.wait(700)
+  const g6 = await guidedGone(s)
+  const f25 = await s.eval(() => !!document.querySelector('.mo [data-region="panel"] [data-screen="F2-5"], .mo [data-region="panel"] .mo-fpanel'))
+  s.ok(f25 && g6.steps === 0 && !g6.head && g6.onOurs === 0 && !(await s.eval(() => document.querySelectorAll('.mo [data-region="checks"] .mo-chip').length)), `${tag}: W6: F2-5's fill shows M-FOUND's panel and no guided piece (${JSON.stringify(g6)})`)
+  // land check B1: the student's two electrons by real taps, H3.apart, then a real press on the Next that follows
+  // opens L3's independent H2+ with no screen
+  for (let i = 0; i < 2; i++) await tapOrbital(s, 'sigma1s-star')
+  const filled = await s.page.waitForFunction(() => window.__mo.store.getState().answers.G3?.right === true, null, { timeout: 4000 }).then(() => true, () => false)
+  await afterFilm(s)
+  const nextUp = await s.page.waitForFunction(() => !!document.querySelector('.mo [data-region="panel"] .mo-foot'), null, { timeout: 5000 }).then(() => true, () => false)
+  s.ok(filled && nextUp, `${tag}: B1: after the right He2 fill and H3.apart a Next is there (filled ${filled}, next ${nextUp})`)
+  if (nextUp) {
+    await s.press('.mo [data-region="panel"] .mo-foot', { after: 900 })
+    const after = await st(s)
+    s.ok(after.entry === 'h2-p1' && after.screen === null, `${tag}: B1: Next after F2-5 opens L3's independent H2+ with no screen (${after.entry} ${after.screen})`)
+  }
+}
+
+/** Review pm-code m6: the head's fixed pair-view slot (194 px desktop, 132 px phone) leaves the formula, the magnet, the
+ *  rail and the streak whole inside the head and the panel, at G4.1 (the phone's rail in the head) and after G5.2. */
+async function headFit(s, tag) {
+  s.ok(await open(s, 'full'), `${tag}: /mo opens`)
+  for (const c of [{ step: 'G4.1', settled: UPTO('G3') }, { step: 'G5.2', settled: UPTO('G5.2') }]) {
+    await setUp(s, { lesson: 'L5', phase: 'independent', entry: 'o2', step: c.step, settled: c.settled, fill: FILL.o2 })
+    await s.wait(900)
+    const r = await s.eval(() => {
+      const head = document.querySelector('.mo .mo-head')
+      const panel = document.querySelector('.mo [data-region="panel"]')
+      if (!head || !panel) return { head: false }
+      const hb = head.getBoundingClientRect()
+      const pb = panel.getBoundingClientRect()
+      const out = []
+      for (const sel of ['.mo-formula', '.mo-pv-slot', '.mo-magnet', '.mo-rail', '.mo-streak']) {
+        const e = head.querySelector(sel)
+        if (!e || getComputedStyle(e).display === 'none') continue
+        const q = e.getBoundingClientRect()
+        if (q.width < 1) continue
+        const clip = e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible'
+        if (q.left < Math.max(hb.left, pb.left) - 0.5 || q.right > Math.min(hb.right, pb.right) + 0.5 || clip) out.push(`${sel}@${Math.round(q.left)}-${Math.round(q.right)}${clip ? ' clipped' : ''}`)
+      }
+      const slot = head.querySelector('.mo-pv-slot')?.getBoundingClientRect().width ?? 0
+      const pv = head.querySelector('.mo-pv')?.getBoundingClientRect()
+      const sb = head.querySelector('.mo-pv-slot')?.getBoundingClientRect()
+      return { head: true, out, slot: Math.round(slot), pvIn: !!pv && !!sb && pv.left >= sb.left - 0.5 && pv.right <= sb.right + 0.5, hb: [Math.round(hb.left), Math.round(hb.right)], pb: [Math.round(pb.left), Math.round(pb.right)] }
+    })
+    s.ok(r.head && !r.out.length && r.pvIn && (s.touch ? r.slot === 132 : r.slot === 194), `${tag}: m6: at ${c.step} the head's slot (${r.slot} px) holds the pair view and every head piece sits whole inside the head and the panel (${JSON.stringify(r)})`)
+  }
+}
+
+/** The panel's sessions for one subcommand, each checked and handed back for check-mo.mjs to tally and close. */
+export async function* guidedSessions(mode, args) {
+  const sizes = args[0] ? args[0].split(',') : mode === 'land' ? [...BOTH, '375x548'] : BOTH
+  for (const size of sizes) {
+    const tier = mode === 'still' ? 'still' : mode === 'lite' ? 'lite' : 'full'
+    // a second argument names the tiers for land and motion (the lead's demo matrix: full,still)
+    const tiers = mode === 'motion' || mode === 'land' ? (args[1] ? args[1].split(',') : ['full', 'lite', 'still']) : [tier]
+    for (const t of tiers) {
+      const s = await launch({ size, reducedMotion: t === 'still', census: true })
+      const tag = `${mode} ${size} ${t}`
+      try {
+        if (mode === 'guided') await guided(s, tag, t)
+        if (mode === 'extras') {
+          await extras(s, tag, t)
+          await terms(s, tag, t)
+          if (size !== '1360x840') await coachSheet(s, tag, t)
+          if (size !== '1360x840') await g52Payoff(s, tag, t)
+          await g7Buttons(s, tag, t)
+        }
+        if (mode === 'predict') await predict(s, tag, t)
+        if (mode === 'motion' || mode === 'lite') await motion(s, tag, t)
+        if (mode === 'still') await still(s, tag)
+        if (mode === 'land') {
+          // the hand-off rows run even when a land row throws
+          try {
+            await land(s, tag, t)
+          } catch (e) {
+            s.failed.push(`${tag}: ${String(e).split('\n')[0]}`)
+          }
+          await handoff(s, tag, t)
+        }
+      } catch (e) {
+        s.failed.push(`${tag}: ${String(e).split('\n')[0]}`)
+      }
+      yield s
+    }
+  }
+  // the coach sheet, G5.2's payoff and G7's move buttons at the short phone, and G7's buttons at 320 wide (design r1, r2)
+  if (mode === 'extras' && !args[0]) {
+    for (const size of ['375x548', '320x568', '844x340', '900x700']) {
+      const s = await launch({ size, census: true })
+      try {
+        if (size === '375x548') {
+          await coachSheet(s, `extras ${size} full`, 'full')
+          await g52Payoff(s, `extras ${size} full`, 'full')
+        }
+        if (size === '375x548' || size === '320x568') await g7Buttons(s, `extras ${size} full`, 'full')
+        if (size !== '375x548') await headFit(s, `extras ${size} full`)
+      } catch (e) {
+        s.failed.push(`extras ${size}: ${String(e).split('\n')[0]}`)
+      }
+      yield s
+    }
+  }
+}

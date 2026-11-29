@@ -269,6 +269,20 @@ const pools = (worked: readonly string[], faded: readonly string[], independent:
 
 /** Every species in L3 to L13's pools and series, once each, in pool order (tests/mo-flow checks it against them). */
 export const CORE_RUN_SPECIES: readonly string[] = ['h2',  'he2',  'h2-p1',  'h2-m1',  'he2-p1',  'li2',  'be2',  'be2-p1',  'li2-p1',  'b2',  'c2',  'c2-p2',  'b2-p1',  'n2',  'c2-m1',  'f2',  'ne2',  'o2',  'f2-p2',  'o2-p1',  'n2-p1',  'o2-p2',  'n2-m2',  'c2-m2',  'f2-m1',  'f2-p1',  'o2-m2',  'n2-m1',  'c2-p1',  'o2-m1',  'c2-p4']
+/** L14's runs of 5, in order (ladder L14 Pool): 4 species and one series each. */
+export const L14_RUNS: readonly (readonly string[])[] = [
+  ['h2', 'n2', 'o2', 'c2-m1', 'series:c2,c2-p2,c2-p4'],
+  ['he2', 'b2', 'f2', 'o2-p1', 'series:o2-p2,o2,o2-m2'],
+  ['h2-p1', 'li2', 'ne2', 'f2-p2', 'series:h2,h2-p1,h2-m1'],
+  ['h2-m1', 'c2-p2', 'be2', 'o2-m2', 'series:li2,be2-p1,be2'],
+  ['he2-p1', 'n2-m2', 'f2-m1', 'be2-p1', 'series:f2,f2-p1,f2-m1'],
+  ['h2', 'b2-p1', 'o2', 'n2-p1', 'series:n2,n2-p1,n2-m1'],
+  ['he2', 'c2-m2', 'o2-m1', 'c2-p2', 'series:b2,b2-p1'],
+  ['h2-p1', 'c2', 'o2-p2', 'b2', 'series:f2-p1,f2'],
+  ['he2-p1', 'li2-p1', 'f2-p1', 'o2', 'series:o2-p2,o2'],
+  ['h2', 'c2-p1', 'n2-m1', 'f2-p2', 'series:c2-m1,c2-p1'],
+  ['he2', 'c2-p4', 'o2-m2', 'o2', 'series:o2-p2,o2-p1,o2,o2-m1,o2-m2'],
+]
 const VALENCE = ['H', 'He', 'Li', 'Be', 'B', 'C', 'N', 'O', 'F', 'Ne'] as const
 /** L0's three sets (ladder L0): (a) valence, faded O (F0-2), independent H to Ne (F0-4); (b) shapes, faded F0-3,
  *  independent F0-3i; (c) boxes, worked C (F0-0), faded N (F0-1), independent O then B to Ne (F0-1i). */
@@ -576,8 +590,10 @@ export const LESSONS: Readonly<Record<LessonId, Lesson>> = {
     title: 'Every step on your own',
     k: LESSON_K.L14,
     steps: states({ ...R_G1, G2: 'R', 'G3c.move': 'R', 'G3c.dir': 'R', G3: 'R', ...R_G4, ...R_G5, G6: 'R', 'G7.1': 'R', 'G7.2': 'R' }),
-    // every core species of L3 to L13's pools, in runs of 5 (ladder L14)
-    pools: pools([], [], CORE_RUN_SPECIES),
+    // every core species of L3 to L13's pools and L13's series, in runs of 5 (ladder L14; lead ruling on review
+    // w4b-mguided-code B5): each run holds a period 1 species, one on each period 2 order, an ion, an even count
+    // with unpaired electrons and one series. Every species of CORE_RUN_SPECIES comes up at least once.
+    pools: pools([], [], L14_RUNS.flat()),
     streak: 3,
     clean: steps(...SUB_STEPS),
     coverage: [

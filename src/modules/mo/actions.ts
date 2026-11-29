@@ -3,35 +3,11 @@
 // step and what the store holds. W4a (2026-11-27), widened in fix round 1 (review w4a B2): the State shape and the
 // action names and signatures are frozen; W4b's packages fill the bodies marked "W4b" without changing them.
 // Each field names the spec section it serves.
-import {
-  addElectron as engineAdd,
-  atomBoxes,
-  atomGroundFill,
-  combine as foundCombine,
-  fill as engineFill,
-  fill as foundFill,
-  MO_ATOMS,
-  orderFor,
-  parseMoKey,
-  type AoPick,
-  type AtomBox,
-  type AtomFill,
-  type ConfigChip,
-  type Fill,
-  type LevelId,
-  type MoAtom,
-  type MoAtom as FoundAtom,
-  type MoOrder,
-  type MoSpecies as FoundSpecies,
-  type OrbitalKey,
-  type Spin,
-  type UnpairedMark,
-} from '../../chem/mo'
-// M-FOUND's engine checks (its section below)
-import { assessAtomFill, checkAtomCount as foundAtomCount, checkCombine, checkForms as foundForms, checkMoCount, checkNodeAt, checkPCount, checkShapeLabel, checkSplit, checkTotal as foundTotal, type Check as FoundCheck, type MoIdea as FoundIdea } from '../../chem/mo-assess'
+import { electronChange, fill, fillCount, levelOfOrbital, levelParts, moKey, nextMove, orderFor, parseMoKey, valenceElectrons, type AtomBox, type AtomFill, type ConfigChip, type Fill, type LevelId, type MoAtom, type MoOrder, type MoSpecies, type OrbitalKey, type RankKey, type UnpairedMark, addElectron as engineAdd, fill as engineFill, type Spin, atomBoxes, atomGroundFill, combine as foundCombine, fill as foundFill, MO_ATOMS, type AoPick, type MoAtom as FoundAtom, type MoSpecies as FoundSpecies } from '../../chem/mo'
+import { assessFill, checkAtomCount, checkBondOrder, checkChange, checkConfig, checkForms, checkLevelCount, checkMagnetism, checkOrder, checkRanking, checkSort, checkStrongest, checkTallies, checkTotal, checkUnpaired, checkUnpairedMarks, type Check, type FactValue, type MoIdea, assessAtomFill, checkAtomCount as foundAtomCount, checkCombine, checkForms as foundForms, checkMoCount, checkNodeAt, checkPCount, checkShapeLabel, checkSplit, checkTotal as foundTotal, type Check as FoundCheck, type MoIdea as FoundIdea } from '../../chem/mo-assess'
 import type { Tier } from '../../kit/motion'
 import type { Mode } from './contract'
-import { LESSONS, phasesOf, RETURN_AFTER as FOUND_RETURN, SUB_STEPS, type LessonId, type Phase, type SubStep, type Subject as FoundSubject } from './flow'
+import { LESSON_IDS, LESSONS, phasesOf, REFRESHER, RETURN_AFTER, SUB_STEPS, type LessonId, type Phase, type Subject, type SubStep, RETURN_AFTER as FOUND_RETURN, type Subject as FoundSubject } from './flow'
 
 // ---------------------------------------------------------------------------------------------
 // what is asked, and what the student answers
@@ -340,42 +316,880 @@ export type ActionName =
   | 'testOut'
 
 // ---------------------------------------------------------------------------------------------
-// W4b: the step rules. The signatures are frozen; the bodies throw until their package builds them
-// (M-GUIDED: answer, useHint, next, nextSpecies, testOut, sortLevel, toggleMark; M-DIAG: the board moves, undo,
-// clear, fillForMe; M-FOUND: openScreen and the atom boxes).
-
-const notBuilt = (name: ActionName): never => {
-  throw new Error(`actions.${name}: not built (W4b)`)
-}
+// W4b: the step rules. The signatures are frozen; every body is built (M-GUIDED: answer, useHint, next, nextSpecies,
+// testOut, sortLevel, toggleMark; M-DIAG: the board moves, undo, clear, fillForMe; M-FOUND: openScreen and the atom
+// boxes), so the W4a not-built stub is gone.
 
 /** Commit an answer to an ask (a count, a pick, a typed bond order, a built configuration, a screen's part). */
-export function answer(_s: State, _ask: Ask, _value: Answer): State {
-  return notBuilt('answer')
+export function answer(s: State, ask: Ask, value: Answer): State {
+  return guidedAnswer(s, ask, value)
 }
 // M-FOUND builds openScreen, placeAtomElectron and removeAtomElectron in its section below.
 /** G4.1: drop a level on the Bonding or Antibonding count. */
-export function sortLevel(_s: State, _level: LevelId, _tally: 'bonding' | 'antibonding'): State {
-  return notBuilt('sortLevel')
+export function sortLevel(s: State, level: LevelId, tally: 'bonding' | 'antibonding'): State {
+  return guidedSort(s, level, tally)
 }
 /** G5.1: mark or unmark one electron. */
-export function toggleMark(_s: State, _mark: UnpairedMark): State {
-  return notBuilt('toggleMark')
+export function toggleMark(s: State, mark: UnpairedMark): State {
+  return guidedMark(s, mark)
 }
 /** A hint: always a move the board accepts (engine nextMove); the try is no longer clean (ladder §2.2). */
-export function useHint(_s: State, _ask: Ask): State {
-  return notBuilt('useHint')
+export function useHint(s: State, ask: Ask): State {
+  return guidedHint(s, ask)
 }
 /** Next: the next worked move, sub-step, member or entry. */
-export function next(_s: State): State {
-  return notBuilt('next')
+export function next(s: State): State {
+  // M-GUIDED hand-off W3: the foundation lessons run on M-FOUND's ladder and screens
+  if (s.lesson && FOUND_LESSONS.includes(s.lesson)) return foundNext(s)
+  return guidedNext(s)
 }
 /** The next entry from the queue (ladder §2.3, §2.4). */
-export function nextSpecies(_s: State): State {
-  return notBuilt('nextSpecies')
+export function nextSpecies(s: State): State {
+  return guidedNextEntry(s)
 }
 /** "I've done this before": straight to the independent phase (ladder §2.5). */
-export function testOut(_s: State, _lesson: LessonId): State {
-  return notBuilt('testOut')
+export function testOut(s: State, lesson: LessonId): State {
+  return guidedTestOut(s, lesson)
+}
+
+// =============================================================================================
+// M-GUIDED (W4b): the step rules. When a move is allowed in the current step, how a try is counted and when the
+// answer is handed over (wrong-ideas.md §1.3, §1.4), the order of a species' sub-steps (ladder §2.1, steps-g1-g3.md
+// §3.6, §4.7, steps-g4-g7.md §2.6), worked moves and predictions (ladder §2.2, steps-g4-g7.md §2.7, §8), and the
+// gate, the queue and the spiral (ladder §2.3, §2.4). The engine judges every answer (MD4); the coach words are
+// coach.ts's.
+
+/** A step's group: the sub-steps that share one screen and one foot button ('G4' for G4.1 to G4.4). */
+export const groupOf = (step: SubStep): string => step.replace(/[a-z]$|\.(\d|move|dir)$/, '')
+
+/** The species on screen, or null. */
+export function speciesOf(s: State): MoSpecies | null {
+  if (!s.species) return null
+  const p = parseMoKey(s.species)
+  return p.ok ? p.s : null
+}
+/** The members of a series entry, or null. */
+export function seriesOf(s: State): MoSpecies[] | null {
+  if (!s.entry?.startsWith('series:')) return null
+  return s.entry
+    .slice(7)
+    .split(',')
+    .map((k) => parseMoKey(k))
+    .flatMap((p) => (p.ok ? [p.s] : []))
+}
+/** The neutral parent of an ion run with G3c (ladder L12), or null. */
+export function parentOf(s: State): MoSpecies | null {
+  const sp = speciesOf(s)
+  if (!sp || sp.charge === 0) return null
+  return { atoms: [sp.atoms[0], sp.atoms[1]], charge: 0 }
+}
+
+/** The electrons G3c moves, one change at a time from the parent (−1 a removal, +1 an addition). Null when a step of
+ *  the chain leaves the engine's range. */
+export function changesOf(s: State): { from: MoSpecies; delta: 1 | -1; level: LevelId; before: number; after: number }[] | null {
+  const sp = speciesOf(s)
+  const parent = parentOf(s)
+  if (!sp || !parent) return null
+  const delta: 1 | -1 = sp.charge < 0 ? 1 : -1
+  const out: { from: MoSpecies; delta: 1 | -1; level: LevelId; before: number; after: number }[] = []
+  let at: MoSpecies = parent
+  for (let i = 0; i < Math.abs(sp.charge); i++) {
+    const c = electronChange(at, delta)
+    if (!c) return null
+    out.push({ from: at, delta, level: c.level, before: c.before, after: c.after })
+    at = c.result
+  }
+  return out
+}
+
+/** The phase the set runs. */
+const phaseOf = (s: State): Phase | null => here(s).phase
+
+/** How a sub-step shows on this species: asked, filled in by the app (P, or a faded hand-back), the worked walk
+ *  through (the lesson's N steps in the worked phase), or the faded form of the N step. */
+export type StepMode = 'asked' | 'filled' | 'worked' | 'faded'
+
+export function stepMode(s: State, step: SubStep): StepMode {
+  if (!s.lesson) return 'asked'
+  const st = LESSONS[s.lesson].steps[step]
+  if (st === 'P') return 'filled'
+  // a series member after the first: G1a given (steps-g1-g3.md §3.6), G2 filled with its line (§4.7)
+  if ((step === 'G1a' || step === 'G2') && (s.member ?? 0) > 0) return 'filled'
+  if (st !== 'N') return 'asked'
+  const ph = phaseOf(s)
+  if (ph === 'worked') return WORKED[s.lesson] ? 'worked' : 'asked'
+  if (ph === 'faded') {
+    // G4 faded: G4.1 and G4.2 filled in, the student gives G4.3 (and G4.4); G3c faded is the student's own move
+    if (step === 'G4.1' || step === 'G4.2') return 'filled'
+    return step === 'G5.1' || step === 'G6' || step === 'G7.1' || step === 'G2' || step === 'G3' ? 'faded' : 'asked'
+  }
+  return 'asked'
+}
+
+/** The sub-steps this species (or series member) runs, in order (ladder §1; H steps left out). */
+export function stepsFor(s: State): SubStep[] {
+  if (!s.lesson) return []
+  const l = LESSONS[s.lesson]
+  const sp = speciesOf(s)
+  const series = seriesOf(s)
+  const last = series ? (s.member ?? 0) === series.length - 1 : true
+  return SUB_STEPS.filter((id) => {
+    if (l.steps[id] === 'H') return false
+    if (id === 'G7.1' || id === 'G7.2') return !!series && last
+    if (!sp) return false
+    if (id === 'G4.4') return fill(sp).bondOrder === 0
+    if (id === 'G3c.move' || id === 'G3c.dir') return changesOf(s) !== null
+    if (l.once?.includes(id) && series) return (s.member ?? 0) === 0
+    return true
+  })
+}
+
+/** One worked example (ladder §2.2; steps-g4-g7.md §2.7): the lines the app shows move by move (words.ts ids), then
+ *  the student's one-tap prediction of the last move and the line after it. The board and the panel play each move;
+ *  this table holds what the store counts. */
+export type Worked = {
+  /** The sub-step whose screen holds the walk-through. */
+  at: SubStep
+  lines: readonly string[]
+  /** The prediction before the last move: its question, the choices (value, word id or plain text), the right one. */
+  predict: { q: string; choices: readonly string[]; right: string } | null
+  after: string
+}
+export const WORKED: Partial<Record<LessonId, Worked>> = {
+  L4: { at: 'G4.1', lines: ['w.worked.g4.1', 'w.worked.g4.2', 'w.worked.g4.3'], predict: { q: 'w.worked.g4.4', choices: ['½', '1', '2'], right: '1' }, after: 'w.worked.g4.5' },
+  L5: { at: 'G5.1', lines: ['w.worked.g5.1', 'w.worked.g5.2', 'w.worked.g5.3'], predict: { q: 'w.worked.g5.4', choices: ['paramagnetic', 'diamagnetic'], right: 'diamagnetic' }, after: 'w.worked.g5.5' },
+  L7: { at: 'G3', lines: ['w.l7.worked.m1'], predict: null, after: 'w.l7.worked.right' },
+  L8: { at: 'G3', lines: ['w.l8.worked.m1', 'w.l8.worked.m2'], predict: null, after: 'w.l8.worked.right' },
+  L9: { at: 'G2', lines: [], predict: null, after: 'w.l9.worked.line' },
+  L11: { at: 'G6', lines: ['w.worked.g6.1'], predict: { q: 'w.worked.g6.2', choices: ['sigma1s', 'sigma1s-star'], right: 'sigma1s-star' }, after: 'w.worked.g6.3' },
+  L12: { at: 'G3c.move', lines: ['w.l12.worked.line'], predict: { q: 'w.g3c.dir.q', choices: ['up', 'down', 'same'], right: 'up' }, after: 'w.l12.worked.right' },
+  L13: { at: 'G7.1', lines: ['w.worked.g7.1', 'w.worked.g7.2', 'w.worked.g7.3', 'w.worked.g7.4'], predict: { q: 'w.worked.g7.5', choices: ['c2', 'c2-p2', 'c2-p4'], right: 'c2-p2' }, after: 'w.worked.g7.6' },
+}
+
+/** The predictions asked before a reveal (I-13; steps-g4-g7.md §8; ladder L4, L7, L8, L10, L12), by where they open,
+ *  with the readouts they mask (MO7) until the reveal step. Not graded: the reveal settles them. */
+export type PredictHook = { id: string; lesson: LessonId; entry: string; /** The entry whose step reveals it. */ on: string; q: string; choices: readonly { value: string; word: string }[]; masks: State['masked']; revealAt: SubStep }
+export const PREDICTS: readonly PredictHook[] = [
+  { id: 'PR-O2-PLUS', lesson: 'L12', entry: 'o2-p1', on: 'o2-p1', q: 'w.pr-plus.q.o2', choices: [{ value: 'stronger', word: 'w.pr-plus.btn.stronger' }, { value: 'weaker', word: 'w.pr-plus.btn.weaker' }, { value: 'same', word: 'w.pr-plus.btn.same' }], masks: ['bond-order', 'bonding', 'antibonding'], revealAt: 'G3c.dir' },
+  { id: 'PR-N2-PLUS', lesson: 'L12', entry: 'n2-p1', on: 'n2-p1', q: 'w.pr-plus.q.n2', choices: [{ value: 'stronger', word: 'w.pr-plus.btn.stronger' }, { value: 'weaker', word: 'w.pr-plus.btn.weaker' }, { value: 'same', word: 'w.pr-plus.btn.same' }], masks: ['bond-order', 'bonding', 'antibonding'], revealAt: 'G3c.dir' },
+  { id: 'PR-O2-LEWIS', lesson: 'L10', entry: 'item:PR-O2-LEWIS', on: 'o2', q: 'w.pr-lewis.q', choices: [{ value: 'paired', word: 'w.pr-lewis.btn.yes' }, { value: 'unpaired', word: 'w.pr-lewis.btn.no' }], masks: ['unpaired', 'magnetism'], revealAt: 'G5.1' },
+]
+/** The prediction open on this entry, or null. */
+export function openPrediction(s: State): PredictHook | null {
+  const h = PREDICTS.find((p) => p.lesson === s.lesson && p.entry === s.entry)
+  return h && !s.predictions[h.id]?.committed ? h : null
+}
+
+// ---- judging
+
+/** What a judge returns: the engine's verdict and, for a picks question, how many choices it had. */
+export type Verdict = { right: boolean; ideas: readonly MoIdea[]; facts?: Readonly<Record<string, FactValue>>; choices?: number; parts?: Readonly<Record<string, boolean>> }
+export type Judge = (s: State, ask: Ask, value: Answer) => Verdict | null
+/** Judges for item and screen asks, by item or screen id. M-FOUND adds its own in its section below. */
+export const ITEM_JUDGES: Record<string, Judge> = {
+  // PR-O2-LEWIS's warm-up count (steps-g4-g7.md §8.1): the Lewis structure of O2 pairs every electron
+  'PR-O2-LEWIS': (_s, _a, v) => (v.kind === 'number' ? { right: v.value === 0, ideas: [] } : null),
+}
+const fromCheck = (c: Check, extra: Partial<Verdict> = {}): Verdict => (c.right ? { right: true, ideas: [], ...extra } : { right: false, ideas: c.ideas, facts: c.facts, ...extra })
+
+/** G7.2's parts for a series (steps-g4-g7.md §7.2): the length questions only when every member is one element;
+ *  'd0' when a member has bond order 0. */
+export function g72Parts(list: readonly MoSpecies[]): ('a' | 'b' | 'c' | 'd' | 'd0')[] {
+  const one = new Set(list.map((x) => x.atoms[0])).size === 1
+  const zero = list.some((x) => fill(x).bondOrder === 0)
+  return one ? ['a', 'b', 'c', zero ? 'd0' : 'd'] : ['b', 'c']
+}
+const RANK_KEY: Record<'a' | 'b' | 'c' | 'd' | 'd0', RankKey> = { a: 'bond-strength', b: 'bond-strength', c: 'stability', d: 'bond-length', d0: 'bond-length' }
+/** The cards a G7.2 part offers: a bond question leaves no card out (a bond order 0 card is a wrong pick). */
+export const g72Choices = (list: readonly MoSpecies[]): number => list.length
+
+/** The current G7.2 part: the first one not right or given. */
+export function g72Part(s: State): 'a' | 'b' | 'c' | 'd' | 'd0' | null {
+  const list = seriesOf(s)
+  if (!list) return null
+  const rec = s.answers['G7.2']
+  return g72Parts(list).find((p) => !rec?.parts?.[p] || !(rec.parts[p]!.right || (rec.parts[p]!.tries >= answerTryFor('G7.2', list.length)))) ?? null
+}
+
+/** The try that hands the answer over (wrong-ideas.md §1.4), by sub-step and number of choices. */
+export function answerTryFor(step: SubStep, choices = 3, s?: State): number {
+  if (step === 'G2' && s && shortForm(s)) return 1
+  if (step === 'G4.4' || step === 'G5.2') return 1
+  if (step === 'G2' || step === 'G3c.dir') return 2
+  if (step === 'G7.2' || step === 'G7.1') return Math.max(1, Math.min(3, choices - 1))
+  return 3
+}
+/** G2's two-way form: a period 2 species with 4 or fewer valence electrons (MO-PLAN I-12; steps-g1-g3.md §4.7). */
+export function shortForm(s: State): boolean {
+  const sp = speciesOf(s)
+  return !!sp && orderFor(sp) !== '1s' && valenceElectrons(sp) <= 4
+}
+
+const fillIdeas = (sp: MoSpecies, f: Fill): Verdict => {
+  const a = assessFill(sp, orderFor(sp), f)
+  if (a.complete) return { right: true, ideas: [] }
+  const ideas: MoIdea[] = []
+  for (const i of a.issues) {
+    if (i.kind === 'on-atoms') ideas.push(i.idea)
+    else if (i.kind === 'total') ideas.push(...(i.ideas.length ? i.ideas : (['wrong-total'] as MoIdea[])))
+    else if (i.kind === 'over-full') ideas.push('over-full')
+    else if (i.kind === 'same-spin') ideas.push('same-spin-pair')
+    else if (i.kind === 'aufbau') ideas.push(i.idea)
+    else if (i.kind === 'hund-pair') ideas.push('paired-early')
+    else ideas.push('singles-opposite')
+  }
+  return { right: false, ideas }
+}
+
+/** Each sub-step's judge, from the engine. Null: the answer is not one this step takes (refused, not a try). */
+const STEP_JUDGES: Readonly<Record<SubStep, Judge>> = {
+  G1a: (s, _a, v) => {
+    const sp = speciesOf(s)
+    if (!sp || v.kind !== 'atoms') return null
+    const el = sp.atoms[0]
+    const n = v.counts[el]
+    return n === undefined ? null : fromCheck(checkAtomCount(el, n, true))
+  },
+  G1b: (s, _a, v) => (v.kind === 'number' && speciesOf(s) ? fromCheck(checkTotal(speciesOf(s)!, v.value)) : null),
+  G2: (s, _a, v) => {
+    const sp = speciesOf(s)
+    if (!sp || v.kind !== 'choice' || !['1s', 'mixed', 'unmixed'].includes(v.value)) return null
+    return fromCheck(checkOrder(sp, v.value as MoOrder), { choices: shortForm(s) ? 2 : 3 })
+  },
+  'G3c.move': (s, _a, v) => {
+    const ch = changesOf(s)
+    if (!ch || v.kind !== 'change') return null
+    const c = ch[g3cIndex(s)]
+    if (!c || v.delta !== c.delta) return null
+    const dir = c.after > c.before ? 'up' : c.after < c.before ? 'down' : 'same'
+    return fromCheck(checkChange(c.from, c.delta, v.level, dir))
+  },
+  'G3c.dir': (s, _a, v) => {
+    const ch = changesOf(s)
+    if (!ch || v.kind !== 'choice' || !['up', 'down', 'same'].includes(v.value)) return null
+    const first = ch[0]!
+    const before = first.before
+    const after = ch[ch.length - 1]!.after
+    const right = after > before ? 'up' : after < before ? 'down' : 'same'
+    if (v.value === right) return { right: true, ideas: [], choices: 3 }
+    // the engine judges one electron; on a two-electron ion each change goes the same way, so the first one names the idea
+    return fromCheck(checkChange(first.from, first.delta, first.level, v.value as 'up' | 'down' | 'same'), { choices: 3 })
+  },
+  G3: (s, _a, v) => (v.kind === 'fill' && speciesOf(s) ? fillIdeas(speciesOf(s)!, v.fill) : null),
+  'G4.1': () => null, // judged per drop by sortLevel
+  'G4.2': (s, _a, v) => {
+    const sp = speciesOf(s)
+    if (!sp || v.kind !== 'tallies' || v.bonding === null || v.antibonding === null) return null
+    const f = fill(sp)
+    const c = checkTallies(sp, v.bonding, v.antibonding)
+    return fromCheck(c, { parts: { bonding: v.bonding === f.bonding, antibonding: v.antibonding === f.antibonding } })
+  },
+  'G4.3': (s, _a, v) => (v.kind === 'number' && speciesOf(s) ? fromCheck(checkBondOrder(speciesOf(s)!, v.value)) : null),
+  'G4.4': (s, _a, v) => (v.kind === 'choice' && speciesOf(s) && (v.value === 'yes' || v.value === 'no') ? fromCheck(checkForms(speciesOf(s)!, v.value === 'yes'), { choices: 2 }) : null),
+  'G5.1': (s, _a, v) => {
+    const sp = speciesOf(s)
+    if (!sp) return null
+    if (v.kind === 'marks') {
+      if (!assessFill(sp, orderFor(sp), s.board.placed).complete) return null
+      return fromCheck(checkUnpairedMarks(sp, orderFor(sp), s.board.placed, v.marks))
+    }
+    if (v.kind === 'number') return fromCheck(checkUnpaired(sp, v.value))
+    if (v.kind === 'levels') {
+      const parts: Record<string, boolean> = {}
+      const ideas: MoIdea[] = []
+      for (const [level, n] of Object.entries(v.counts)) {
+        const c = checkLevelCount(sp, level as LevelId, n!)
+        parts[level] = c.right
+        if (!c.right) ideas.push(...c.ideas)
+      }
+      return { right: Object.values(parts).every(Boolean), ideas, parts }
+    }
+    return null
+  },
+  'G5.2': (s, _a, v) => {
+    const sp = speciesOf(s)
+    if (!sp || v.kind !== 'choice' || (v.value !== 'paramagnetic' && v.value !== 'diamagnetic')) return null
+    const g51 = s.answers['G5.1']
+    const given = g51?.right && !g51.given ? fill(sp).unpaired : undefined
+    return fromCheck(checkMagnetism(sp, v.value, given), { choices: 2 })
+  },
+  G6: (s, _a, v) => {
+    const sp = speciesOf(s)
+    if (!sp || v.kind !== 'config' || v.terms.some((t) => t.count === null) || v.terms.length === 0) return null
+    return fromCheck(checkConfig(sp, v.terms.map((t) => ({ level: t.level, count: t.count! }))))
+  },
+  'G7.1': (s, _a, v) => {
+    const list = seriesOf(s)
+    if (!list || v.kind !== 'ranking') return null
+    const r = checkRanking(list, 'bond-order', v.groups)
+    return { right: r.right, ideas: r.ideas, choices: list.length }
+  },
+  'G7.2': (s, _a, v) => {
+    const list = seriesOf(s)
+    const part = g72Part(s)
+    if (!list || !part || v.kind !== 'choice') return null
+    if (!list.some((x) => moKey(x) === v.value)) return null
+    return fromCheck(checkStrongest(list, RANK_KEY[part], v.value), { choices: g72Choices(list) })
+  },
+}
+
+/** The verdict on an answer, or null when the step takes no such answer (a refused move: no try, no card). */
+export function judge(s: State, ask: Ask, value: Answer): Verdict | null {
+  if ('step' in ask) return STEP_JUDGES[ask.step](s, ask, value)
+  const id = 'item' in ask ? ask.item : ask.screen
+  return ITEM_JUDGES[id]?.(s, ask, value) ?? null
+}
+
+/** Marks compare as a set, whatever order they were tapped in. */
+const canon = (a: Answer): string => JSON.stringify(a.kind === 'marks' ? { ...a, marks: [...a.marks].map((m) => `${m.key}:${m.spot}`).sort() } : a)
+const sameAnswer = (a: Answer | undefined, b: Answer): boolean => !!a && canon(a) === canon(b)
+
+/** Where a sub-step's record says it stands: right, handed over, or open. */
+export const settled = (r: StepRecord | undefined): boolean => !!r && (r.right || r.given)
+
+function record(s: State, key: string, rec: StepRecord): State {
+  return { ...s, answers: { ...s.answers, [key]: rec } }
+}
+
+function guidedAnswer(s: State, ask: Ask, value: Answer): State {
+  const key = askKey(ask)
+  const was = s.answers[key]
+  if ('step' in ask && (ask.step !== s.step || openPrediction(s))) return s
+  // a part already settled takes no more answers (G7.2 asks part by part, so its record stays open until the last)
+  if (settled(was) && !(('step' in ask) && ask.step === 'G7.2')) return s
+  if (value.kind === 'number' && !Number.isFinite(value.value)) return s
+  const v = judge(s, ask, value)
+  if (!v) return s
+  // the same wrong answer as the last try is not a new try (wrong-ideas.md §1.3 rule 2)
+  const step = 'step' in ask ? ask.step : null
+  const wrongKey = step === 'G7.2' ? `G7.2:${g72Part(s)}` : step === 'G3c.move' ? `G3c.move:e${g3cIndex(s) + 1}` : key
+  if (!v.right && sameAnswer(s.lastWrong[wrongKey], value)) return s
+  if (step === 'G7.2') return answerG72(s, value, v)
+  if (step === 'G3c.move') return answerG3c(s, value, v)
+  // G5 faded: the per-level steppers come first and settle nothing; the unpaired count settles G5.1 (ladder §2.2)
+  if (step === 'G5.1' && value.kind === 'levels') {
+    const parts = { ...(was?.parts ?? {}) }
+    for (const [lv, ok] of Object.entries(v.parts ?? {})) parts[lv] = parts[lv]?.right ? parts[lv]! : { tries: (parts[lv]?.tries ?? 0) + 1, right: ok }
+    const out = record(s, key, { tries: was?.tries ?? 0, right: false, answer: was?.answer ?? null, given: false, parts })
+    return { ...out, lastWrong: v.right ? omit(out.lastWrong, key) : { ...out.lastWrong, [key]: value } }
+  }
+  const tries = (was?.tries ?? 0) + 1
+  const last = step ? answerTryFor(step, v.choices, s) : v.choices === 2 ? 1 : 3
+  // G4.2's boxes and G5's per-level steppers are judged each on their own (steps-g4-g7.md §4.2)
+  const parts = v.parts ? Object.fromEntries(Object.entries(v.parts).map(([p, ok]) => [p, { tries: (was?.parts?.[p]?.right ? was.parts[p]!.tries : (was?.parts?.[p]?.tries ?? 0) + 1), right: ok || !!was?.parts?.[p]?.right }])) : was?.parts
+  const right = v.right
+  const given = !right && tries >= last
+  let out = record(s, key, { tries, right, answer: value, given, ...(parts ? { parts } : {}) })
+  out = { ...out, lastWrong: right ? omit(out.lastWrong, key) : { ...out.lastWrong, [key]: value } }
+  if (right || given) {
+    if (step === 'G3' && given) out = withFill(out)
+    if (step === 'G5.1' && given) out = { ...out, board: { ...out.board, marks: rightMarks(out) } }
+    out = settlePredictions(out, step)
+    if (settled(out.answers[key])) out = advanceInGroup(out)
+  }
+  return out
+}
+
+/** G3c's move part by part: each electron of a two-electron ion is judged on its own, its third miss hands that
+ *  electron over (the board takes the change as the app's), and the record keeps the worst part's tries and any
+ *  hand-over, so a miss on either electron is not a clean move (ladder §2.3). */
+export function g3cIndex(s: State): number {
+  return Object.values(s.answers['G3c.move']?.parts ?? {}).filter((p) => p.right || p.tries >= 3).length
+}
+function answerG3c(s: State, value: Answer, v: Verdict): State {
+  const ch = changesOf(s)!
+  const i = g3cIndex(s)
+  const rec = s.answers['G3c.move'] ?? { tries: 0, right: false, answer: null, given: false, parts: {} }
+  const name = `e${i + 1}`
+  const p = rec.parts?.[name] ?? { tries: 0, right: false }
+  const part = { tries: p.tries + 1, right: v.right }
+  const parts = { ...(rec.parts ?? {}), [name]: part }
+  const list = ch.map((_, k) => parts[`e${k + 1}`])
+  const all = list.every((x) => x && (x.right || x.tries >= 3))
+  const given = list.some((x) => x && !x.right && x.tries >= 3)
+  const tries = Math.max(...list.map((x) => x?.tries ?? 0))
+  const key = `G3c.move:${name}`
+  let out = record(s, 'G3c.move', { tries, right: all && !given, answer: value, given: all && given, parts })
+  out = { ...out, lastWrong: v.right ? omit(out.lastWrong, key) : { ...out.lastWrong, [key]: value } }
+  // a handed-over electron: the board shows the change made, every electron the app's
+  if (!part.right && part.tries >= 3) {
+    const after = ch[i + 1]?.from ?? speciesOf(s)!
+    const f = fill(after).fill
+    out = { ...out, board: { ...out.board, placed: f, owner: Object.fromEntries(Object.entries(f).map(([k, e]) => [k, e!.map(() => 'app' as Who)])) } }
+  }
+  if (all) out = advanceInGroup(settlePredictions(out, 'G3c.move'))
+  return out
+}
+
+function answerG72(s: State, value: Answer, v: Verdict): State {
+  const list = seriesOf(s)!
+  const part = g72Part(s)!
+  const rec = s.answers['G7.2'] ?? { tries: 0, right: false, answer: null, given: false, parts: {} }
+  const p = rec.parts?.[part] ?? { tries: 0, right: false }
+  const tries = p.tries + 1
+  const parts = { ...(rec.parts ?? {}), [part]: { tries, right: v.right } }
+  const all = g72Parts(list).every((x) => parts[x]?.right || (parts[x]?.tries ?? 0) >= answerTryFor('G7.2', list.length))
+  const firstTry = g72Parts(list).every((x) => parts[x]?.right && parts[x]!.tries === 1)
+  const given = all && g72Parts(list).some((x) => !parts[x]!.right)
+  const key = `G7.2:${part}`
+  const handed = !v.right && tries >= answerTryFor('G7.2', list.length)
+  let out = record(s, 'G7.2', { tries: firstTry ? 1 : Math.max(rec.tries, tries), right: all && !given, answer: value, given, parts })
+  out = { ...out, lastWrong: v.right || handed ? omit(out.lastWrong, key) : { ...out.lastWrong, [key]: value } }
+  return out
+}
+
+const omit = <T>(r: Readonly<Record<string, T>>, key: string): Record<string, T> => {
+  const o = { ...r }
+  delete o[key]
+  return o
+}
+
+/** The species' right fill on the board, every electron app-given (a filled-in or handed-over G3; DS §4.8). */
+function withFill(s: State): State {
+  const sp = speciesOf(s)
+  if (!sp) return s
+  const f = fill(sp).fill
+  const owner = Object.fromEntries(Object.entries(f).map(([k, spins]) => [k, spins!.map(() => 'app' as Who)]))
+  return { ...s, board: { ...s.board, placed: f, owner, bank: 0, selected: null } }
+}
+/** The right G5.1 marks: the electrons alone in their orbital. */
+function rightMarks(s: State): UnpairedMark[] {
+  return (Object.entries(s.board.placed) as [OrbitalKey, readonly ('up' | 'down')[]][]).filter(([, e]) => e.length === 1).map(([key]) => ({ key, spot: 'left' as const }))
+}
+
+/** A reveal settles its prediction and lifts its masks (MO7). */
+function settlePredictions(s: State, step: SubStep | null): State {
+  const h = PREDICTS.find((p) => p.lesson === s.lesson && p.on === s.entry && p.revealAt === step && s.predictions[p.id]?.committed)
+  return h && s.masked.length ? { ...s, masked: [] } : s
+}
+
+/** A right or handed-over sub-step opens the next one in the same group (G1a to G1b, G4.1 to G4.4, ...); the foot
+ *  button leads on between groups (steps-g1-g3.md §1.3). */
+function advanceInGroup(s: State): State {
+  if (!s.step) return s
+  const list = stepsFor(s)
+  const i = list.indexOf(s.step)
+  const n = list[i + 1]
+  if (!n || groupOf(n) !== groupOf(s.step)) return s
+  return enterStep({ ...s, step: n })
+}
+
+/** Open a sub-step: a filled-in step is recorded as the app's, with its board. */
+function enterStep(s: State): State {
+  const step = s.step
+  if (!step) return s
+  const mode = stepMode(s, step)
+  let out: State = { ...s, draft: {}, history: [], view: { ...s.view, highlight: null } }
+  if (mode === 'filled' && !settled(out.answers[step])) {
+    out = record(out, step, { tries: 0, right: true, answer: null, given: false })
+    if (step === 'G3') out = withFill(out)
+    return advanceInGroup(out)
+  }
+  // G3 after G3c: the student's moves already made the ion's diagram (ladder L12: G3 runs on the ion as usual)
+  if (step === 'G3' && settled(out.answers['G3c.move'])) return withFill(record(out, 'G3', { tries: 0, right: true, answer: null, given: false }))
+  // G3 opens with the bank full; the faded form puts all but the last 2 electrons on as the app's (ladder §2.2;
+  // M-DIAG's note: set the bank, then the board's addElectron with 'app')
+  if (step === 'G3' && (mode === 'asked' || mode === 'faded') && Object.keys(out.board.placed).length === 0 && !settled(out.answers.G3)) {
+    const sp = speciesOf(out)
+    if (sp) {
+      const n = fill(sp).electrons
+      const given = mode === 'faded' ? Math.max(0, n - 2) : 0
+      // the bank holds what the student places; app electrons go on through the board's addElectron (M-DIAG)
+      let b: State = { ...out, board: { ...out.board, bank: n - given } }
+      const app = fillCount(given, orderFor(sp))
+      for (const [k, spins] of Object.entries(app) as [OrbitalKey, readonly Spin[]][]) for (let i = 0; i < spins.length; i++) b = addElectron(b, k, 'app')
+      out = b
+    }
+  }
+  // G3c starts from the parent's filled diagram, every electron the app's (ladder L12; steps-g1-g3.md §5.10)
+  if (step === 'G3c.move' && Object.keys(out.board.placed).length === 0) {
+    const parent = parentOf(out)
+    if (parent) {
+      const f = fill(parent).fill
+      out = { ...out, board: { ...out.board, placed: f, owner: Object.fromEntries(Object.entries(f).map(([k, e]) => [k, e!.map(() => 'app' as Who)])), bank: 0 } }
+    }
+  }
+  // G7.1 opens on a start order that is neither right nor reversed (review w4b-mguided-code B2)
+  if (step === 'G7.1' && !out.draft['G7.1'] && !settled(out.answers['G7.1'])) {
+    const list = seriesOf(out)
+    if (list) {
+      const start = g71Start(list)
+      // the board opens on the top card's species with its finished fill (the G4-onward rule below fills it), so the
+      // head, the dock and the strip name the same molecule as the rail's first card (steps-g4-g7.md §7.0; PM item 7)
+      out = { ...out, species: start[0] ?? out.species, board: start[0] && start[0] !== out.species ? { ...out.board, placed: {}, owner: {}, marks: [], selected: null } : out.board, draft: { ...out.draft, 'G7.1': { kind: 'ranking', groups: start.map((k) => [k]) } } }
+    }
+  }
+  // G4 onward reads the checked fill
+  if (groupOf(step) !== 'G1' && step !== 'G2' && step !== 'G3' && !step.startsWith('G3c')) {
+    const sp = speciesOf(out)
+    if (sp && !assessFill(sp, orderFor(sp), out.board.placed).complete) out = withFill(out)
+  }
+  return out
+}
+
+/** Whether the current group is done: every sub-step of it settled (G4.1: every filled level sorted). */
+export function groupDone(s: State): boolean {
+  if (!s.step) return false
+  if (s.move > 0 || worked(s)) return workedDone(s)
+  const g = groupOf(s.step)
+  return stepsFor(s).filter((x) => groupOf(x) === g).every((x) => settled(s.answers[x]))
+}
+/** The worked walk-through on screen, or null. */
+export function worked(s: State): Worked | null {
+  if (!s.lesson || !s.step) return null
+  const w = WORKED[s.lesson]
+  return w && stepMode(s, w.at) === 'worked' && groupOf(s.step) === groupOf(w.at) && !settled(s.answers[w.at]) ? w : null
+}
+/** Every move shown and the prediction committed. */
+function workedDone(s: State): boolean {
+  const w = s.lesson ? WORKED[s.lesson] : undefined
+  if (!w) return true
+  return s.move >= w.lines.length && (!w.predict || !!s.predictions.worked?.committed)
+}
+
+/** Every sub-step of a worked group taken as the app's (the student saw each move). */
+function finishWorked(s: State): State {
+  const w = WORKED[s.lesson!]!
+  let out = s
+  for (const x of stepsFor(s).filter((x) => groupOf(x) === groupOf(w.at))) if (!settled(out.answers[x])) out = record(out, x, { tries: 0, right: true, answer: null, given: false })
+  if (groupOf(w.at) === 'G3' || w.at.startsWith('G3c')) out = withFill(out)
+  for (const x of stepsFor(s).filter((x) => groupOf(x) === groupOf(w.at))) out = settlePredictions(out, x)
+  return { ...out, move: 0 }
+}
+
+function guidedNext(s: State): State {
+  if (!s.lesson) return s
+  // F2-4's worked move 1 (W4): the app's electron, then its line's Next opens the student's move
+  const f24 = f24Part(s)
+  if (f24 === 'move1') {
+    const out = addElectron(s, 'sigma1s', 'app')
+    return { ...out, move: 1, board: { ...out.board, bank: Math.max(0, out.board.bank - 1) } }
+  }
+  // move counts only the line (groupDone reads any move above 0 as a worked walk-through's)
+  if (f24 === 'line') return { ...s, move: 0 }
+  if (openPrediction(s)) return s
+  // a prediction entry (PR-O2-LEWIS) with nothing else to run
+  if (s.entry?.startsWith('item:') && !speciesOf(s)) return guidedNextEntry(endEntry(s))
+  const w = worked(s)
+  if (w) {
+    if (s.move < w.lines.length) return { ...s, move: s.move + 1 }
+    if (w.predict && !s.predictions.worked?.committed) return s
+    return advanceGroup(finishWorked(s))
+  }
+  if (!groupDone(s)) return s
+  return advanceGroup(s)
+}
+
+function advanceGroup(s: State): State {
+  const list = stepsFor(s)
+  const g = s.step ? groupOf(s.step) : null
+  const nextStep = list.find((x, i) => i > list.indexOf(s.step!) && groupOf(x) !== g && !settled(s.answers[x]))
+  if (nextStep) return enterStep({ ...s, step: nextStep, move: 0, predictions: omit(s.predictions, 'worked') })
+  // a series: the next member runs G1 to G6 on its own species (ladder L13)
+  const series = seriesOf(s)
+  if (series && (s.member ?? 0) < series.length - 1) {
+    const member = (s.member ?? 0) + 1
+    const memberSolved = { ...s.answers }
+    return firstStep({ ...s, member, species: moKey(series[member]!), answers: keepSeries(memberSolved), board: EMPTY_BOARD, step: null, lastWrong: {}, hints: {} })
+  }
+  return guidedNextEntry(endEntry(s))
+}
+/** A series keeps its members' bond orders for the G7 cards; each member's own answers start fresh. */
+const keepSeries = (_a: State['answers']): State['answers'] => ({})
+
+/** The first step a fresh species or member opens on. */
+function firstStep(s: State): State {
+  const list = stepsFor(s)
+  return enterStep({ ...s, step: list[0] ?? null, move: 0 })
+}
+
+// ---- the ladder (ladder §2.3, §2.4)
+
+/** The subject a finished entry reports to the coverage predicates (flow.ts `Subject`). */
+function subjectOf(s: State): Subject | null {
+  const series = seriesOf(s)
+  if (series) return { kind: 'series', list: series }
+  const sp = speciesOf(s)
+  if (sp) {
+    if (s.lesson === 'L12' && sp.charge !== 0) return { kind: 'change', parent: parentOf(s)!, delta: sp.charge < 0 ? 1 : -1 }
+    return { kind: 'species', s: sp, spiral: s.queue.some((q) => q.entry === s.entry) || LESSONS[s.lesson!].pools.spiral.includes(s.entry ?? '') }
+  }
+  if (s.entry?.startsWith('item:')) return { kind: 'item', item: s.entry.slice(5) }
+  return null
+}
+
+/** A clean try (ladder §2.3): the lesson's clean steps that ran on this entry, right on the first try, no hint. */
+export function cleanTry(s: State): boolean {
+  if (!s.lesson) return false
+  const l = LESSONS[s.lesson]
+  // an item entry: every item record right on the first try (review w4b-mguided-code B1)
+  if (!speciesOf(s) && !seriesOf(s)) {
+    const recs = Object.entries(s.answers).filter(([k]) => k.startsWith('item:')).map(([, r]) => r)
+    return l.clean.items && recs.length > 0 && recs.every((r) => r.right && !r.given && r.tries === 1)
+  }
+  const asked = l.clean.steps.filter((x) => s.answers[x] && s.answers[x]!.tries > 0)
+  if (asked.length === 0) return false
+  return asked.every((x) => s.answers[x]!.right && !s.answers[x]!.given && s.answers[x]!.tries === 1 && !(s.hints[x] ?? 0))
+}
+/** A handed-over answer on a clean step: the entry comes back after 3 others (A-25). */
+function gaveNew(s: State): boolean {
+  const l = LESSONS[s.lesson!]
+  return l.clean.steps.some((x) => s.answers[x]?.given)
+}
+
+function endEntry(s: State): State {
+  const lesson = s.lesson!
+  const l = LESSONS[lesson]
+  const set = s.set ?? 'main'
+  const lad = here(s)
+  let out = s
+  const subject = subjectOf(s)
+  // an item no judge took (a foundations screen not built here) neither adds to the streak nor resets it, and
+  // covers nothing (review w4b-mguided-code B1); PR-O2-LEWIS's warm-up is a prediction's lead-in, never gated
+  const untouched = (!speciesOf(s) && !seriesOf(s) && Object.keys(s.answers).length === 0) || s.entry === 'item:PR-O2-LEWIS'
+  const coverage = subject && !untouched && !refresherRunning(s) ? [...new Set([...lad.coverage, ...l.coverage.filter((k) => k.test(subject)).map((k) => k.id)])] : lad.coverage
+  let streak = lad.streak
+  let queue = s.queue.map((q) => ({ ...q, after: q.after - 1 }))
+  // L10's gate is one pass, faded O2 included (ladder L10 gate): its streak runs in both phases
+  const counted = lad.phase === 'independent' || (lesson === 'L10' && lad.phase === 'faded')
+  // an item in a lesson whose clean try is its steps (L7's hold item) covers its kind and leaves the streak alone
+  const neutralItem = !speciesOf(s) && !seriesOf(s) && !l.clean.items
+  // a refresher from another lesson neither adds to this lesson's streak nor resets it
+  if (counted && s.entry && !untouched && !neutralItem && !refresherRunning(s)) {
+    const clean = cleanTry(s)
+    const isSpiral = subject?.kind === 'species' && subject.spiral && !l.pools.independent.includes(s.entry)
+    if (!isSpiral) {
+      if (clean) streak = { count: streak.count + 1, on: [...streak.on, s.entry] }
+      else {
+        streak = { count: 0, on: [] }
+        queue = [...queue, { entry: s.entry, after: gaveNew(s) ? RETURN_AFTER.thirdMiss : RETURN_AFTER.firstTryMissOrHint }]
+        // L10's gate is one pass that starts at O2 (faded): after a reset O2 comes back first (review r2 N1)
+        if (lesson === 'L10' && s.entry !== 'o2' && !queue.some((q) => q.entry === 'o2')) queue = [{ entry: 'o2', after: 0 }, ...queue]
+      }
+    }
+  }
+  const known = lad.known || gateClosed(s, lesson, streak, coverage)
+  out = { ...out, ladder: { ...out.ladder, [set]: { ...lad, streak, coverage, known } }, queue }
+  if (known && !lad.known) out = markSolved(out, [lesson])
+  // a "practice again" lesson leaves the list once its gate closes again (ladder §2.4)
+  if (known && !lad.known && out.refresher.again.includes(lesson)) out = { ...out, refresher: { ...out.refresher, again: out.refresher.again.filter((x) => x !== lesson) } }
+  return refresherAfter(out, s)
+}
+
+/** The pool entries of a phase. */
+const poolOf = (s: State, ph: Phase): readonly string[] => {
+  const l = LESSONS[s.lesson!]
+  const set = l.sets?.find((x) => x.id === s.set)
+  return (set ? set.pools : l.pools)[ph]
+}
+
+/** Open an entry: fresh answers and board; a species opens its first step, a prediction entry waits for its pick. */
+function openEntry(s: State, entry: string): State {
+  const series = entry.startsWith('series:') ? entry.slice(7).split(',') : null
+  const species = series ? series[0]! : entry.includes(':') ? null : entry
+  // a prediction asked on an earlier entry carries to the entry that reveals it (PR-O2-LEWIS: asked, then O2)
+  const carried = PREDICTS.filter((p) => p.lesson === s.lesson && p.on === entry && p.entry !== entry && s.predictions[p.id]?.committed)
+  const predictions = Object.fromEntries(carried.map((p) => [p.id, s.predictions[p.id]!]))
+  const h = PREDICTS.find((p) => p.lesson === s.lesson && p.entry === entry)
+  const masked = [...new Set([...(h?.masks ?? []), ...carried.flatMap((p) => p.masks)])]
+  const out: State = { ...s, ...STEP_FRESH, entry, species, member: series ? 0 : null, step: null, board: EMPTY_BOARD, lastWrong: {}, hints: {}, predictions, masked }
+  return firstStep(out)
+}
+
+function guidedNextEntry(s: State): State {
+  if (!s.lesson) return s
+  const lad = here(s)
+  // the gate closed: the lesson stays on screen for H9 and its done table, with no entry running
+  if (lad.known) return { ...s, ...STEP_FRESH, entry: null, species: null, member: null, step: null, board: EMPTY_BOARD, lastWrong: {}, hints: {} }
+  // a refresher waits in front of the next species (ladder §2.4); it runs inside this lesson with every step it has
+  if (s.refresher.pending && !refresherRunning(s) && lad.phase === 'independent') {
+    // a species from the lesson's independent pool, or a series where the pool is all series (L13; review r2)
+    const pool = LESSONS[s.refresher.pending].pools.independent.filter((e) => !e.startsWith('item:'))
+    const e = pool.find((x) => x !== s.entry) ?? pool[0]
+    if (!e) return guidedNextEntry({ ...s, refresher: { ...s.refresher, pending: null } })
+    if (e) return openEntry({ ...s, queue: [...s.queue, { entry: `${REFRESHER_MARK}${e}`, after: Infinity }] }, e)
+  }
+  // a returning entry whose wait is over comes first, never the one just run (D-0034)
+  const due = s.queue.find((q) => q.after <= 0 && q.entry !== s.entry && !q.entry.startsWith(REFRESHER_MARK))
+  if (due && lad.phase === 'independent') return openEntry({ ...s, queue: s.queue.filter((q) => q !== due) }, due.entry)
+  const ph = lad.phase
+  if (!ph) return s
+  const pool = poolOf(s, ph)
+  const i = s.entry ? pool.indexOf(s.entry) : -1
+  if (ph !== 'independent') {
+    if (i + 1 < pool.length) return openEntry(s, pool[i + 1]!)
+    const phases = phasesOf(s.lesson, s.set === 'main' ? undefined : (s.set ?? undefined))
+    const nextPh = phases[phases.indexOf(ph) + 1]
+    if (!nextPh) return toMap(s)
+    return startPhase(s, nextPh)
+  }
+  // independent: round the pool, skipping the entry just run
+  for (let k = 1; k <= pool.length; k++) {
+    const e = pool[(i + k + pool.length) % pool.length]!
+    const waiting = s.queue.some((q) => q.entry === e && q.after > 0)
+    if ((e !== s.entry && !waiting) || pool.length === 1) return openEntry(s, e)
+  }
+  return s
+}
+
+/** Start a phase: its first entry; the independent phase queues the spiral entries, about 1 in 4 (ladder §2.4). */
+function startPhase(s: State, ph: Phase): State {
+  const set = s.set ?? 'main'
+  const lad = here(s)
+  const l = LESSONS[s.lesson!]
+  const spiral = ph === 'independent' ? l.pools.spiral.map((entry, k) => ({ entry, after: 4 * (k + 1) - 1 })) : []
+  const out: State = { ...s, ladder: { ...s.ladder, [set]: { ...lad, phase: ph } }, queue: [...s.queue, ...spiral] }
+  const first = poolOf(out, ph)[0]
+  return first ? openEntry(out, first) : out
+}
+
+function guidedTestOut(s: State, lesson: LessonId): State {
+  const at = goTo(s, lesson, null)
+  return startPhase({ ...at, ladder: { main: { ...here(at), phase: null } } }, 'independent')
+}
+
+// ---- G4.1, G5.1 and hints
+
+/** G4.1: a drop is judged on its own; the third miss on one level moves it into its box (steps-g4-g7.md §4.1). */
+function guidedSort(s: State, level: LevelId, tally: 'bonding' | 'antibonding'): State {
+  const sp = speciesOf(s)
+  if (!sp || s.step !== 'G4.1' || stepMode(s, 'G4.1') !== 'asked') return s
+  if (!fill(sp).tally.some((t) => t.level === level && t.n > 0)) return s
+  const rec = s.answers['G4.1'] ?? { tries: 0, right: false, answer: { kind: 'sort', sort: {} }, given: false, parts: {} }
+  const p = rec.parts?.[level]
+  if (p && (p.right || p.tries >= 3)) return s
+  const c = checkSort(sp, level, tally)
+  // a level has two boxes, so every miss on it is the same drop: each counts (wrong-ideas.md §1.4, three misses per level)
+  const tries = (p?.tries ?? 0) + 1
+  const placed = c.right || tries >= 3
+  const sort = rec.answer?.kind === 'sort' ? rec.answer.sort : {}
+  const right = !!levelParts(level).star ? 'antibonding' : 'bonding'
+  const newSort = placed ? { ...sort, [level]: right } : sort
+  const parts = { ...(rec.parts ?? {}), [level]: { tries, right: c.right } }
+  const filled = fill(sp).tally.filter((t) => t.n > 0).map((t) => t.level)
+  const all = filled.every((x) => newSort[x])
+  const allClean = filled.every((x) => parts[x]?.right && parts[x]!.tries === 1)
+  const anyGiven = filled.some((x) => parts[x] && !parts[x]!.right && parts[x]!.tries >= 3)
+  let out = record(s, 'G4.1', { tries: allClean ? 1 : Math.max(2, rec.tries), right: all && !anyGiven, answer: { kind: 'sort', sort: newSort }, given: all && anyGiven, parts })
+  const key = `G4.1:${level}`
+  out = { ...out, lastWrong: c.right ? omit(out.lastWrong, key) : { ...out.lastWrong, [key]: { kind: 'choice', value: tally } } }
+  return all ? advanceInGroup(out) : out
+}
+
+/** G5.1: mark or unmark one electron (a tap on an empty spot or a paired-up spot is the board's nudge). */
+function guidedMark(s: State, mark: UnpairedMark): State {
+  if (s.step !== 'G5.1' || settled(s.answers['G5.1'])) return s
+  const n = s.board.placed[mark.key]?.length ?? 0
+  if (n <= (mark.spot === 'left' ? 0 : 1)) return s
+  const has = s.board.marks.some((m) => m.key === mark.key && m.spot === mark.spot)
+  const marks = has ? s.board.marks.filter((m) => !(m.key === mark.key && m.spot === mark.spot)) : [...s.board.marks, mark]
+  return { ...s, board: { ...s.board, marks } }
+}
+
+/** A hint (ladder §2.2): it costs the clean try. On G3 it lights the orbital the engine's next move uses, which is
+ *  always a move the board accepts (`nextMove`); the panel words it (w.g3.hint1, then w.g3.hint2). */
+function guidedHint(s: State, ask: Ask): State {
+  const key = askKey(ask)
+  if (!('step' in ask) || ask.step !== s.step || settled(s.answers[key])) return s
+  const used = (s.hints[key] ?? 0) + 1
+  let out: State = { ...s, hints: { ...s.hints, [key]: used } }
+  const sp = speciesOf(s)
+  if (sp && (ask.step === 'G3' || ask.step === 'G3c.move')) {
+    const m = nextMove(sp, orderFor(sp), s.board.placed)
+    const k = m ? ('add' in m ? m.add : 'remove' in m ? m.remove : m.move.to) : null
+    if (k && used >= 2) out = setView(out, { highlight: levelOfOrbital(k) })
+  }
+  return out
+}
+
+/** The hint's orbital on G3 (for the panel's second hint line), or null. */
+export function hintOrbital(s: State): OrbitalKey | null {
+  const sp = speciesOf(s)
+  if (!sp) return null
+  const m = nextMove(sp, orderFor(sp), s.board.placed)
+  return m ? ('add' in m ? m.add : 'remove' in m ? m.remove : m.move.to) : null
+}
+
+/** Pick and commit the worked example's prediction in one tap (ladder §2.2: "the pick commits on one tap"). */
+export function predictWorked(s: State, pick: string): State {
+  return commitPrediction(predict(s, 'worked', pick), 'worked')
+}
+/** Commit the open prediction hook's pick; its masks stay until the reveal. */
+export function commitHook(s: State, pick: string): State {
+  const h = openPrediction(s)
+  if (!h) return s
+  return commitPrediction(predict(s, h.id, pick), h.id)
+}
+
+/** Open a lesson on its first phase's first entry (the lesson map's Start; W5's map calls the same). */
+export function openLesson(s: State, lesson: LessonId, set = 'main'): State {
+  // M-GUIDED hand-off W3: a foundation lesson opens on its first screen (L0 on its first set still to learn)
+  if (FOUND_LESSONS.includes(lesson)) return openFound(s, lesson, set === 'main' && lesson === 'L0' ? undefined : set)
+  const at = goTo(s, lesson, null, set)
+  const ph = here(at).phase
+  return ph ? startPhase({ ...at, ladder: { [set]: { ...here(at), phase: null } } }, ph) : at
+}
+
+/** Open one entry in one phase of the lesson on screen (the map's "Practice again", the checks' setup). */
+export function openEntryAt(s: State, entry: string, phase: Phase): State {
+  const set = s.set ?? 'main'
+  return openEntry({ ...s, ladder: { ...s.ladder, [set]: { ...here(s), phase } } }, entry)
+}
+
+/** The phase the set on screen runs (the shot place's phase). */
+export const phaseOfState = (s: State): Phase | null => here(s).phase
+/** A moKey as an engine species, or null. */
+export function speciesOfKey(key: string): MoSpecies | null {
+  const p = parseMoKey(key)
+  return p.ok ? p.s : null
+}
+
+/** Electrons on a board. */
+export const placedCount = (f: Fill): number => Object.values(f).reduce((n, e) => n + (e?.length ?? 0), 0)
+/** The level whose count differs between two boards that differ by one electron, or null. */
+export function changedLevel(a: Fill, b: Fill): LevelId | null {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<OrbitalKey>
+  for (const k of keys) if ((a[k]?.length ?? 0) !== (b[k]?.length ?? 0)) return levelOfOrbital(k)
+  return null
+}
+
+/** Each lesson's gate (ladder §2.3): the streak and every coverage kind in the independent phase; L10 one pass of O2
+ *  and the three compare items with no miss between (ladder L10); L14 3 clean runs of 5 with L1 to L13 known first. */
+function gateClosed(s: State, lesson: LessonId, streak: SetLadder['streak'], coverage: readonly string[]): boolean {
+  const l = LESSONS[lesson]
+  const covered = l.coverage.every((k) => coverage.includes(k.id))
+  if (lesson === 'L10') return ['o2', 'item:agree-N2', 'item:agree-F2', 'item:agree-O2'].every((e) => streak.on.includes(e))
+  if (here(s).phase !== 'independent') return false
+  // a "practice again" lesson reopens at 2 clean tries (ladder §2.4)
+  if (s.refresher.again.includes(lesson)) return streak.count >= REFRESHER.reopenStreak
+  if (lesson === 'L14') {
+    const before = LESSON_IDS.filter((x) => x !== 'L0' && x !== 'L14' && x !== 'X1' && x !== 'X2')
+    return before.every((x) => s.solved.includes(x)) && streak.count >= l.streak * L14_RUN && covered
+  }
+  return streak.count >= l.streak && covered
+}
+/** L14 runs in runs of 5 (ladder L14); 3 clean runs in a row are 15 clean entries in a row. */
+export const L14_RUN = 5
+
+/** G6's tray, one fixed order for every species (steps-g4-g7.md §6.2): each starred chip before its partner, so
+ *  read left to right it is never a right configuration of 2 or more terms. */
+export const G6_TRAY: readonly LevelId[] = ['sigma1s-star', 'sigma1s', 'sigma2s-star', 'sigma2s', 'pi2p-star', 'pi2p', 'sigma2p-star', 'sigma2p']
+
+/** G7.1's start order (steps-g4-g7.md §7.1): never the right order and never its reverse; a pair starts reversed. */
+export function g71Start(list: readonly MoSpecies[]): string[] {
+  const keys = list.map(moKey)
+  const right = (o: string[]) => checkRanking(list, 'bond-order', o.map((k) => [k])).right
+  if (keys.length === 2) return right(keys) ? [...keys].reverse() : keys
+  const perms = (a: string[]): string[][] => (a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [x, ...p])))
+  return perms(keys).find((o) => !right(o) && !right([...o].reverse())) ?? keys
+}
+
+/** G5 faded: every filled level right or handed over on its third miss (review w4b-mguided-code M5). */
+export function levelsDone(s: State): boolean {
+  const sp = speciesOf(s)
+  if (!sp) return false
+  const rec = s.answers['G5.1']
+  return fill(sp).tally.filter((x) => x.n > 0).every((x) => rec?.parts?.[x.level]?.right || (rec?.parts?.[x.level]?.tries ?? 0) >= 3)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -392,7 +1206,8 @@ function orderOn(s: State): MoOrder | null {
   return p.ok ? orderFor(p.s) : null
 }
 /** Student moves are allowed in the fill steps and in free build (board-and-sim.md §3.8's input map). */
-const boardOpen = (s: State) => s.mode === 'build' || s.step === 'G3' || s.step === 'G3c.move'
+// F2-4's app move and its line hold the board until the student's move opens (W4)
+const boardOpen = (s: State) => s.mode === 'build' || (s.step === 'G3' && f24Part(s) !== 'move1' && f24Part(s) !== 'line') || s.step === 'G3c.move'
 /** The board before a student move, for Undo. */
 const remember = (s: State) => [...s.history, { board: s.board, atom: s.atom }]
 /** One orbital's spins written again after an electron leaves: one left points up at the left spot (§3.3). */
@@ -478,6 +1293,65 @@ export function fillForMe(s: State): State {
   const owner = Object.fromEntries((Object.entries(f) as [OrbitalKey, readonly Spin[]][]).map(([k, v]) => [k, v.map((): Who => 'app')]))
   return { ...s, history: remember(s), board: { ...s.board, placed: f, owner, selected: null, bank: 0, marks: [] } }
 }
+
+/** The lesson where a sub-step is the new step (its state N), the one a refresher comes from, or null. */
+export function ownerOf(step: SubStep): LessonId | null {
+  return LESSON_IDS.find((l) => l !== 'L14' && LESSONS[l].steps[step] === 'N') ?? null
+}
+/** The refresher (ladder §2.4): a review step of a known lesson missed first try (or with a hint) on 2 of the last 3
+ *  species puts one item from that lesson's independent pool in front of the next species; a missed refresher marks
+ *  the lesson "practice again", and its gate reopens at 2 clean tries. `after` is the state after endEntry, `s` the
+ *  entry as run. */
+function refresherAfter(after: State, s: State): State {
+  if (!s.lesson || !speciesOf(s)) return after
+  const r = after.refresher
+  // the refresher entry itself: its lesson's new steps first try, or the lesson goes on the "practice again" list
+  if (r.pending && refresherRunning(s)) {
+    const owner = r.pending
+    const asked = LESSONS[owner].clean.steps.filter((x) => s.answers[x] && s.answers[x]!.tries > 0)
+    const clean = asked.every((x) => s.answers[x]!.right && !s.answers[x]!.given && s.answers[x]!.tries === 1 && !(s.hints[x] ?? 0))
+    return { ...after, queue: after.queue.filter((q) => !q.entry.startsWith(REFRESHER_MARK)), refresher: { ...r, pending: null, again: clean || r.again.includes(owner) ? r.again : [...r.again, owner] } }
+  }
+  const l = LESSONS[s.lesson]
+  const misses: Partial<Record<LessonId, readonly boolean[]>> = { ...r.misses }
+  let pending = r.pending
+  for (const step of SUB_STEPS) {
+    if (l.steps[step] !== 'R') continue
+    const rec = s.answers[step]
+    const owner = ownerOf(step)
+    if (!rec || rec.tries === 0 || !owner || owner === s.lesson || !s.solved.includes(owner)) continue
+    const missed = !rec.right || rec.given || rec.tries > 1 || (s.hints[step] ?? 0) > 0
+    // one mark per species and lesson: a miss on any of the lesson's steps counts
+    const seen = misses[owner] ?? []
+    const last = (misses as Record<string, boolean[] | undefined>)[`${owner}@${s.entry}`]
+    if (last) continue
+    ;(misses as Record<string, boolean[]>)[`${owner}@${s.entry}`] = [missed]
+    misses[owner] = [...seen, missed].slice(-REFRESHER.of)
+  }
+  for (const k of Object.keys(misses)) if (k.includes('@')) delete (misses as Record<string, unknown>)[k]
+  if (!pending) for (const [owner, m] of Object.entries(misses) as [LessonId, readonly boolean[]][]) if (m.filter(Boolean).length >= REFRESHER.misses) {
+    pending = owner
+    misses[owner] = []
+    break
+  }
+  return { ...after, refresher: { ...r, misses, pending } }
+}
+
+/** The queue holds this marker while a refresher entry runs (State has no field of its own for it). */
+const REFRESHER_MARK = 'refresher:'
+const refresherRunning = (s: State): boolean => s.queue.some((q) => q.entry === `${REFRESHER_MARK}${s.entry}`)
+/** L3's worked H2 fill (foundations.md F2-4; M-GUIDED hand-off W4): 'move1' before the app's move (Next puts H2's
+ *  first electron in σ1s, pointing up), 'line' while that move's line shows with Next, then 'fill' (the student's
+ *  second electron, which M-FOUND's panel asks), or null away from F2-4. */
+export function f24Part(s: State): 'move1' | 'line' | 'fill' | null {
+  if (!f24Fill(s)) return null
+  const app = (s.board.owner.sigma1s ?? []).includes('app')
+  if (!app) return placedCount(s.board.placed) === 0 ? 'move1' : 'fill'
+  return s.move === 1 ? 'line' : 'fill'
+}
+
+/** The lesson the entry on screen is a refresher from, or null (the panel's why line, learning review r2 m1). */
+export const refresherOf = (s: State): LessonId | null => (refresherRunning(s) ? s.refresher.pending : null)
 
 // =============================================================================================
 // M-FOUND (W4b): the foundations screens (plan A-ladder/foundations.md §4; ladder.md L0 to L3, L6): which screens an
@@ -905,6 +1779,10 @@ export const FOUND_JUDGES: Record<string, FoundJudge> = {
     ]),
   ),
 }
+
+// M-GUIDED hand-off W1 (PM-2026-11-28-mguided §D): the guided `judge` reads ITEM_JUDGES, so L7's hold item and L10's
+// compare items are judged by M-FOUND's judges (FoundVerdict is a Verdict: FoundIdea is the engine's MoIdea).
+Object.assign(ITEM_JUDGES, FOUND_JUDGES)
 
 /** The verdict on a foundations answer, or null when the ask takes no such answer. */
 export function judgeFound(s: State, ask: Ask, value: Answer): FoundVerdict | null {

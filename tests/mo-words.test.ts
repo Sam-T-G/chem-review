@@ -106,6 +106,693 @@ describe('the wording scan (prose-voice; copy.md list, MO-PLAN §6.5)', () => {
 })
 
 // =============================================================================================
+// M-GUIDED (W4b): the coach cards. Every card the guided steps can show, for every species and wrong answer the
+// engine names and every try, swept against every part still open on its screen (the leak-fix pattern of
+// tests/shapes-leak.test.ts and exercise-words.test.ts, M-0026; learning-apps "no card gives away what the screen
+// asks"). The answers are the engine's reference fills (src/chem/mo.ts, keyed by hand in tests/mo-pool.ts); the
+// patterns say what on screen would hand an open answer over: a count, a bond order, an order, a level, a word.
+import { fill as moFill, fillCount as moFillCount, levelsOf, levelText, moKey, parseMoKey, rank as moRank, candidateFills, type Fill, type LevelId, type MoSpecies } from '../src/chem/mo'
+import { assessFill, checkLevelCount, checkAtomCount, checkBondOrder, checkChange, checkConfig, checkForms, checkMagnetism, checkOrder, checkRanking, checkSort, checkStrongest, checkTallies, checkTotal, checkUnpaired, checkUnpairedMarks, predicted, type MoIdea } from '../src/chem/mo-assess'
+import { answerTry, coachShown, formula, type CoachCase, type Face } from '../src/modules/mo/coach'
+import { g72Parts } from '../src/modules/mo/actions'
+import { LESSONS, CORE_RUN_SPECIES } from '../src/modules/mo/flow'
+
+const CORE = [...new Set([...CORE_RUN_SPECIES, 'he2-p1', 'h2-p1', 'h2-m1', 'li2-p1', 'be2-p1', 'b2-p1', 'c2-p2', 'c2-m1', 'f2-p2', 'n2-p1'])]
+const sp = (k: string): MoSpecies => {
+  const p = parseMoKey(k)
+  if (!p.ok) throw new Error(k)
+  return p.s
+}
+const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** A number as it stands alone in a line (not part of 12, 1½, σ2s or ^2). */
+const numRe = (x: string | number) => `(?<![\\dA-Za-z½^.σπ*/])${esc(String(x))}(?![\\d½])`
+
+/** One answer still open, and what would hand it over. `own`: the open part the card answers (its own answer token
+ *  may be named there). `tries`: only these tries (G6 writes the board's counts in prose on try 2, as the draft says). */
+type Open = { what: string; re: RegExp; test?: (text: string) => boolean; own?: boolean; tries?: number[] }
+const WORDS_FOR = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen']
+/** A number as a digit or a word (learning review M7: number words). */
+const numAlt = (n: number | string) => (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 16 ? `(?:${numRe(n)}|\\b${WORDS_FOR[n]}\\b)` : numRe(n))
+const ANY_NUM = `(?:\\d+½?|½|\\b(?:${WORDS_FOR.join('|')})\\b)`
+type Shown = { where: string; face: Face; text: string; lines: string[]; own: string | null; open: Open[]; gives: boolean }
+
+/** What would give each answer away, by the part it answers. */
+const OPEN = {
+  count: (n: number): Open => ({ what: `count ${n}`, re: new RegExp(`(\\b(brings?|has|have|holds?|is|are|makes?|gives?|of)\\s+${numAlt(n)}(?! of)(?!\\d)|${numAlt(n)}\\s+(valence\\s+)?electrons?\\b(?! (in|on) (one|each)))`) }),
+  total: (n: number, S: string): Open => ({ what: `total ${n}`, re: new RegExp(`${esc(S)} has ${numRe(n)}\\b(?! \\w+ atoms| electrons? (fewer|more|extra))|\\bmakes? ${numRe(n)}\\b|${numRe(n)} electrons to place|= ${numRe(n)}\\b|${numRe(n)} valence electrons (in all|in total|to place)|total (is|of) ${numRe(n)}`) }),
+  order: (order: string): Open => ({ what: `order ${order}`, re: order === 'mixed' ? /π2p (sits )?below σ2p|σ2p (sits )?above π2p|σ2p up above/ : order === 'unmixed' ? /σ2p (sits )?below π2p|π2p (sits )?above σ2p/ : /uses the 1s diagram/ }),
+  bo: (bo: string): Open => ({ what: `bond order ${bo}`, re: new RegExp(`bond order (of |is |= )?${numRe(bo)}(?! ×)|= ${numRe(bo)}(?!\\s*(electron|×))|${numRe(bo)} bonds?\\b|(single|double|triple) bond`) }),
+  unpaired: (u: number): Open => ({ what: `unpaired ${u}`, re: new RegExp(`${numAlt(u)} unpaired|\\b(but|except) ${numAlt(u)}\\b`) }),
+  magnetism: (): Open => ({ what: 'magnetism', re: /\b(paramagnetic|diamagnetic)\b/i }),
+  ba: (B: number, A: number): Open => ({ what: `counts ${B}/${A}`, re: new RegExp(`${numRe(B)} (electrons )?(are )?in bonding|${numRe(A)} (electrons )?(are )?in antibonding|${numRe(B)} bonding electrons|${numRe(A)} antibonding electrons?`) }),
+  kind: (level: LevelId): Open => ({ what: `${levelText(level)}'s kind`, re: new RegExp(`${esc(levelText(level))}('s)? (is )?(an? )?${level.endsWith('-star') ? 'antibonding' : 'bonding'}`) }),
+  levelCount: (level: LevelId, k: number): Open => ({ what: `${levelText(level)} holds ${k}`, re: new RegExp(`${esc(levelText(level))} (has |holds |gets |takes )?${numRe(k)}(?! (more|fewer|of|and))\\b`) }),
+  term: (level: LevelId, k: number): Open => ({ what: `term (${levelText(level)})^${k}`, re: new RegExp(`\\(${esc(levelText(level))}\\)\\^${k}`) }),
+  config: (terms: readonly { level: LevelId; count: number }[]): Open => ({ what: 'configuration', re: new RegExp(terms.map((x) => `\\(${esc(levelText(x.level))}\\)\\^${x.count}`).join('')) }),
+  level: (level: LevelId, verbs: string): Open => ({ what: `level ${levelText(level)}`, re: new RegExp(`(${verbs}) ${esc(levelText(level))}`) }),
+  dir: (dir: string): Open => ({ what: `direction ${dir}`, re: dir === 'up' ? /\bgoes up\b|\bstronger\b|\brises\b/ : dir === 'down' ? /\bgoes down\b|\bweaker\b|\bfalls\b/ : /\bstays the same\b/ }),
+  best: (name: string, word: RegExp): Open => ({ what: `pick ${name}`, re: new RegExp(`${esc(name)}[^.]{0,40}${word.source}`) }),
+  /** The answer among a short list of candidates: "either 6 or 8", "2 or 2½". */
+  candidates: (n: number | string): Open => ({ what: `candidates holding ${n}`, re: new RegExp(`(either )?${numAlt(n)} or ${ANY_NUM}|${ANY_NUM} or ${numAlt(n)}(?![\\d½])`) }),
+  /** An arithmetic hint that adds up to the answer: "add 6 and 6", "6 + 6", "6 plus 6". */
+  sum: (n: number): Open => ({
+    what: `a sum to ${n}`,
+    re: /$^/,
+    test: (text) => [...text.matchAll(/\badd (\d+) and (\d+)|\b(\d+) (?:\+|plus) (\d+)/gi)].some((m) => Number(m[1] ?? m[3]) + Number(m[2] ?? m[4]) === n),
+  }),
+  /** The diagram given by the range of molecules that use it ("O2 is one of the molecules from O2 to Ne2"). */
+  range: (order: string, S: string): Open => ({ what: `range of ${order}`, re: new RegExp(`${esc(S)}[^.]{0,40}\\b${order === 'unmixed' ? '(O2|F2) (to|through) Ne2' : order === 'mixed' ? '(Li2|B2) (to|through) N2' : 'H2 and He2'}`) }),
+  /** A configuration written in prose: two right terms as "{orbital} with {k}" (G6 try 1). */
+  prose: (terms: readonly { level: LevelId; count: number }[]): Open => ({
+    what: 'configuration in prose',
+    re: terms.length < 2 ? /$^/ : new RegExp(`${esc(levelText(terms[0]!.level))}\\)? (with|has|holds) ${terms[0]!.count}\\b[^.]*${esc(levelText(terms[1]!.level))}\\)? (with|has|holds) ${terms[1]!.count}\\b`),
+    tries: [1],
+  }),
+}
+/** "Confirms a count": a try before the answer must not call the student's answer right or fitting. */
+const CONFIRMS = /\b(is|are|was) (right|correct)\b|\bthat's (right|correct)\b|\bmatches\b|\bfits\b|\bis the count\b(?! for (two|2) neutral)|\bright idea\b|\bclose\b|\bgood\b/
+
+function later(x: MoSpecies, from: 'G2' | 'G3' | 'G4' | 'G5' | 'G6'): Open[] {
+  const f = moFill(x)
+  const out: Open[] = []
+  if (from <= 'G4') out.push(OPEN.bo(boOf(f.bondOrder)), OPEN.ba(f.bonding, f.antibonding))
+  if (from <= 'G5') out.push(OPEN.unpaired(f.unpaired), OPEN.magnetism())
+  if (from <= 'G6') out.push(OPEN.config(f.config))
+  return out
+}
+const boOf = (b: number) => (b % 1 === 0 ? String(b) : `${Math.floor(b) || ''}½`)
+
+/** Every card shown for one case, at each try up to the one that gives the answer. */
+function sweep(c: CoachCase, where: string, own: Open[], after: Open[], choices = 3): Shown[] {
+  const last = answerTry(c.face, choices)
+  const out: Shown[] = []
+  for (let n = 1; n <= last; n++) {
+    const s = coachShown(c, n, choices)
+    const mine = own.map((o) => ({ ...o, own: true }))
+    const open = [...(s.gives ? [] : mine), ...after].filter((o) => !o.tries || o.tries.includes(n))
+    out.push({ where: `${where} try ${n}`, face: c.face, text: s.lines.join(' '), lines: s.lines, own: c.given === undefined ? null : String(c.given), open, gives: s.gives })
+  }
+  return out
+}
+
+function cases(): Shown[] {
+  const out: Shown[] = []
+  for (const k of CORE) {
+    const x = sp(k)
+    const f = moFill(x)
+    const S = formula(x)
+    const el = x.atoms[0]
+    const v = f.electrons / 2 + x.charge / 2
+    // G1a and G1b
+    for (let a = 0; a <= 10; a++) {
+      const ck = checkAtomCount(el, a, true)
+      if (ck.right) continue
+      out.push(...sweep({ face: 'G1a', s: x, ideas: ck.ideas, facts: ck.facts, given: a, atom: el }, `${S} G1a ${a}`, [OPEN.count(v), OPEN.candidates(v)], [OPEN.total(f.electrons, S), OPEN.sum(f.electrons), ...later(x, 'G2'), OPEN.order(f.order)]))
+    }
+    for (let c = 0; c <= 20; c++) {
+      const ck = checkTotal(x, c)
+      if (ck.right) continue
+      out.push(...sweep({ face: 'G1b', s: x, ideas: ck.ideas, facts: ck.facts, given: c }, `${S} G1b ${c}`, [OPEN.total(f.electrons, S), OPEN.candidates(f.electrons), OPEN.sum(f.electrons)], [...later(x, 'G2'), OPEN.order(f.order)]))
+    }
+    // G2 (three pictures, or the two-way form on 4 or fewer valence electrons)
+    const two = f.order !== '1s' && f.electrons <= 4
+    for (const o of two ? (['1s'] as const) : (['1s', 'mixed', 'unmixed'] as const)) {
+      if (o === f.order) continue
+      const ck = checkOrder(x, o)
+      if (ck.right) continue
+      out.push(...sweep({ face: two ? 'G2.two' : 'G2', s: x, ideas: ck.ideas, facts: ck.facts, given: o }, `${S} G2 ${o}`, [OPEN.order(f.order), OPEN.range(f.order, S)], later(x, 'G3'), two ? 2 : 3))
+    }
+    // G3: each idea's candidate board
+    // the engine's candidate boards, plus a board for each G3 card the candidates miss (learning review M7): the
+    // other period 2 order, a π pair crammed into one orbital, and the ion boards of W-MO-44 and 72
+    const boards: [string, Fill][] = Object.entries(candidateFills(f.electrons, f.order)) as [MoIdea, Fill][]
+    const other = f.order === 'mixed' ? 'unmixed' : f.order === 'unmixed' ? 'mixed' : null
+    if (other && f.electrons > 4) boards.push(['other-order board', moFillCount(f.electrons, other)])
+    for (const lv of ['pi2p', 'pi2p-star'] as const) {
+      const [a, b] = lv === 'pi2p' ? (['pi2p-y', 'pi2p-z'] as const) : (['pi2p-star-y', 'pi2p-star-z'] as const)
+      if (f.fill[a]?.length === 1 && f.fill[b]?.length === 1) boards.push([`${lv} crammed`, { ...f.fill, [a]: ['up', 'down'], [b]: [] }])
+    }
+    if (x.charge !== 0 && Math.abs(x.charge) === 1) {
+      const parent = moFill({ atoms: x.atoms, charge: 0 } as MoSpecies).fill
+      const low = levelsOf(f.order)[0]!.orbitals[0]!
+      if (x.charge > 0 && (parent[low]?.length ?? 0) > 0) boards.push(['gap at the bottom', { ...parent, [low]: parent[low]!.slice(1) }])
+      const top = levelsOf(f.order)[levelsOf(f.order).length - 1]!.orbitals[0]!
+      if (x.charge < 0 && (parent[top]?.length ?? 0) < 2) boards.push(['added too high', { ...parent, [top]: [...(parent[top] ?? []), 'up'] }])
+    }
+    for (const [idea, board] of boards) {
+      const a = assessFill(x, f.order, board)
+      if (a.complete) continue
+      const ideas = a.issues.flatMap((i) => ('ideas' in i ? (i.ideas.length ? i.ideas : ['wrong-total' as MoIdea]) : 'idea' in i ? [i.idea] : i.kind === 'hund-pair' ? ['paired-early' as MoIdea] : i.kind === 'over-full' ? ['over-full' as MoIdea] : i.kind === 'same-spin' ? ['same-spin-pair' as MoIdea] : ['singles-opposite' as MoIdea]))
+      const per = (fl: Fill, l: LevelId) => levelsOf(f.order).find((y) => y.level === l)!.orbitals.reduce((n, key) => n + (fl[key]?.length ?? 0), 0)
+      const own = levelsOf(f.order).map((y) => y.level).filter((l) => per(board, l) !== per(f.fill, l) && per(f.fill, l) > 0).map((l) => OPEN.levelCount(l, per(f.fill, l)))
+      out.push(...sweep({ face: 'G3', s: x, ideas, board }, `${S} G3 ${idea}`, own, later(x, 'G4')))
+    }
+    // G4.1 to G4.4
+    for (const t of f.tally.filter((y) => y.n > 0)) {
+      const wrongBox = t.bonding ? 'antibonding' : 'bonding'
+      const ck = checkSort(x, t.level, wrongBox)
+      if (!ck.right) out.push(...sweep({ face: 'G4.1', s: x, ideas: ck.ideas, facts: ck.facts, level: t.level, given: wrongBox }, `${S} G4.1 ${t.level}`, [OPEN.kind(t.level)], [OPEN.ba(f.bonding, f.antibonding), OPEN.bo(boOf(f.bondOrder)), ...later(x, 'G5')]))
+    }
+    const pairs = new Set<string>([String(predicted(x, 'G4.2')['antibonding-ignored'] ?? ''), ...Object.values(predicted(x, 'G4.2')).map(String), `${f.electrons}:0`, `${f.bonding}:0`, `0:${f.antibonding}`, `${f.antibonding}:${f.bonding}`])
+    for (const pr of [...pairs].filter((y) => y.includes(':'))) {
+      const [nb, na] = pr.split(':').map(Number) as [number, number]
+      const ck = checkTallies(x, nb, na)
+      if (ck.right) continue
+      out.push(...sweep({ face: 'G4.2', s: x, ideas: ck.ideas, facts: ck.facts, nb, na }, `${S} G4.2 ${pr}`, [OPEN.ba(f.bonding, f.antibonding)], [OPEN.bo(boOf(f.bondOrder)), ...later(x, 'G5')]))
+    }
+    for (let h2 = 0; h2 <= 8; h2++) {
+      const b = h2 / 2
+      const ck = checkBondOrder(x, b)
+      if (ck.right) continue
+      out.push(...sweep({ face: 'G4.3', s: x, ideas: ck.ideas, facts: ck.facts, given: b }, `${S} G4.3 ${b}`, [OPEN.bo(boOf(f.bondOrder)), OPEN.candidates(boOf(f.bondOrder))], later(x, 'G5')))
+    }
+    if (f.bondOrder === 0) {
+      const ck = checkForms(x, true)
+      if (!ck.right) out.push(...sweep({ face: 'G4.4', s: x, ideas: ck.ideas, facts: ck.facts, given: 'yes' }, `${S} G4.4 yes`, [], later(x, 'G5'), 2))
+    }
+    // G5.1 marks (on the right fill), the faded count, G5.2
+    const singles = (Object.entries(f.fill) as [string, string[]][]).filter(([, e]) => e.length === 1).map(([key]) => ({ key, spot: 'left' as const }))
+    const paired = (Object.entries(f.fill) as [string, string[]][]).filter(([, e]) => e.length === 2).map(([key]) => ({ key, spot: 'right' as const }))
+    const markSets = [[], singles.slice(0, 1), [...singles, ...paired.slice(-1)], paired.slice(-2)]
+    for (const marks of markSets) {
+      const ck = checkUnpairedMarks(x, f.order, f.fill, marks as never)
+      if (ck.right) continue
+      out.push(...sweep({ face: 'G5.1', s: x, ideas: ck.ideas, facts: ck.facts, board: f.fill, marks: marks as never }, `${S} G5.1 marks ${marks.length}`, [OPEN.unpaired(f.unpaired)], [OPEN.magnetism(), OPEN.config(f.config)]))
+    }
+    // G5's faded per-level steppers (the face with c.level set; learning review M7)
+    for (const lt of f.tally.filter((y) => y.n > 0)) {
+      for (let k = 0; k <= 4; k++) {
+        if (k === lt.n) continue
+        const ck = checkLevelCount(x, lt.level, k)
+        out.push(...sweep({ face: 'G5.1.count', s: x, ideas: ck.right ? [] : ck.ideas, level: lt.level, given: k }, `${S} G5 faded ${lt.level} ${k}`, [OPEN.levelCount(lt.level, lt.n)], [OPEN.unpaired(f.unpaired), OPEN.magnetism(), OPEN.config(f.config)]))
+      }
+    }
+    for (let u = 0; u <= 6; u++) {
+      const ck = checkUnpaired(x, u)
+      if (ck.right) continue
+      out.push(...sweep({ face: 'G5.1.count', s: x, ideas: ck.ideas, facts: ck.facts, given: u }, `${S} G5.1 count ${u}`, [OPEN.unpaired(f.unpaired), OPEN.candidates(f.unpaired)], [OPEN.magnetism(), OPEN.config(f.config)]))
+    }
+    for (const given of [undefined, f.unpaired]) {
+      const word = f.magnetism === 'paramagnetic' ? 'diamagnetic' : 'paramagnetic'
+      const ck = checkMagnetism(x, word, given)
+      if (!ck.right) out.push(...sweep({ face: 'G5.2', s: x, ideas: ck.ideas, facts: ck.facts, given: word }, `${S} G5.2 ${word}${given === undefined ? '' : ' after G5.1'}`, [], [OPEN.config(f.config)], 2))
+    }
+    // G6: each idea's configuration, a term left out, a wrong superscript
+    const byText = new Map(levelsOf(f.order).map((l) => [levelText(l.level), l.level]))
+    const parse = (str: string) => [...str.matchAll(/\(([^)]+)\)([⁰¹²³⁴⁵⁶⁷⁸⁹]+|\^?\d+)/g)].map((m) => ({ level: (byText.get(m[1]!) ?? m[1]!) as LevelId, count: Number([...m[2]!.replace('^', '')].map((d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(d) >= 0 ? '⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(d) : d).join('')) }))
+    const configs = [...Object.values(predicted(x, 'G6')).map((y) => parse(String(y))), f.config.slice(1), f.config.map((y, i) => (i === f.config.length - 1 ? { ...y, count: y.count + 1 } : y))]
+    for (const terms of configs) {
+      if (!terms.length) continue
+      const ck = checkConfig(x, terms)
+      if (ck.right) continue
+      const terms1 = f.config.filter((y) => !terms.some((z) => z.level === y.level && z.count === y.count)).map((y) => OPEN.term(y.level, y.count))
+      out.push(...sweep({ face: 'G6', s: x, ideas: ck.ideas, facts: ck.facts, terms }, `${S} G6 ${terms.map((y) => `${y.level}:${y.count}`).join(' ')}`, [OPEN.config(f.config), OPEN.prose(f.config), ...terms1], []))
+    }
+  }
+  // G3c on L12's ions: each wrong level, each wrong direction
+  for (const k of LESSONS.L12.pools.worked.concat(LESSONS.L12.pools.faded, LESSONS.L12.pools.independent)) {
+    const x = sp(k)
+    const parent = { atoms: x.atoms, charge: 0 } as MoSpecies
+    const delta = x.charge < 0 ? 1 : -1
+    const S = formula(x)
+    const ref = moFill(x)
+    const pf = moFill(parent)
+    const rightLevel = (() => {
+      const a = new Map(pf.tally.map((t) => [t.level, t.n]))
+      return ref.tally.find((t) => t.n !== (a.get(t.level) ?? 0))?.level ?? pf.tally.find((t) => (ref.tally.find((r) => r.level === t.level)?.n ?? 0) !== t.n)!.level
+    })()
+    const dir = ref.bondOrder > pf.bondOrder ? 'up' : ref.bondOrder < pf.bondOrder ? 'down' : 'same'
+    for (const l of levelsOf(pf.order).map((y) => y.level)) {
+      if (l === rightLevel) continue
+      const ck = checkChange(parent, delta as 1 | -1, l, dir)
+      if (ck.right) continue
+      out.push(...sweep({ face: 'G3c.move', s: x, ideas: ck.ideas, facts: ck.facts, parent, delta, level: l }, `${S} G3c.move ${l}`, [OPEN.level(rightLevel, 'from|leaves|off|into|to|joins|in')], [OPEN.dir(dir), OPEN.bo(boOf(ref.bondOrder))]))
+    }
+    for (const d of ['up', 'down', 'same'] as const) {
+      if (d === dir) continue
+      const ck = checkChange(parent, delta as 1 | -1, rightLevel, d)
+      if (ck.right) continue
+      out.push(...sweep({ face: 'G3c.dir', s: x, ideas: ck.ideas, facts: ck.facts, parent, delta, level: rightLevel, given: d }, `${S} G3c.dir ${d}`, [OPEN.dir(dir)], [OPEN.bo(boOf(ref.bondOrder))], 3))
+    }
+  }
+  // G7 on L13's series: wrong rankings, each wrong pick for each part
+  for (const e of [...LESSONS.L13.pools.worked, ...LESSONS.L13.pools.faded, ...LESSONS.L13.pools.independent]) {
+    const list = e.slice(7).split(',').map(sp)
+    const name = list.map(formula).join(', ')
+    const top = moRank(list, 'bond-order').groups
+    const best = (part: string) => {
+      const key = part === 'c' ? 'stability' : part === 'd' || part === 'd0' ? 'bond-length' : 'bond-strength'
+      return moRank(list, key).groups[0]!
+    }
+    const word: Record<string, RegExp> = { a: /shortest/, b: /strongest/, c: /most stable/, d: /longest/, d0: /longest/ }
+    const pickOpen = (part: string) => best(part).map((k) => OPEN.best(formula(sp(k)), word[part]!))
+    const flat = top.flat()
+    for (const ranking of [[...flat].reverse(), flat.length > 2 ? [flat[1]!, flat[0]!, ...flat.slice(2)] : [flat[1]!, flat[0]!]]) {
+      const groups = ranking.map((k) => [k])
+      const rc = checkRanking(list, 'bond-order', groups)
+      if (rc.right) continue
+      out.push(...sweep({ face: 'G7.1', s: list[0]!, ideas: rc.ideas, list, ranking: groups }, `${name} G7.1 ${ranking.join(' ')}`, [OPEN.best(formula(sp(flat[0]!)), /highest/)], g72Parts(list).flatMap(pickOpen)))
+    }
+    for (const part of g72Parts(list)) {
+      for (const m of list) {
+        if (best(part).includes(moKey(m))) continue
+        const key = part === 'c' ? 'stability' : part === 'd' || part === 'd0' ? 'bond-length' : 'bond-strength'
+        const ck = checkStrongest(list, key, moKey(m))
+        if (ck.right) continue
+        const rest = g72Parts(list).slice(g72Parts(list).indexOf(part) + 1).flatMap(pickOpen)
+        out.push(...sweep({ face: 'G7.2', s: list[0]!, ideas: ck.ideas, facts: ck.facts, list, part, given: moKey(m) }, `${name} G7.2 ${part} ${formula(m)}`, pickOpen(part), rest, list.length))
+      }
+    }
+  }
+  return out
+}
+
+/** The card text with the student's own answer taken out as a token (a standalone number, or a word), and only for the
+ *  part it was picked for (learning review M7: "O2^2+" and "σ2s" keep their 2s). */
+function maskOwn(c: Shown): string {
+  if (!c.own) return c.text
+  const tok = /^\d+(\.\d+)?$/.test(c.own) ? new RegExp(numRe(c.own.replace('.5', '½').replace(/^0½$/, '½')), 'g') : new RegExp(`\\b${esc(c.own)}\\b`, 'g')
+  return c.text.replace(tok, ' ')
+}
+/** Every open answer a shown card names. */
+function leaksOf(c: Shown): string[] {
+  return c.open
+    .filter((o) => {
+      const text = o.own ? maskOwn(c) : c.text
+      return o.re.test(text) || !!o.test?.(text)
+    })
+    .map((o) => `${c.where} names the open ${o.what}: ${c.text}`)
+}
+const planted = (text: string, open: Open[], own: string | null = null): Shown => ({ where: 'planted', face: 'G1a', text, lines: [text], own, open, gives: false })
+
+describe('M-GUIDED coach cards: the sweep (wrong-ideas.md §1.3, §1.4; M-0026)', () => {
+  const all = cases()
+  it('covers every guided face on every core species', () => {
+    expect(all.length).toBeGreaterThan(2000)
+    for (const face of ['G1a', 'G1b', 'G2', 'G2.two', 'G3', 'G3c.move', 'G3c.dir', 'G4.1', 'G4.2', 'G4.3', 'G4.4', 'G5.1', 'G5.1.count', 'G5.2', 'G6', 'G7.1', 'G7.2'] as Face[]) expect(all.some((c) => c.face === face), face).toBe(true)
+  })
+  it('every card line is filled, in the notation, and passes the wording scan', () => {
+    const bad = all.flatMap((c) => c.lines.filter((l) => !l || /\{|\}|undefined|NaN|null|\[TBD/.test(l) || /[⁰-₟¹²³—]/.test(l) || voiceProblems(l).length).map((l) => `${c.where}: ${JSON.stringify(l)}`))
+    expect([...new Set(bad)].slice(0, 40)).toEqual([])
+  })
+  it('the patterns catch a planted leak of each kind', () => {
+    expect(OPEN.count(6).re.test('One oxygen atom brings 6.')).toBe(true)
+    expect(OPEN.total(12, 'O2').re.test('O2 has 12 electrons to place.')).toBe(true)
+    expect(OPEN.total(2, 'H2').re.test('H2 has 2 hydrogen atoms.')).toBe(false)
+    expect(OPEN.order('mixed').re.test('In N2, π2p sits below σ2p.')).toBe(true)
+    expect(OPEN.bo('2½').re.test("N2^−'s bond order is 2½.")).toBe(true)
+    expect(OPEN.bo('2').re.test('2½ is not right')).toBe(false)
+    expect(OPEN.ba(8, 4).re.test('O2 has 8 electrons in bonding orbitals.')).toBe(true)
+    expect(OPEN.unpaired(2).re.test('O2 has 2 unpaired electrons.')).toBe(true)
+    expect(OPEN.magnetism().re.test('so O2 is paramagnetic')).toBe(true)
+    expect(OPEN.kind('pi2p').re.test('π2p is a bonding level')).toBe(true)
+    expect(OPEN.config([{ level: 'sigma2s', count: 2 }, { level: 'sigma2s-star', count: 1 }]).re.test('(σ2s)^2(σ*2s)^1')).toBe(true)
+    expect(OPEN.level('pi2p-star', 'leaves').re.test('the electron leaves π*2p')).toBe(true)
+    expect(OPEN.dir('up').re.test('the bond gets stronger')).toBe(true)
+    expect(CONFIRMS.test('6 is right for one oxygen atom.')).toBe(true)
+    expect(CONFIRMS.test("0 can't be right for an odd number of electrons.")).toBe(false)
+  })
+  it('the sweep catches the 8 kinds the learning review planted (M7), and a leak equal to the student\'s own number', () => {
+    const own = (o: Open): Open => ({ ...o, own: true })
+    expect(leaksOf(planted('One oxygen atom has six valence electrons.', [own(OPEN.count(6))]))).not.toEqual([])
+    expect(leaksOf(planted('The count is either 6 or 8.', [own(OPEN.candidates(6))]))).not.toEqual([])
+    expect(CONFIRMS.test('6 is the count for one oxygen atom.')).toBe(true)
+    expect(leaksOf(planted('Add 6 and 6 to get the count.', [own(OPEN.sum(12))]))).not.toEqual([])
+    expect(leaksOf(planted('O2 is one of the molecules from O2 to Ne2.', [own(OPEN.range('unmixed', 'O2'))]))).not.toEqual([])
+    expect(leaksOf(planted('Every orbital but 2 holds a pair.', [OPEN.unpaired(2)]))).not.toEqual([])
+    expect(leaksOf(planted('Write σ2s with 2, σ*2s with 2, σ2p with 2.', [own(OPEN.prose([{ level: 'sigma2s', count: 2 }, { level: 'sigma2s-star', count: 2 }]))]))).not.toEqual([])
+    expect(CONFIRMS.test('You have the right idea, 2 is close.')).toBe(true)
+    // the student typed 2 at G4.3; the unpaired count 2 is a later open part, so the own answer masks nothing there
+    expect(leaksOf(planted('B2 has 2 unpaired electrons.', [OPEN.unpaired(2)], '2'))).not.toEqual([])
+    // the own answer is masked as a token only: "O2^2+" keeps its digits
+    expect(maskOwn(planted('2 is not O2^2+\'s count.', [], '2'))).toBe('  is not O2^2+\'s count.')
+  })
+  it('no card names the answer of a part still open on its screen', () => {
+    const found = all.flatMap(leaksOf)
+    expect([...new Set(found)].slice(0, 60)).toEqual([])
+  })
+  it('no try before the answer calls the student\'s answer right or fitting (the "confirms a count" leak)', () => {
+    const found = all.filter((c) => !c.gives && CONFIRMS.test(c.text)).map((c) => `${c.where}: ${c.text}`)
+    expect(found.slice(0, 30)).toEqual([])
+  })
+})
+
+// The panel's own rows (prompts, how-to lines, right lines, the predictions, OWN_WORDS) swept the same way: whole
+// lessons run with right answers, and at every state the panel's text names no answer of a part still open
+// (learning review M7).
+import * as A from '../src/modules/mo/actions'
+import { panelHtml } from '../src/modules/mo/ui/panel'
+/** The drawn σ and π (kit orbHtml, which the panel's body sentences get since fix round 3) read back as the name on
+ *  screen, so a text read of the panel sees "π*2p" and not the spoken copy for screen readers. */
+const orbBack = (h: string) => h.replace(/<span class="mo-orb">[\s\S]*?<sup>(\*?)<\/sup><sub>([^<]*)<\/sub><\/span><span class="mo-orb-say">(sigma|pi)[^<]*<\/span><\/span>/g, (_, star: string, sub: string, l: string) => `${l === 'pi' ? 'π' : 'σ'}${star}${sub}`)
+import { initialState } from '../src/modules/mo/actions'
+
+function rightFor(s: A.State): A.Answer | null {
+  const x = A.speciesOf(s)
+  if (!x) return null
+  const f = moFill(x)
+  const st = s.step
+  if (st === 'G1a') return { kind: 'atoms', counts: { [x.atoms[0]]: f.electrons / 2 + x.charge / 2 } }
+  if (st === 'G1b') return { kind: 'number', value: f.electrons }
+  if (st === 'G2') return { kind: 'choice', value: f.order }
+  if (st === 'G3c.move') {
+    const ch = A.changesOf(s)![A.g3cIndex(s)]!
+    return { kind: 'change', delta: ch.delta, level: ch.level }
+  }
+  if (st === 'G3c.dir') {
+    const ch = A.changesOf(s)!
+    const d = ch[ch.length - 1]!.after - ch[0]!.before
+    return { kind: 'choice', value: d > 0 ? 'up' : d < 0 ? 'down' : 'same' }
+  }
+  if (st === 'G3') return { kind: 'fill', fill: f.fill }
+  if (st === 'G4.2') return { kind: 'tallies', bonding: f.bonding, antibonding: f.antibonding }
+  if (st === 'G4.3') return { kind: 'number', value: f.bondOrder }
+  if (st === 'G4.4') return { kind: 'choice', value: f.forms ? 'yes' : 'no' }
+  if (st === 'G5.1') return A.stepMode(s, 'G5.1') === 'faded' ? (A.levelsDone(s) ? { kind: 'number', value: f.unpaired } : { kind: 'levels', counts: Object.fromEntries(f.tally.filter((y) => y.n > 0).map((y) => [y.level, y.n])) }) : { kind: 'marks', marks: (Object.entries(f.fill) as [string, string[]][]).filter(([, e]) => e.length === 1).map(([key]) => ({ key: key as never, spot: 'left' as const })) }
+  if (st === 'G5.2') return { kind: 'choice', value: f.magnetism }
+  if (st === 'G6') return { kind: 'config', terms: f.config.map((y) => ({ level: y.level, count: y.count })) }
+  if (st === 'G7.1') return { kind: 'ranking', groups: moRank(A.seriesOf(s)!, 'bond-order').groups }
+  if (st === 'G7.2') {
+    const part = A.g72Part(s)!
+    return { kind: 'choice', value: moRank(A.seriesOf(s)!, part === 'c' ? 'stability' : part === 'a' || part === 'b' ? 'bond-strength' : 'bond-length').groups[0]![0]! }
+  }
+  return null
+}
+/** What the panel must not show while each answer is still open. */
+function openOnPanel(s: A.State): Open[] {
+  const x = A.speciesOf(s)
+  if (!x || !s.step) return []
+  const f = moFill(x)
+  const done = (k: string) => A.settled(s.answers[k])
+  const out: Open[] = []
+  if (!done('G4.3')) out.push(OPEN.bo(boOf(f.bondOrder)))
+  if (!done('G4.2')) out.push(OPEN.ba(f.bonding, f.antibonding))
+  if (!done('G5.1')) out.push(OPEN.unpaired(f.unpaired))
+  if (!done('G5.2')) out.push({ what: 'magnetism', re: /\bis (paramagnetic|diamagnetic)\b/i })
+  if (!done('G6')) out.push(OPEN.config(f.config))
+  if (!done('G2') && A.stepMode(s, 'G2') === 'asked') out.push(OPEN.order(f.order))
+  return out
+}
+
+describe('M-GUIDED panel rows: no open answer on the panel (learning review M7)', () => {
+  for (const lesson of ['L3', 'L4', 'L5', 'L8', 'L9', 'L11', 'L12', 'L13'] as const) {
+    it(`${lesson}: every state of a run`, () => {
+      let s = A.openLesson(initialState('lessons'), lesson)
+      const found: string[] = []
+      for (let i = 0; i < 600 && !s.solved.includes(lesson) && s.entry; i++) {
+        const text = orbBack(panelHtml(s)).replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/\s+/g, ' ')
+        // a worked example's lines are the app's own moves (ladder §2.2), so they may say what they show
+        if (!A.worked(s)) for (const o of openOnPanel(s)) if (o.re.test(text)) found.push(`${lesson} ${s.entry} ${s.step} names the open ${o.what}: ${text.slice(0, 160)}`)
+        const before = s
+        const w = A.worked(s)
+        if (A.openPrediction(s)) s = A.commitHook(s, A.openPrediction(s)!.choices[0]!.value)
+        else if (w && s.move < w.lines.length) s = A.next(s)
+        else if (w && w.predict && !s.predictions.worked?.committed) s = A.predictWorked(s, w.predict.right)
+        else if (w || !s.step || A.groupDone(s)) s = A.next(s)
+        else if (s.step === 'G4.1') {
+          const t = moFill(A.speciesOf(s)!).tally.find((y) => y.n > 0 && !s.answers['G4.1']?.parts?.[y.level])!
+          s = A.sortLevel(s, t.level, t.bonding ? 'bonding' : 'antibonding')
+        } else s = A.answer(s, { step: s.step }, rightFor(s)!)
+        if (s === before) break
+      }
+      expect([...new Set(found)].slice(0, 20)).toEqual([])
+    })
+  }
+})
+
+describe('M-GUIDED fix round 1: what the panel shows', () => {
+  /** A state at one step of a lesson entry, with every earlier step right. */
+  function at(lesson: string, entry: string, step: string, phase: 'worked' | 'faded' | 'independent' = 'independent'): A.State {
+    let s = A.openEntryAt(A.openLesson(initialState('lessons'), lesson as never), entry, phase)
+    for (let i = 0; i < 200 && s.step !== step; i++) {
+      if (A.groupDone(s)) s = A.next(s)
+      else if (s.step === 'G4.1') {
+        const t = moFill(A.speciesOf(s)!).tally.find((y) => y.n > 0 && !s.answers['G4.1']?.parts?.[y.level])!
+        s = A.sortLevel(s, t.level, t.bonding ? 'bonding' : 'antibonding')
+      } else s = A.answer(s, { step: s.step! }, rightFor(s)!)
+    }
+    return s
+  }
+  const text = (s: A.State) => orbBack(panelHtml(s)).replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/\s+/g, ' ')
+  it('B6: a wrong G4.1 drop gets its card on its own try count', () => {
+    let s = at('L4', 'o2', 'G4.1')
+    s = A.sortLevel(s, 'pi2p', 'antibonding')
+    expect(panelHtml(s)).toMatch(/data-card="W-MO-76"/)
+    expect(text(s)).toMatch(/Look at π2p's label/)
+  })
+  it('B6: a wrong G3c move gets its card', () => {
+    let s = at('L12', 'o2-p2', 'G3c.move')
+    s = A.answer(s, { step: 'G3c.move' }, { kind: 'change', delta: -1, level: 'sigma2s' })
+    expect(panelHtml(s)).toMatch(/data-card="W-MO-44"/)
+  })
+  it('M3: G4.3 and G4.2 steppers start on "?" (0 is an answer on some species)', () => {
+    const s = at('L4', 'he2', 'G4.2')
+    expect(panelHtml(s)).toMatch(/data-cue="stepper:bonding"[\s\S]*?<output class="mo-stepper-v" aria-live="polite">\?<\/output>/)
+  })
+  it('learning M1: a G3 fill handed over shows a card with words (the right fill), never an empty card', () => {
+    let s = at('L8', 'c2', 'G3')
+    for (const f of [moFillCount(8, 'unmixed'), {}, { sigma2s: ['up'] }]) s = A.answer(s, { step: 'G3' }, { kind: 'fill', fill: f as never })
+    expect(s.answers.G3).toMatchObject({ given: true })
+    const html = panelHtml(s)
+    const cards = [...html.matchAll(/<div class="mo-piece mo-coach"[\s\S]*?<\/div>\s*<\/div>/g)].map((m) => m[0].replace(/<[^>]+>/g, '').trim())
+    for (const c of cards) expect(c.length).toBeGreaterThan(10)
+    expect(text(s)).toMatch(/C 2 's 8 electrons fill from the bottom/)
+  })
+  it('B3: the G6 tray shows all 8 labels in the fixed order', () => {
+    const s = at('L11', 'n2', 'G6')
+    const tray = [...panelHtml(s).matchAll(/data-act="term" data-v="([^"]+)"/g)].map((m) => m[1])
+    expect(tray).toEqual([...A.G6_TRAY])
+  })
+})
+
+describe('M-GUIDED board input for G4.1 and G5.1 (lead 2026-11-28): the pure rules', () => {
+  it('G5.1 targets: one electron is the whole orbital; two are a left and a right half; none is no target', async () => {
+    const { spotAt } = await import('../src/modules/mo/ui/panel')
+    expect(spotAt(0.9, 1)).toBe('left')
+    expect(spotAt(0.2, 2)).toBe('left')
+    expect(spotAt(0.7, 2)).toBe('right')
+    expect(spotAt(0.5, 0)).toBeNull()
+  })
+  it('G4.1 zones: each box plus 16 px, split at the middle of the gap, 6 px hysteresis keeps the zone a copy is in', async () => {
+    const { boxAt } = await import('../src/modules/mo/ui/panel')
+    const bond = { left: 0, top: 0, right: 100, bottom: 50 }
+    const anti = { left: 110, top: 0, right: 210, bottom: 50 }
+    expect(boxAt({ x: 50, y: 25 }, bond, anti, null)).toBe('bonding')
+    expect(boxAt({ x: 160, y: 25 }, bond, anti, null)).toBe('antibonding')
+    expect(boxAt({ x: 104, y: 25 }, bond, anti, null)).toBe('bonding')
+    expect(boxAt({ x: 108, y: 25 }, bond, anti, 'bonding')).toBe('bonding')
+    expect(boxAt({ x: 112, y: 25 }, bond, anti, 'bonding')).toBe('antibonding')
+    expect(boxAt({ x: 50, y: 90 }, bond, anti, null)).toBeNull()
+    expect(boxAt({ x: -10, y: 25 }, bond, anti, null)).toBe('bonding')
+  })
+})
+
+describe('M-GUIDED fix round 2: pure rules of the panel (review w4b-mguided-code-r2)', () => {
+  it('N4: on a phone the zones grow outward and down, never up; on desktop every side; 6 px hysteresis at every edge', async () => {
+    const { boxAt } = await import('../src/modules/mo/ui/panel')
+    const bond = { left: 0, top: 100, right: 100, bottom: 150 }
+    const anti = { left: 110, top: 100, right: 210, bottom: 150 }
+    expect(boxAt({ x: 50, y: 90 }, bond, anti, null, true)).toBeNull()
+    expect(boxAt({ x: 50, y: 90 }, bond, anti, null, false)).toBe('bonding')
+    expect(boxAt({ x: 50, y: 160 }, bond, anti, null, true)).toBe('bonding')
+    // in the zone already: 6 px past its bottom edge (16 + 6 = 22 below) it stays, 7 px past it leaves
+    expect(boxAt({ x: 50, y: 171 }, bond, anti, 'bonding', true)).toBe('bonding')
+    expect(boxAt({ x: 50, y: 173 }, bond, anti, 'bonding', true)).toBeNull()
+    expect(boxAt({ x: 50, y: 171 }, bond, anti, null, true)).toBeNull()
+  })
+  it('M1: H6 part 2 plays the stronger film when the bond order rises and the weaker one when it falls', async () => {
+    const { h6Variant } = await import('../src/modules/mo/ui/panel')
+    const on = (key: string) => A.openEntryAt(A.openLesson(initialState('lessons'), 'L12'), key, 'independent')
+    expect(h6Variant(on('o2-p2'))).toBe('O2+')
+    expect(h6Variant(on('o2-m2'))).toBe('N2+')
+    expect(h6Variant(on('c2-m2'))).toBe('O2+')
+    expect(h6Variant(on('f2-p1'))).toBe('O2+')
+  })
+  it('M2: a right answer whose shot fires its own haptic gets no S1 bond of its own', async () => {
+    const { s1Bond } = await import('../src/modules/mo/ui/panel')
+    expect(s1Bond(true, false)).toBe(true)
+    expect(s1Bond(true, true)).toBe(false)
+    expect(s1Bond(false, false)).toBe(false)
+  })
+  it('B4: the hand pokes every choice in turn from a start that changes by problem, and is quiet in G7.2 and predictions', async () => {
+    const { handIndex, handQuiet } = await import('../src/modules/mo/ui/panel')
+    const seen = new Set([0, 1, 2, 3, 4, 5].map((k) => handIndex(3, 'o2', k * 1300, false)))
+    expect(seen.size).toBe(3)
+    expect(handIndex(3, 'o2', 0, false)).not.toBe(handIndex(3, 'n2', 0, false))
+    expect(handIndex(3, 'o2', 5000, true)).toBe(handIndex(3, 'o2', 0, true))
+    const g72 = { ...A.openEntryAt(A.openLesson(initialState('lessons'), 'L13'), 'series:b2,b2-p1', 'independent'), step: 'G7.2' as const }
+    expect(handQuiet(g72)).toBe(true)
+    expect(handQuiet(A.openEntryAt(A.openLesson(initialState('lessons'), 'L12'), 'o2-p1', 'worked'))).toBe(true)
+  })
+  it('B3: the panel\'s G6 tap takes any chip (a 1s term, an empty level) and a second tap sends it back', async () => {
+    const { g6Edit } = await import('../src/modules/mo/ui/panel')
+    let terms = g6Edit([], 'term', 'sigma1s')
+    terms = g6Edit(terms, 'term', 'sigma2p-star')
+    expect(terms.map((x) => x.level)).toEqual(['sigma1s', 'sigma2p-star'])
+    expect(g6Edit(terms, 'term', 'sigma1s').map((x) => x.level)).toEqual(['sigma2p-star'])
+  })
+  it('minor: a σ term takes 1 or 2, a π term 1 to 4', async () => {
+    const { supRange } = await import('../src/modules/mo/ui/panel')
+    expect(supRange('sigma2s')).toEqual([1, 2])
+    expect(supRange('pi2p-star')).toEqual([1, 2, 3, 4])
+  })
+})
+
+describe('M-GUIDED fix round 3 (learning review r2)', () => {
+  /** A state at one step of a lesson entry, with every earlier step right (fix round 1's helper). */
+  function at(lesson: string, entry: string, step: string, phase: 'worked' | 'faded' | 'independent' = 'independent'): A.State {
+    let s = A.openEntryAt(A.openLesson(initialState('lessons'), lesson as never), entry, phase)
+    for (let i = 0; i < 200 && s.step !== step; i++) {
+      if (A.groupDone(s)) s = A.next(s)
+      else if (s.step === 'G4.1') {
+        const t = moFill(A.speciesOf(s)!).tally.find((y) => y.n > 0 && !s.answers['G4.1']?.parts?.[y.level])!
+        s = A.sortLevel(s, t.level, t.bonding ? 'bonding' : 'antibonding')
+      } else s = A.answer(s, { step: s.step! }, rightFor(s)!)
+    }
+    return s
+  }
+  it('R2-B1: a body sentence (the G3 prompt) links its terms; the step rail and the check chips never do', () => {
+    const s = at('L9', 'n2', 'G3')
+    const html = panelHtml(s)
+    const prompt = /data-k="g3-q"[^>]*>([\s\S]*?)<\/p>/.exec(html)![1]!
+    expect(prompt).toMatch(/class="mb-term"/)
+    const rail = [...html.matchAll(/<li class="mo-rail-dot"[\s\S]*?<\/li>/g)].map((m) => m[0])
+    expect(rail.length).toBeGreaterThan(0)
+    for (const li of rail) expect(li).not.toMatch(/mb-term/)
+  })
+  it('R2-B1: the "Bond order" rail label never becomes a term button, on any step of a lesson', () => {
+    for (const [lesson, entry] of [['L4', 'o2'], ['L9', 'c2'], ['L11', 'n2'], ['L13', 'series:b2,b2-p1']] as const) {
+      let s = A.openEntryAt(A.openLesson(initialState('lessons'), lesson), entry, 'independent')
+      for (let i = 0; i < 200 && s.step; i++) {
+        const html = panelHtml(s)
+        for (const m of html.matchAll(/<li class="mo-rail-dot"[\s\S]*?<\/li>/g)) expect(m[0]).not.toMatch(/mb-term/)
+        if (A.groupDone(s)) s = A.next(s)
+        else if (s.step === 'G4.1') {
+          const t = moFill(A.speciesOf(s)!).tally.find((y) => y.n > 0 && !s.answers['G4.1']?.parts?.[y.level])
+          if (!t) break
+          s = A.sortLevel(s, t.level, t.bonding ? 'bonding' : 'antibonding')
+        } else {
+          const r = rightFor(s)
+          if (!r) break
+          s = A.answer(s, { step: s.step!, ...(s.step === 'G7.2' ? { part: A.g72Part(s) ?? undefined } : {}) } as never, r)
+        }
+      }
+    }
+  })
+  it('R2-B1: a coach card\'s lines link their terms (G4.2 wrong counts)', () => {
+    let s = at('L4', 'o2', 'G4.2')
+    s = A.answer(s, { step: 'G4.2' }, { kind: 'tallies', bonding: 3, antibonding: 9 })
+    // the card runs to its sheet handle (design fix round 1 added the handle after the card's lines)
+    const card = /<div class="mo-piece mo-coach"[\s\S]*?class="mo-sheet-h"/.exec(panelHtml(s))![0]
+    expect(card).toMatch(/class="mb-term"/)
+  })
+  it('R2-M1: G3\'s answer line agrees in number: "H2^+\'s 1 electron fills from the bottom"', () => {
+    const one = coachShown({ face: 'G3', s: sp('h2-p1'), ideas: [], board: {} }, 3)
+    expect(one.lines.join(' ')).toContain("H2^+'s 1 electron fills from the bottom: σ1s 1.")
+    const many = coachShown({ face: 'G3', s: sp('c2'), ideas: [], board: {} }, 3)
+    expect(many.lines.join(' ')).toMatch(/C2's 8 electrons fill from the bottom/)
+  })
+  it('R2-m2: the faded stepper on a π level names its 2 lines', () => {
+    const c: CoachCase = { face: 'G5.1.count', s: sp('c2'), ideas: [], given: 5, level: 'pi2p' }
+    expect(coachShown(c, 2).lines.join(' ')).toContain("Each arrow on π2p's 2 lines is 1 electron.")
+    const sigma: CoachCase = { face: 'G5.1.count', s: sp('c2'), ideas: [], given: 1, level: 'sigma2s' }
+    expect(coachShown(sigma, 2).lines.join(' ')).toContain("Each arrow on σ2s's line is 1 electron.")
+  })
+  it('R2-m3: a faded stepper answer that is too low gets the "every arrow" why; too high keeps the room why', () => {
+    const low = coachShown({ face: 'G5.1.count', s: sp('c2'), ideas: [], given: 2, level: 'pi2p' }, 1).lines.join(' ')
+    expect(low).toContain("π2p's count takes every arrow on its 2 lines.")
+    const lowSigma = coachShown({ face: 'G5.1.count', s: sp('c2'), ideas: [], given: 1, level: 'sigma2s' }, 1).lines.join(' ')
+    expect(lowSigma).toContain("σ2s's count takes every arrow on its line.")
+    const high = coachShown({ face: 'G5.1.count', s: sp('h2-p1'), ideas: [], given: 2, level: 'sigma1s' }, 1).lines.join(' ')
+    expect(high).toContain('A level holds only the electrons drawn on it, which can be fewer than it has room for.')
+  })
+  it('R2-m4: G7.2 on a bond order 0 pair names the card with the bond on the answer try', () => {
+    const list = [sp('he2'), sp('he2-p1')]
+    const shown = coachShown({ face: 'G7.2', s: list[0]!, ideas: [], given: 'he2', list, part: 'd0' } as CoachCase, 1, list.length)
+    expect(shown.gives).toBe(true)
+    expect(shown.lines.join(' ')).toContain('He2 has bond order 0, so it has no bond to measure. He2^+ is the only one with a bond.')
+  })
+})
+
+describe('M-GUIDED design fix round 1', () => {
+  const plainText = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/\s+/g, ' ')
+  function at(lesson: string, entry: string, step: string): A.State {
+    let s = A.openEntryAt(A.openLesson(initialState('lessons'), lesson as never), entry, 'independent')
+    for (let i = 0; i < 200 && s.step !== step; i++) {
+      if (A.groupDone(s)) s = A.next(s)
+      else s = A.answer(s, { step: s.step! }, rightFor(s)!)
+    }
+    return s
+  }
+  it('G1b on a period 1 molecule says the electrons are on the 1s diagram, never the 2s and 2p', () => {
+    for (const [lesson, entry] of [['L3', 'h2'], ['L4', 'h2-m1'], ['L4', 'h2-p1']] as const) {
+      let s: A.State
+      try {
+        s = at(lesson, entry, 'G1b')
+      } catch {
+        continue
+      }
+      s = A.answer(s, { step: 'G1b' }, rightFor(s)!)
+      const text = plainText(panelHtml(s))
+      expect(text, entry).not.toMatch(/2s and 2p/)
+      expect(text, entry).toMatch(/1s/)
+      expect(text, entry).not.toMatch(/\(n = 1|\{|1 electrons/)
+    }
+  })
+})
+
+describe('M-GUIDED: every timed change in the cue frame is named in `again` (kit cue M-0032: no loop at rest)', () => {
+  const base = { now: 1000, cueAt: 1000, enter: 450, handFree: false, choices: 1, g51Since: null as number | null, still: false }
+  it('the glow waits for its control\'s entrance, then nothing waits at rest', async () => {
+    const { cueWait } = await import('../src/modules/mo/ui/panel')
+    expect(cueWait({ ...base, now: 1100 })).toBe(351)
+    expect(cueWait({ ...base, now: 1600 })).toBeUndefined()
+  })
+  it('the hand: its free time, then each poke of a group of choices, in every tier but Still', async () => {
+    const { cueWait, HAND_FREE_MS, POKE_MS } = await import('../src/modules/mo/ui/panel')
+    expect(cueWait({ ...base, now: 1500, handFree: true })).toBe(HAND_FREE_MS - 500 + 1)
+    const t = 1000 + HAND_FREE_MS + 100
+    expect(cueWait({ ...base, now: t, handFree: true, choices: 3 })).toBe(POKE_MS - 100 + 1)
+    expect(cueWait({ ...base, now: t, handFree: true, choices: 1 })).toBeUndefined()
+    expect(cueWait({ ...base, now: t, handFree: true, choices: 3, still: true })).toBeUndefined()
+  })
+  it('G5.1: the move to Check 4000 ms after the glow began, and never a wait once it has passed', async () => {
+    const { cueWait } = await import('../src/modules/mo/ui/panel')
+    expect(cueWait({ ...base, now: 2000, g51Since: 1000 })).toBe(3001)
+    expect(cueWait({ ...base, now: 6000, g51Since: 1000 })).toBeUndefined()
+  })
+})
+
+describe('M-GUIDED design fix round 2: H7 and the magnet', () => {
+  const o2InL10 = (step: string): A.State => {
+    let s = A.openEntryAt(A.openLesson(initialState('lessons'), 'L10'), 'o2', 'faded')
+    s = { ...s, predictions: { ...s.predictions, 'PR-O2-LEWIS': { pick: 'paired', committed: true } } as A.State['predictions'] }
+    for (let i = 0; i < 200 && s.step !== step; i++) s = A.groupDone(s) ? A.next(s) : s.step === 'G4.1' ? A.sortLevel(s, moFill(A.speciesOf(s)!).tally.find((y) => y.n > 0 && !s.answers['G4.1']?.parts?.[y.level])!.level, moFill(A.speciesOf(s)!).tally.find((y) => y.n > 0 && !s.answers['G4.1']?.parts?.[y.level])!.bonding ? 'bonding' : 'antibonding') : A.answer(s, { step: s.step! }, rightFor(s)!)
+    return s
+  }
+  it('the 5.0 box restates the prediction beside the Lewis drawing, which carries six pair marks (one per electron pair)', async () => {
+    const { h7Done } = await import('../src/modules/mo/ui/panel')
+    const s = o2InL10('G5.1')
+    const html = panelHtml(s)
+    const box = /<div class="mo-lewis mo-piece" data-k="lewis-g5"[\s\S]*?<\/div>/.exec(html)![0]
+    expect(box.match(/class="mo-h7-br"/g)?.length).toBe(6)
+    expect(box).toMatch(/Your prediction/)
+    expect(h7Done(s)).toBe(false)
+    const after = A.answer(s, { step: 'G5.1' }, rightFor(s)!)
+    expect(h7Done(after)).toBe(true)
+    expect(panelHtml(after)).toMatch(/data-k="pr-lewis-reveal"/)
+  })
+  it('the magnet is drawn with its body, lip, two tips and the field arcs (shown on paramagnetic only, by data-mag)', () => {
+    let s = o2InL10('G5.2')
+    s = A.answer(s, { step: 'G5.2' }, { kind: 'choice', value: 'paramagnetic' })
+    const html = panelHtml(s)
+    expect(html).toMatch(/data-mag="paramagnetic"/)
+    for (const part of ['mo-mag-u', 'mo-mag-lip', 'mo-mag-tip', 'mo-mag-arcs']) expect(html).toContain(part)
+  })
+})
+
+
+// =============================================================================================
 // M-FOUND (W4b, fix round 1 of plan/reviews/w4b-mfound-learning.md): the foundations cards. Every card a foundations
 // screen can show, for every wrong answer and every try up to and including the answer try, rendered the way the panel
 // renders it (coach.ts cardText), swept against the answers still open on its screen (learning-apps "no card gives away
@@ -335,5 +1022,77 @@ describe('M-FOUND fix round 2: the card pictures and the singular rows (learning
     expect(one({ screen: 'F2-6', part: 'h2-b', given: 1, species: 'h2' }, { item: 'F2-6', part: 'h2-b' })).toContain("H2 doesn't have 1 bonding electron.")
     expect(one({ screen: 'F2-6', part: 'he2-a', given: 1, species: 'he2' }, { item: 'F2-6', part: 'he2-a' })).toContain("He2 doesn't have 1 antibonding electron.")
     expect(one({ screen: 'F2-6', part: 'h2-b', given: 0, species: 'h2' }, { item: 'F2-6', part: 'h2-b' })).toContain("H2 doesn't have 0 bonding electrons.")
+  })
+})
+
+// ---------------------------------------------------------------------------------------------
+// M-GUIDED hand-off W2, W4, W6 (PM-2026-11-28-mguided §D): the guided panel stands down for M-FOUND's screens and fills
+import { standsDown } from '../src/modules/mo/ui/panel'
+
+describe('M-GUIDED hand-off: the panel stands down for the foundations screens and the L3 fills', () => {
+  // G3 on the entry with the earlier steps settled and the bank full (the board fills it as G3 opens)
+  const g3At = (entry: string, phase: 'worked' | 'faded'): A.State => {
+    const s = A.openEntryAt(A.openLesson(initialState('lessons'), 'L3'), entry, phase)
+    const ok = { tries: 1, right: true, answer: null, given: false }
+    const n = entry === 'h2' ? 2 : 4
+    return { ...s, step: 'G3', move: 0, answers: { G1a: ok, G1b: ok, G2: { ...ok, tries: 0 } }, board: { placed: {}, owner: {}, marks: [], selected: null, bank: n } }
+  }
+  it('W2: a foundations screen is open: the panel stands down', () => {
+    const s = A.openScreen(A.openLesson(initialState('lessons'), 'L4'), 'F2-6')
+    expect(standsDown(s)).toBe(true)
+  })
+  it('W4: F2-4 move 1 and its line are the guided panel\'s, with Next and no head; the student\'s move is M-FOUND\'s', () => {
+    let s = g3At('h2', 'worked')
+    expect(A.f24Part(s)).toBe('move1')
+    expect(standsDown(s)).toBe(false)
+    let html = panelHtml(s)
+    expect(html).toMatch(/data-act="next"/)
+    expect(html).not.toMatch(/mo-head/)
+    s = A.next(s)
+    html = panelHtml(s)
+    expect(orbBack(html)).toMatch(/The first electron goes in σ1s, the lowest orbital\./)
+    expect(html).toMatch(/data-act="next"/)
+    s = A.next(s)
+    expect(A.f24Part(s)).toBe('fill')
+    expect(standsDown(s)).toBe(true)
+  })
+  it('FD18 and W4: a wrong F2-4 fill is the guided G3\'s; the right one is M-FOUND\'s until H3.forms ends, then the guided Next', () => {
+    let s = A.next(A.next(g3At('h2', 'worked')))
+    const wrong = A.answer(A.addElectron(s, 'sigma1s-star'), { step: 'G3' }, { kind: 'fill', fill: A.addElectron(s, 'sigma1s-star').board.placed })
+    expect(wrong.answers.G3?.right).toBe(false)
+    expect(standsDown(wrong)).toBe(false)
+    expect(panelHtml(wrong)).toMatch(/mo-coach|data-card=/)
+    s = A.addElectron(s, 'sigma1s')
+    s = A.answer(s, { step: 'G3' }, { kind: 'fill', fill: s.board.placed })
+    expect(s.answers.G3?.right).toBe(true)
+    expect(standsDown(s)).toBe(true)
+    expect(standsDown(s, true)).toBe(false)
+    const html = panelHtml(s)
+    expect(html.replace(/<[^>]+>/g, "")).toMatch(/H2 forms\./)
+    expect(html).toMatch(/data-act="next"/)
+    expect(html).not.toMatch(/He2/)
+  })
+  it('W6: F2-5\'s fill is M-FOUND\'s: the panel stands down', () => {
+    let s = g3At('he2', 'faded')
+    s = { ...s, predictions: { ...s.predictions, 'He2-forms': { pick: 'yes', committed: true } }, answers: { ...s.answers, [A.askKey({ screen: 'F2-5', part: '1' })]: { tries: 1, right: false, answer: null, given: false } } }
+    expect(A.f25Fill(s)).toBe(true)
+    expect(standsDown(s)).toBe(true)
+  })
+})
+
+describe('M-GUIDED land check B1: F2-5 hands back to the guided Next once H3.apart is over (lead ruling (a))', () => {
+  it('the right He2 fill on F2-5: M-FOUND\'s panel keeps the screen, the guided foot is a Next, and Next opens L3\'s independent H2+', async () => {
+    const { f25FootHtml } = await import('../src/modules/mo/ui/panel')
+    let s: A.State = A.openEntryAt(A.openLesson(initialState('lessons'), 'L3'), 'he2', 'faded')
+    const ok = { tries: 1, right: true, answer: null, given: false }
+    s = { ...s, step: 'G3', move: 0, answers: { G1a: ok, G1b: ok, G2: { ...ok, tries: 0 }, [A.askKey({ screen: 'F2-5', part: '1' })]: { tries: 1, right: false, answer: { kind: 'choice', value: 'yes' }, given: true } }, predictions: { 'He2-forms': { pick: 'yes', committed: true } }, board: { placed: { sigma1s: ['up', 'down'] }, owner: { sigma1s: ['app', 'app'] }, marks: [], selected: null, bank: 2 } }
+    expect(f25FootHtml(s)).toBe('')
+    s = A.addElectron(A.addElectron(s, 'sigma1s-star'), 'sigma1s-star')
+    s = A.answer(s, { step: 'G3' }, { kind: 'fill', fill: s.board.placed })
+    expect(s.answers.G3?.right).toBe(true)
+    expect(A.f25Fill(s)).toBe(true)
+    expect(f25FootHtml(s)).toMatch(/data-act="next"/)
+    const n = A.next(s)
+    expect({ entry: n.entry, screen: n.screen, phase: A.phaseOfState(n) }).toEqual({ entry: 'h2-p1', screen: null, phase: 'independent' })
   })
 })

@@ -774,6 +774,11 @@ const BUILD: Record<MoTermId, Builder> = {
       { text: 'C2\'s diagram has 6 bonding electrons and 2 antibonding electrons. The 2 antibonding electrons cancel 2 of the bonding ones, which leaves 4, and half of 4 is 2. Bond order = ½ × (6 − 2) = 2.', about: { sp: ['c2'], bo: [2], known: 'L8', fill: ['mixed'] }, pic: bands('c2', 'mixed'), label: 'C2\'s filled diagram with its bonding and antibonding bands and the counts 6 and 2.' },
       noname(6, 2, 2, '2'),
       noname(4, 2, 1, '1'),
+      // M-GUIDED for M-TERMS (lead 2026-11-28): L14's runs now hold L13's series, whose screens ask bond orders 2, 1
+      // and 0 (C2's) or 3, 2 and 1 (O2's) at once, and L14's pool names every core species; two more counts-only
+      // examples in the same reviewed template keep the card open on every G4.3 (lead ruling M4). Learning review.
+      noname(5, 2, 1.5, '1½'),
+      noname(3, 2, 0.5, '½'),
     ]
         // review replacement lines (no "like"); the 0 line stays except where the screen's bond order is 0 (lead ruling), and
     // a fraction the screen asks never shows (MT4); one fraction when a series holds the other two

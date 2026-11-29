@@ -2,6 +2,152 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-29 (mo) M-GUIDED small-phone fixes from the lead's full matrix
+
+- G6 at 320x568 and held sideways at 844x340: the dock's grid column and its rows shrink to the panel's width (`minmax(0, 1fr)`, Check may wrap), so the 8 tray chips and Check stay inside it.
+- Short phones (under 600 px tall), in G6 and after H7: the head scrolls with the content (`data-mo-headfree`), so G6's two-row well fits above the dock and H7's two lines fit above Next (PM items 6 and 3 at 375x548 and 320x568). Item 6 at 375x548, the GD0, now passes.
+- Held sideways (under 500 px tall there is no top sheet): a new coach card scrolls into view in the panel, measured by layout offsets (it is mid-entrance) a frame after the paint's own snap, and is at most the room under the pinned pieces tall (`--mo-coach-room` on the panel), scrolling inside past that. The sheet's fold and handle rows in `extras` run where the sheet exists (min-height 500).
+- Checked via --locked: `land` 375x548, 320x568, 844x340 in Full and Still 333/12, all 12 item 9 (GD11), and 844x340 again after the coach-card change 111/4, all item 9; `extras` 375x548, 320x568, 844x340 123/0; `guided` 1360x840 175/0 and `still` 1360x840 27/0. `CI=true pnpm verify` exits 0 (2457 tests).
+
+## 2026-11-29 (mo) M-GUIDED landing-check fixes (plan/reviews/w4b-mguided-land-code.md)
+
+- B1 (lead ruling (a)): F2-5's fill hands back like F2-4. Once H3.apart and its card are over, the guided foot's Next goes under M-FOUND's panel (`f25FootHtml`, `watchHandBack`), and it opens L3's independent H2+. Test in mo-words; `land` presses Next after a real He2 fill.
+- M1: the hand-back (`handBack`, was `f24Next`) is cleared on every step or entry change; `guided` replays F2-4 in one mount.
+- M2: a set G6 superscript opens its number row again (phone); `land` changes σ2s's 2 to 1.
+- M3: no board cue in F2-4's 'line' state; `guided` asserts the Next cue there.
+- check-mo `desktop`/`phone` Still cue rows (they used `?cue=probe`): not a Still leak. A probe at rest showed no animation and the stepper moving 40 px. Under load the row read too early: the hand's 0.2 s opacity fade (`kit.css .mb-finger` transition, which `fx-still` leaves on) and a late panel redraw that dropped the inline padding. The rows now test the guided cue's Still contract at rest: one halo; on desktop the hand drawn, on a phone glow only (steps-g1-g3.md §1.4, D-0026); no running animation (an endless one still fails); the stepper moved by a style rule that a redraw keeps.
+- Ask (kit owner): should `.kit.fx-still .mb-finger` drop its 0.2 s opacity transition?
+- Checks: `setUp` clears any open screen; the Still cue waits poll on a timer (an rAF poll showed up in the loop census).
+- Checked via --locked: `desktop` 45/0, `phone` 301/0, `guided` 338/0 and `still` 54/0 at 1360x840 and 390x664, `land` 186/2 (Full and Still; the 2 are item 9's 390x664 finger-scroll row, the conflict listed below), `found` 320/0 (Full and Still). `CI=true pnpm verify` exits 0 (2457 tests).
+
+## 2026-11-28 (mo) M-GUIDED hand-off W1 to W6, the pm-code review fixes, and item 10's evidence
+
+On `mo/guided` after the lead's tip merge (ac9f5e3). Each item has a test or a check-mo assert written first.
+- W1: `Object.assign(ITEM_JUDGES, FOUND_JUDGES)` in actions.ts; mo-flow runs L7 and L10 to the gate through the real judges after a miss.
+- W2/W6: `ui/panel.ts standsDown`: the guided panel paints nothing (checks emptied, head view stopped, no glow, no shot) while `state.screen` is set, on F2-5's fill, and on F2-4's fill while M-FOUND's panel asks and plays H3.forms. A wrong or handed-over F2-4 fill is the guided G3's (M-FOUND's FD18), and the right one gets the guided line and Next once H3.forms is over (`watchF24`, polls `ctx.shots.running()` on `handoffPoll`).
+- W3: `next()` and `openLesson()` hand L0, L1, L2 and L6 to `foundNext` / `openFound`.
+- W4: F2-4's move 1 (`actions.f24Part`): Next puts H2's first electron in σ1s (app, up) with `w.f2-4.move1`, Next again opens the student's move; the board refuses student moves until then. F2-6's Next reaches L4's worked H2 at G1a.
+- W5: every film's end writes `set()` on the view the head (or card) holds now (`headEnd`); the panel carries `data-mo-film` while a film runs.
+- Review pm-code: B1 (the number row only for a term with no count; supAt reset on backspace, unterm, term and step change), M1 (`h7Reset` at mount and teardown, a run token), M2 (the G6 well and dock are stable boxes, empty data-kv; presses 150 ms apart with the draft changing each time), M3 (phone head dots restored), M4 (lead ruling: margins and the 120 px bottom padding gone, `scroll-padding-top`, the fade only once something scrolled under it, snap after the finger lifts in the scroll's direction), m1, m3 to m6 (head fit at 844x340, 320x568, 900x700 in `extras`).
+- Item 9's snap (after the demo-matrix runs): it snaps only a guided step (never the lesson list, where a snap moved the list under a tap and opened L2 for L3, nor a foundations screen), only after a finger scroll or a paint or the app's own foot reveal (a scripted scroll no longer snaps), and it searches for the nearest position with no line cut, the foot kept in view. A phone scroll with a foot keeps 120 px of room below it (scoped to those screens only).
+- `?cue=probe` removed from mount.ts; check-mo's Still glow rows use the guided cue on L3's hydrogen stepper.
+- Raw times from M-FOUND's widened scan moved to timing.ts (`h7Step`, `h7Connector`, `h7Reveal`, `h7Settle`, `guidedTurn`, `guidedEnter`, `g51ToCheck`, `handoffPoll`, `handoffQuiet`); the unused `notBuilt` stub went.
+
+**Checked (demo matrix, 1360x840 and 390x664, Full and Still).** land 174/2 (both 390x664 item 9 finger scroll, below), guided 332/0, extras 78/0, still 48/0, predict 27/0, motion 230/0, terms desktop 58/0, found 320/0; the phone rows rerun after the last snap change: land 390x664 105/2 (the same two), still 24/0, guided 160/0, extras 42/0, found 166/0. `CI=true pnpm verify` exits 0 (2456 tests). Item 10 evidence (gitignored): `evidence/mo-guided/item10b-desktop` and `item10b-phone`, 0 failures each, with f2-4-move1/line/fill, g7-1-right, h8-rank-end and the H8.rank strip at 0/250/1050/1450/2000 ms (the script stops when G7.1 is not right before Check).
+
+**Debt (lead's demo rules, 2026-11-29: browser runs at 1360x840 and 390x664 in Full and Still only).**
+- GD0 (item 6 at 375x548, Full and Lite): the first G6 tray press landed on the pinned head's `.mo-pv-sticks` (land retry on the pre-merge build, 44/2). The dock is now its own sticky box (M2), which may fix it; not rerun at 375x548.
+- Item 9, finger scroll at G5.2 on a phone (390x664, Full and Still): with the 12 to 14 px layout margins gone (lead ruling M4), some gaps between pieces are under the 12 px fade, so there are scroll positions where no snap target keeps every line clear; the snap then leaves the scroll as it is. Needs a lead ruling: restore a 12 px gap after each piece, or accept a line under the fade there.
+- h8-rank-end on a phone: G7's group halo is drawn across the right line's check mark (the halo spans both card lists). Same family as GD5.
+- GD10 recurrence: `motion` 1360x840 Full "0 layouts in 2 s idle" failed once with 1 layout (G4.2 idle), then passed 230/0 on the next run.
+- GD (assert polish, pm-code m5 and m6): G5.1's prompt still leaves at t = 0 on a phone, not at C; the head-fit rows (`extras` at 844x340, 320x568, 900x700) are written but not run in the demo matrix.
+
+**Asks.**
+- Sam's phone: item 9's scroll (snap after the lift, `scroll-padding-top`, the fade shown only after a scroll) needs a real touch check, including momentum on iOS.
+- Lead: `linesUnderSticky` now counts the 12 px fade only where it is drawn (it is hidden until something scrolls under the pinned rows, lead ruling M4). Nothing paints L7's hold item or L10's compare items in the app (no screen in `screensOf`, no words), so the guided panel shows only Next there and the gate can't close in a browser; the judges work (mo-flow).
+
+## 2026-11-28 (mo) M-GUIDED land round: the PM's must-fix items 1 to 9 (PM-2026-11-28-mguided.md §C)
+
+- New subcommand `check-mo.mjs land` (scripts/check-mo-guided.mjs `land`): one assert per item, written first and seen failing on 417155c, in Full, Lite and Still at 1360x840, 390x664 and 375x548.
+- 1. The head after G5.2: a pair view made mid-film now gets its state at once; the magnet's film ends on `headState`; the head slot keeps its spec width (194 / 132 px) and the name takes the shrink, so d stays 44 / 30; `headState` reads the same "bond order known" as the strip's chip.
+- 2. H7 runs in place of G5.1's S1: no G5.1 right line on O2 after PR-O2-LEWIS, and the Unpaired chip holds '?' until one frame past H7's C.
+- 3. H7's two lines sit right under the 5.0 box. Desktop: G5.2 is left out until H7's end (no hidden hole). Phone: the lines, then a foot "Next" (shown at H7's end) that opens G5.2; the 5.0 box unpins once H7 has played.
+- 4. The "2 unpaired" pill's bottom edge sits 6 px above the right ring (anchored with translate), connectors 12 and 28 px from its left end.
+- 5. The bond-pair marks sit 17 units out with their ticks pointing away (10 px or more at the phone's 40 px drawing), so O=O reads as a double bond.
+- 6. G6 on a phone: the board gives its height back (a marked M-GUIDED line in diagram/board.ts passes `giveBack` for G6, lead ruling); a dock pinned at the panel's foot holds one 40 px tray row (44 px hit boxes) or the number row, and the count beside Check; the well scrolls into view under the pinned pieces.
+- 7. G7.1 opens with the board on the rail's top card's species and its full fill (actions.ts G7.1 opener), so the head, the dock and the strip name that molecule.
+- 8. A step the app filled in shows a check in inkDim on its rail dot.
+- 9. A phone's scrolls land on piece boundaries (a capture-phase scroll handler on the panel: reveal the cut piece, or hide it under the pinned rows when a foot or G6's dock must stay in view), and content after a pinned row starts below its 12 px fade.
+
+## 2026-11-28 (mo) M-GUIDED design fix round 2 (design gate r2)
+
+- H7.main (steps-g4-g7.md §8.1): the end frame is still HTML: the rings stay on the lone π*2p electrons (the student's marks, or the answer's when handed over), a connector and the "2 unpaired" label sit on the board overlay (desktop: straight lines to the pill above the right orbital; phone: the ⊓ to a two-line pill at the pair's right), and the 5.0 box's Lewis drawing carries six ink2 pair marks (built from the kit figure's dots and bond lines). The film (`h7Film`) runs them on the shot's beats: ring pops 120 ms apart in A, the π*2p hops and the connector drawing in during B2, the pair marks 60 ms apart from 900 ms, the label at C, the reveal and settle lines at C + 120 and + 150. Still and a skip land the end frame. The 5.0 box now restates the prediction beside the drawing and pins on a phone.
+- Magnet (DS §3): grape body, grapeLip edge, paper tips outlined in ink, 30 × 32 desktop and 24 × 26 phone, 0.9 d right of the right ball; paramagnetic gets three dashed ink2 arcs at 0.6 and the 6 px lean; diamagnetic gets the magnet at 0.45 and nothing else. The film starts at the payoff + `ms('magnetAfter')`: B a 24 px slide with opacity on `ease`, C the lean on the `soft` spring (sampled keyframes) and the arcs over t.fade, or the 0.45 settle. S2 and the foot wait for the film too.
+- Spotlight: the panel's own dim follows the kit's numbers and the row's `spotlight: false` (H-BOND gets none): SHOT.dim over t.fade from A, back over SHOT.restore at D, in Full and Lite. It is a root state (`data-mo-spot`) eased by CSS, because in the headless runs a WAAPI opacity hold read back as 1. H7 keeps the π*2p pair lit.
+- G7 cards fit the panel's content box at 1360, 390, 375 and 320: the pair view's slot shrinks first (the view scales into it), the "No bond" pill sits under the formula on one line, §7.0's 24/20 px phone gutters (4 px under 340 wide). The cards hold no sticks until G7.1 is answered; H8's rank film scales them in at C in rank order, 80 ms apart, and the bond order 0 card parts from 1050 ms. Cards carry an accessible name ("C2, bond order 2" or "bond order not worked out yet").
+- Phone: PR-O2-LEWIS folds the empty board; the rail sits inside the 44 px head from G4 to G6 and an answered sub-step's pieces leave with it; the right line and the foot scroll into view when an answer lands; the sheet reaches the board's bottom rim and lines up with the strip and the tray; pinned rows end on a 12 px paper fade.
+- Also: the foot waits by `visibility` (the painter's inflate overrode the opacity hold); a new coach card or step-group change restarts the glow's wait; nothing glows while H7 plays, and G5.2's question waits for H7's end; the head stays one row (the name gives way, the pair view is drawn at the ball size its slot fits); per-ball blink offsets; the empty streak ring is ink2.
+- New checks: `extras` asserts G7's six move buttons are inside the viewport, 44 px and take a press (elementFromPoint) at 1360x840, 390x664, 375x548 and 320x568, and that G5.2's right line and foot are in view after the payoff at 390x664 and 375x548; `predict` asserts H7's end frame (2 rings, connector, label, 6 pair marks). Evidence films H7 in L10, a diamagnetic magnet on N2 and a right G7.1 order.
+- Headless frames: with the pair view in the head, the head's entrance (a scale) made the software renderer draw the pair view's balls again on every frame, about 1 s each, so entrances never ended in the idle window and the kit cue kept following (motion's idle-loop rows). The pair view now has its own layer (`will-change: transform`) and is drawn at the ball size that fits its slot, never at a fractional scale. In the same runs a WAAPI opacity hold read back as 1, which is why the spotlight became a CSS state.
+- Not done this round: H-BOND's eye close and `bouncy` hop live in M-DIAG's pairview.ts (an ask for M-DIAG); G6's board height give-back and the phone foot with Hint and Check; G7's axis, label rows and well badges; desktop count boxes inside the tray's rim.
+
+## 2026-11-28 (mo) M-GUIDED after the kit cue fix (M-0032): every timed cue change named in `again`
+
+- The kit cue now draws only on events in every tier, so the guided cueFrame names each timed change in `again` through one pure helper, `cueWait`: the glow's wait for its control's entrance, the hand's free time, the next poke of a group of choices (not in Still), and G5.1's move to Check at 4000 ms. The old G5.1 rule asked for a 1 ms redraw forever once the 4000 ms had passed; that is gone. The entrance wait's own wake timer is gone too.
+- Tests: three `cueWait` cases in tests/mo-words.test.ts.
+- docs/mistakes.md: M-0034, the landscape dock wipe (the lead's number).
+
+## 2026-11-28 (mo) M-GUIDED design fix round 1 (design gate r1)
+
+- Pair view: `createPairView` is mounted in the panel head (d 44 desktop, d 30 phone) and on every G7 card (d 28 / 24, with the round bond order well and the "No bond" pill). H-BOND, H6 part 2, H3 apart, H7's magnet (a drawn magnet, the pair view leans toward it or away) and H8 play on them on the director's beats (`ctx.shots.beats`). Still and a skip land the end frame (sticks, eyes open). The board steps back to 0.5 during a shot in Full (spotlight). Sparks come from the pair view's own `fx` burst. The director's stage in mount.ts is untouched: the subject films live in panel.ts.
+- S2 waits for the shot: the foot button and its glow hold (`data-mo-hold`) until the shot's promise resolves, then `done` and the confetti fire. Lite throws 7 pieces.
+- PR-O2-LEWIS: O2's head (still pair view) and rail with G1 next, the kit `lewisFigure` drawing of O2, and an empty tray. The same drawing sits pinned at the top of G5 on O2 after the prediction (§5.0).
+- Check strip: one chip model (`chipsOf`). Desktop chips sit inside the board, centered over the tray, under the ledger (tiles kept for the whole problem). A phone gets stacked name-over-value chips, at most four in one row, with §5.1's lists, fold 1 and fold 2. A masked chip keeps its name on both sizes (ink2 dashed edge).
+- Phone: coach cards in G1, G2 and G4 to G7 are the top sheet under the top bar at every height (paper, ink edge, radius 0 on top, a 44 px "Hide the card" handle and a "Show the card" tab). The head and rail stay pinned; from G4 to G6 the rail is the current step's name with dots; how-to lines collapse to the first one plus "More"; G4.1 adds the list row; G7 folds the board away (`data-mo-fold`).
+- In G4.1 and G5.1 (the board takes the answer) the phone sheet opens folded to its lead line with a "More" handle, so the levels stay in reach. The sheet sits under the term card's dimmed screen (z-index 6). The head, the G7 rail and the G7.2 cards carry `data-kv`: the painter keys a piece by its text, and a mounted pair view's own text made it redraw the head on every paint.
+- 844x340: the panel's paint wrote the aside's whole HTML and dropped the dock that the board puts at the top of the panel when held sideways. The paint now puts it back.
+- Majors: the feedback icon rule is `.mb-fb > svg`, and a `svg.mo-orb-l` override undoes the kit's `.mb-fb svg` sizing. Labels (chips, tray, count boxes, tiles, list rows) draw orbital names with `orbHtml` and no term link (`data-orb` keeps the name). Desktop G4.1 count boxes sit centered under the tray inside the board. The bands sit in the tray under the stage at full opacity (bonding solid edge; antibonding dashed with an ink2 hatch). A wrong G4.1 drop's glow goes on the level its card names. G7 has one halo around the rail. A step-group change holds new pieces until the old ones have deflated, and a glow waits for its control's entrance. G1b's right line on H2 and the period 1 ions names the 1s diagram (new `w.g1b.right.p1-neutral`).
+- Minors: G7 move buttons are named "Move {S} up/down" with a polite live line; `.mo-sup` has a 44 px hit box; used tray terms carry aria-pressed, a check and a tint fill; prediction choices carry aria-pressed and a check; the G6 tray, G4.1 drops, G5.1 marks and G7 moves stop the hand; the filled rail number is ink2; the G7 rail label is "Compare". The refresher line is now "One from Lesson {N}: your first try at {step} was wrong on 2 of your last 3 molecules."
+- The coach-card long frame: a CPU profile of the press shows about 10 ms of script and an idle main thread through the 708 ms frame, so the long frame is outside script (raster or frame production in the headless renderer), not the rich pass. Not fixed; flagged for the design gate.
+- New checks: `extras` asserts the coach card is in the viewport after a wrong G4.1 drop, a wrong G4.2 count and a wrong G7.1 order at 390x664 and 375x548; `guided` asserts the right line's σ is the line's size; `predict` asserts masked chips keep their names and a phone strip is at most four chips in one row clear of every level.
+- Asks. Learning: review the new OWN_WORDS rows (`w.g7.rail`, `w.pr-lewis.aria`, `w.g7-1.aria.up/down/moved`, `w.g1b.right.p1-neutral`, the refresher line). Design: the magnet drawing and the lean are placeholders (DS §3 Magnet has no final art in the plan).
+
+## 2026-11-28 (mo) M-GUIDED fix round 3 (learning review r2)
+
+- Body sentences on the guided panel (prompts, how-to lines, coach lines, right lines, notes) now go through `makeRich(() => store.getState())` and `decorateHtml(rich(x), markup)`, so their terms open M-TERMS's cards and σ and π are drawn (B1). Labels (step rail, check chips, buttons, steppers, the G6 tray) stay on plain `markup`, so the "Bond order" rail label never links (m5 stays latent). A coach card keeps its own set of terms, so a word the prompt already links still links in the card.
+- G3's answer line agrees in number ("H2^+'s 1 electron fills from the bottom", M1). G5's faded stepper names a π level's 2 lines (m2), and an answer below the count gets "{orb}'s count takes every arrow on its {line / 2 lines}." (m3). G7.2 on a bond order 0 pair names the card with the bond on the answer try (m4).
+- A refresher item shows the reviewer's why line above its first prompt (`w.refresher.why`, new in OWN_WORDS for learning review; `{step}` is the owner lesson's rail name). `A.refresherOf(s)` is exported for it.
+- Tests first: 8 new unit tests (tests/mo-words.test.ts "fix round 3", tests/mo-flow.test.ts R2-m1). `check-mo.mjs extras` now taps a highlighted word in G3's prompt and in G4.2's coach card with real input and sees the card open and close. The panel text helpers in tests/mo-words.test.ts read the drawn σ and π back as their names (`orbBack`).
+- Asks. Learning: review `w.refresher.why` with its `{step}` filled by a rail name ("Fill", "Bond order").
+
+## 2026-11-28 (mo) M-GUIDED fix round 2 (review w4b-mguided-code-r2)
+
+- L10 queues O2 after any reset, so a new pass can start (N1). The refresher takes a series where the owner's pool is all series (L13), and its entries add no coverage.
+- G4.1: zones grow outward and down on a phone, never up, with hysteresis at every edge (`boxAt`). The count boxes sit in the dock on desktop, through the additive `guidedSlot()` in `diagram/dock.ts` (marked "M-GUIDED (lead 2026-11-28)"), and in the seam row at the top of the panel on a phone. A handed-over level moves as an end frame. A second finger sends the copy back. The overlay redraws after the board on resize (N3, N4, N5).
+- G5.1: the glow moves to Check at the first mark or after 4000 ms; ring sizes are per §5.1; a wrong mark shows a cross until the next tap; ← and → move between the spots of a full orbital. σ terms take 1 or 2 in G6.
+- Pure helpers with tests that fail on the old code: `h6Variant`, `s1Bond`, `handIndex`, `handQuiet`, `g6Edit`, `supRange` (N6).
+- `check-mo.mjs` fold check: the overlay exemption is replaced by an assertion that the overlay is empty; durations are capped; the panel's rect is read per copy (N2).
+
+## 2026-11-28 (mo) M-GUIDED: G4.1 drops and G5.1 marks on the board (lead ruling)
+
+- `ui/panel.ts` (marked "M-GUIDED (lead 2026-11-28)"): G4.1's count boxes in the panel (`data-cue="box:..."`), drag from a level with zones and hysteresis (`boxAt`), the tap path, B and A keys, the carried copy, the bands of sorted levels; G5.1 taps by orbital and half (`spotAt`), Space, the unpaired rings. It reads M-DIAG's `diagram()` report; no diagram/ change. While either takes input the root carries `data-mo-board-input`: the board region takes no browser pan, and the collapsed dock over a phone's lowest row lets presses through (asks M-DIAG: that dock should not cover the row).
+- `check-mo.mjs` M-DIAG fold check, lead ruling: only leaving copies from the board's regions count; the panel painter's may live their leave duration plus 100 ms; the guided overlay is not a copy.
+- Checks and evidence press and drag on the real board for G4.1 and G5.1.
+
+## 2026-11-28 (mo) M-GUIDED after M-DIAG's merge: the board's API, the refresher, real board taps in the checks
+
+`lead/mo-hooks` 58048e6 merged into `mo/guided` (7d1f3bf); six conflicts resolved with both packages' sections kept.
+- `check-mo.mjs`: M-DIAG's `SUBCOMMANDS` registry kept; M-GUIDED's section at the end runs M-DIAG's `guided` and `motion` first and then the panel's, and adds `extras`, `predict`, `still` and `lite` (sessions in `check-mo-guided.mjs`).
+- `actions.ts`: M-DIAG's board API as landed. G3 opens by setting `board.bank` and putting the faded electrons on with `addElectron(s, k, 'app')`.
+- Panel: G2's three pictures are M-DIAG's `miniPicks()` at the measured row width (the two-way form keeps the panel's two pictures); G3's cue is `boardCue()`/`boardCueFrame()`; the hand's wait is named in the kit cue's `again` for Still; my CSS classes `mo-tray` and `mo-name` renamed `mo-g6tray` and `mo-hname` (M-DIAG's board uses both names).
+- The refresher (ladder §2.4) in `actions.ts`: `ownerOf`, misses on the last 3 species per known lesson, the refresher entry in front of the next species, "practice again" and its 2-try gate.
+- Checks place G3 fills by real taps on the board's orbitals. G4.1 drops and G5.1 marks have no board input yet, so those sub-steps are still set up through `__mo.store`.
+
+## 2026-11-27 (mo) M-GUIDED fix round 1: gates, start orders, the tray, the hand, per-part cards and the learning review's lines
+
+Reviews `plan/reviews/w4b-mguided-code.md` and `w4b-mguided-learning.md` with the lead's rulings, on `mo/guided`.
+- Step rules: item entries judged in the clean try and covering only when answered; L10's one pass (O2's G5 and the three compare items first try, faded O2 included); L14's pool as runs of 5 with L13's series (`flow.ts` `L14_RUNS`), 15 clean entries and L1 to L13 known first; G7.1 opens on a start order that is neither right nor reversed (`g71Start`); G7.1 and G5 faded hand-over tries; G3 opens with the bank full and the faded electrons as the app's.
+- Panel: the fixed G6 tray (`G6_TRAY`), "?" steppers with Check refused until set, per-part coach cards (G4.1 level, G3c electron, G7.2 part, G5 faded level), no card without words, the hand cycling every choice (none in G7.2 or a prediction), H6's version by the bond order's direction, H5 on a right G2, one haptic per event, the phone coach sheet (DS §6.1 rule 5), the streak marks, the board's `boardCue` and `boardCueFrame` in G3 once M-DIAG lands.
+- Coach: the learning review's replacement lines (B1, B2, M1 to M4, M6, M8, M9, m1 to m9, m11, m12) and `other-order` on G3 to W-MO-34 or 35. The H and He try-2 exemption is gone from the sweep.
+- Tests: L10 and L14 in the whole-lesson runs, the planted kinds, own-answer masking by token, the G3 boards and faded steppers in the sweep, the panel rows swept for open answers. Item judges for M-FOUND's hold and compare items are stand-ins in `tests/mo-flow.test.ts` until M-FOUND lands.
+- `check-mo.mjs`: the guided dispatcher moved to a marked section at the end.
+
+## 2026-11-27 (mo) M-GUIDED: the guided steps G1 to G7, their coach cards, cue, panel, check strip and step shots
+
+W4b package M-GUIDED on `mo/guided` from `lead/mo-hooks` 9f42a27 (plan platform.md §13 W4b).
+
+**Changed**
+- `actions.ts` (M-GUIDED section): the step rules. `answer` judges every sub-step through the engine, counts a try once per new wrong answer and hands the answer over on the try wrong-ideas.md §1.4 names (three-way picks on try 2, two-way picks on try 1, the rest on try 3); G4.1 per drop, G4.2 per box, G5 faded per level, G7.2 per part, G3c per electron. `next` runs worked moves, sub-step groups, series members and entries; the ladder keeps the streak, coverage, the return queue (1 or 3 entries) and the spiral (1 in 4), and marks a lesson known at its gate. Predictions PR-O2-LEWIS, PR-O2-PLUS and PR-N2-PLUS mask their readouts until the reveal (MO7).
+- `coach.ts`: the reviewed coach-draft.md cards for every guided face, the pick of wrong-ideas.md §1.3 (collision cards, G3's fixed order, the per-atom rule, fallbacks W-MO-91, 93 to 97). Three lines changed from the draft so the wording scan passes ("just 1" to "only 1"; two "like" to "such as" and "as in"); they wait on learning.
+- `cue.ts`, `ui/panel.ts`, the M-GUIDED section of `mo.css`: the panel per sub-step, the coach card, the check strip (`__mo.checks()`), the ledger tiles, the glow and the desktop hand, S1 and S2, and the shots H-BOND, H3 apart, H6, H7, H7.magnet and H8 by `shotVersion`.
+- `words.ts`: the five rows W4a held are worded in `OWN_WORDS` (learning review), with their drafts kept in `REWORDED`.
+- `scripts/check-mo-guided.mjs` with `check-mo.mjs guided|extras|predict|motion|still|lite`.
+
+**Checked.** `pnpm exec vitest run mo-flow mo-words` (step rules, whole-lesson runs of L3 to L13, and the coach sweep against every part still open on its screen); `CI=true pnpm verify`; `check-mo.mjs guided` 36/0, `extras` 32/0, `predict` 18/0, `motion` 30/0 (Full, Lite, Still), `lite` 10/0, `still` 38/2 at 1360x840 and 390x664 through the lock runner, with board moves set up through `__mo.store` until M-DIAG lands. The two `still` failures are the kit cue's rAF loop, which keeps running while any glow is on (src/kit/cue.ts, `sleep` only stops it with nothing glowing), against DS's "Still: every loop off". An independent read-only review of the step rules found 15 issues; 14 fixed with tests, one rejected (G4.1's two boxes make every miss on a level the same drop, and wrong-ideas.md §1.4 counts three per level).
+
+**Asks.** Design or lead: the cue loop in Still (above). Lead: L14's coverage kind "one series" can never come up, because L14's pool (`CORE_RUN_SPECIES`) holds no series (flow.ts). Learning: review the five reworded rows, the three coach lines above, and the coach lines the card builders wrote where the draft has no text (marked in coach.ts). Lead: the sweep accepts one reviewed leak by name (G1a try 2 on hydrogen and helium, W-MO-02's spec line). M-DIAG: the board moves call `answer` through the panel's watcher (G3 when every electron is placed, G3c on each moved electron); G4.1 drops call `sortLevel`, G5.1 taps `toggleMark`.
+
+**Next.** Merge after M-DIAG, M-3D, M-TERMS and M-FOUND; then rerun the browser subcommands on the real board.
 ## 2026-11-28 (mo) M-FOUND: the PM check's three fixes (plan/reviews/w4b-mfound-pm-check.md)
 
 On `mo/foundations`, each with a check-mo assert written first and seen red.

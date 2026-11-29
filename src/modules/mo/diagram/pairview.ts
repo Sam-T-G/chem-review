@@ -106,9 +106,10 @@ export function createPairView(host: HTMLElement, o: { atoms: readonly [MoAtom, 
     const a = target.animate(kf, { duration: ms, delay, easing, fill: 'both' })
     return a.finished.then(
       () => {
-        // a film that ends while its view is not rendered (a screen opened over the board) keeps no end style; the
-        // next set() writes the state (M-FOUND fix round 3: commitStyles threw InvalidStateError there)
-        if (mine === gen) {
+        // a film that ends while its view is not rendered (a screen opened over the board, or the view taken off the page
+        // mid-film) keeps no end style; the next set() writes the state (M-FOUND fix round 3 and M-GUIDED PM item 1:
+        // commitStyles threw InvalidStateError there)
+        if (mine === gen && target.isConnected && (target as HTMLElement).offsetParent !== null) {
           try {
             a.commitStyles()
           } catch {

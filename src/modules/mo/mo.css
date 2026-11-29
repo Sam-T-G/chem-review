@@ -141,6 +141,159 @@
   bottom: 0;
 }
 
+/* ===== M-GUIDED (W4b): the guided panel, the check strip chips and the ledger tiles (steps-g1-g3.md §1, §3 to §5;
+   steps-g4-g7.md §2). Colors and durations are the kit's tokens. ===== */
+.mo .mo-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; }
+.mo .mo-formula { font-family: var(--display); font-size: 28px; font-weight: 600; color: var(--ink); }
+.mo .mo-hname { font-size: 14px; font-weight: 700; color: var(--ink-2); }
+.mo .mo-rail { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+.mo .mo-rail-dot { display: flex; align-items: center; gap: 5px; padding: 3px 9px 3px 4px; border-radius: 999px; background: var(--tint); color: var(--ink-2); font-size: 12.5px; font-weight: 800; }
+.mo .mo-rail-dot span { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--paper); font-family: var(--display); font-weight: 600; }
+.mo .mo-rail-dot em { font-style: normal; }
+.mo .mo-rail-dot[data-state='now'] { background: var(--grape-deep); color: var(--paper); }
+.mo .mo-rail-dot[data-state='now'] span { color: var(--grape-deep); }
+.mo .mo-rail-dot[data-state='done'] span { background: var(--mint-deep); color: var(--paper); }
+.mo .mo-rail-dot[data-state='filled'] span { background: var(--paper); color: var(--ink-2); box-shadow: inset 0 0 0 1.5px var(--ink-2); }
+.mo .mo-rail-dot[data-state='next'] span { box-shadow: inset 0 0 0 1.5px var(--grape-deep); color: var(--grape-deep); }
+.mo .mo-step > p { margin: 0 0 10px; font-size: 16px; font-weight: 700; line-height: 1.45; max-width: 46ch; }
+.mo .mo-step .mo-small, .mo .mo-small { font-size: 14px; color: var(--ink-2); }
+.mo .mo-note { font-size: 14.5px; color: var(--ink-2); }
+.mo .mo-hint { padding: 8px 12px; border-radius: var(--r-m); background: var(--butter-soft); }
+.mo .mo-stepper { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 6px 8px; border-radius: var(--r-m); background: var(--tint); width: fit-content; }
+.mo .mo-stepper-l { min-width: 72px; font-weight: 800; }
+.mo .mo-stepper-v { min-width: 34px; text-align: center; font-family: var(--display); font-size: 22px; font-weight: 600; }
+.mo .mo-pm { width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--paper); box-shadow: 0 3px 0 var(--paper-lip); font-family: var(--display); font-size: 22px; color: var(--grape-deep); cursor: pointer; }
+.mo .mo-pm:active:not(:disabled) { translate: 0 3px; box-shadow: none; }
+.mo .mo-pm:disabled { color: var(--ink-dim); }
+.mo .mo-num { width: 84px; height: 48px; margin: 0 0 10px; border: 0; border-radius: 12px; background: var(--paper); box-shadow: inset 0 0 0 2px var(--tint-2); font-family: var(--display); font-size: 22px; text-align: center; color: var(--ink); }
+.mo .mo-num:focus-visible { outline: 3px solid var(--grape); }
+.mo .mo-row-done { display: flex; align-items: center; gap: 8px; }
+.mo .mo-row-done svg { color: var(--mint-deep); }
+.mo .mo-given { color: var(--ink-2); }
+.mo .mo-pop { font-family: var(--display); font-size: 22px; }
+.mo .mo-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; margin: 0 0 12px; }
+.mo .mo-pick { display: grid; justify-items: center; gap: 4px; padding: 8px 6px; border: 0; border-radius: 14px; background: var(--paper); box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 1.5px var(--tint-2); cursor: pointer; color: var(--ink); }
+.mo .mo-pick em { font-style: normal; font-size: 12.5px; font-weight: 800; color: var(--ink-2); }
+.mo .mo-pick:active:not(:disabled) { translate: 0 2px; }
+.mo .mo-pick[data-state='wrong'] { box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 2px var(--straw-deep); }
+.mo .mo-pick[data-state='right'] { background: var(--mint-soft); box-shadow: inset 0 0 0 2px var(--mint-deep); }
+.mo .mo-mini { width: 100%; max-width: 110px; height: auto; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+.mo .mo-mini-box { fill: var(--butter-soft); opacity: 0.7; stroke: none; }
+.mo .mo-choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.mo .mo-choice[data-state='wrong'] { box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 2px var(--straw-deep); }
+.mo .mo-choice[data-state='right'] { background: var(--mint-soft); color: var(--mint-deep); }
+.mo .mo-choice[data-state='picked'] { background: var(--tint-2); box-shadow: inset 0 0 0 2px var(--grape-deep); }
+.mo .mo-choice > svg, .mo .mo-g6trayl > svg { flex: none; width: 16px; height: 16px; margin-right: 4px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; vertical-align: -2px; }
+.mo .mo-worked { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; font-weight: 700; line-height: 1.45; }
+.mo .mo-well { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 48px; margin: 0 0 8px; padding: 6px 10px; border-radius: 12px; background: var(--paper); box-shadow: inset 0 0 0 2px var(--tint-2); font-family: var(--display); font-size: 18px; }
+.mo .mo-term { display: inline-flex; align-items: flex-start; }
+.mo .mo-sup { position: relative; min-width: 26px; min-height: 26px; margin-left: 1px; border: 0; border-radius: 8px; background: var(--tint); font-family: var(--display); font-size: 13px; cursor: pointer; }
+/* a 44 px hit box around the 26 px superscript (steps-g4-g7.md §2.2 rule 4; design r1) */
+.mo .mo-sup::after { content: ''; position: absolute; inset: -9px; }
+.mo .mo-back-key { margin-left: auto; min-width: 44px; min-height: 44px; border: 0; border-radius: 12px; background: var(--tint); cursor: pointer; }
+.mo .mo-g6tray, .mo .mo-nums { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.mo .mo-g6trayl, .mo .mo-num-b { min-width: 44px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 12px; background: var(--paper); box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 1.5px var(--tint-2); font-family: var(--display); font-size: 16px; cursor: pointer; }
+.mo .mo-railcards { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.mo .mo-card { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 8px 4px 14px; border: 0; border-radius: 14px; background: var(--paper); box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 1.5px var(--tint-2); font-family: var(--display); font-size: 18px; color: var(--ink); }
+.mo .mo-card em { font-family: var(--font); font-style: normal; font-size: 13.5px; font-weight: 800; color: var(--ink-2); }
+.mo .mo-card-mv { margin-left: auto; display: flex; gap: 4px; }
+.mo .mo-cards { display: grid; gap: 8px; margin: 0 0 12px; }
+.mo button.mo-card { cursor: pointer; }
+.mo .mo-footrow { margin: 6px 0 0; }
+.mo .mo-lesson { width: 100%; min-height: 44px; padding: 0 4px; border: 0; background: none; text-align: left; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; }
+.mo .mo-chip { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px 0 9px; border-radius: 999px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--tint-2); font-size: 13.5px; font-weight: 800; }
+.mo .mo-chip-t { display: flex; align-items: baseline; gap: 5px; }
+.mo .mo-chip-v { font-family: var(--display); font-size: 14.5px; font-weight: 600; }
+/* a masked chip keeps its name and hides only its value, with an ink2 dashed edge (3:1 and up; design r1) */
+.mo .mo-chip[data-state='masked'] { box-shadow: none; background: var(--paper); color: var(--ink-2); border: 1.5px dashed var(--ink-2); }
+.mo .mo-chip[data-state='right'] > svg { color: var(--mint-deep); }
+.mo .mo-chip > .mo-chip-ring { width: 14px; height: 14px; stroke-width: 1.8; color: var(--ink-2); }
+.mo .mo-ledger { display: flex; flex-wrap: wrap; gap: 6px; }
+.mo .mo-tile { padding: 4px 12px; border-radius: 12px; background: var(--paper); box-shadow: 0 3px 0 var(--paper-lip); font-family: var(--display); font-size: 15px; }
+/* desktop: the ledger and the strip sit inside the board at its top, centered over the tray (steps-g1-g3.md §1.1) */
+@media (min-width: 881px) {
+  .mo .mo-ledger, .mo .mo-checks { position: absolute; left: 16px; right: 16px; z-index: 3; justify-content: center; pointer-events: none; }
+  .mo .mo-ledger { top: 8px; }
+  .mo .mo-checks { top: 8px; }
+  .mo .mo-ledger:not(:empty) ~ .mo-checks { top: 50px; }
+  .mo .mo-ledger > *, .mo .mo-checks > * { pointer-events: auto; }
+}
+/* a phone: stacked chips, name over value, 48 px, at most four in one row, 4 px inside the board (board-and-sim.md
+   §5.1); the ledger tiles the same 4 px in */
+@media (max-width: 880px) {
+  .mo .mo-ledger, .mo .mo-checks { position: absolute; left: 4px; right: 4px; top: 2px; z-index: 3; justify-content: center; }
+  .mo .mo-checks { flex-wrap: nowrap; gap: 6px; }
+  .mo .mo-chip { flex: 0 1 auto; min-width: 0; min-height: 48px; padding: 0 6px; gap: 4px; border-radius: 14px; box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 1.5px var(--tint-2); }
+  .mo .mo-chip-t { flex-direction: column; align-items: flex-start; gap: 0; }
+  .mo .mo-chip-n { font-size: 10.5px; font-weight: 800; line-height: 1.15; color: var(--ink-2); }
+  .mo .mo-chip-v { font-size: 15px; line-height: 1.2; }
+  .mo .mo-chip > svg { width: 14px; height: 14px; }
+  .mo .mo-formula { font-size: 24px; }
+}
+/* M-GUIDED: the kit's check and cross icons carry no size of their own (Lewis sizes them in its sheet) */
+.mo .mb-fb > svg, .mo .mo-row-done > svg, .mo .mo-chip > svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mo .mo-coach { margin: 0 0 12px; }
+/* the coach card as the top sheet on a phone, hung from the top bar (steps-g1-g3.md §1.2 rule 6, steps-g4-g7.md §2.2
+   rule 7): in G1, G2 and G4 to G7 at every phone height, and G3's card under 600 px tall. Paper, a 1.5 px ink edge,
+   radius 0 on the docked top edge and 18 on the free corners, 8 px inside the tray's rim, as tall as the board less 54.
+   z-index 6: under the term card's dimmed screen (kit 7) and card (kit 8), so a term opened from the sheet sits on top */
+@media (max-width: 880px) and (min-height: 500px) {
+  .mo .mo-coach[data-sheet='always'] { position: fixed; z-index: 6; top: 54px; left: 24px; right: 24px; max-height: calc(var(--mo-board-h, 50vh) - 54px); overflow-y: auto; margin: 0; padding: 4px 4px 0; border-radius: 0 0 18px 18px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink), 0 4px 0 var(--paper-lip), var(--drop); }
+  .mo .mo-coach[data-sheet='always'] .mb-fb { background: transparent; box-shadow: none; }
+}
+@media (max-width: 880px) and (max-height: 599px) {
+  .mo .mo-coach[data-sheet='short'] { position: fixed; z-index: 6; top: 54px; left: 24px; right: 24px; max-height: calc(var(--mo-board-h, 50vh) - 54px); overflow-y: auto; margin: 0; }
+}
+.mo .mo-sheet-h { display: none; }
+.mo .mo-sheet-tab { display: none; }
+@media (max-width: 880px) and (min-height: 500px) {
+  .mo .mo-sheet-h { position: sticky; bottom: 0; display: grid; place-items: center; width: 100%; height: 44px; border: 0; border-radius: 0 0 16px 16px; background: var(--paper); color: var(--ink-2); cursor: pointer; }
+  .mo .mo-sheet-h svg { width: 20px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .mo .mo-sheet-tab { position: fixed; z-index: 6; top: 54px; left: 50%; display: block; min-height: 44px; padding: 0 16px; translate: -50% 0; border: 0; border-radius: 0 0 14px 14px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink), 0 3px 0 var(--paper-lip); font: inherit; font-weight: 800; color: var(--grape-deep); cursor: pointer; }
+}
+.mo .mo-coach .mb-fb { box-shadow: var(--drop), inset 0 0 0 1.5px var(--straw-line); }
+/* a used tray term: a check, a tint fill and full-contrast text, and aria-pressed (design r1; never opacity alone) */
+.mo .mo-g6trayl[data-used='1'] { background: var(--tint); box-shadow: inset 0 0 0 1.5px var(--grape-deep); color: var(--ink-2); }
+.mo .mo-streak { display: inline-flex; gap: 4px; margin-left: auto; }
+.mo .mo-streak i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ink-dim); }
+.mo .mo-streak i[data-on='1'] { background: var(--mint-deep); box-shadow: none; }
+/* M-GUIDED (lead 2026-11-28): G4.1's count boxes, the carried copy, the bands of sorted levels and the chosen level's
+   ring; G5.1's unpaired rings (steps-g4-g7.md §4.1, §5.1; DS §3 Bands, Unpaired ring) */
+.mo .mo-countboxes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 12px; }
+.mo .mo-countbox { display: grid; gap: 2px; align-content: start; min-height: 88px; padding: 8px 10px; border-radius: var(--r-m); text-align: left; font: inherit; color: var(--grape-deep); cursor: pointer; }
+.mo .mo-countbox[data-box='bonding'] { background: var(--tint-2); border: 1.5px solid var(--grape-deep); box-shadow: 0 4px 0 var(--grape-lip); }
+.mo .mo-countbox[data-box='antibonding'] { background: var(--paper) repeating-linear-gradient(45deg, color-mix(in srgb, var(--ink-2) 35%, transparent) 0 1.5px, transparent 1.5px 7px); border: 1.5px dashed var(--ink-2); box-shadow: 0 4px 0 var(--paper-lip); color: var(--ink-2); }
+.mo .mo-countbox[data-over] { border-style: solid; scale: 1.06; transition: scale var(--t-press) var(--spring); }
+.mo .mo-countbox b { font-size: 13px; font-weight: 800; }
+.mo .mo-countbox-n { font-family: var(--display); font-size: 20px; }
+.mo .mo-countbox ul { margin: 0; padding: 0; list-style: none; font-size: 12px; font-weight: 800; color: var(--ink-2); }
+.mo .mb-fx .mo-g41-ghost { position: absolute; left: 0; top: 0; height: 28px; display: grid; place-items: center; border-radius: 8px; background: var(--ink); color: var(--paper); opacity: 0.78; font-family: var(--display); font-size: 14px; pointer-events: none; }
+.mo .mb-fx .mo-g-overlay { position: absolute; inset: 0; pointer-events: none; }
+.mo .mo-g-overlay > span { position: absolute; }
+/* the bands sit in the tray under the stage, so a level's line and electrons draw over them (DS §3 Bands) */
+.mo .mo-g-bands { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.mo .mo-g-bands > span { position: absolute; }
+.mo .mo-band { border-radius: 8px; border: 1.5px solid var(--grape-deep); background: var(--tint-2); }
+.mo .mo-band[data-kind='antibonding'] { border: 1.5px dashed var(--ink-2); background: var(--paper) repeating-linear-gradient(45deg, color-mix(in srgb, var(--ink-2) 35%, transparent) 0 1.5px, transparent 1.5px 7px); }
+.mo .mo-chosen { border-radius: 12px; box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--grape); }
+.mo .mo-uring { border-radius: 50%; box-shadow: 0 0 0 2px var(--paper), 0 0 0 4.5px var(--grape-deep); }
+.mo[data-mo-board-input] [data-region='board'] { touch-action: none; }
+.mo[data-mo-board-input] .mo-dock.is-board { pointer-events: none; }
+.mo[data-mo-board-input] .mo-guided-slot { pointer-events: auto; }
+.mo .mo-guided-slot:empty { display: none; }
+.mo .mo-guided-slot .mo-countboxes { width: min(100%, 380px); margin: 0 auto; }
+/* desktop: the boxes keep inside the dock row, above the board's bottom edge (design r1) */
+.mo .mo-guided-slot .mo-countboxes { width: 100%; margin: 0; }
+.mo .mo-guided-slot .mo-countbox { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-height: 44px; padding: 4px 10px; }
+.mo .mo-guided-slot .mo-countbox-n { font-size: 18px; }
+.mo .mo-guided-slot .mo-countbox ul { display: flex; flex-wrap: wrap; gap: 0 8px; width: 100%; }
+@media (max-width: 880px) and (min-height: 500px) {
+  .mo .mo-countboxes { position: sticky; top: var(--mo-sticky-h, 0px); z-index: 2; margin: -8px 0 10px; padding: 4px 0; background: var(--paper); }
+  .mo .mo-countbox { min-height: 48px; padding: 6px 10px; }
+  .mo .mo-countbox ul { display: none; }
+}
+.mo .mo-uring svg { position: absolute; right: -6px; top: -6px; width: 12px; height: 12px; color: var(--straw-deep); }
+.mo .mo-uring[data-bad='1'] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4.5px var(--straw-deep); }
 /* ---------------------------------------------------------------------------------------------
    M-DIAG (W4b): the board. The tray (DS §3 Surface), the stage that holds the still SVG and the HTML layer, the
    electrons and their films, the hit buttons, the dock and the phone's seam row (board-and-sim.md §2, §3, §13.1).
@@ -2712,3 +2865,212 @@
   vector-effect: non-scaling-stroke;
 }
 /* ---- end M-3D ---- */
+
+/* ===== M-GUIDED design fix round 1 (review w4b-mguided-design-r1) ===== */
+/* label orbital names: the drawn letter, star over subscript (kit orbHtml), the same as on the board */
+.mo .mo-lorb { display: inline; }
+/* the pair view in the head (d 44 desktop; d 30 in a 36 px band on a phone) and on each G7 card (d 28 / 24) */
+.mo .mo-head { align-items: center; flex-wrap: wrap; row-gap: 2px; }
+.mo .mo-pv-slot { display: inline-flex; align-items: center; min-width: 0; }
+.mo .mo-pv { position: relative; flex: none; }
+.mo .mo-head .mo-pv-slot { order: 3; height: 50px; overflow: visible; }
+
+.mo .mo-head[data-mag='paramagnetic'] .mo-pv { translate: 6px 0; }
+.mo .mo-head .mo-streak { order: 5; }
+.mo .mo-card .mo-pv-slot { width: 124px; height: 34px; justify-content: center; overflow: visible; }
+.mo .mo-wellbo { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; border-radius: 50%; background: var(--tint); font-family: var(--display); font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.mo .mo-card .mo-card-mv { margin-left: 4px; }
+.mo .mo-nobond { padding: 0 8px; min-height: 20px; border-radius: 10px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink-2); font-family: var(--font); font-size: 11px; font-weight: 800; line-height: 20px; color: var(--ink-2); }
+.mo .mo-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* PR-O2-LEWIS and §5.0: the flat Lewis drawing of O2 in a tint box at the top of the panel */
+.mo .mo-lewis { display: grid; place-items: center; margin: 0 0 12px; padding: 8px; border-radius: var(--r-m); background: var(--tint); }
+.mo .mo-lewis svg { width: 144px; height: auto; max-height: 64px; }
+.mo[data-mo-item] .mo-board::before { content: ''; position: absolute; inset: 20px 16px 28px; border-radius: 34px; background: var(--mint-soft); box-shadow: 0 8px 0 var(--mint-lip), var(--drop); }
+/* the next control waits for the step shot's end (DS §5.1) */
+.mo .mo-footrow { transition: opacity var(--t-fade) var(--ease-ease); }
+.mo[data-mo-hold] .mo-footrow { visibility: hidden; pointer-events: none; }
+/* G4.1's list row on a phone (steps-g4-g7.md §2.9 call 7) */
+.mo .mo-g41-list { display: grid; gap: 2px; margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.mo .mo-g41-list b { color: var(--grape-deep); }
+.mo .mo-how-more { margin: -6px 0 10px; }
+.mo .mo-how-more summary { min-height: 44px; display: flex; align-items: center; font-weight: 800; color: var(--grape-deep); cursor: pointer; }
+@media (max-width: 880px) and (min-height: 500px) {
+  /* the compact head (44 px) and the rail stay pinned at the panel's top (steps-g1-g3.md §1.2 rule 5) */
+  .mo .mo-head { position: sticky; top: -16px; z-index: 4; min-height: 44px; margin: -16px -16px 0; padding: 4px 16px 0; background: var(--paper); flex-wrap: nowrap; }
+  .mo .mo-head .mo-pv-slot { height: 36px; }
+  .mo .mo-panel .mo-rail { position: sticky; top: var(--mo-rail-top, 28px); z-index: 4; margin: 0 -16px 10px; padding: 2px 16px 6px; background: var(--paper); }
+  .mo .mo-panel .mo-rail.is-compact .mo-rail-dot:not([data-state='now']) { padding: 0; background: none; }
+  .mo .mo-panel .mo-rail.is-compact .mo-rail-dot:not([data-state='now']) em { display: none; }
+  .mo .mo-panel .mo-rail.is-compact .mo-rail-dot:not([data-state='now']) span { width: 12px; height: 12px; font-size: 0; }
+  .mo .mo-panel .mo-rail.is-compact { flex-wrap: nowrap; align-items: center; }
+  .mo .mo-lewis[data-where='g5'] { position: sticky; top: var(--mo-sticky-h, 0px); z-index: 3; padding: 4px; }
+  .mo .mo-lewis svg { width: 96px; max-height: 40px; }
+  .mo .mo-card { min-height: 44px; }
+  .mo .mo-card .mo-pv-slot { width: 106px; height: 30px; }
+  .mo .mo-wellbo { width: 36px; height: 36px; font-size: 17px; }
+  /* G7 folds the board away on a phone (steps-g4-g7.md §7.0): the strip goes with it */
+  .mo.mo-sized[data-mo-fold] { grid-template-rows: auto 0 minmax(0, 1fr); }
+  .mo.mo-sized.mo-has-seam[data-mo-fold] { grid-template-rows: auto 0 0 minmax(0, 1fr); }
+  .mo[data-mo-fold] .mo-board { visibility: hidden; }
+}
+@media (max-width: 375px) {
+  .mo .mo-head .mo-hname { display: none; }
+}
+.mo .mo-panel[data-mo-turn] { --wait: calc(var(--t-quick) + var(--t-press)) !important; }
+/* the kit's feedback-line icon rules reach every svg in the line; the drawn σ and π keep the sentence's size and color
+   (design r1: '.mb-fb > svg' is the mark only) */
+.mo .mb-fb svg.mo-orb-l, .mo .mo-chip svg.mo-orb-l, .mo .mo-row-done svg.mo-orb-l, .mo .mo-coach svg.mo-orb-l { width: auto; height: auto; margin: 0; padding: 0; border-radius: 0; background: none; color: inherit; flex: none; }
+@media (max-width: 880px) and (min-height: 500px) {
+  .mo .mo-coach[data-fold] .mb-coach-why, .mo .mo-coach[data-fold] .mb-coach-ask { display: none; }
+}
+
+/* ===== M-GUIDED design fix round 2 (review w4b-mguided-design-r2) ===== */
+/* the magnet (DS §3 Magnet): grape horseshoe, grapeLip edge, paper tips outlined in ink, open side toward the atoms,
+   0.9 d right of the right ball (the pair view's box ends 0.6 d past it); arcs at 0.6 on paramagnetic, 0.45 on diamagnetic */
+.mo .mo-magnet { order: 4; position: relative; flex: none; display: inline-flex; width: 30px; height: 32px; margin-left: 13px; }
+.mo .mo-mag-body { width: 100%; height: 100%; overflow: visible; transform: scaleX(-1); }
+.mo .mo-mag-u { fill: none; stroke: var(--grape); stroke-width: 7; }
+.mo .mo-mag-lip { fill: none; stroke: var(--grape-lip); stroke-width: 7; }
+.mo .mo-mag-tip { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
+.mo .mo-mag-arcs { position: absolute; left: -15px; top: 0; width: 14px; height: 100%; overflow: visible; fill: none; stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 3 3; stroke-linecap: round; opacity: 0; }
+.mo .mo-head[data-mag='paramagnetic'] .mo-mag-arcs { opacity: 0.6; }
+.mo .mo-head[data-mag='diamagnetic'] .mo-magnet { opacity: 0.45; }
+/* the head stays one row: the name gives way, the pair view scales into its slot (DS §6.1 rule 6) */
+.mo .mo-head { flex-wrap: nowrap; }
+.mo .mo-head .mo-formula, .mo .mo-head .mo-streak { flex: none; }
+.mo .mo-head .mo-hname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mo .mo-head .mo-pv-slot { position: relative; flex: 0 3 194px; min-width: 96px; height: 50px; }
+.mo .mo-pv-slot > .mo-pv { position: absolute; left: 0; top: 0; bottom: 0; margin: auto 0; transform-origin: 0 50%; }
+.mo .mo-head .mo-streak { margin-left: auto; }
+.mo .mo-streak i { box-shadow: inset 0 0 0 1.5px var(--ink-2); }
+/* G7 cards: sized to the panel's content box; the pair view's slot shrinks first (steps-g4-g7.md §7.0) */
+.mo .mo-card { gap: 6px; width: 100%; min-width: 0; box-sizing: border-box; padding: 4px 8px 4px 10px; }
+.mo .mo-card .mo-pv-slot { position: relative; flex: 0 1 124px; min-width: 56px; height: 34px; }
+.mo .mo-card-name { display: flex; flex-direction: column; align-items: flex-start; flex: none; min-width: 0; }
+.mo .mo-nobond { white-space: nowrap; flex: none; }
+.mo .mo-card .mo-wellbo { flex: none; }
+.mo .mo-card .mo-card-mv { flex: none; margin-left: 2px; }
+/* H7's still pieces on the board (steps-g4-g7.md §8.1) */
+.mo .mo-g-overlay > .mo-h7-label { padding: 4px 10px; border-radius: 10px; background: var(--paper); box-shadow: 0 2px 0 var(--paper-lip); font-family: var(--display); font-size: 14px; font-weight: 600; color: var(--grape-deep); white-space: nowrap; }
+.mo .mo-g-overlay > .mo-h7-label.is-phone { display: grid; justify-items: center; padding: 3px 6px; line-height: 1.05; }
+.mo .mo-h7-label.is-phone b { font-size: 15px; font-weight: 600; }
+.mo .mo-h7-label.is-phone em { font-style: normal; font-size: 11px; }
+.mo .mo-g-overlay > .mo-h7-conn { position: absolute; left: 0; top: 0; overflow: visible; fill: none; stroke: var(--grape-deep); stroke-width: 1.5; stroke-linecap: round; pointer-events: none; }
+/* the 5.0 box: the drawing at the left, the restated prediction at its right; H7's six pair marks once it has played */
+.mo .mo-lewis { display: flex; align-items: center; gap: 12px; }
+.mo .mo-lewis[data-where='pr'] { justify-content: center; }
+.mo .mo-lewis[data-where='g5'] { position: sticky; top: 0; z-index: 3; }
+.mo .mo-lewis-pic { display: inline-flex; flex: none; }
+.mo .mo-lewis-said { font-size: 13px; font-weight: 800; color: var(--ink-2); line-height: 1.3; }
+.mo .mo-lewis:not([data-h7]) .mo-h7-brs { display: none; }
+.mo .mo-h7-br { fill: none; stroke: var(--ink-2); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transform-box: fill-box; transform-origin: center; }
+@media (max-width: 880px) {
+  .mo .mo-magnet { width: 24px; height: 26px; margin-left: 9px; }
+  .mo .mo-head .mo-pv-slot { flex-basis: 132px; min-width: 80px; height: 36px; }
+  /* the rail inside the head from G4 to G6: the current step's name and the dots; the name of the molecule gives way */
+  .mo .mo-head[data-rail] .mo-hname { display: none; }
+  .mo .mo-head .mo-rail { position: static; flex: 0 1 auto; min-width: 0; margin: 0; padding: 0; background: none; flex-wrap: nowrap; align-items: center; gap: 4px; }
+  .mo .mo-head .mo-rail .mo-rail-dot[data-state='now'] { white-space: nowrap; }
+  .mo .mo-head .mo-rail .mo-rail-dot:not([data-state='now']) { padding: 0; background: none; }
+  .mo .mo-head .mo-rail .mo-rail-dot:not([data-state='now']) em { display: none; }
+  .mo .mo-head .mo-rail .mo-rail-dot:not([data-state='now']) span { width: 10px; height: 10px; font-size: 0; }
+  /* the 5.0 box and the PR-O2-LEWIS drawing pin under the head (5.0: 40 px row, 96 × 32 drawing) */
+  .mo .mo-lewis[data-where] { position: sticky; top: var(--mo-sticky-h, 0px); z-index: 3; min-height: 40px; padding: 4px 8px; }
+  .mo .mo-lewis-said { font-size: 12px; }
+  /* §7.0's gutters: 24 px for the axis at the left, 20 px for the tie bracket at the right */
+  .mo .mo-railcards, .mo .mo-cards { padding: 0 20px 0 24px; }
+  .mo .mo-card .mo-pv-slot { flex-basis: 106px; height: 30px; }
+  .mo .mo-card-name b { font-size: 18px; line-height: 1.1; }
+  /* the strip and the sheet line up with the tray (board-and-sim.md §5.1: the board less 4 px each side) */
+  .mo .mo-ledger, .mo .mo-checks { left: 20px; right: 20px; }
+  .mo .mo-chip-n { white-space: normal; }
+  /* pinned rows end on a 12 px paper fade, so text sliding under them never shows a cut line */
+  .mo .mo-countboxes::after, .mo .mo-panel .mo-head::after { content: ''; position: absolute; left: 0; right: 0; bottom: -12px; height: 12px; background: linear-gradient(var(--paper), transparent); pointer-events: none; }
+}
+@media (max-width: 880px) and (min-height: 500px) {
+  .mo .mo-coach[data-sheet='always'] { left: 20px; right: 20px; max-height: calc(var(--mo-board-h, 50vh) - 4px); }
+}
+@media (max-width: 340px) {
+  .mo .mo-railcards, .mo .mo-cards { padding: 0 4px; }
+}
+.mo .mo-head .mo-rail { order: 5; }
+.mo .mo-head .mo-streak { order: 6; }
+@media (max-width: 880px) {
+  .mo .mo-head .mo-rail .mo-rail-dot[data-state='now'] { padding: 2px 8px 2px 3px; font-size: 11.5px; }
+  .mo .mo-head { overflow: hidden; }
+}
+/* the spotlight (DS §5.1 Framing): the board's groups dim to 0.45 over t.fade, and come back over SHOT.restore;
+   H7 keeps the π*2p pair lit (steps-g4-g7.md §8.1) */
+.mo .mo-board svg.mo-diagram, .mo .mo-board .mo-ledger, .mo .mo-board .mo-checks, .mo .mo-board .mo-e-in { transition: opacity var(--mo-spot-back, var(--t-fade)) var(--ease-ease); }
+.mo[data-mo-spot] .mo-board svg.mo-diagram, .mo[data-mo-spot] .mo-board .mo-ledger, .mo[data-mo-spot] .mo-board .mo-checks, .mo[data-mo-spot='all'] .mo-board .mo-e-in, .mo[data-mo-spot='pi'] .mo-board .mo-e:not([data-k^='pi2p-star']) .mo-e-in { opacity: 0.45; transition: opacity var(--t-fade) var(--ease-ease); }
+@media (max-width: 880px) and (min-height: 500px) {
+  /* PR-O2-LEWIS on a phone: the empty board folds away (no species sizes the board there), so the drawing, the count
+     and the choices are in view (design r2) */
+  .mo[data-mo-fold]:not(.mo-sized) { grid-template-rows: auto 0 minmax(0, 1fr); }
+  .mo[data-mo-fold]:not(.mo-sized) .mo-board { visibility: hidden; }
+}
+/* the pair view is its own layer: the head's entrance (a scale) moves it without drawing its balls again each frame */
+.mo .mo-pv-slot > .mo-pv { will-change: transform; }
+/* PM item 1: the head's pair-view slot keeps its spec width (d 44 desktop, d 30 phone at the far distance), and the
+   name takes the shrink, so the magnet never remounts the view at a smaller size */
+.mo .mo-head .mo-pv-slot { flex: none; width: 194px; min-width: 0; }
+.mo .mo-head .mo-hname { flex: 1 1 auto; }
+@media (max-width: 880px) {
+  .mo .mo-head .mo-pv-slot { width: 132px; }
+  .mo .mo-head { gap: 6px; }
+  .mo .mo-head .mo-rail { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+  .mo .mo-head .mo-rail .mo-rail-dot[data-state='now'] { min-width: 0; overflow: hidden; }
+  .mo .mo-head .mo-rail .mo-rail-dot[data-state='now'] em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.mo .mo-head { gap: 6px; }
+.mo .mo-head .mo-streak { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+/* PM item 3: H7's lines under the 5.0 box; on a phone they are compact, the box no longer pinned once H7 has played,
+   and the foot's Next waits for H7's end */
+.mo .mo-h7l { margin: 0 0 8px; font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--ink-2); }
+.mo[data-mo-h7] .mo-h7next { visibility: hidden; }
+@media (max-width: 880px) {
+  .mo .mo-lewis[data-where='g5'][data-h7] { position: relative; top: 0; }
+  .mo .mo-h7l { font-size: 14px; line-height: 1.3; margin: 0 0 6px; }
+  .mo [data-k='pr-lewis-settle'] { margin: 0 0 6px; padding: 6px 10px; font-size: 14px; line-height: 1.3; }
+}
+/* PM item 6: G6 on a phone: the dock at the panel's foot holds one 40 px tray row (44 px hit boxes) and the count
+   beside Check */
+@media (max-width: 880px) {
+  .mo .mo-g6dock { position: sticky; bottom: 0; z-index: 3; display: grid; gap: 4px; margin: 0 -16px; padding: 4px 16px calc(4px + env(safe-area-inset-bottom)); background: var(--paper); box-shadow: 0 -8px 8px -6px var(--paper); }
+  .mo .mo-g6dock .mo-g6tray { flex-wrap: nowrap; gap: 2px; margin: 0; justify-content: space-between; }
+  .mo .mo-g6dock .mo-g6trayl { position: relative; flex: 0 1 40px; min-width: 0; width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 10px; font-size: 14px; }
+  .mo .mo-g6dock .mo-g6trayl::after { content: ''; position: absolute; inset: -2px; }
+  .mo .mo-g6dock .mo-nums { margin: 0; }
+  .mo .mo-g6row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .mo .mo-g6row .mo-small { margin: 0; }
+  .mo .mo-g6row .mb-btn { min-height: 44px; }
+  /* the dock's one column and its rows shrink to the panel's width (320 px wide and the 300 px sideways panel: the
+     tray and Check ran past the edge, land check) */
+  .mo .mo-g6dock { grid-template-columns: minmax(0, 1fr); }
+  .mo .mo-g6dock > * { min-width: 0; }
+  .mo .mo-g6row .mo-small { flex: 1 1 auto; min-width: 0; }
+  .mo .mo-g6row .mb-btn { flex: 0 1 auto; min-width: 0; white-space: normal; line-height: 1.15; }
+  .mo .mo-step[data-step='G6'] .mo-well { min-height: 40px; margin: 0 0 6px; }
+}
+.mo .mo-rail-dot[data-state='filled'] span { background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink-2); }
+.mo .mo-rail-dot[data-state='filled'] span svg { width: 12px; height: 12px; fill: none; stroke: var(--ink-dim); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+/* PM item 9 (lead ruling on review pm-code M4: scroll padding, no layout margins): a scroll lands a piece below the
+   pinned pieces plus their 12 px fade, and the fade is drawn only once something has scrolled under it */
+@media (max-width: 880px) {
+  .mo .mo-panel .mo-scroll { scroll-padding-top: calc(var(--mo-sticky-h, 0px) + 12px); }
+  .mo .mo-panel:not([data-mo-scrolled]) .mo-head::after, .mo .mo-panel:not([data-mo-scrolled]) .mo-countboxes::after { opacity: 0; }
+  /* room past a foot, only where there is one (review pm-code M4: scoped to the screens that need it): a cut piece can
+     always go under the pinned pieces with the foot still in view, the foot-wins case of the snap */
+  .mo .mo-panel .mo-scroll:has(> .mo-footrow, > .mo-step .mo-footrow) { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+  /* a short phone after H7 and in G6: the head scrolls with the content (PM items 3 and 6 at 375x548 and 320x568) */
+  .mo .mo-panel[data-mo-headfree] .mo-head { position: relative; top: auto; }
+  .mo .mo-panel[data-mo-headfree] .mo-head::after { opacity: 0; }
+}
+@media (max-width: 880px) {
+  .mo .mo-g6dock { gap: 2px; padding: 2px 16px calc(2px + env(safe-area-inset-bottom)); }
+}
+/* a phone held sideways (under 500 px tall) has no top sheet: the coach card sits in the panel, at most the room under
+   the pinned pieces tall, and scrolls inside, so the whole card is in view (land check at 844x340) */
+@media (max-width: 880px) and (max-height: 499px) {
+  .mo .mo-panel .mo-coach:not([data-sheet='short']) { max-height: var(--mo-coach-room, calc(100vh - 140px)); overflow-y: auto; overscroll-behavior: contain; }
+}

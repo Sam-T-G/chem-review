@@ -77,6 +77,23 @@ export const TIMING = {
   foldFlip: t(320, 'DS §4.8 "Step-group change"; board-and-sim.md §2.2 (RULINGS X-M1)'),
   /** H7.magnet starts at G5.2's payoff + 440. */
   magnetAfter: t(440, 'board-and-sim.md §9.2 (RULINGS X-M10)'),
+  /** H7.main: the two rings pop, and the two π*2p electrons hop, this far apart (A and B2). */
+  h7Step: t(120, 'steps-g4-g7.md §8.1 H7 table A, B2'),
+  /** H7.main: the connector draws from B + this (520 ms) to 820 ms. */
+  h7Connector: t(120, 'steps-g4-g7.md §8.1 H7 table B2'),
+  /** H7.main: the reveal line at C + this, the settle line at C + h7Settle. */
+  h7Reveal: t(120, 'steps-g4-g7.md §8.1 H7 table C'),
+  h7Settle: t(150, 'steps-g4-g7.md §8.1 H7 table C'),
+  /** M-GUIDED: a step-group change's new pieces wait for the old ones to deflate (painter deflate 200 + 80, then the
+   *  wait) before a glow; a new control's entrance (the kit inflate, 420 ms) before its glow. */
+  guidedTurn: t(700, 'DS §4.8 Step-group change; design r1'),
+  guidedEnter: t(450, 'DS §4.12 glow on a control that can be pressed; design r1'),
+  /** G5.1: the glow moves to Check this long after the diagram's glow began. */
+  g51ToCheck: t(4000, 'steps-g4-g7.md §5.1'),
+  /** M-GUIDED hand-off W4: how often the guided panel looks for H3.forms' end on F2-4, and how long after the verdict's
+   *  delay it takes the panel when no shot plays (Still, the end frame). */
+  handoffPoll: t(100, 'PM-2026-11-28-mguided.md §D W4'),
+  handoffQuiet: t(400, 'PM-2026-11-28-mguided.md §D W4'),
   /** A wrong G5.2 pick shows the magnet's end frame at the card's + 160. */
   magnetWrongEnd: t(160, 'board-and-sim.md §9.2 (RULINGS X-M10)'),
   /** M-TERMS: a card's one-shot picture film (the refused third arrow) starts once the card has settled: after

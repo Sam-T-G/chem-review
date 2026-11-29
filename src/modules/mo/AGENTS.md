@@ -9,8 +9,8 @@ card is not in `OPEN` in `src/modules/registry.ts`, so students cannot reach it 
 - `flow.ts`: the ladder as data (ladder.md §1 to §3) and each lesson's `ShotRule` list. Pure; imports only the engine.
 - `timing.ts`: every one-off duration with its DESIGN-SPEC section, written on the root as `--mo-*`. Imports nothing.
 - `store.ts`, `actions.ts`: `createStore()`, one per mount; `State`, `Answer`, `Ask` and each action, state -> state.
-- `words.ts`: `text()`, `html()`, `markup()`, `plural()` and the tables: `OWN_WORDS`, `HELD`.
-- `words-found.ts`, `words-steps.ts`, `words-nav.ts`: the reviewed draft row for row (Parts A, B1, B2, C §1 to §4).
+- `words.ts`, `words-found.ts`, `words-steps.ts`, `words-nav.ts`: `text()`, `html()`, `markup()`, `plural()`, `OWN_WORDS`, `HELD`; the reviewed draft row for row.
+- `coach.ts`, `cue.ts`: coach cards (wrong-ideas.md §1.3, §1.4); the next action's cue (M-GUIDED).
 - `terms.ts`: the 38 terms, the finder, the hold table, each card picked against the screen (`cardFor`, `plainTerms`, `makeRich(state)`), the card pictures and `termsPart` (M-TERMS).
 - `plug.ts`: the plug-in API: `definePart`, `Part`, `PartCtx`, hosts, regions and the handle's report shapes.
 - `ui/parts.ts`, `ui/mount.ts`, `ui/director.ts`: the parts in order; the generic mount and `window.__mo`; the shot player.

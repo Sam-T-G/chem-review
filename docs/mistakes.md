@@ -242,6 +242,13 @@ What went wrong, what it cost, and the rule or check that catches it next time. 
 - Cost: chained runs cut short by hand and rerun; several sessions lost 30 min each to lock waits.
 - Prevention: the runner prints `gave the lock back; waiting 40 s` with the exit code after it gives the lock back. The first wait line and the 30 min message name the holder's pid, how long it has held the lock and its command. SIGHUP gives the lock back like SIGINT and SIGTERM, in the runner, `withLock` and `acquireLock`. `tests/browser-lock.test.ts` checks the grandchild case, that the lock is free within 1 s of the command's exit and stays free through the gap, SIGHUP, and the holder lines. [TBD: a queue so waiters take the lock in order; the lead decides with platform.]
 
+## M-0034 The guided panel's paint dropped the board's dock when the phone was held sideways
+
+- Date: 2026-11-28. Team: mo (M-GUIDED). Found by M-DIAG's board check at 844 x 340 ("the bank is on screen": no `.mo-bank` in the page) in the M-GUIDED fix round 3 run.
+- What happened: held sideways under 500 px tall, the board moves its dock to the top of the panel (`panel.prepend(dock)` in `diagram/board.ts` `size()`). The panel's paint writes the whole panel region's HTML (the painter sets the aside's `innerHTML`), so every paint after that took the dock out of the page, with the bank in it. M-GUIDED's own runs passed sizes `1360x840,390x664` by hand, so no run of the panel's checks ever reached 844 x 340.
+- Cost: two failing board rows in one run and a design blocker (design gate r1).
+- Prevention: the panel's paint notes whether the dock sits in the panel and puts it back after painting (`ui/panel.ts` paint). The panel's subcommands now run at the default sizes, which include M-DIAG's 844 x 340, and `check-mo guided` passes there (604 of 604).
+
 ## M-0035 H2's end frames vanished on the first redraw after the film
 
 - Date: 2026-11-28. Team: mo (M-FOUND). Found by the design gate, round 1 (`plan/reviews/w4b-mfound-design-r1.md`, blocking in all three critics).

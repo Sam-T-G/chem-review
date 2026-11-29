@@ -220,8 +220,14 @@ describe('flow.ts against ladder.md (review w4a B3, B4, B5, M5, M6, M8)', () => 
       const p = LESSONS[id].pools
       for (const e of [...p.worked, ...p.faded, ...p.independent, ...p.spiral]) for (const k of e.startsWith('series:') ? e.slice(7).split(',') : e.includes(':') ? [] : [e]) want.add(k)
     }
-    expect(new Set(LESSONS.L14.pools.independent)).toEqual(want)
-    expect(LESSONS.L14.pools.independent.length).toBe(want.size)
+    // lead ruling on review w4b-mguided-code B5: L14 runs in runs of 5 with a series in each, so its pool's species
+    // are every species of L3 to L13, each at least once, and its series are L13's
+    const pool = LESSONS.L14.pools.independent
+    const species = pool.filter((e) => !e.startsWith('series:'))
+    expect(new Set(species)).toEqual(want)
+    const l13 = [...LESSONS.L13.pools.worked, ...LESSONS.L13.pools.faded, ...LESSONS.L13.pools.independent]
+    for (const e of pool.filter((x) => x.startsWith('series:'))) expect(l13, e).toContain(e)
+    expect(pool.length % 5).toBe(0)
   })
   it('X1 holds O2 and B2 until the chem check, and runs CN- in its independent phase (ladder X1)', () => {
     expect(LESSONS.X1.held).toEqual(['o2', 'b2'])
@@ -281,6 +287,575 @@ describe('the module keeps no storage of its own (MO3)', () => {
   const files = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? files(join(d, f)) : [join(d, f)]))
   it('no localStorage, sessionStorage or AsyncStorage', () => {
     for (const f of files(dir).filter((f) => /\.(ts|tsx)$/.test(f))) expect(readFileSync(f, 'utf8'), f).not.toMatch(/localStorage|sessionStorage|AsyncStorage/)
+  })
+})
+
+// =============================================================================================
+// M-GUIDED (W4b): the step rules, run with the moves a student makes (platform.md §6.3, TS4).
+import * as A from '../src/modules/mo/actions'
+import { fill as moFill, fillCount as moFillCount, orderFor as moOrderFor, rank as moRank } from '../src/chem/mo'
+import { CORE_RUN_SPECIES as CORE_SPECIES } from '../src/modules/mo/flow'
+
+const sp = (key: string) => {
+  const p = parseMoKey(key)
+  if (!p.ok) throw new Error(key)
+  return p.s
+}
+/** A lesson opened on one entry and phase, at its first step. */
+function at(lesson: LessonId, entry: string, phase: Phase = 'independent'): A.State {
+  const s = A.openLesson(initialState('lessons'), lesson)
+  return A.openEntryAt(s, entry, phase)
+}
+const num = (value: number): A.Answer => ({ kind: 'number', value })
+const pick = (value: string): A.Answer => ({ kind: 'choice', value })
+const ans = (s: A.State, step: string, v: A.Answer) => A.answer(s, { step: step as never }, v)
+
+describe('M-GUIDED: the order of a species\' sub-steps (ladder §1, §2.1)', () => {
+  it('groups: G1a and G1b share a screen, G4.1 to G4.4 share one, G3c.move and G3c.dir share one', () => {
+    expect(['G1a', 'G1b', 'G2', 'G3c.move', 'G3c.dir', 'G3', 'G4.1', 'G4.4', 'G5.2', 'G6', 'G7.1'].map((x) => A.groupOf(x as never))).toEqual(['G1', 'G1', 'G2', 'G3c', 'G3c', 'G3', 'G4', 'G4', 'G5', 'G6', 'G7'])
+  })
+  it('L5 on H2: G4.4 only on bond order 0, so H2 runs G1a to G5.2 without it; He2 has it', () => {
+    expect(A.stepsFor(at('L5', 'h2'))).toEqual(['G1a', 'G1b', 'G2', 'G3', 'G4.1', 'G4.2', 'G4.3', 'G5.1', 'G5.2'])
+    expect(A.stepsFor(at('L5', 'he2'))).toContain('G4.4')
+  })
+  it('L12 runs G3c on an ion before G3; L11 does not', () => {
+    const s = at('L12', 'o2-p2')
+    expect(A.stepsFor(s).slice(0, 6)).toEqual(['G1a', 'G1b', 'G2', 'G3c.move', 'G3c.dir', 'G3'])
+    expect(A.changesOf(s)!.map((c) => c.level)).toEqual(['pi2p-star', 'pi2p-star'])
+    expect(A.stepsFor(at('L11', 'n2'))).not.toContain('G3c.move')
+  })
+  it('L13: G7 only on the last member of a series, G6 only on the first', () => {
+    const s = at('L13', 'series:h2,h2-p1,h2-m1')
+    expect(A.stepsFor(s)).toContain('G6')
+    expect(A.stepsFor(s)).not.toContain('G7.1')
+    const last = { ...s, member: 2, species: 'h2-m1' }
+    expect(A.stepsFor(last)).toContain('G7.1')
+    expect(A.stepsFor(last)).not.toContain('G6')
+  })
+  it('a P step opens filled in: L3\'s G2 is recorded as the app\'s and draws the 1s diagram\'s fill only at G3', () => {
+    let s = at('L3', 'h2-p1')
+    expect(s.step).toBe('G1a')
+    s = ans(s, 'G1a', { kind: 'atoms', counts: { H: 1 } })
+    expect(s.step).toBe('G1b')
+    s = ans(s, 'G1b', num(1))
+    expect(A.groupDone(s)).toBe(true)
+    s = A.next(s)
+    expect(s.step).toBe('G2')
+    expect(s.answers.G2).toMatchObject({ right: true, tries: 0, given: false })
+    expect(Object.keys(s.board.placed)).toEqual([])
+  })
+})
+
+describe('M-GUIDED: tries and the answer handed over (wrong-ideas.md §1.3, §1.4)', () => {
+  it('a typed count: the same wrong answer again is not a new try; the third miss hands it over', () => {
+    let s = at('L5', 'o2')
+    s = ans(s, 'G1a', { kind: 'atoms', counts: { O: 8 } })
+    s = ans(s, 'G1a', { kind: 'atoms', counts: { O: 8 } })
+    expect(s.answers.G1a).toMatchObject({ tries: 1, right: false, given: false })
+    s = ans(s, 'G1a', { kind: 'atoms', counts: { O: 2 } })
+    expect(s.step).toBe('G1a')
+    s = ans(s, 'G1a', { kind: 'atoms', counts: { O: 7 } })
+    expect(s.answers.G1a).toMatchObject({ tries: 3, right: false, given: true })
+    expect(s.step).toBe('G1b')
+  })
+  it('an answer for another step, or one the step does not take, is refused: no try', () => {
+    const s = at('L5', 'o2')
+    expect(ans(s, 'G1b', num(12))).toBe(s)
+    expect(ans(s, 'G1a', pick('1s'))).toBe(s)
+  })
+  it('G2 (three pictures) gives the answer on try 2; the two-way form on Li2 on try 1', () => {
+    let s = toStep(at('L9', 'o2'), 'G2')
+    s = ans(s, 'G2', pick('mixed'))
+    expect(s.answers.G2).toMatchObject({ tries: 1, given: false })
+    s = ans(s, 'G2', pick('1s'))
+    expect(s.answers.G2).toMatchObject({ tries: 2, given: true })
+    let li = toStep(at('L9', 'li2'), 'G2')
+    expect(A.shortForm(li)).toBe(true)
+    li = ans(li, 'G2', pick('1s'))
+    expect(li.answers.G2).toMatchObject({ tries: 1, given: true })
+  })
+  it('G4.2 judges each box on its own; G4.3 hands the bond order over on try 3', () => {
+    let s = toStep(at('L4', 'o2'), 'G4.2')
+    s = A.answer(s, { step: 'G4.2' }, { kind: 'tallies', bonding: 8, antibonding: 0 })
+    expect(s.answers['G4.2']!.parts).toEqual({ bonding: { tries: 1, right: true }, antibonding: { tries: 1, right: false } })
+    s = A.answer(s, { step: 'G4.2' }, { kind: 'tallies', bonding: 8, antibonding: 4 })
+    expect(s.answers['G4.2']).toMatchObject({ right: true, tries: 2 })
+    expect(s.step).toBe('G4.3')
+    for (const v of [4, 3, 1]) s = ans(s, 'G4.3', num(v))
+    expect(s.answers['G4.3']).toMatchObject({ tries: 3, given: true })
+  })
+  it('G4.4 and G5.2 are first pick final', () => {
+    let he = toStep(at('L4', 'he2'), 'G4.4')
+    he = ans(he, 'G4.4', pick('yes'))
+    expect(he.answers['G4.4']).toMatchObject({ tries: 1, given: true })
+    let o = toStep(at('L5', 'o2'), 'G5.2')
+    o = ans(o, 'G5.2', pick('diamagnetic'))
+    expect(o.answers['G5.2']).toMatchObject({ tries: 1, given: true })
+  })
+  it('G4.1: each level is judged per drop; the third miss on a level moves it into its box', () => {
+    let s = toStep(at('L4', 'o2'), 'G4.1')
+    s = A.sortLevel(s, 'pi2p', 'antibonding')
+    s = A.sortLevel(s, 'pi2p', 'antibonding')
+    s = A.sortLevel(s, 'pi2p', 'antibonding')
+    const r = s.answers['G4.1']!
+    expect(r.parts!.pi2p).toEqual({ tries: 3, right: false })
+    expect(r.answer).toEqual({ kind: 'sort', sort: { pi2p: 'bonding' } })
+    for (const l of ['sigma2s', 'sigma2p'] as const) s = A.sortLevel(s, l, 'bonding')
+    for (const l of ['sigma2s-star', 'pi2p-star'] as const) s = A.sortLevel(s, l, 'antibonding')
+    expect(s.answers['G4.1']).toMatchObject({ given: true, right: false })
+    expect(s.step).toBe('G4.2')
+  })
+  it('G3: a wrong fill is a try with the engine\'s idea; three failed checks put the right fill on the board as the app\'s', () => {
+    let s = toStep(at('L8', 'c2'), 'G3')
+    const order = moOrderFor(sp('c2'))
+    const wrong = moFillCount(8, 'unmixed')
+    expect(order).toBe('mixed')
+    s = A.answer(s, { step: 'G3' }, { kind: 'fill', fill: wrong })
+    expect(A.judge(s, { step: 'G3' }, { kind: 'fill', fill: wrong })!.ideas.length).toBeGreaterThan(0)
+    s = A.answer(s, { step: 'G3' }, { kind: 'fill', fill: {} })
+    s = A.answer(s, { step: 'G3' }, { kind: 'fill', fill: { sigma2s: ['up'] } })
+    expect(s.answers.G3).toMatchObject({ tries: 3, given: true })
+    expect(s.board.placed).toEqual(moFill(sp('c2')).fill)
+    expect(Object.values(s.board.owner).flat().every((w) => w === 'app')).toBe(true)
+  })
+  it('G5.2 after a right G5.1 reads a wrong word as the two words swapped (W-MO-40)', () => {
+    let s = toStep(at('L5', 'o2'), 'G5.1')
+    const marks = [{ key: 'pi2p-star-y', spot: 'left' }, { key: 'pi2p-star-z', spot: 'left' }] as const
+    for (const m of marks) s = A.toggleMark(s, m)
+    s = A.answer(s, { step: 'G5.1' }, { kind: 'marks', marks: s.board.marks })
+    expect(s.answers['G5.1']).toMatchObject({ right: true })
+    expect(s.step).toBe('G5.2')
+    expect(A.judge(s, { step: 'G5.2' }, pick('diamagnetic'))!.ideas).toEqual(['terms-swapped'])
+  })
+  it('G7.2 asks part by part; a pair hands each part over on the first wrong pick', () => {
+    let s = toStep(at('L13', 'series:b2,b2-p1'), 'G7.2')
+    expect(A.g72Part(s)).toBe('a')
+    s = ans(s, 'G7.2', pick('b2-p1'))
+    expect(A.g72Part(s)).toBe('b')
+    s = ans(s, 'G7.2', pick('b2'))
+    expect(A.g72Part(s)).toBe('c')
+  })
+})
+
+describe('M-GUIDED: the ladder (ladder §2.3, §2.4)', () => {
+  it('a clean independent try adds to the streak; a miss resets it and brings the entry back after 1 other', () => {
+    let s = at('L4', 'h2-m1')
+    s = runClean(s)
+    expect(A.here(s).streak.count).toBe(1)
+    const missed = s.entry!
+    s = runWith(s, { 'G4.3': [num(3)] })
+    expect(A.here(s).streak.count).toBe(0)
+    expect(s.queue.find((q) => q.entry === missed)?.after).toBe(1)
+  })
+  it('an answer handed over on the new step brings the entry back after 3 others', () => {
+    let s = at('L4', 'h2-m1')
+    const e = s.entry!
+    s = runWith(s, { 'G4.3': [num(3), num(4), num(2)] })
+    expect(s.queue.find((q) => q.entry === e)?.after).toBe(3)
+  })
+  it('the gate closes with the streak and every coverage kind: L4 known after clean tries on ½ and 0 species', () => {
+    let s = at('L4', 'h2-m1')
+    for (let i = 0; i < 6 && !s.solved.includes('L4'); i++) s = runClean(s)
+    expect(s.solved).toContain('L4')
+    expect(s.ladder.main!.coverage).toEqual(expect.arrayContaining(['boHalf(s)', 'boZero(s)']))
+    // the lesson stays on screen for its gate (H9), with no entry running
+    expect([s.lesson, s.entry, s.step]).toEqual(['L4', null, null])
+  })
+})
+
+describe('M-GUIDED: worked examples and predictions (ladder §2.2, MO7)', () => {
+  it('L5 worked on H2: Next shows each line, the pick commits on one tap, then G5 is the app\'s', () => {
+    let s = toStep(at('L5', 'h2', 'worked'), 'G5.1')
+    expect(A.worked(s)?.at).toBe('G5.1')
+    for (let i = 0; i < 3; i++) s = A.next(s)
+    expect(s.move).toBe(3)
+    expect(A.next(s)).toBe(s)
+    s = A.predictWorked(s, 'paramagnetic')
+    expect(s.predictions.worked).toEqual({ pick: 'paramagnetic', committed: true })
+    const done = A.next(s)
+    // G5 is H2's last group: the entry ends and the faded phase opens on H2^+
+    expect(done.entry).toBe('h2-p1')
+    expect(here(done).phase).toBe('faded')
+  })
+  it('PR-O2-LEWIS masks unpaired and magnetism on O2 until G5.1 is settled', () => {
+    let s = at('L10', 'item:PR-O2-LEWIS', 'faded')
+    expect(A.openPrediction(s)?.id).toBe('PR-O2-LEWIS')
+    expect(s.masked).toEqual(['unpaired', 'magnetism'])
+    expect(A.next(s)).toBe(s)
+    s = A.commitHook(s, 'paired')
+    s = A.next(s)
+    expect(s.entry).toBe('o2')
+    expect(s.masked).toEqual(['unpaired', 'magnetism'])
+    s = toStep(s, 'G5.1')
+    s = A.answer(s, { step: 'G5.1' }, { kind: 'marks', marks: [] })
+    s = A.answer(s, { step: 'G5.1' }, { kind: 'marks', marks: [{ key: 'pi2p-star-y', spot: 'left' }] })
+    expect(s.masked).toEqual(['unpaired', 'magnetism'])
+    s = A.answer(s, { step: 'G5.1' }, { kind: 'marks', marks: [{ key: 'pi2p-star-y', spot: 'left' }, { key: 'pi2p-star-z', spot: 'left' }] })
+    expect(s.masked).toEqual([])
+  })
+})
+
+/** Answer every step right until `step` opens (a test shortcut through the student's own moves). */
+function toStep(s: A.State, step: string): A.State {
+  for (let i = 0; i < 150 && s.step !== step; i++) s = rightMove(s)
+  if (s.step !== step) throw new Error(`never reached ${step} (at ${s.step})`)
+  return s
+}
+/** One right move on the current step, or Next when the group is done. */
+function rightMove(s: A.State): A.State {
+  if (A.worked(s)) {
+    const w = A.worked(s)!
+    if (s.move < w.lines.length) return A.next(s)
+    if (w.predict && !s.predictions.worked?.committed) return A.predictWorked(s, w.predict.right)
+    return A.next(s)
+  }
+  if (A.groupDone(s) || !s.step) return A.next(s)
+  const x = A.speciesOf(s)!
+  const f = moFill(x)
+  const step = s.step
+  if (step === 'G4.1') {
+    const l = f.tally.find((t) => t.n > 0 && !s.answers['G4.1']?.parts?.[t.level])!
+    return A.sortLevel(s, l.level, l.bonding ? 'bonding' : 'antibonding')
+  }
+  return A.answer(s, { step }, rightAnswer(s))
+}
+function rightAnswer(s: A.State): A.Answer {
+  const x = A.speciesOf(s)!
+  const f = moFill(x)
+  switch (s.step) {
+    case 'G1a': return { kind: 'atoms', counts: { [x.atoms[0]]: f.electrons / 2 + x.charge / 2 } }
+    case 'G1b': return num(f.electrons)
+    case 'G2': return pick(f.order)
+    case 'G3c.move': {
+      const ch = A.changesOf(s)!
+      const done = Object.values(s.answers['G3c.move']?.parts ?? {}).filter((p) => p.right).length
+      return { kind: 'change', delta: ch[done]!.delta, level: ch[done]!.level }
+    }
+    case 'G3c.dir': {
+      const ch = A.changesOf(s)!
+      const d = ch[ch.length - 1]!.after - ch[0]!.before
+      return pick(d > 0 ? 'up' : d < 0 ? 'down' : 'same')
+    }
+    case 'G3': return { kind: 'fill', fill: f.fill }
+    case 'G4.2': return { kind: 'tallies', bonding: f.bonding, antibonding: f.antibonding }
+    case 'G4.3': return num(f.bondOrder)
+    case 'G4.4': return pick(f.forms ? 'yes' : 'no')
+    case 'G5.1': return { kind: 'marks', marks: (Object.entries(f.fill) as [string, string[]][]).filter(([, e]) => e.length === 1).map(([key]) => ({ key: key as never, spot: 'left' as const })) }
+    case 'G5.2': return pick(f.magnetism)
+    case 'G6': return { kind: 'config', terms: f.config.map((t) => ({ level: t.level, count: t.count })) }
+    case 'G7.1': return { kind: 'ranking', groups: moRank(A.seriesOf(s)!, 'bond-order').groups }
+    case 'G7.2': {
+      const part = A.g72Part(s)!
+      const key = part === 'c' ? 'stability' : part === 'a' || part === 'b' ? 'bond-strength' : 'bond-length'
+      return pick(moRank(A.seriesOf(s)!, key).groups[0]![0]!)
+    }
+    default: throw new Error(`no right answer for ${s.step}`)
+  }
+}
+/** Run the entry on screen to its end with right answers, except the listed wrong ones first on their steps. */
+function runWith(s: A.State, wrong: Record<string, A.Answer[]>): A.State {
+  const entry = s.entry
+  const left = Object.fromEntries(Object.entries(wrong).map(([k, v]) => [k, [...v]]))
+  for (let i = 0; i < 80 && s.entry === entry && s.lesson; i++) {
+    const w = s.step ? left[s.step] : undefined
+    if (w?.length && !A.settled(s.answers[s.step!])) s = A.answer(s, { step: s.step! }, w.shift()!)
+    else s = rightMove(s)
+  }
+  return s
+}
+const runClean = (s: A.State) => runWith(s, {})
+
+/** The items M-FOUND's screens ask (L7's hold item, L10's compare items) get stand-in judges here, so a whole-lesson
+ *  run can answer them; M-FOUND's own judges replace these when it lands. */
+const ITEM_RIGHT: Record<string, string> = { 'hold-be2': 'no', 'agree-N2': 'agree', 'agree-F2': 'agree', 'agree-O2': 'disagree' }
+for (const [id, right] of Object.entries(ITEM_RIGHT)) A.ITEM_JUDGES[id] ??= (_s, _a, v) => (v.kind === 'choice' ? { right: v.value === right, ideas: [], choices: 2 } : null)
+/** Answer the item entry on screen right, if it has a judge. */
+function answerItem(s: A.State): A.State {
+  const id = s.entry?.slice(5) ?? ''
+  if (!ITEM_RIGHT[id] || A.settled(s.answers[`item:${id}`])) return s
+  return A.answer(s, { item: id }, pick(ITEM_RIGHT[id]!))
+}
+
+describe('M-GUIDED: whole lessons from Start to the gate with right answers (platform.md §6.3)', () => {
+  for (const lesson of ['L3', 'L4', 'L5', 'L7', 'L8', 'L9', 'L10', 'L11', 'L12', 'L13', 'L14'] as LessonId[]) {
+    it(`${lesson} reaches its gate and is saved known`, () => {
+      // L14 needs every lesson L1 to L13 known first (ladder L14)
+      const before = lesson === 'L14' ? ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'L8', 'L9', 'L10', 'L11', 'L12', 'L13'] : []
+      let s = A.openLesson(initialState('lessons', before), lesson)
+      let moves = 0
+      for (; moves < 3000 && !s.solved.includes(lesson); moves++) {
+        if (s.entry === 'item:PR-O2-LEWIS') {
+          if (!A.settled(s.answers['item:PR-O2-LEWIS'])) s = A.answer(s, { item: 'PR-O2-LEWIS' }, num(0))
+          else if (A.openPrediction(s)) s = A.commitHook(s, 'paired')
+          else s = A.next(s)
+          continue
+        }
+        if (A.openPrediction(s)) {
+          s = A.commitHook(s, A.openPrediction(s)!.choices[0]!.value)
+          continue
+        }
+        if (s.entry?.startsWith('item:') && answerItem(s) !== s) {
+          s = answerItem(s)
+          continue
+        }
+        const before = s
+        s = s.step || A.worked(s) ? rightMove(s) : A.next(s)
+        if (s === before) throw new Error(`${lesson} stuck at ${s.entry} ${s.step} move ${s.move}`)
+      }
+      expect(s.solved).toContain(lesson)
+    })
+  }
+})
+
+describe('M-GUIDED hand-off W1: the item judges are M-FOUND\'s (PM-2026-11-28-mguided §D)', () => {
+  it('ITEM_JUDGES holds every FOUND_JUDGES judge, not a stand-in', () => {
+    for (const id of Object.keys(A.FOUND_JUDGES)) expect(A.ITEM_JUDGES[id], id).toBe(A.FOUND_JUDGES[id])
+  })
+  /** Run a lesson to its gate; an item entry is answered wrong the first time it comes up, right after that. */
+  const missThenPass = (lesson: LessonId, wrongOf: Record<string, string>) => {
+    let s = A.openLesson(initialState('lessons'), lesson)
+    const missed = new Set<string>()
+    for (let moves = 0; moves < 3000 && !s.solved.includes(lesson); moves++) {
+      if (s.entry === 'item:PR-O2-LEWIS') {
+        if (!A.settled(s.answers['item:PR-O2-LEWIS'])) s = A.answer(s, { item: 'PR-O2-LEWIS' }, num(0))
+        else if (A.openPrediction(s)) s = A.commitHook(s, 'paired')
+        else s = A.next(s)
+        continue
+      }
+      if (A.openPrediction(s)) {
+        s = A.commitHook(s, A.openPrediction(s)!.choices[0]!.value)
+        continue
+      }
+      const id = s.entry?.startsWith('item:') ? s.entry.slice(5) : ''
+      if (wrongOf[id] && !A.settled(s.answers[`item:${id}`])) {
+        const miss = !missed.has(id)
+        missed.add(id)
+        const out = A.answer(s, { item: id }, pick(miss ? wrongOf[id]! : ITEM_RIGHT[id]!))
+        expect(out, `${lesson} ${id}: the real judge takes the pick`).not.toBe(s)
+        expect(out.answers[`item:${id}`]!.right).toBe(!miss)
+        s = out
+        continue
+      }
+      const before = s
+      s = s.step || A.worked(s) ? rightMove(s) : A.next(s)
+      if (s === before) throw new Error(`${lesson} stuck at ${s.entry} ${s.step} move ${s.move}`)
+    }
+    return { s, missed }
+  }
+  it('L7 closes through the real hold judge after a miss on hold-be2', () => {
+    const { s, missed } = missThenPass('L7', { 'hold-be2': 'yes' })
+    expect(missed.has('hold-be2')).toBe(true)
+    expect(s.solved).toContain('L7')
+  })
+  it('L10 closes through the real compare judges after a miss on agree-O2 (the streak resets and the pass runs clean)', () => {
+    const { s, missed } = missThenPass('L10', { 'agree-O2': 'agree', 'agree-N2': 'disagree', 'agree-F2': 'disagree' })
+    expect([...missed].sort()).toEqual(['agree-F2', 'agree-N2', 'agree-O2'])
+    expect(s.solved).toContain('L10')
+  })
+})
+
+describe('M-GUIDED hand-off W3: L0, L1, L2 and L6 run on the foundations ladder (PM-2026-11-28-mguided §D)', () => {
+  const FIRST: Record<string, string> = { L0: 'F0-0', L1: 'F1-1', L2: 'F2-1', L6: 'F1-P1' }
+  for (const lesson of ['L0', 'L1', 'L2', 'L6'] as LessonId[]) {
+    it(`${lesson}: Start opens its first foundations screen, and Next is foundNext's`, () => {
+      const s = A.openLesson(initialState('lessons'), lesson)
+      const f = A.openFound(initialState('lessons'), lesson)
+      expect({ set: s.set, entry: s.entry, screen: s.screen, step: s.step }).toEqual({ set: f.set, entry: f.entry, screen: FIRST[lesson], step: null })
+      expect(A.next(s)).toEqual(A.foundNext(s))
+      // the entry's end: Next takes the ladder's next entry the foundations way (its screens, never a G step)
+      const end = { ...s, answers: Object.fromEntries(A.screensOf(s).flatMap((sc) => A.partsOf(s, sc)).map((p) => [A.askKey(p.ask), { tries: 1, right: true, answer: null, given: false }])), screen: null }
+      const n = A.next(end)
+      expect(n).toEqual(A.foundNext(end))
+      expect(n.step).toBe(null)
+    })
+  }
+})
+
+describe('M-GUIDED hand-off W4: F2-4\'s worked move 1 and F2-6\'s continuation (PM-2026-11-28-mguided §D)', () => {
+  it('F2-4: Next plays the app\'s first electron into σ1s with its line, the next Next opens the student\'s move, and the right fill leads on to F2-5', () => {
+    let s = toStep(at('L3', 'h2', 'worked'), 'G3')
+    expect(A.f24Part(s)).toBe('move1')
+    expect(A.addElectron(s, 'sigma1s')).toBe(s)
+    s = A.next(s)
+    expect(A.f24Part(s)).toBe('line')
+    expect(s.board.placed.sigma1s).toEqual(['up'])
+    expect(s.board.owner.sigma1s).toEqual(['app'])
+    expect(s.board.bank).toBe(1)
+    expect(A.addElectron(s, 'sigma1s')).toBe(s)
+    s = A.next(s)
+    expect(A.f24Part(s)).toBe('fill')
+    expect(A.f24Fill(s)).toBe(true)
+    expect(A.next(s)).toBe(s)
+    s = A.addElectron(s, 'sigma1s')
+    expect(s.board.bank).toBe(0)
+    s = A.answer(s, { step: 'G3' }, { kind: 'fill', fill: s.board.placed })
+    expect(s.answers.G3).toMatchObject({ right: true, tries: 1 })
+    s = A.next(s)
+    expect({ entry: s.entry, phase: A.phaseOfState(s) }).toEqual({ entry: 'he2', phase: 'faded' })
+    expect(A.screensOf(s)).toEqual(['F2-5'])
+  })
+  it('F2-6: after the last right answer, Next (foundNext, then the guided next) opens L4\'s worked H2 on its first step', () => {
+    // the foundations part opens an entry's due screen from the store (foundations/part.ts screenDue)
+    let s = A.openLesson(initialState('lessons'), 'L4')
+    expect(A.screensOf(s)).toEqual(['F2-6'])
+    s = A.openScreen(s, 'F2-6')
+    const right: Record<string, A.Answer> = { 'h2-b': num(2), 'h2-a': num(0), 'he2-b': num(2), 'he2-a': num(2), rule: pick('more') }
+    for (const part of A.partsOf(s)) s = A.foundAnswer(s, part.ask, right[part.id]!)
+    expect(A.partsOf(s).every((p) => A.partDone(s, p))).toBe(true)
+    const out = A.foundNext(s)
+    expect(out.screen).toBe(null)
+    const n = A.next(out)
+    expect({ entry: n.entry, phase: A.phaseOfState(n), step: n.step, screen: n.screen }).toEqual({ entry: 'h2', phase: 'worked', step: A.stepsFor(n)[0], screen: null })
+  })
+})
+
+describe('M-GUIDED: review fixes (step rules)', () => {
+  const change = (level: string, delta: 1 | -1 = -1): A.Answer => ({ kind: 'change', delta, level: level as never })
+  it('G3c on a two-electron ion: a handed-over first electron counts, and the record keeps its tries and the hand-over', () => {
+    let s = toStep(at('L12', 'o2-p2'), 'G3c.move')
+    for (const l of ['sigma2s', 'sigma2p', 'pi2p']) s = ans(s, 'G3c.move', change(l))
+    expect(s.answers['G3c.move']!.parts!.e1).toEqual({ tries: 3, right: false })
+    expect(s.step).toBe('G3c.move')
+    s = ans(s, 'G3c.move', change('pi2p-star'))
+    expect(s.answers['G3c.move']).toMatchObject({ given: true, right: false })
+    expect(s.answers['G3c.move']!.tries).toBeGreaterThanOrEqual(3)
+    expect(s.step).toBe('G3c.dir')
+  })
+  it('G3c: one miss on the first electron is not a clean move', () => {
+    let s = toStep(at('L12', 'o2-p2'), 'G3c.move')
+    s = ans(s, 'G3c.move', change('sigma2s'))
+    s = ans(s, 'G3c.move', change('pi2p-star'))
+    s = ans(s, 'G3c.move', change('pi2p-star'))
+    expect(s.answers['G3c.move']).toMatchObject({ right: true, given: false })
+    expect(s.answers['G3c.move']!.tries).toBe(2)
+  })
+  it('G7.2: the same wrong pick again on one part is not a new try', () => {
+    let s = toStep(at('L13', 'series:f2,f2-p1,f2-m1'), 'G7.2')
+    s = ans(s, 'G7.2', pick('f2-m1'))
+    s = ans(s, 'G7.2', pick('f2-m1'))
+    expect(s.answers['G7.2']!.parts!.a).toEqual({ tries: 1, right: false })
+  })
+  it('G5.1: the same marks in another order are not a new try', () => {
+    let s = toStep(at('L5', 'o2'), 'G5.1')
+    const a = { key: 'pi2p-star-y', spot: 'left' } as const
+    const b = { key: 'sigma2s', spot: 'left' } as const
+    s = A.answer(s, { step: 'G5.1' }, { kind: 'marks', marks: [a, b] })
+    s = A.answer(s, { step: 'G5.1' }, { kind: 'marks', marks: [b, a] })
+    expect(s.answers['G5.1']!.tries).toBe(1)
+  })
+  it('a typed number that is not a number is refused, not a try', () => {
+    const s = toStep(at('L5', 'o2'), 'G1b')
+    expect(ans(s, 'G1b', num(NaN))).toBe(s)
+  })
+  it('L12 worked O2^+: PR-O2-PLUS\'s masks lift when the worked G3c ends', () => {
+    let s = at('L12', 'o2-p1', 'worked')
+    s = A.commitHook(s, 'weaker')
+    s = toStep(s, 'G4.1')
+    expect(s.masked).toEqual([])
+  })
+  it('the spiral comes about 1 in 4 (after 3, 7, 11 others) and a queued entry waits its turn in the round', () => {
+    let s = A.openEntryAt(A.openLesson(initialState('lessons'), 'L3'), 'h2-p1', 'faded')
+    s = A.nextSpecies({ ...s, entry: 'he2', ladder: { main: { ...here(s), phase: 'faded' } } })
+    expect(here(s).phase).toBe('independent')
+    expect(s.queue.map((q) => q.after)).toEqual([3, 7])
+    const t = { ...s, queue: [...s.queue, { entry: 'h2-m1', after: 2 }] }
+    const n = A.nextSpecies(t)
+    expect(n.entry).not.toBe('h2-m1')
+  })
+})
+
+describe('M-GUIDED fix round 1 (reviews w4b-mguided-code and -learning)', () => {
+  it('B1: L10 does not close on unanswered compare items; it closes on one pass: O2\'s G5 first try and the three items first try', () => {
+    let s = A.openLesson(initialState('lessons'), 'L10')
+    for (let i = 0; i < 400 && !s.solved.includes('L10') && s.entry; i++) {
+      if (s.entry === 'item:PR-O2-LEWIS') {
+        s = !A.settled(s.answers['item:PR-O2-LEWIS']) ? A.answer(s, { item: 'PR-O2-LEWIS' }, num(0)) : A.openPrediction(s) ? A.commitHook(s, 'paired') : A.next(s)
+        continue
+      }
+      s = s.step || A.worked(s) ? rightMove(s) : A.next(s)
+    }
+    expect(s.solved).not.toContain('L10')
+    // with the items answered right first try in the same run as O2's clean G5, the gate closes
+    let t = A.openEntryAt(A.openLesson(initialState('lessons'), 'L10'), 'o2', 'faded')
+    t = runClean(t)
+    for (const item of ['agree-N2', 'agree-F2', 'agree-O2']) {
+      t = A.openEntryAt(t, `item:${item}`, 'independent')
+      t = A.answer(t, { item }, pick(item === 'agree-O2' ? 'disagree' : 'agree'))
+      t = A.next(t)
+    }
+    expect(t.solved).toContain('L10')
+  })
+  it('B1: a compare item answered wrong first try breaks the pass', () => {
+    let t = A.openEntryAt(A.openLesson(initialState('lessons'), 'L10'), 'o2', 'faded')
+    t = runClean(t)
+    t = A.openEntryAt(t, 'item:agree-N2', 'independent')
+    t = A.answer(t, { item: 'agree-N2' }, pick('disagree'))
+    t = A.answer(t, { item: 'agree-N2' }, pick('agree'))
+    t = A.next(t)
+    for (const item of ['agree-F2', 'agree-O2']) {
+      t = A.openEntryAt(t, `item:${item}`, 'independent')
+      t = A.answer(t, { item }, pick(item === 'agree-O2' ? 'disagree' : 'agree'))
+      t = A.next(t)
+    }
+    expect(t.solved).not.toContain('L10')
+  })
+  it('B2: G7.1 opens with a start order that is neither right nor the reverse (a pair starts reversed)', () => {
+    for (const e of [...LESSONS.L13.pools.faded, ...LESSONS.L13.pools.independent]) {
+      const s = toStep(at('L13', e), 'G7.1')
+      const d = s.draft['G7.1']
+      expect(d?.kind, e).toBe('ranking')
+      const order = (d as unknown as { groups: string[][] }).groups.flat()
+      const list = A.seriesOf(s)!
+      const right = moRank(list, 'bond-order').groups
+      const fwd = A.judge(s, { step: 'G7.1' }, { kind: 'ranking', groups: order.map((k) => [k]) })!
+      expect(fwd.right, e).toBe(false)
+      if (list.length > 2) {
+        const rev = [...order].reverse()
+        expect(A.judge(s, { step: 'G7.1' }, { kind: 'ranking', groups: rev.map((k) => [k]) })!.right, `${e} reversed`).toBe(false)
+      } else expect(order, e).toEqual(right.flat().reverse())
+    }
+  })
+  it('M4: G7.1 hands the order over on try min(3, k - 1): a pair on try 1, three cards on try 2', () => {
+    expect(A.answerTryFor('G7.1', 2)).toBe(1)
+    expect(A.answerTryFor('G7.1', 3)).toBe(2)
+    expect(A.answerTryFor('G7.1', 5)).toBe(3)
+  })
+  it('M5: G5 faded hands a level over on its third miss and opens the unpaired count', () => {
+    let s = toStep(at('L5', 'h2-p1', 'faded'), 'G5.1')
+    expect(A.stepMode(s, 'G5.1')).toBe('faded')
+    for (const n of [0, 2, 3]) s = A.answer(s, { step: 'G5.1' }, { kind: 'levels', counts: { sigma1s: n } })
+    expect(s.answers['G5.1']!.parts!.sigma1s).toEqual({ tries: 3, right: false })
+    expect(A.levelsDone(s)).toBe(true)
+  })
+  it('B3: the G6 tray order never reads as a right configuration of 2 or more terms', () => {
+    const tray = A.G6_TRAY
+    expect(tray).toEqual(['sigma1s-star', 'sigma1s', 'sigma2s-star', 'sigma2s', 'pi2p-star', 'pi2p', 'sigma2p-star', 'sigma2p'])
+    for (const k of CORE_SPECIES) {
+      const cfg = moFill(sp(k)).config.map((x) => x.level)
+      if (cfg.length < 2) continue
+      expect(tray.filter((l) => cfg.includes(l)), k).not.toEqual(cfg)
+    }
+  })
+  it('B3: G6 takes any chip and lets the engine judge (an empty level and 1s terms are wrong answers, not refused)', () => {
+    const s = toStep(at('L11', 'n2'), 'G6')
+    const v = A.judge(s, { step: 'G6' }, { kind: 'config', terms: [{ level: 'sigma1s', count: 2 }, { level: 'sigma2s', count: 2 }] })
+    expect(v).not.toBeNull()
+    expect(v!.right).toBe(false)
+  })
+})
+
+describe('M-GUIDED fix round 1: G3 opens with the bank full (M-DIAG note)', () => {
+  it('an asked G3 opens with every electron in the bank and an empty board', () => {
+    const s = toStep(at('L8', 'n2'), 'G3')
+    expect(s.board.bank).toBe(10)
+    expect(Object.keys(s.board.placed)).toEqual([])
+  })
+  it('a faded G3 opens with all but the last 2 electrons placed as the app\'s, and 2 in the bank', () => {
+    const s = toStep(at('L8', 'c2', 'faded'), 'G3')
+    expect(A.stepMode(s, 'G3')).toBe('faded')
+    expect(s.board.bank).toBe(2)
+    expect(A.placedCount(s.board.placed)).toBe(6)
+    expect(Object.values(s.board.owner).flat().every((w) => w === 'app')).toBe(true)
   })
 })
 
@@ -388,6 +963,96 @@ describe('M-DIAG: the board moves', () => {
     }
   })
 })
+
+describe('M-GUIDED: the refresher (ladder §2.4)', () => {
+  /** L9's independent phase with L3 known, so G3 is a review step of a known lesson. */
+  const onL9 = () => {
+    const s = A.openLesson(initialState('lessons', ['L3']), 'L9')
+    return A.openEntryAt(s, 'n2', 'independent')
+  }
+  const missG3 = (s: A.State) => runWith(s, { G3: [{ kind: 'fill', fill: {} }] })
+  it('the step\'s lesson is the one where it is new', () => {
+    expect(A.ownerOf('G3')).toBe('L3')
+    expect(A.ownerOf('G4.3')).toBe('L4')
+    expect(A.ownerOf('G7.2')).toBe('L13')
+    expect(A.ownerOf('G1a')).toBeNull()
+  })
+  it('a review step of a known lesson missed first try on 2 of the last 3 species puts a refresher from that lesson in front', () => {
+    let s = onL9()
+    s = missG3(s)
+    expect(s.refresher.pending).toBeNull()
+    s = runClean(s)
+    s = missG3(s)
+    // the entry just opened is the refresher, from L3's independent pool
+    expect(s.refresher.pending).toBe('L3')
+    expect(LESSONS.L3.pools.independent).toContain(s.entry)
+  })
+  it('a missed refresher marks the lesson "practice again"; a clean one does not', () => {
+    let s = missG3(runClean(missG3(onL9())))
+    const missed = missG3(s)
+    expect(missed.refresher.again).toContain('L3')
+    expect(missed.refresher.pending).toBeNull()
+    s = runClean(s)
+    expect(s.refresher.again).toEqual([])
+    expect(s.refresher.pending).toBeNull()
+  })
+  it('a "practice again" lesson closes its gate again after 2 clean tries and leaves the list', () => {
+    let s = A.openEntryAt(A.openLesson({ ...initialState('lessons', ['L3']), refresher: { misses: {}, pending: null, again: ['L3'] } }, 'L3'), 'h2-p1', 'independent')
+    s = runClean(s)
+    expect(s.refresher.again).toContain('L3')
+    s = runClean(s)
+    expect(s.refresher.again).toEqual([])
+  })
+})
+
+describe('M-GUIDED fix round 2 (review w4b-mguided-code-r2)', () => {
+  const answerItems = (t: A.State, items: string[], miss: string | null = null) => {
+    for (const item of items) {
+      t = A.openEntryAt(t, `item:${item}`, 'independent')
+      if (item === miss) t = A.answer(t, { item }, pick(ITEM_RIGHT[item] === 'agree' ? 'disagree' : 'agree'))
+      else t = A.answer(t, { item }, pick(ITEM_RIGHT[item]!))
+      t = A.next(t)
+    }
+    return t
+  }
+  it('N1: after a miss in L10, O2 comes back so a new pass can start, and a clean pass closes the gate', () => {
+    let t = runClean(A.openEntryAt(A.openLesson(initialState('lessons'), 'L10'), 'o2', 'faded'))
+    t = answerItems(t, ['agree-N2'], 'agree-N2')
+    expect(t.solved).not.toContain('L10')
+    // the entry the lesson opens next is O2 again
+    expect(t.entry).toBe('o2')
+    let u = runClean(t)
+    u = answerItems(u, ['agree-N2', 'agree-F2', 'agree-O2'])
+    expect(u.solved).toContain('L10')
+  })
+  it('refresher: an owner whose pool is all series (L13) still gives an item, and never leaves the refresher stuck', () => {
+    const s = { ...A.openEntryAt(A.openLesson(initialState('lessons', ['L13']), 'L14'), 'o2', 'independent'), refresher: { misses: {}, pending: 'L13' as const, again: [] } }
+    const n = A.nextSpecies(s)
+    expect(n.entry?.startsWith('series:')).toBe(true)
+  })
+  it('refresher: a refresher entry adds no coverage to the lesson it runs in', () => {
+    let s = A.openLesson(initialState('lessons', ['L3']), 'L4')
+    s = { ...s, refresher: { misses: {}, pending: 'L3', again: [] } }
+    s = A.openEntryAt(s, 'h2-m1', 'independent')
+    const r = A.nextSpecies(s)
+    const cov = here(r).coverage.length
+    const after = runClean(r)
+    expect(here(after).coverage.length).toBe(cov)
+  })
+  it('R2-m1 (learning r2): a refresher item says why it is there, above its first prompt; any other entry does not', async () => {
+    const { panelHtml } = await import('../src/modules/mo/ui/panel')
+    const plain = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/\s+/g, ' ')
+    const s = A.openEntryAt(A.openLesson(initialState('lessons', ['L3']), 'L9'), 'n2', 'independent')
+    expect(A.refresherOf(s)).toBeNull()
+    expect(plain(panelHtml(s))).not.toContain('One from Lesson')
+    const r = A.nextSpecies({ ...s, refresher: { misses: {}, pending: 'L3', again: [] } })
+    expect(A.refresherOf(r)).toBe('L3')
+    const html = panelHtml(r)
+    expect(plain(html)).toContain('One from Lesson 3: your first try at Fill was wrong on 2 of your last 3 molecules.')
+    expect(html.indexOf('data-k="refresher"')).toBeLessThan(html.indexOf('data-k="g1a-q"'))
+  })
+})
+
 
 // =============================================================================================
 // M-FOUND (W4b): the foundations screens and their ladder (plan A-ladder/foundations.md §4, ladder.md L0 to L3, L6):

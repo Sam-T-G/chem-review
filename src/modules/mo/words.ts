@@ -24,6 +24,31 @@ export const OWN_WORDS = {
   'w.mo.aria.board': 'Diagram',
   'w.mo.aria.checks': 'Checks',
   'w.mo.aria.panel': 'Steps',
+  // M-GUIDED (W4b): the five rows W4a held (words-draft.md's text failed the scan), in learning's replacement lines
+  // (review w4b-mguided-learning m7, m8); w.g5.pred.paired ships as first worded.
+  // the Lewis card opens from L6, so this row does not name the Lewis structure (M-TERMS sweep §4.5)
+  'w.g5.pred.paired': "Your prediction: every electron on O2's MO diagram is paired.",
+  'w.g6.howto.worked': "Tap the lowest orbital with electrons that the configuration doesn't list yet.",
+  'w.worked.g6.2': "Tap the lowest orbital with electrons that the configuration doesn't list yet.",
+  'w.map.aria.afterlesson': 'Lesson {N} finished. The Start button now opens Lesson {N2}: {title}.',
+  'w.map.aria.afterprobe': 'Lessons {N} to {N2} finished. The Start button now opens Lesson {N3}: {title}.',
+  // M-GUIDED: panel rows the draft has no line for (first wording, learning review)
+  'w.g47.check.counts-btn': 'Check my counts',
+  'w.g5-1.faded.btn': 'Check my counts',
+  'w.g3.check.btn': 'Check my diagram',
+  'w.lesson.done': 'Lesson {N} finished: {title}.',
+  'w.lesson.done.btn': 'Back to the lessons',
+  'w.lesson.start': 'Start',
+  // learning review r2 m1: the refresher's why, the reviewer's line ({step} is the lesson's step rail name)
+  'w.refresher.why': 'One from Lesson {N}: your first try at {step} was wrong on 2 of your last 3 molecules.',
+  // M-GUIDED design fix round 1 (first wording, learning review)
+  'w.g7.rail': 'Compare',
+  'w.g1b.right.p1-neutral': 'Each {X} atom brings {v}, so {S} has {n} electrons, all from the 1s orbitals.',
+  'w.pr-lewis.aria': 'Lewis structure of O2: a double bond between the two oxygen atoms, and 2 lone pairs on each oxygen.',
+  'w.g7-1.aria.up': 'Move {S} up',
+  'w.g7-1.aria.down': 'Move {S} down',
+  'w.g7-1.aria.moved': '{S} is now number {i} of {n}.',
+  'w.g7-1.aria.card.masked': '{S}, bond order not worked out yet',
   // M-DIAG r1 (MO1): the app-given toast's list pieces (steps-g1-g3.md §5.4), joined lowest first
   'w.g3.given.both': 'both {lvl} orbitals',
   'w.g3.given.each': 'one electron in each {lvl} orbital',
@@ -39,7 +64,9 @@ export const NEEDS_REVIEW: readonly (keyof typeof OWN_WORDS)[] = Object.keys(OWN
 export const WORDS: Readonly<Record<string, string>> = { ...FOUNDATION_WORDS, ...FOUNDATION_EXTRA, ...FOUNDATION_COACH, ...FOUNDATION_REWORDED, ...FOUNDATION_OWN, ...STEP_WORDS, ...NAV_WORDS, ...OWN_WORDS }
 
 /** Draft rows held back from the screen, each with the reason. W4b rewords them with learning as reviewer. */
-export const HELD = {
+export const HELD = {} as const satisfies Record<string, { draft: string; why: string }>
+/** The five rows W4a held, with their draft and why, now worded in OWN_WORDS (M-GUIDED, W4b; learning reviews). */
+export const REWORDED = {
   'w.g5.pred.paired': { draft: 'Your prediction: O2\'s MO diagram has every electron paired, like the Lewis structure.', why: 'voiceProblems() bans \'like\'' },
   'w.g6.howto.worked': { draft: 'Tap the orbital that goes next in the configuration.', why: 'copy.md no-ref list: \'next\' in body copy' },
   'w.worked.g6.2': { draft: 'Tap the orbital that goes next in the configuration.', why: 'copy.md no-ref list: \'next\' in body copy' },

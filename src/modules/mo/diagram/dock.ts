@@ -46,3 +46,15 @@ export function dockHtml(ctx: PartCtx, d: DockState, look: DockLook): string {
         : `<button type="button" data-key="dock:whatif" class="mb-btn mb-btn-soft mo-dock-btn mo-whatif" data-act="whatif" aria-pressed="${d.swap}">${orbMarkup(w.markup, w.text('w.free.swap'), 800)}</button>`
   return `${bank}<span class="mo-dock-tools">${swap}${tools}</span>`
 }
+
+// ===== M-GUIDED (lead 2026-11-28): additive only. A slot in the dock that the guided steps fill (G4.1's two count
+// boxes on desktop, steps-g4-g7.md §4.1). M-DIAG's painter leaves it alone while the dock paints nothing (G4 on).
+export function guidedSlot(dock: HTMLElement): HTMLElement {
+  let el = dock.querySelector<HTMLElement>(':scope > .mo-guided-slot')
+  if (!el) {
+    el = document.createElement('div')
+    el.className = 'mo-guided-slot'
+    dock.append(el)
+  }
+  return el
+}

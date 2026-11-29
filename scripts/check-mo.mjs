@@ -8,9 +8,9 @@
 //   - no console error, no page error, no sideways scroll;
 //   - the safe-area probe reads 0 on all four sides (headless web build; platform.md §5);
 //   - Still (?fx=still with reduced motion emulated): getAnimations() is empty and the rAF loop census is 0, 1 s
-//     after load; then, with a glow on (?cue=probe: the back button is marked data-cue-probe and the cue woken through
-//     __mo.store), the glow and the hand are on the button, the census stays at 0 loops, and when the mark moves to
-//     the title the glow follows it with no wake (DESIGN-SPEC §6.4, §7.3);
+//     after load; then, with a real cue on (L3 opened by a real press: the guided cue on H2's hydrogen stepper), the
+//     glow and the hand are on the stepper, the census stays at 0 loops, and when the stepper moves (the panel's top
+//     padding grows, setup) the glow follows it with no wake (DESIGN-SPEC §6.4, §7.3);
 //   - a real press on the back button goes home (once per size, Full);
 //   - desktop also opens /mo with the saved list and place reads refused (BUILD-LOG follow-up "a failed place read").
 // W4b and W5 add the subcommands of §9.2 (guided, extras, terms, predict, free, practice, motion, still, lite).
@@ -25,8 +25,8 @@ const mode = process.argv[2] ?? 'desktop'
 if (mode === 'terms') process.exit(await termsCheck(process.argv[3] ?? 'desktop'))
 /** Subcommands each W4b package adds in its own section at the end of this file (MO11): name -> async (args) => sessions. */
 const SUBCOMMANDS = {}
-if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion', '3d', 'found', 'found-motion'].includes(mode)) {
-  console.log('usage: node scripts/check-mo.mjs desktop|phone|guided|motion [sizes] [tiers]')
+if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion', 'extras', 'predict', 'still', 'lite', 'land', '3d', 'found', 'found-motion'].includes(mode)) {
+  console.log('usage: node scripts/check-mo.mjs desktop|phone|guided|motion|extras|predict|still|lite|land|3d|found|found-motion|terms [sizes] [tiers]')
   process.exit(2)
 }
 const sizes = mode === 'desktop' ? [SIZES.desktop] : PHONE_HEIGHTS
@@ -44,7 +44,7 @@ if (mode === '3d') process.exit(await shape3d(process.argv[3] ?? 'desktop'))
 
 /** Opens /mo pinned to a tier and waits for the handle. */
 async function open(s, tier) {
-  await s.goto(`/mo?fx=${tier}${tier === 'still' ? '&cue=probe' : ''}`)
+  await s.goto(`/mo?fx=${tier}`)
   return s.page.waitForFunction(() => !!window.__mo && !!document.querySelector('.mo'), null, { timeout: 15000 }).then(
     () => true,
     () => false,
@@ -101,18 +101,22 @@ async function oneSize(size, tier) {
       s.ok(census.loops.length === 0, `${tag}: loop census 0 (${census.loops.map((l) => `${l.tag}:${l.name}`).join(', ') || 'none'})`)
       console.log(`  ${tag}: ${anims.length} animations, ${census.loops.length} loops, load ${loadAverage().join(' ')}`)
 
-      // a glow on: mark the back button and wake the cue through the store (setup, not input)
+      // a real cue on: L3 by a real press opens H2 at G1a, whose cue is the hydrogen stepper (M-GUIDED). Its Still
+      // contract: one static halo; on desktop the hand drawn at the stepper once its free time is over, on a phone
+      // glow only (steps-g1-g3.md §1.4: the panel fills the width, D-0026); nothing running at rest. The read waits
+      // for rest: the hand's free time (700 ms) and any finite fade; an endless animation never ends and fails here.
+      // The waits poll on a timer, so they add no frame loop to the census.
+      await s.press('.mo [data-act="lesson"][data-v="L3"]', { after: 300 })
       const glowFrom = await s.pageNow()
-      await s.eval(() => {
-        document.querySelector('.mo [data-act="back"]').setAttribute('data-cue-probe', '')
-        window.__mo.store.set({ ...window.__mo.store.getState() })
-      })
-      await s.wait(1000)
+      const desk = s.size.width > 880
+      await s.page.waitForFunction((desk) => window.__mo.cue() === 'stepper:H' && !!document.querySelector('.mo .mb-fx .mb-halo.is-on') && (!desk || document.querySelector('.mo .mb-fx .mb-finger')?.classList.contains('is-on')), desk, { timeout: 4000, polling: 100 }).catch(() => undefined)
+      const rest = () => s.page.waitForFunction(() => document.getAnimations().length === 0, null, { timeout: 2000, polling: 100 }).catch(() => undefined)
+      await rest()
       const lit = () =>
         s.eval(() => {
           const near = (a, b) => Math.abs(a - b) <= 6
           const on = [...document.querySelectorAll('.mo .mb-fx .mb-halo.is-on')]
-          const target = document.querySelector('.mo [data-cue-probe]').getBoundingClientRect()
+          const target = document.querySelector('.mo [data-cue="stepper:H"]').getBoundingClientRect()
           const halo = on[0]?.getBoundingClientRect()
           return {
             halos: on.length,
@@ -122,16 +126,17 @@ async function oneSize(size, tier) {
           }
         })
       const first = await lit()
-      s.ok(first.halos === 1 && first.hand && first.around, `${tag}: a woken cue glows around the back button with the hand on (${JSON.stringify(first)})`)
+      s.ok(first.halos === 1 && first.hand === desk && first.around, `${tag}: the cue glows around the hydrogen stepper, ${desk ? 'with the hand on' : 'glow only (a phone)'} (${JSON.stringify(first)})`)
       s.ok(first.anims === 0, `${tag}: getAnimations() empty with the glow on (${first.anims})`)
-      // the mark moves to the title with no wake: the cue's DOM watch draws it there
-      await s.eval(() => {
-        document.querySelector('.mo [data-cue-probe]').removeAttribute('data-cue-probe')
-        document.querySelector('.mo .mo-title').setAttribute('data-cue-probe', '')
-      })
+      // the stepper moves 40 px down with no store change: the cue's DOM watch draws the glow there (a style rule, so a
+      // redraw of the panel keeps it)
+      const y0 = await s.eval(() => document.querySelector('.mo [data-cue="stepper:H"]').getBoundingClientRect().top)
+      await s.eval(() => { const st = document.createElement('style'); st.textContent = '.mo [data-region="panel"] .mo-scroll { padding-top: 56px !important; }'; document.head.append(st) })
       await s.wait(500)
+      await rest()
+      const y1 = await s.eval(() => document.querySelector('.mo [data-cue="stepper:H"]').getBoundingClientRect().top)
       const moved = await lit()
-      s.ok(moved.halos === 1 && moved.around, `${tag}: the glow follows its target to the title with no loop (${JSON.stringify(moved)})`)
+      s.ok(y1 - y0 >= 30 && moved.halos === 1 && moved.around, `${tag}: the glow follows the stepper ${Math.round(y1 - y0)} px down with no loop (${JSON.stringify(moved)})`)
       const glowCensus = await s.raf(glowFrom)
       s.ok(glowCensus.loops.length === 0, `${tag}: loop census 0 with the glow on (${glowCensus.loops.map((l) => `${l.tag}:${l.name}`).join(', ') || 'none'})`)
       console.log(`  ${tag}: glow on, ${glowCensus.loops.length} loops, ${glowCensus.oneShots} one-off frames`)
@@ -590,6 +595,27 @@ async function* boardMotion(args) {
         if (size !== SIZES.desktop) {
           await onStep(s, { lesson: 'L10', entry: 'o2', species: 'o2', step: 'G3', board: filledO2 })
           await s.wait(500)
+          // lead ruling 2026-11-28 (M-GUIDED's report): note each copy added to the effects layer from here on, with the
+          // time it came and whether it left the panel (the panel's painter) or the board's regions
+          await s.eval(() => {
+            const fx = document.querySelector('.mo .mb-fx')
+            window.__fxAdded = []
+            new MutationObserver((ms) => {
+              for (const m of ms)
+                for (const n of m.addedNodes) {
+                  if (!(n instanceof Element)) continue
+                  // the panel's place when this copy was added (review r2 N2: the panel moves with the fold)
+                  const panel = document.querySelector('.mo [data-region="panel"]').getBoundingClientRect()
+                  const r = (n.shadowRoot?.firstElementChild ?? n).getBoundingClientRect()
+                  const inner = n.shadowRoot ? [...n.shadowRoot.querySelectorAll('*')].map((e) => e.getBoundingClientRect()) : [r]
+                  const fromPanel = inner.some((b) => b.left + b.width / 2 >= panel.left && b.left + b.width / 2 <= panel.right && b.top + b.height / 2 >= panel.top - 2 && b.top + b.height / 2 <= panel.bottom)
+                  // a leave never runs past 1000 ms; an endless animation is no leaving copy (review r2 N2)
+                  const ends = [n, ...(n.shadowRoot ? n.shadowRoot.querySelectorAll('*') : [])].flatMap((e) => e.getAnimations()).map((a) => Number(a.effect?.getComputedTiming().endTime))
+                  const dur = Math.min(1000, Math.max(0, ...ends.map((x) => (Number.isFinite(x) ? x : 1000))))
+                  window.__fxAdded.push({ n, t0: performance.now(), fromPanel, dur })
+                }
+            }).observe(fx, { childList: true })
+          })
           await onStep(s, { step: 'G4.1' })
           const at80 = await s.eval(() => {
             const sn = document.querySelector('.mo .mo-snapshot')
@@ -606,7 +632,11 @@ async function* boardMotion(args) {
           s.ok(tier === 'still' ? at80.snap === 0 : at80.snap === 1, `${tag}: the G4 fold runs one snapshot over the live SVG (${at80.snap})`)
           if (tier === 'full') s.ok(at80.bars === 6 && at80.labels === 6, `${tag}: inside it each row's bars move with their block and each label by its own translate (${at80.bars} bars, ${at80.labels} labels)`)
           s.ok(after.snap === 0 && after.dx < 0.5 && after.dy < 0.5, `${tag}: by 320 ms the snapshot is gone and the hit boxes match the new rows`)
-          const strays = await s.eval(() => { const t = document.querySelector('.mo .mo-tray').getBoundingClientRect(); return [...document.querySelectorAll('.mo .mo-socket, .mo .mb-fx *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).opacity !== '0' && r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top && !e.closest('.mb-finger') && !e.classList.contains('mb-halo') && !e.classList.contains('mo-spark') }).map((e) => e.className) })
+          // lead ruling 2026-11-28: a leaving copy the panel's painter made may still be there up to its own leave
+          // duration plus 100 ms; the guided overlay (bands, rings) is no leaving copy. Board copies count as before.
+          const strays = await s.eval(() => { const t = document.querySelector('.mo .mo-tray').getBoundingClientRect(); const now = performance.now(); const panelCopy = (e) => (window.__fxAdded ?? []).some((a) => a.fromPanel && (a.n === e || a.n.contains(e)) && now - a.t0 <= a.dur + 100); return [...document.querySelectorAll('.mo .mo-socket, .mo .mb-fx *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).opacity !== '0' && r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top && !e.closest('.mb-finger') && !e.classList.contains('mb-halo') && !e.classList.contains('mo-spark') && !e.classList.contains('mo-g-overlay') && !panelCopy(e) }).map((e) => { const a = (window.__fxAdded ?? []).find((x) => x.n === e || x.n.contains(e)); return a ? `${e.className} (${a.fromPanel ? 'panel' : 'board'}, ${Math.round(now - a.t0)} of ${Math.round(a.dur)} ms)` : e.className }) })
+          const overlay = await s.eval(() => document.querySelectorAll('.mo .mo-g-overlay > *').length)
+          s.ok(overlay === 0, `${tag}: the guided overlay draws nothing at the fold, where no level is sorted yet (${overlay})`)
           s.ok(strays.length === 0, `${tag}: the fold's end frame has no bank socket or leftover copy on the board (${strays.slice(0, 4).join(', ')})`)
           console.log(`  ${tag}: G4 pitch ${after.pitch.toFixed(1)} px`)
         }
@@ -764,6 +794,20 @@ async function* boardMotion(args) {
 }
 SUBCOMMANDS.motion = boardMotion
 
+// ---------------------------------------------------------------------------------------------
+// M-GUIDED (W4b): the guided panel's subcommands (scripts/check-mo-guided.mjs): `guided` and `motion` run after
+// M-DIAG's board checks of the same name; `extras`, `predict`, `still` and `lite` are the panel's own. At 1360x840
+// and 390x664 unless sizes are named (a comma list, as above).
+//   MB_URL=http://localhost:5227 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs extras [sizes]
+{
+  const board = { guided: SUBCOMMANDS.guided, motion: SUBCOMMANDS.motion }
+  for (const m of ['guided', 'motion', 'extras', 'predict', 'still', 'lite', 'land'])
+    SUBCOMMANDS[m] = async function* (args) {
+      if (board[m]) yield* board[m](args)
+      const { guidedSessions } = await import('./check-mo-guided.mjs')
+      yield* guidedSessions(m, args)
+    }
+}
 // =============================================================================================
 // M-TERMS (W4b): the key-term cards (terms-and-nav.md §8.4; D-0013 real input only).
 // Until M-GUIDED's panel lands the panel shows the lesson list, so each case sets the screen up through __mo.store
