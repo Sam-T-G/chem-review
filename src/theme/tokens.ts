@@ -38,18 +38,18 @@ export const color = {
   skyRose: '#ffd6e6',
   skyBlue: '#cbd9ff',
   // The two signs of a wave or an orbital lobe, for the MO module (DESIGN-SPEC §2.1). Never used on the
-  // diagram, chips or anything that is not a wave or a lobe. PROVISIONAL: new hues wait on Sam's look
-  // (T3, D-0039), the same as the He, Li and Ne placeholder in balls.ts.
-  phasePlus: '#4a6fd8', // 4.54:1 on paper
-  phasePlusSoft: '#e6edff', // same value as blueSoft today; its own name so the two roles can drift apart
-  phasePlusDeep: '#2f4fb0', // + glyph and wave stroke; 6.25:1 on phasePlusSoft
-  phaseMinus: '#ffb37a', // 1.73:1 on paper, so every phaseMinus shape gets a 1.5 px phaseMinusDeep edge
-  phaseMinusSoft: '#fff0e3',
-  phaseMinusDeep: '#9a4a12', // − glyph and wave stroke; 5.60:1 on phaseMinusSoft
+  // diagram, chips or anything that is not a wave or a lobe. Plum for + and amber for −: the lead's pick under Sam's
+  // 2026-11-30 delegation (D-0048); tests/theme-colors.test.ts pins them and the bars below.
+  // Two rules come with them: a butter electron sits only on a full lobe color, never on a soft fill (butter on either
+  // soft is about 1.2:1), and a soft fill always carries its + or − in the deep color (under deuteranopia the + soft
+  // looks the same as the key-term highlight fill, so the glyph carries the sign there).
+  phasePlus: '#a8329a', // 5.77:1 on paper; butter 4.05:1 on it
+  phasePlusSoft: '#f6dcf2',
+  phasePlusDeep: '#962c86', // + glyph and wave stroke; 5.48:1 on phasePlusSoft, 6.90:1 on paper
+  phaseMinus: '#a8661a', // 4.52:1 on paper; butter 3.17:1 on it
+  phaseMinusSoft: '#f8e8cc',
+  phaseMinusDeep: '#6e420c', // − glyph and wave stroke; 7.11:1 on phaseMinusSoft, 8.46:1 on paper
 } as const
-
-/** The six phase colors above, which wait on Sam's look (D-0039). tests/kit-motion.test.ts lists them. */
-export const PHASE_PROVISIONAL = ['phasePlus', 'phasePlusSoft', 'phasePlusDeep', 'phaseMinus', 'phaseMinusSoft', 'phaseMinusDeep'] as const
 
 export const radius = { s: 12, m: 18, l: 30, pill: 999 } as const
 export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 24, xxl: 32 } as const

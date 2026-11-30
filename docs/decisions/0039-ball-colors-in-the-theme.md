@@ -1,6 +1,7 @@
 # D-0039: The atoms' ball colors move to src/theme/balls.ts, with colors for He, Li and Ne and six phase colors
 
-- Status: proposed
+- Status: superseded
+- Superseded by: D-0048
 - Date: 2026-11-26
 - Decided by: Lead for the move; Sam for the new hues (rule T3, the design spec's D11)
 - The move: lead, taking the default under Sam's 2026-11-26 delegation. The He, Li, Ne and phase hues wait on Sam.

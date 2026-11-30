@@ -3,8 +3,8 @@
 The one place where colors, radii, spacing and font names are defined, for the native shell and the web modules.
 
 ## Files
-- `tokens.ts`: `color` (with the six provisional `phase*` colors, `PHASE_PROVISIONAL`, D-0039), `radius`, `space`, `font`, `motion` (DESIGN-SPEC §2.4), and `cssVars()`, which hands the colors and the `--t-*`, `--ease-*`, `--st-*` motion keys to web modules as CSS variables. `tests/kit-motion.test.ts` checks each motion key against its Lewis source.
-- `balls.ts`: the element ball colors and their label ink (`BALL`, keyed by `BallSym`), the faces' patch color (`faceColor`) and `ballStyle`, for the 3D board, the panels and the shell's atoms. He, Li and Ne are on a placeholder until Sam picks their colors (`BALL_PLACEHOLDER`, D-0039); `tests/kit-balls.test.ts` checks the table.
+- `tokens.ts`: `color` (with the six `phase*` colors, plum for + and amber for −, D-0048), `radius`, `space`, `font`, `motion` (DESIGN-SPEC §2.4), and `cssVars()`, which hands the colors and the `--t-*`, `--ease-*`, `--st-*` motion keys to web modules as CSS variables. `tests/kit-motion.test.ts` checks each motion key against its Lewis source.
+- `balls.ts`: the element ball colors and their label ink (`BALL`, keyed by `BallSym`), the faces' patch color (`faceColor`) and `ballStyle`, for the 3D board, the panels and the shell's atoms. He, Li and Ne have their own colors (D-0048) and `BALL_PLACEHOLDER` is empty; `tests/kit-balls.test.ts` checks the table and `tests/theme-colors.test.ts` the D-0048 colors and their contrast and color-difference bars.
 
 ## Read first
 - `docs/design/look-and-motion.md`: the palette, the type, and what Sam has said about the look.

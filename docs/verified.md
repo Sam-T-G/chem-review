@@ -32,6 +32,15 @@ On `mo/practice` from lead/mo-hooks 4aacd9c. Browser runs through `--locked` (lo
 - `desktop` 45/0 and `phone` 301/0 with practice in the parts row. `guided`, `extras`, `predict`, `still`, `found`, `found-motion`, `found-items`, `map` at 390 x 664 Full passed; `motion` (idle loop and H-BOND rows), `land` (item 9) and `3d phone` (poster-card line rows) fail the same rows on the base build 4aacd9c, so they are not this package's.
 - Evidence: `evidence/m-practice/r1` (the design gate) and `r2` (after the fixes), 1360 x 840 and 390 x 664.
 - Not covered: Lite, the other phone heights, timing rows (shared load), a real phone.
+## 2026-11-30: COLORS, the He, Li and Ne balls and the plum and amber phase colors (builder session, team design)
+
+On `design/colors-set3` from lead/mo-hooks 4aacd9c (D-0048). Build served on 5236; every browser run through `scripts/lib/browser.mjs --locked`.
+- `CI=true pnpm verify`: exit 0, 2565 tests. `tests/theme-colors.test.ts` failed on the old values first (6 of 12 cases: the values, the ball gaps, butter on the old − lobe at 1.21:1, + soft equal to `blueSoft`); the COLORS section of `tests/mo-color.test.ts` failed first on the missing marks (wave shading, the `in-phase` picture, L6's map picture) and, later, on F1-3's thumbnail before it lost its shading.
+- `check-mo.mjs` at 1360 x 840 and 390 x 664, Full and Still: `found` 509/0 (on the last build, ac3efcb, and on the first, 619371b), `found-items` 197/0 (37fbace), `map` 262/0, `terms desktop` 58/0, `terms phone` (390 x 844, 375 x 548, 390 x 664) 168/0, `guided` 390 x 664 Full 72/0.
+- `check-mo.mjs 3d`: desktop 301 passed, 3 failed; phone 216 passed, 14 failed. The same build of lead/mo-hooks 4aacd9c, run the same way, fails the same 3 desktop rows (the poster card's tags against a mark in Still) and 13 of the 14 phone rows (the card's line not whole on a 390 x 664 phone). The 14th is the same row on another level, sigma2s-star in Full, which 4aacd9c fails in Still. None of these rows reads a color.
+- Lewis suites and check-ghost not run: Lewis draws no He, Li or Ne ball and reads no phase color (D-0048, Consequences), per the lead's ruling of 2026-11-30.
+- Evidence: `evidence/colors/` (gitignored): `shots/` (He2, Li2 and Ne2 boards, poster cards, the live 3D card, map tray pictures, protanopia and deuteranopia on the He2 board and the O2 π*2p poster) and `round2/` (every foundations screen, the Waves tab dragged a sixth and two fifths of a wavelength, every key-term card of the mo-terms plan; simulations on F1-1, F1-2 and the Waves tab) and `round3/` (the same wave screens on ac3efcb, and the key-term pictures and L6's map picture drawn from the code with both simulations, since the F1 stage covers the key-term card on F1 screens).
+- Not covered: tritanopia, a real phone, the Lite tier, the other phone heights, timing rows (the lead runs them at landing).
 
 ## 2026-11-29: M-MAP must-fix round MF1 to MF7 (builder session, team mo)
 

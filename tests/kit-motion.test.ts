@@ -26,7 +26,8 @@ import {
 } from '../src/kit/motion'
 import { applyCuts, beatProblems, createShots, pushInAt, SHOT, shotCap, spotlightAt, type BeatTable, type ShotSpec } from '../src/kit/shot'
 import { createSparks, planSparks, SPARK, sparkCount } from '../src/kit/sparks-dom'
-import { color, cssVars, motion, PHASE_PROVISIONAL } from '../src/theme/tokens'
+import * as tokens from '../src/theme/tokens'
+import { color, cssVars, motion } from '../src/theme/tokens'
 
 const ROOT = join(__dirname, '..')
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8')
@@ -165,16 +166,17 @@ describe('cssVars and the phase colors', () => {
     for (const [k, v] of Object.entries(motion.st)) expect(vars[`--st-${k}`]).toBe(`${v}ms`)
     for (const [k, v] of Object.entries(motion.ease)) expect(vars[`--ease-${k}`]).toBe(v)
     expect(Object.keys(vars).filter((k) => k.startsWith('--phase-')).sort()).toEqual(['--phase-minus', '--phase-minus-deep', '--phase-minus-soft', '--phase-plus', '--phase-plus-deep', '--phase-plus-soft'])
-    expect(vars['--phase-plus']).toBe('#4a6fd8')
-    expect(vars['--phase-minus-deep']).toBe('#9a4a12')
+    expect(vars['--phase-plus']).toBe('#a8329a')
+    expect(vars['--phase-minus-deep']).toBe('#6e420c')
   })
   it("leaves Lewis's --ease and --spring alone; --ease-ease carries the same curve", () => {
     expect(vars['--ease']).toBeUndefined()
     expect(vars['--spring']).toBeUndefined()
     expect(read('src/kit/kit.css')).toContain(`--ease: ${vars['--ease-ease']};`)
   })
-  it('flags the six phase colors as provisional until Sam sees them (D-0039)', () => {
-    expect([...PHASE_PROVISIONAL].sort()).toEqual(Object.keys(color).filter((k) => k.startsWith('phase')).sort())
+  it('has exactly six phase colors and no provisional flag: they are the pick of D-0048 (was PHASE_PROVISIONAL, D-0039)', () => {
+    expect(Object.keys(color).filter((k) => k.startsWith('phase')).sort()).toEqual(['phaseMinus', 'phaseMinusDeep', 'phaseMinusSoft', 'phasePlus', 'phasePlusDeep', 'phasePlusSoft'])
+    expect(Object.keys(tokens)).not.toContain('PHASE_PROVISIONAL')
   })
   it('no Lewis rule reads a new custom property', () => {
     // kit.css and painter.ts hold the Lewis rules K2 moved, so they are read as well

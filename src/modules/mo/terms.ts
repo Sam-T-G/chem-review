@@ -1462,8 +1462,12 @@ export function termPicture(picture: MoTermPicture | unknown, label: string, opt
         const d = p.map(([x, yy], i) => `${i ? 'L' : 'M'}${r1(x)} ${r1(yy)}`).join(' ')
         const area = `${d} L${r1(x0 + wd)} ${y} L${x0} ${y} Z`
         const clip = (above: boolean) => `<clipPath id="${id}-${above ? 'a' : 'b'}"><rect x="${x0 - 2}" y="${above ? y - amp - 4 : y}" width="${wd + 4}" height="${amp + 4}"/></clipPath>`
-        return `<defs>${clip(true)}${clip(false)}</defs><g class="mo-wave"><path d="M${x0 - 2} ${y} h${wd + 4}" stroke="${INK2}" stroke-opacity="0.5" stroke-width="1"/><path d="${area}" fill="var(--phase-plus-soft)" clip-path="url(#${id}-a)"/><path d="${area}" fill="var(--phase-minus-soft)" clip-path="url(#${id}-b)"/><path d="${d}" fill="none" stroke="var(--phase-plus-deep)" stroke-width="2" clip-path="url(#${id}-a)"/><path d="${d}" fill="none" stroke="var(--phase-minus-deep)" stroke-width="2" clip-path="url(#${id}-b)"/></g>`
+        return `<defs>${clip(true)}${clip(false)}</defs><g class="mo-wave"><path d="M${x0 - 2} ${y} h${wd + 4}" stroke="${INK2}" stroke-opacity="0.5" stroke-width="1"/><path d="${area}" fill="var(--phase-plus-soft)" clip-path="url(#${id}-a)"/><path d="${area}" fill="var(--phase-minus-soft)" clip-path="url(#${id}-b)"/><path d="${d}" fill="none" stroke="var(--phase-plus-deep)" stroke-width="2" clip-path="url(#${id}-a)"/><path d="${d}" fill="none" stroke="var(--phase-minus-deep)" stroke-width="2" clip-path="url(#${id}-b)"/>${marks(x0, wd, y, amp, flip)}</g>`
       }
+      // COLORS (D-0048 rule 2): a + on the crest and a − in the trough, in the deep colors, because the + soft fill
+      // looks like the key-term highlight under deuteranopia; 11 px, half the wave's height from the line
+      const marks = (x0: number, wd: number, y: number, amp: number, flip: boolean) =>
+        signGlyph(x0 + wd * (flip ? 0.75 : 0.25), y - amp * 0.5, true, 11) + signGlyph(x0 + wd * (flip ? 0.25 : 0.75), y + amp * 0.5, false, 11)
       // the cancelled sum has no sign, so no phase color: the ink2 line alone (§7 Colors)
       const flat = (x0: number, wd: number, y: number) => `<g class="mo-wave"><path d="M${x0} ${y} h${wd}" data-sum="zero" stroke="${INK2}" stroke-width="2"/></g>`
       const row = (y: number, same: boolean, title: string, n: string) =>

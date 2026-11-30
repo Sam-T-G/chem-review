@@ -11,7 +11,7 @@ import { color, motion } from '../../../theme/tokens'
 import type { State } from '../actions'
 import { ms } from '../timing'
 import { roundOf, type CueSpec, type Env, type Stage } from './env'
-import { discGlyphSvg, discHtml, lobe, lobeGlyph, orbitalLabel, profilePath, sumPath, waveArea, wavePath } from './look'
+import { discGlyphSvg, discHtml, lobe, lobeGlyph, orbitalLabel, profilePath, sumPath, waveShade, wavePath } from './look'
 import { h4Frame, h4Html } from './h4'
 import { foundPick, runFilm, span, type FoundShot } from './shot'
 
@@ -25,6 +25,10 @@ const SPRING = curveOf(motion.ease.spring)
 let clipId = 0
 /** Under this |cos| the free sum counts as flat and its flat line shows. */
 const FLAT = 0.05
+/** Below this |cos| the free sum's crest is lower than its + and − marks, so mo.css hides them (COLORS review 1). */
+const SIGN_LOW = 0.4
+/** The row name's box at a row's top left (mo.css .mo-fwell-name: left 8, top 5, 13.5 px text, 1 px by 8 px padding). */
+const ROW_NAME = { right: 84, bottom: 26 }
 
 export function createWaves(env: Env): Stage {
   const { ctx } = env
@@ -59,18 +63,17 @@ export function createWaves(env: Env): Stage {
   const frozen = (s: State) => !!a.openPart(s) && a.openPart(s)!.kind === 'ask'
 
   // ---- the wave rows (F1-1, F1-2, the Waves tab)
-  function rowsHtml(s: State, live: 'none' | 'add' | 'cancel' | 'free'): string {
+  function rowsHtml(s: State, live: 'none' | 'add' | 'cancel' | 'free', thumb = false): string {
     const w = ctx.words
     const lam = lambda()
     const A = amp()
     const well = (k: 'a' | 'b' | 'sum', inner: string, extra = '') => `<div class="mo-fwell" data-row="${k}" ${extra}><span class="mo-fwell-name">${w.html(`w.f1.row.${k}` as never)}</span>${inner}</div>`
     const svg = (cls: string, body: string) => `<svg class="mo-fwave ${cls}" viewBox="0 0 ${W} ${rowH}" width="${W}" height="${rowH}" aria-hidden="true">${body}</svg>`
-    // the sign shading: phasePlus above the center line, phaseMinus below (DS §3 Wave sim; design r1)
-    const shade = (amp2: number) => {
-      const id = `mo-fclip-${++clipId}`
-      const area = waveArea(W, rowH, lam, amp2)
-      return `<clipPath id="${id}a"><rect x="${-lam}" y="0" width="${W + 2 * lam}" height="${rowH / 2}"/></clipPath><clipPath id="${id}b"><rect x="${-lam}" y="${rowH / 2}" width="${W + 2 * lam}" height="${rowH / 2}"/></clipPath><path d="${area}" fill="${color.phasePlus}" fill-opacity="0.22" clip-path="url(#${id}a)"/><path d="${area}" fill="${color.phaseMinus}" fill-opacity="0.22" clip-path="url(#${id}b)"/>`
-    }
+    // the sign shading with its + and − marks (look.ts waveShade; COLORS, D-0048 rule 2)
+    // a still row moves the + under its name down clear of the name (ROW_NAME); in a row that moves the name covers
+    // whatever slides under it. F1-3's thumbnail is scaled so small that a mark would be a speck, and a fill with no mark
+    // breaks D-0048 rule 2, so it draws the wave lines alone (COLORS review 8, 9; design gate r1 M1, r2 B1)
+    const shade = (amp2: number, moves = false) => (thumb ? '' : waveShade(W, rowH, lam, amp2, `mo-fclip-${++clipId}`, { label: moves ? null : ROW_NAME }))
     const line = (amp2: number, cls: string, stroke: string, sw: number) => `<path class="${cls}" d="${wavePath(W, rowH, lam, amp2)}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`
     const mid = `<line x1="0" x2="${W}" y1="${rowH / 2}" y2="${rowH / 2}" stroke="${color.inkDim}" stroke-opacity="0.6" stroke-width="1.5" stroke-dasharray="6 5"/>`
     const stroke = env.phone() ? 3 : 4
@@ -78,13 +81,13 @@ export function createWaves(env: Env): Stage {
     const dots = live === 'add' || live === 'cancel'
     const dot = (k: string) => (dots ? `<span class="mo-frdot" data-dot="${k}" aria-hidden="true"></span>` : '')
     const rowA = well('a', svg('', mid + shade(A) + line(A, '', color.ink, stroke)) + dot('a'))
-    const rowB = well('b', `<div class="mo-fwave-b" data-cue="wave:b" style="transform:translateX(${n(offset)}px)">${svg('', mid + shade(A) + line(A, '', color.ink, stroke))}</div><span class="mo-fsnap" aria-live="polite"></span>${dot('b')}`)
+    const rowB = well('b', `<div class="mo-fwave-b" data-cue="wave:b" style="transform:translateX(${n(offset)}px)">${svg('', mid + shade(A, true) + line(A, '', color.ink, stroke))}</div><span class="mo-fsnap" aria-live="polite"></span>${dot('b')}`)
     let sum = ''
     if (masked(s, 'sum') || live === 'none') sum = well('sum', `<span class="mo-fq">?</span>`, 'data-masked="sum"')
     else {
       const c = Math.cos((Math.PI * 2 * offset) / lam / 2)
       const tx = offset / 2 + (c < 0 ? lam / 2 : 0)
-      const body = live === 'cancel' ? `${mid}<line x1="0" x2="${W}" y1="${rowH / 2}" y2="${rowH / 2}" stroke="${color.grapeDeep}" stroke-width="5" stroke-linecap="round"/>` : `<g class="mo-fsum" style="transform:translateX(${n(live === 'free' ? tx : 0)}px) scaleY(${n(live === 'free' ? Math.abs(c) : 1)})">${shade(A * 2)}${line(A * 2, 'mo-fsum-line', color.grapeDeep, 5)}</g>`
+      const body = live === 'cancel' ? `${mid}<line x1="0" x2="${W}" y1="${rowH / 2}" y2="${rowH / 2}" stroke="${color.grapeDeep}" stroke-width="5" stroke-linecap="round"/>` : `<g class="mo-fsum${live === 'free' && Math.abs(c) < SIGN_LOW ? ' is-low' : ''}" style="transform:translateX(${n(live === 'free' ? tx : 0)}px) scaleY(${n(live === 'free' ? Math.abs(c) : 1)});--sy:${n(live === 'free' ? Math.max(0.01, Math.abs(c)) : 1)}">${shade(A * 2, live === 'free')}${line(A * 2, 'mo-fsum-line', color.grapeDeep, 5)}</g>`
       // the butter glow behind the sum's peaks (F1-1 C: 0 → 0.8 → 0.3); it rests at 0.3 in the end frame
       const glow = live === 'add' ? `<span class="mo-fglow" aria-hidden="true"></span>` : ''
       // where the free sum scales to nothing (peak to trough) the flat result line stays drawn, as 'cancel' draws it
@@ -261,7 +264,7 @@ export function createWaves(env: Env): Stage {
     if (sc === 'F1-1') html = rowsHtml(s, env.ui.shown.has(a.askKey({ screen: 'F1-1', part: 'pick' })) || (settled('pick') && !masked(s, 'sum')) ? 'add' : 'none')
     else if (sc === 'F1-2') html = rowsHtml(s, !settled('pick') ? 'none' : env.ui.shown.has(a.askKey({ screen: 'F1-2', part: 'pick' })) ? 'free' : 'cancel')
     else if (sc === 'F1-3') {
-      html = `<div class="mo-fthumb">${rowsHtml({ ...s, masked: [] }, 'cancel')}</div>` + orbitalHtml(s, { profile: true, flip: false, signs: [1, 1], drag: !settled('drag'), targets: false, bonded: false })
+      html = `<div class="mo-fthumb">${rowsHtml({ ...s, masked: [] }, 'cancel', true)}</div>` + orbitalHtml(s, { profile: true, flip: false, signs: [1, 1], drag: !settled('drag'), targets: false, bonded: false })
     } else if (sc === 'F1-4') html = orbitalHtml(s, { profile: true, flip: false, signs: [1, 1], drag: false, targets: false, bonded: true })
     else if (sc === 'F1-5') html = orbitalHtml(s, { profile: true, flip: part?.id === 'flip', signs: [1, settled('flip') ? -1 : 1], drag: false, targets: part?.id === 'tap' || settled('tap'), bonded: true })
     else if (sc === 'F1-6') html = picturesHtml(s)
@@ -337,6 +340,10 @@ export function createWaves(env: Env): Stage {
         const lam = lambda()
         const c = Math.cos((Math.PI * 2 * offset) / lam / 2)
         sum.style.transform = `translateX(${n(offset / 2 + (c < 0 ? lam / 2 : 0))}px) scaleY(${n(Math.abs(c))})`
+        // the sum's + and − keep their shape (mo.css undoes the squash with --sy) and hide once the crest is too low
+        // for them, so a squashed + never reads as a − (COLORS review 1)
+        sum.style.setProperty('--sy', String(n(Math.max(0.01, Math.abs(c)))))
+        sum.classList.toggle('is-low', Math.abs(c) < SIGN_LOW)
         host.querySelector('.mo-fsumflat')?.setAttribute('opacity', Math.abs(c) < FLAT ? '1' : '0')
       }
     } else {

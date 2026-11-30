@@ -66,9 +66,14 @@ function wave(x0: number, x1: number, y: number, amp: number, cls: string): stri
   })
   return `<path class="mo-mp-wave ${cls}" d="${pts.join('')}"/><path class="mo-mp-axis" d="M${x0} ${y}H${x1}"/>`
 }
-/** One p orbital: two lobes along an axis through (x, y), `deg` from the x axis. */
-const pOrb = (x: number, y: number, deg: number) =>
-  `<g transform="translate(${x} ${y}) rotate(${deg})"><ellipse class="mo-mp-lobe is-plus" cx="12" cy="0" rx="12" ry="7"/><ellipse class="mo-mp-lobe is-minus" cx="-12" cy="0" rx="12" ry="7"/></g>`
+/** One p orbital: two lobes along an axis through (x, y), `deg` from the x axis. Each soft lobe carries its + or − in
+ *  the deep color, kept upright (COLORS, D-0048 rule 2: the + soft looks like the key-term highlight under deuteranopia). */
+const pOrb = (x: number, y: number, deg: number) => {
+  // drawn as strokes, as the poster draws its marks (orbital3d/shapes.ts markPath), so the picture holds no text
+  const sign = (cx: number, plus: boolean) =>
+    `<path class="mo-mp-lobe-sign ${plus ? 'is-plus' : 'is-minus'}" d="M${cx - 3.5} 0H${cx + 3.5}${plus ? `M${cx} -3.5V3.5` : ''}" transform="rotate(${-deg} ${cx} 0)" data-sign="${plus ? '+' : '−'}"/>`
+  return `<g transform="translate(${x} ${y}) rotate(${deg})"><ellipse class="mo-mp-lobe is-plus" cx="12" cy="0" rx="12" ry="7"/><ellipse class="mo-mp-lobe is-minus" cx="-12" cy="0" rx="12" ry="7"/>${sign(13, true)}${sign(-13, false)}</g>`
+}
 /** A pair view: two faced balls at middle distance with `sticks` bond sticks, or far apart with none. */
 type Split = { svg: string; html: string }
 function pairOf(el: BallSym, cx: number, cy: number, sticks: number, d = 26): Split {

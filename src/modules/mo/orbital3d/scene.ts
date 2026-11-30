@@ -246,7 +246,7 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
       nodes.push({ group, mats: [fill, edge] })
     }
     // the electrons (shapes.ts dotSpot: in the lobe's body, never on its mark), butter with an ink rim so a dot holds
-    // its contrast on both phase colors (design r1: butter on phaseMinus is 1.21:1)
+    // its contrast on both phase colors (design r1: butter on the old phaseMinus was 1.21:1; on D-0048 amber 3.17:1)
     const n = Math.min(2, o.dots)
     for (let i = 0; i < n; i++) {
       const r = dotSpot(id, i, n, 0).r
@@ -649,7 +649,7 @@ function signTexture(sign: 1 | -1): THREE.Texture {
       g.lineTo(64, 102)
     }
   }
-  // a paper halo under the mark keeps it readable on the lobe (design r1: phasePlusDeep on phasePlus is 1.59:1)
+  // a paper halo under the mark keeps it readable on the lobe (phasePlusDeep on phasePlus is 1.20:1 with the D-0048 colors)
   g.strokeStyle = color.paper
   g.lineWidth = 44
   mark()

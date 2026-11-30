@@ -1533,6 +1533,17 @@
   transform-origin: 0 50%;
   transform-box: view-box;
 }
+/* COLORS (D-0048 rule 2): the free sum's + and − keep their shape under the sum's scaleY (--sy); when the crest is too
+   low for them (.is-low) they hide with the fill, so a squashed + never reads as a − and no fill shows without its sign */
+.mo .mo-fsum .mo-fwave-signs text {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scaleY(calc(1 / var(--sy, 1)));
+}
+.mo .mo-fsum.is-low .mo-fwave-shade,
+.mo .mo-fsum.is-low .mo-fwave-signs {
+  opacity: 0;
+}
 .mo .mo-fcover {
   position: absolute;
   inset: 0;
@@ -2956,6 +2967,10 @@
 .mo .mo-mp-wave.is-b { stroke: var(--phase-minus-deep); }
 .mo .mo-mp-lobe.is-plus { fill: var(--phase-plus-soft); stroke: var(--phase-plus-deep); stroke-width: 1.4; }
 .mo .mo-mp-lobe.is-minus { fill: var(--phase-minus-soft); stroke: var(--phase-minus-deep); stroke-width: 1.4; }
+/* COLORS (D-0048 rule 2): each soft lobe's sign in its deep color */
+.mo .mo-mp-lobe-sign { fill: none; stroke-width: 2; stroke-linecap: round; }
+.mo .mo-mp-lobe-sign.is-plus { stroke: var(--phase-plus-deep); }
+.mo .mo-mp-lobe-sign.is-minus { stroke: var(--phase-minus-deep); }
 .mo .mo-mp-stick { stroke: var(--grape); stroke-width: 4; stroke-linecap: round; }
 .mo .mo-mp-shadow { fill: var(--ink); opacity: 0.18; }
 .mo .mo-mp-mag { fill: var(--grape); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }

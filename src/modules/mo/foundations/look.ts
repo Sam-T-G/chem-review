@@ -71,6 +71,39 @@ export function wavePath(w: number, h: number, lambda: number, amp: number, phas
 export function waveArea(w: number, h: number, lambda: number, amp: number, phase = 0): string {
   return `${wavePath(w, h, lambda, amp, phase)}L${n(w + lambda)} ${n(h / 2)}L${n(-lambda)} ${n(h / 2)}Z`
 }
+/** The sign shading of a wave row: phasePlus at 0.22 above the center line and phaseMinus below (DS §3 Wave sim; design
+ *  r1), with a + in phasePlusDeep on each crest and a − in phaseMinusDeep in each trough (COLORS, D-0048 rule 2: the
+ *  faint + fill looks like the key-term highlight under deuteranopia, so the glyph carries the sign). Marks run over the
+ *  same x range as `waveArea` (one wavelength past each end), so a row moved by up to a wavelength keeps them. `label`
+ *  is the row name's box at the top left (a still row): a + under it moves down clear of it, smaller if it must, and
+ *  stays above the line (design gate r2). `marks` false draws the shading alone. `id` names the two clip paths. */
+export function waveShade(w: number, h: number, lambda: number, amp: number, id: string, { phase = 0, label = null as { right: number; bottom: number } | null, marks = true } = {}): string {
+  const area = waveArea(w, h, lambda, amp, phase)
+  // a Fredoka + fills about half its font size, so 0.9 of the wave's height keeps it inside the crest (design gate r1)
+  const size = Math.max(12, Math.min(22, amp * 0.9))
+  // the glyph's visible top sits about 0.6 of the font size above its baseline; the baseline puts its middle at y
+  const mark = (x: number, plus: boolean) => {
+    let s = size
+    let base = h / 2 + (plus ? -1 : 1) * amp * 0.5 + s * 0.36
+    if (plus && label && x - 0.35 * s < label.right && base - 0.6 * s < label.bottom + 2) {
+      // under the name: the room between the name and the line, the glyph at most that tall and at least 11 px
+      s = Math.max(11, Math.min(s, (h / 2 - label.bottom - 2) / 0.6))
+      base = Math.min(h / 2, label.bottom + 2 + 0.6 * s)
+    }
+    return `<text x="${n(x)}" y="${n(base)}" font-size="${n(s)}" font-weight="700" text-anchor="middle" style="font-family:var(--display)" fill="${plus ? color.phasePlusDeep : color.phaseMinusDeep}" stroke="${color.paper}" stroke-width="2.5" paint-order="stroke" data-sign="${plus ? '+' : '−'}">${plus ? '+' : '−'}</text>`
+  }
+  let out = ''
+  if (marks) {
+    // crests where sin((x - phase) / λ · 2π) = 1, at phase + λ/4 + kλ; troughs half a wavelength later
+    for (let k = Math.floor((-lambda - phase - lambda / 4) / lambda); phase + lambda / 4 + k * lambda <= w + lambda; k++) {
+      const crest = phase + lambda / 4 + k * lambda
+      const trough = crest + lambda / 2
+      if (crest >= -lambda) out += mark(crest, true)
+      if (trough >= -lambda && trough <= w + lambda) out += mark(trough, false)
+    }
+  }
+  return `<clipPath id="${id}a"><rect x="${-lambda}" y="0" width="${w + 2 * lambda}" height="${h / 2}"/></clipPath><clipPath id="${id}b"><rect x="${-lambda}" y="${h / 2}" width="${w + 2 * lambda}" height="${h / 2}"/></clipPath><path class="mo-fwave-shade" d="${area}" fill="${color.phasePlus}" fill-opacity="0.22" clip-path="url(#${id}a)"/><path class="mo-fwave-shade" d="${area}" fill="${color.phaseMinus}" fill-opacity="0.22" clip-path="url(#${id}b)"/><g class="mo-fwave-signs">${out}</g>`
+}
 /** One atom's profile: a peak at its nucleus falling off on both sides (e^(−|x| / width)), signed. */
 export function profilePath(w: number, h: number, x0: number, width: number, sign: 1 | -1): string {
   const pts: string[] = []

@@ -1,7 +1,8 @@
 // The ball colors in src/theme/balls.ts. BALL is keyed by BallSym, a list written in that file (src/theme/
 // imports nothing, T1), so the compile-time check that Record<El, ...> gave in the Lewis module's
 // palette.ts is this test now: every element the app has and every atom of the MO engine's table has a
-// ball. He, Li and Ne carry a placeholder until Sam picks their colors (D-0039); the last case flags them.
+// ball. He, Li and Ne had a placeholder until D-0048 (2026-11-30); the last case keeps the placeholder list empty, and
+// tests/theme-colors.test.ts pins their colors.
 import { describe, expect, it } from 'vitest'
 
 import { EL_ORDER } from '../src/chem/elements'
@@ -63,8 +64,9 @@ describe('ball colors', () => {
       expect([b.color, b.ink, faceColor(b.color)], el).toEqual([color, ink, face])
     }
   })
-  it('still has He, Li and Ne on the placeholder: Sam has not picked their colors (D-0039)', () => {
-    // When Sam picks them, write the colors into BALL, empty BALL_PLACEHOLDER and change this case.
-    expect([...BALL_PLACEHOLDER].sort()).toEqual(['He', 'Li', 'Ne'])
+  it('has no ball left on a placeholder: He, Li and Ne have their own colors (D-0048, was D-0039)', () => {
+    expect([...BALL_PLACEHOLDER]).toEqual([])
+    const colors = new Set(Object.values(BALL).map((b) => b.color))
+    expect(colors.size, 'every ball its own color').toBe(Object.keys(BALL).length)
   })
 })
