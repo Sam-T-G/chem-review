@@ -15,7 +15,12 @@
 // MB_LOCK_HELD, so a script inside it that takes the lock itself (snap-dom.mjs, evidence.mjs) does not
 // wait on its parent. Exit code: the command's.
 //
-//   node scripts/lib/browser.mjs --locked <command> [args ...]
+// Slots (P-SLOTS, lock.mjs): MB_LOCK_SLOTS=2 lets two runs hold the browser at once, each in its own slot. A run that
+// measures time (lock.mjs `SOLO_RUNS`: check-mo motion, found-motion, map, 3d, land; evidence; ghost and snapshot
+// takes) goes solo on its own: it waits until no other run holds a slot, then holds them all. `--solo` or
+// MB_LOCK_SOLO=1 makes any other command solo too.
+//
+//   node scripts/lib/browser.mjs --locked [--solo] <command> [args ...]
 import { spawn } from 'node:child_process'
 import { constants, loadavg } from 'node:os'
 import { resolve } from 'node:path'
@@ -24,10 +29,10 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
 import { countTrace, installCensus, summarizeRaf, summarizeWebgl } from './census.mjs'
-import { HELD_ENV, LOCK, LOCK_TIMES, ownsLock, releaseLockAt, STOP_SIGNALS, takeLock, withLock } from './lock.mjs'
+import { HELD_ENV, HELD_SOLO_ENV, heldSlot, LOCK, LOCK_TIMES, lockSlots, MAX_SLOTS, ownsLock, releaseAll, releaseLockAt, slotPath, soloReason, STOP_SIGNALS, takeLock, withLock } from './lock.mjs'
 
 export { countTrace, installCensus, summarizeRaf, summarizeWebgl }
-export { HELD_ENV, LOCK, LOCK_TIMES, ownsLock, releaseLockAt, STOP_SIGNALS, takeLock, withLock }
+export { HELD_ENV, HELD_SOLO_ENV, heldSlot, LOCK, LOCK_TIMES, lockSlots, MAX_SLOTS, ownsLock, releaseLockAt, slotPath, soloReason, STOP_SIGNALS, takeLock, withLock }
 
 /** The screen sizes the checks run at: desktop, and the phone heights of DESIGN-SPEC §6.2. A size is
  *  a name here or any `WIDTHxHEIGHT`; every size but desktop takes touch input. */
@@ -52,11 +57,20 @@ export const baseUrl = () => (process.env.MB_URL ?? 'http://localhost:5210').rep
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 let release = null
-/** Takes the browser lock (lock.mjs `takeLock`, with its 30 s retry), unless the lock runner that started this process already holds it. */
-export async function acquireLock({ every = LOCK_TIMES.every, max = LOCK_TIMES.max, log = console.log } = {}) {
-  if (process.env[HELD_ENV] === LOCK) return
-  release = await takeLock({ every, max, log })
-  for (const sig of STOP_SIGNALS) process.once(sig, () => { releaseLock(); process.exit(128 + constants.signals[sig]) })
+/** Takes a browser slot (lock.mjs `takeLock`, with its 30 s retry), unless the lock runner that started this process
+ *  already holds one. Solo (every slot) when `solo` says so, MB_LOCK_SOLO=1, or this script's own command measures time
+ *  (`soloReason`); a solo script under a runner that holds only one slot says so and goes on. */
+export async function acquireLock({ every = LOCK_TIMES.every, max = LOCK_TIMES.max, log = console.log, solo } = {}) {
+  const reason = soloReason(process.argv.slice(1))
+  const wantSolo = solo ?? (process.env.MB_LOCK_SOLO === '1' || !!reason)
+  if (heldSlot()) {
+    if (wantSolo && process.env[HELD_SOLO_ENV] !== '1') log(`browser lock: this run measures time (${reason ?? 'solo'}) but its lock runner holds one shared slot, so other runs may share the machine; run it as node scripts/lib/browser.mjs --locked --solo ...`)
+    return
+  }
+  // the handlers go on before the wait: a solo wait already holds the slots above the one it waits for, and a signal's
+  // default action would exit without the 'exit' handler and leave them behind
+  for (const sig of STOP_SIGNALS) process.once(sig, () => { releaseAll(); process.exit(128 + constants.signals[sig]) })
+  release = await takeLock({ every, max, log, slots: lockSlots(), solo: wantSolo })
 }
 /** Gives the lock back, if this process took it. */
 export function releaseLock() {
@@ -369,15 +383,24 @@ export class PressError extends Error {}
 /** The load average, to record beside any timing (M-0007). */
 export const loadAverage = () => loadavg().map((n) => Math.round(n * 10) / 10)
 
-/** The lock runner: `node scripts/lib/browser.mjs --locked <command> [args ...]`. MB_LOCK_GAP_MS, MB_LOCK_EVERY_MS and MB_LOCK_MAX_MS change the waits (the tests). */
+/** The lock runner: `node scripts/lib/browser.mjs --locked [--solo] <command> [args ...]`. MB_LOCK_SLOTS sets the slots,
+ *  MB_LOCK_SOLO=1 is `--solo`. MB_LOCK_GAP_MS, MB_LOCK_EVERY_MS and MB_LOCK_MAX_MS change the waits (the tests). */
 async function runLocked(argv) {
   const gap = Number(process.env.MB_LOCK_GAP_MS ?? LOCK_TIMES.gap)
   const every = Number(process.env.MB_LOCK_EVERY_MS ?? LOCK_TIMES.every)
   const max = Number(process.env.MB_LOCK_MAX_MS ?? LOCK_TIMES.max)
+  let asked = process.env.MB_LOCK_SOLO === '1'
+  while (argv[0] === '--solo') { asked = true; argv = argv.slice(1) }
+  if (!argv[0]) { console.log('usage: node scripts/lib/browser.mjs --locked [--solo] <command> [args ...]'); return 2 }
+  const reason = soloReason(argv)
+  const solo = asked || !!reason
+  const slots = lockSlots()
+  if (solo) console.log(`lock runner: a solo run (${reason ?? '--solo'}); it waits until no other run holds a browser slot, then holds all ${MAX_SLOTS}`)
   let child = null
   let running = false
   let stopped = null
-  const quit = (sig) => { releaseLockAt(LOCK); process.exit(128 + constants.signals[sig]) }
+  // every slot this process took, and only those (lock.mjs keeps the list)
+  const quit = (sig) => { releaseAll(); process.exit(128 + constants.signals[sig]) }
   const onSignal = (sig) => {
     if (stopped) return quit(sig) // a second signal, or one during the gap: stop now
     stopped = sig
@@ -389,12 +412,17 @@ async function runLocked(argv) {
   for (const sig of STOP_SIGNALS) process.on(sig, onSignal)
   let code = 1
   try {
-    const free = await takeLock({ every, max, gap })
+    const free = await takeLock({ every, max, gap, slots, solo })
+    if (slots > 1 || solo) console.log(`lock runner: holding ${free.paths.map((p) => p.split('/').pop()).join(', ')}`)
+    // the command sees the slot it holds (slot 1 for a solo run) and whether it holds them all
+    const env = { ...process.env, [HELD_ENV]: free.slot }
+    if (solo) env[HELD_SOLO_ENV] = '1'
+    else delete env[HELD_SOLO_ENV]
     // the lock goes back on the command's 'exit', never 'close': a grandchild that inherited stdout (a server, a
     // browser helper) can keep the pipes open long after the command is gone, and the runner does not wait for it
     try {
       code = await new Promise((done) => {
-        child = spawn(argv[0], argv.slice(1), { stdio: 'inherit', env: { ...process.env, [HELD_ENV]: LOCK } })
+        child = spawn(argv[0], argv.slice(1), { stdio: 'inherit', env })
         running = true
         child.on('error', (e) => { running = false; console.log(`lock runner: could not start ${argv[0]}: ${e.message}`); done(127) })
         child.on('exit', (c, sig) => { running = false; done(c ?? 128 + (constants.signals[sig] ?? 0)) })
@@ -416,6 +444,6 @@ async function runLocked(argv) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv[2] === '--locked') {
-  if (!process.argv[3]) { console.log('usage: node scripts/lib/browser.mjs --locked <command> [args ...]'); process.exit(2) }
+  if (!process.argv[3]) { console.log('usage: node scripts/lib/browser.mjs --locked [--solo] <command> [args ...]'); process.exit(2) }
   process.exit(await runLocked(process.argv.slice(3)))
 }

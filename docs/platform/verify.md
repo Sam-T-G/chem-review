@@ -40,7 +40,7 @@ MB_SHOTS=1 node scripts/check-browser.mjs ... # also saves screenshots to shots/
 
 ## The browser lock and the lock runner (M-0024)
 
-One browser run at a time on Sam's machine (M-0007). The lock is a folder, `~/Documents/Claude/chem-review-review-modes-2026-11-17/browser.lock`: `mkdir` takes it, and the run that took it writes an `owner` file inside with its own token. Only that run removes it, and a bare `rmdir` from anyone else fails on the file instead of removing it. `scripts/lib/lock.mjs` holds the code; `scripts/lib/browser.mjs` re-exports it (`takeLock`, `withLock`, `ownsLock`) and adds the runner.
+One browser run at a time on Sam's machine (M-0007), or up to `MB_LOCK_SLOTS` runs with the slots below. The lock is a folder, `~/Documents/Claude/chem-review-review-modes-2026-11-17/browser.lock`: `mkdir` takes it, and the run that took it writes an `owner` file inside with its own token. Only that run removes it, and a bare `rmdir` from anyone else fails on the file instead of removing it. `scripts/lib/lock.mjs` holds the code; `scripts/lib/browser.mjs` re-exports it (`takeLock`, `withLock`, `ownsLock`) and adds the runner.
 
 ```bash
 node scripts/lib/browser.mjs --locked <command> [args ...]    # take the lock, run the command, give it back, wait 40 s, exit with the command's code
@@ -55,6 +55,37 @@ for i in 1 2 3 4; do node scripts/lib/browser.mjs --locked node scripts/check-br
 - In a script: `await withLock(async () => { ... })` gives the lock back when the function throws, and a second `withLock` in the same process waits the 40 s first.
 - A lock left by a run that was killed with `kill -9` keeps its `owner` file. When the 30 min run out, the message says whether the pid in it is still running; remove the folder (`rm -r`) by hand only when it is not. Nothing removes it on its own.
 - `tests/browser-lock.test.ts` runs all of it against a lock folder in a temp directory (`MB_LOCK_PATH`, and `MB_LOCK_GAP_MS`, `MB_LOCK_EVERY_MS`, `MB_LOCK_MAX_MS` for short waits).
+
+### Two runs at once: `MB_LOCK_SLOTS` (P-SLOTS)
+
+Each check launches its own headless Chromium with a fresh context, so two checks share only the CPU. With `MB_LOCK_SLOTS=2` the runner takes the first free slot of two: slot 1 is `browser.lock` itself (same name, same `owner` file, so other sessions' older runners still wait on it), and slot 2 is `browser.lock-2` beside it. Unset, it is 1: the run takes only `browser.lock`, the same way as before. That does not stop a session that set 2 from running in `browser.lock-2` beside it, so one run at a time on the machine holds only while every session leaves it unset. The most is 4 (`MAX_SLOTS`).
+
+```bash
+MB_LOCK_SLOTS=2 MB_URL=http://localhost:<port> node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs extras
+MB_LOCK_SLOTS=2 MB_URL=http://localhost:<port> node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs found 1360x840 full   # in another shell: both run at once
+node scripts/lib/browser.mjs --locked --solo <command>      # any command, alone on the machine (MB_LOCK_SOLO=1 does the same)
+```
+
+- A run that measures time goes solo on its own, with no flag: it waits until no other run holds any slot, then holds all 4 until its command exits. The runner prints `lock runner: a solo run (<script> <mode>: why)`. The solo runs (`SOLO_RUNS` in `scripts/lib/lock.mjs`):
+
+| Run | What it times |
+|---|---|
+| `check-mo.mjs motion` | H5's shot beats within 10% and the frame-loop census |
+| `check-mo.mjs found-motion` | H1 to H4's shot beats |
+| `check-mo.mjs map` | H9, H9.again, H9.chips and H10's beats, and the 450 ms after a skip |
+| `check-mo.mjs 3d` | Play again's 1600 ms and the press that cuts it short |
+| `check-mo.mjs land` | H7's chip and line before 1500 ms and from 1550 ms |
+| `evidence.mjs` (every plan) | frame strips at the beat times, input timings, frames over 33 ms |
+| `check-ghost.mjs take` | it reads each leaving copy while it moves, and records the load average |
+| `snap-dom.mjs take` | it compares the 3D scene's boxes run against run, and records the load average |
+
+- Every other run shares: `check-mo.mjs desktop`, `phone`, `guided`, `extras`, `predict`, `still`, `lite`, `found`, `found-items`, `terms`; `check-mo-demo.mjs`; the four Lewis checks and `check-orb.mjs`. None of them checks a time against a number: they wait for a state on the page, or wait a fixed time well past a shot's end, then read it. A second Chromium slows them down. `check-mo-demo.mjs` calls a screen stuck after 20 s with no progress, so if it reports a stuck screen while other runs share the machine, run it again solo before you believe it.
+- The runner finds a solo run by the script's file name and the word after it, also inside `sh -c "..."` and in the `pnpm check:mo`, `pnpm evidence`, `pnpm check:ghost` and `pnpm snap:dom` aliases. A wrapper it cannot see into needs `--solo`. `evidence.mjs`, `check-ghost.mjs` and `snap-dom.mjs` started without the runner take every slot themselves, and under a runner that holds one shared slot they print a line saying so.
+- A solo run takes the slots from 4 down to 1 and holds each while it waits for the next. While it holds slot 4, a run with `MB_LOCK_SLOTS` above 1 takes no slot, so the solo run goes next instead of waiting behind new runs. Two solo runs take turns. A solo run takes all 4 even when `MB_LOCK_SLOTS` is unset, so a session running with 2 slots cannot start beside it.
+- A run takes slot 2 only while the run in slot 1 wrote `slots: shared` as the third line of its `owner` file. An older runner (no third line), a bare `mkdir` and a solo run might be timing something, so nothing starts beside them. The gaps: an older runner from another checkout only knows `browser.lock`, so it can take slot 1 while this checkout's run is in slot 2, since it does not know to wait. And an older checkout's script run inside this runner reads `MB_LOCK_HELD=...browser.lock-2` as not held and waits for `browser.lock`, so run another checkout's scripts with that checkout's runner.
+- The command sees `MB_LOCK_HELD` set to the slot it holds (`browser.lock-2` in slot 2; slot 1 for a solo run), and `MB_LOCK_HELD_SOLO=1` in a solo run. A script inside it that calls `acquireLock` sees any of these slots and takes nothing.
+- Everything above still holds per slot: the owner file and its token, giving back only its own slots on exit, Ctrl-C, SIGTERM, SIGHUP or a crash, the 40 s gap, and the kill -9 rule (a slot left behind keeps its `owner` file; remove it by hand only when its pid no longer runs). A solo run killed with kill -9 leaves all 4 folders, and until they are removed every solo run waits on `browser.lock-4` and runs with more than 1 slot take nothing. A slot 1 whose pid no longer runs does not stop others from using slot 2.
+- Frame times and beats from a shared run are still compared run against run only. Any number you record beside a load average comes from a solo run.
 
 ## The ghost check: what leaving text is drawn with (plan `platform.md` §2.4 step 5)
 
