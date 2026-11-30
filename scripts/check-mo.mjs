@@ -289,7 +289,11 @@ async function* guidedFill(args) {
         let b = await boardOf(s)
         s.ok(/1 electron$/.test(await s.eval(() => document.querySelector('.mo .mo-hit[data-slot="sigma2s"]').getAttribute('aria-label'))), `${tag}: σ2s's button reads "1 electron"`)
         s.ok(JSON.stringify(b.placed.sigma2s) === '["up"]' && b.bank === 11 && b.selected === 'sigma2s', `${tag}: a tap on σ2s places ↑ from the bank and selects it (${JSON.stringify(b.placed.sigma2s)}, bank ${b.bank})`)
-        s.ok(!(await s.eval(() => !!document.querySelector('.mo [data-cue="bank"]'))), `${tag}: the bank's cue ends with the first try`)
+        // lead ruling (DEMO-FIX 3, 2026-11-29): the bank stays the glow target while it holds electrons, the same rule
+        // as the guided cue; the hand's demo of the drag is what ends with the first try
+        s.ok(await s.eval(() => !!document.querySelector('.mo [data-cue="bank"]') && window.__mo.cue() === 'bank'), `${tag}: the bank stays the cue while it holds electrons`)
+        await s.wait(400)
+        s.ok(!(await s.eval(() => !!document.querySelector('.mo .mb-fx .mb-finger.is-on'))), `${tag}: the hand's demo ends with the first try`)
         // ---- drag from the bank (the ball's center decides the target)
         const bankPt = await s.aim('.mo-bank')
         const ss = zoneOf(d, 'sigma2s-star')

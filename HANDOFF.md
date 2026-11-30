@@ -2,6 +2,16 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-29 (mo) DEMO-FIX: the three dead ends the demo pass found (G3c, L9's round, G3's bank glow)
+
+On `mo/demo-fix` from ca98b14 (team mo, M-GUIDED's code). Each fix has a mo-flow test written first and seen failing.
+- G3c (L12, L14): the move the ion needs and nothing else (steps-g1-g3.md §5.10). A cation's parent electrons are the student's own, so they come off (drag, "− electron", Delete); an anion's bank holds the electrons to add. `actions.ts g3cTakes` refuses a move the other way and a removal once the count matches; Undo puts a removal back. Tests: N2+ faded, C2−, O2²⁺.
+- L9's gate: the independent round goes on from its last pool entry (`SetLadder.poolAt`, optional), not from a spiral or returning entry run in between, which restarted it at the pool's first entry. Tests: L9 shows no pool entry twice before its gate closes within one round plus the spirals; every guided lesson with spirals reaches each pool entry within that.
+- G3's bank glow: the dock keeps `data-cue="bank"` while the bank holds electrons (`diagram/model.ts bankCue`, marked M-GUIDED), the same rule as the guided cue, so the glow shows through the whole fill.
+- `scripts/check-mo-demo.mjs` copied from mo/demo-pass (5175e31). One fix in it: its stall detector took L14's gate as 3 clean entries; L14's gate is 3 clean runs of 5 (`L14_RUN`), so it called a stall at entry 14 with the streak at 13.
+- `check-mo guided`'s row "the bank's cue ends with the first try" (M-DIAG, board-and-sim.md §6) follows the lead's DEMO-FIX 3 ruling now: the bank stays the cue while it holds electrons, and the hand's demo is what ends with the first try (both asserted). Ask (M-DIAG, design): board-and-sim.md §6 still says the bank glows until the first try.
+- Checked: `check-mo-demo` 1360x840 full finished L0 to L13 on this build and failed L14 on the script's stall rule; with that fixed, L14 from `--from L14` finished in 650 s (6/0, H10 and the module-finished state). 390x664 full, whole run: 15 of 15 lessons, 56/0. `guided` 1360x840 178/0, `found` 1360x840 full 127/0, `CI=true pnpm verify` exits 0.
+
 ## 2026-11-29 (mo) M-MAP code review round 3 fixes
 
 On `mo/map` from b32b67c. B1: a test-out miss is an ended entry whose streak was reset ({ count 0, on [] }), so a clean L2 item no longer counts as one. Debt 1: the nudge to the ready check opens L0 (`nudgeAct`). Debt 2: a probe commits L12's predictions with no pick, and the panel prints no prediction line for them. Tests first in `mo-flow` (each failed before). Checked: verify 2524; `map` 147/0 and `guided` 146/0 at 1360 x 840 and 390 x 664, Full.

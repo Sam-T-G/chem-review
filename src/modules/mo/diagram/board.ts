@@ -13,7 +13,7 @@ import { dockHtml } from './dock'
 import { ARROW_DEFS, orbMarkup, springFrames } from './glyphs'
 import { foldTransform, layout, type Frame, type MoLayout, type OrbitalBox } from './layout'
 import { createLayer, type Layer } from './layer'
-import { boardView, demoRound, givenList, seedOf, snapName, type BoardView } from './model'
+import { bankCue, boardView, demoRound, givenList, seedOf, snapName, type BoardView } from './model'
 import { diagramSvg } from './svg'
 import { createSparks } from '../../../kit/sparks-dom'
 import { playSwap, type Swap } from './swap'
@@ -284,7 +284,8 @@ export function createBoard(ctx: PartCtx): BoardApi {
           canClear: student > 0,
           // the what-if switch: on desktop in the dock; on a phone it goes to free build's panel row (W5, lead r3)
           swap: view.step === 'free' && view.order !== '1s' && geo.l.mode === 'desktop' ? whatIf : null,
-          cue: cueName() === 'bank',
+          // M-GUIDED (DEMO-FIX 3): the bank stays the glow target through the fill, not only until the first try
+          cue: bankCue(S()),
         },
         { phone, narrow: window.innerWidth <= 340 || geo.l.mode === 'landscape' },
       ),

@@ -135,3 +135,11 @@ export function seedOf(key: string): number {
 }
 
 export type { LevelId }
+
+// ---- M-GUIDED (DEMO-FIX 3, lead 2026-11-29): the bank is G3's glow target for the whole fill
+/** Whether the dock marks the bank as the step's cue (data-cue="bank"): in G3 while the bank holds electrons, the same
+ *  rule as the guided cue (cue.ts, G3: 'bank' while the bank is not empty). The hand's demo is the board's own and still
+ *  stops at the first try. */
+export function bankCue(s: State): boolean {
+  return s.mode !== 'build' && s.step === 'G3' && s.board.bank > 0
+}

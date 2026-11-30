@@ -718,6 +718,110 @@ describe('M-GUIDED hand-off W4: F2-4\'s worked move 1 and F2-6\'s continuation (
   })
 })
 
+describe('DEMO-FIX 1: G3c takes the move the ion needs, and nothing else (steps-g1-g3.md §5.10)', () => {
+  const total = (s: A.State) => A.placedCount(s.board.placed)
+  /** The entry's G3c, its prediction (PR-N2-PLUS, PR-O2-PLUS) committed first where it has one. */
+  const g3c = (lesson: LessonId, entry: string, phase: Phase = 'independent') => {
+    let s = at(lesson, entry, phase)
+    const hook = A.openPrediction(s)
+    if (hook) s = A.commitHook(s, hook.choices[0]!.value)
+    return toStep(s, 'G3c.move')
+  }
+  it('a cation (L12 faded N2+): the parent\'s electrons can come off, one per electron the ion lacks, and none go on', () => {
+    let s = g3c('L12', 'n2-p1', 'faded')
+    expect(total(s)).toBe(10)
+    expect(s.board.bank).toBe(0)
+    const off = A.removeElectron(s, 'sigma2p')
+    expect(total(off)).toBe(9)
+    expect(off.board.bank).toBe(1)
+    // once the count matches, a further removal is refused, and nothing goes back on but through Undo
+    expect(A.removeElectron(off, 'sigma2s')).toBe(off)
+    expect(A.addElectron(off, 'sigma2p')).toBe(off)
+    expect(total(A.undo(off))).toBe(10)
+  })
+  it('an anion (L14 C2-): the bank holds the added electron, it goes on, and the parent\'s electrons stay', () => {
+    let s = g3c('L12', 'c2-m1')
+    expect(total(s)).toBe(8)
+    expect(s.board.bank).toBe(1)
+    expect(A.removeElectron(s, 'sigma2s')).toBe(s)
+    const on = A.addElectron(s, 'sigma2p')
+    expect(total(on)).toBe(9)
+    expect(on.board.bank).toBe(0)
+    // the added electron can come back off; nothing else
+    expect(total(A.removeElectron(on, 'sigma2p'))).toBe(8)
+  })
+  it('a two-electron ion (O2 2+): two removals, then no more', () => {
+    let s = g3c('L12', 'o2-p2')
+    s = A.removeElectron(s, 'pi2p-star-y')
+    s = A.removeElectron(s, 'pi2p-star-z')
+    expect(total(s)).toBe(10)
+    expect(A.removeElectron(s, 'sigma2p')).toBe(s)
+  })
+})
+
+describe('DEMO-FIX 2: the independent round goes on after a spiral or a returning entry (ladder §2.3, §2.4)', () => {
+  /** Run a lesson with right answers; the independent phase's entries in the order they opened. */
+  const run = (lesson: LessonId) => {
+    let s = A.openLesson(initialState('lessons'), lesson)
+    const seen: string[] = []
+    for (let moves = 0; moves < 3000 && !s.solved.includes(lesson); moves++) {
+      if (A.openPrediction(s)) {
+        s = A.commitHook(s, A.openPrediction(s)!.choices[0]!.value)
+        continue
+      }
+      if (s.entry === 'item:PR-O2-LEWIS') {
+        s = !A.settled(s.answers['item:PR-O2-LEWIS']) ? A.answer(s, { item: 'PR-O2-LEWIS' }, num(0)) : A.next(s)
+        continue
+      }
+      if (s.entry?.startsWith('item:') && answerItem(s) !== s) {
+        s = answerItem(s)
+        continue
+      }
+      const before = s
+      s = s.step || A.worked(s) ? rightMove(s) : A.next(s)
+      if (s.entry !== before.entry && s.entry && A.phaseOfState(s) === 'independent') seen.push(s.entry)
+      if (s === before) throw new Error(`${lesson} stuck at ${s.entry} ${s.step}`)
+    }
+    return { s, seen }
+  }
+  it('L9: the round goes on after each spiral (no pool entry twice before the gate) and the gate closes within one round', () => {
+    const l = LESSONS.L9
+    const { s, seen } = run('L9')
+    const round = l.pools.independent.length + l.pools.spiral.length
+    const pooled = seen.filter((e) => l.pools.independent.includes(e))
+    expect(new Set(pooled).size, seen.join(' ')).toBe(pooled.length)
+    expect(s.solved).toContain('L9')
+    expect(seen.length).toBeLessThanOrEqual(round)
+  })
+  for (const lesson of LESSON_IDS.filter((x) => LESSONS[x].pools.spiral.length > 0 && !['L0', 'L1', 'L2', 'L6', 'L14'].includes(x))) {
+    it(`${lesson}: no independent pool entry waits more than one round plus the spirals`, () => {
+      const l = LESSONS[lesson]
+      const { seen } = run(lesson)
+      const round = l.pools.independent.length + l.pools.spiral.length
+      const first = seen.slice(0, round)
+      // the gate can close before the round ends; until then the round reaches each entry in turn
+      const shown = l.pools.independent.filter((e) => first.includes(e))
+      expect(shown.length === l.pools.independent.length || seen.length < round, `${lesson}: ${seen.join(' ')}`).toBe(true)
+    })
+  }
+})
+
+describe('DEMO-FIX 3: the bank carries its glow target for the whole G3 fill', () => {
+  it('after the first electron the cue is still the bank, and the dock still marks the bank as the cue', async () => {
+    const { cueOf } = await import('../src/modules/mo/ui/panel')
+    const { bankCue } = await import('../src/modules/mo/diagram/model')
+    let s = toStep(at('L5', 'o2'), 'G3')
+    expect(cueOf(s)).toBe('bank')
+    expect(bankCue(s)).toBe(true)
+    s = A.addElectron(s, 'sigma2s')
+    expect(s.board.bank).toBeGreaterThan(0)
+    expect(cueOf(s)).toBe('bank')
+    expect(bankCue(s)).toBe(true)
+    // an empty bank is no longer the place to act
+    expect(bankCue({ ...s, board: { ...s.board, bank: 0 } })).toBe(false)
+  })
+})
+
 describe('M-GUIDED: review fixes (step rules)', () => {
   const change = (level: string, delta: 1 | -1 = -1): A.Answer => ({ kind: 'change', delta, level: level as never })
   it('G3c on a two-electron ion: a handed-over first electron counts, and the record keeps its tries and the hand-over', () => {

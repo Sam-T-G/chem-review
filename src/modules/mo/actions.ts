@@ -116,6 +116,9 @@ export type SetLadder = {
   /** Coverage kind ids that have come up. */
   coverage: readonly string[]
   known: boolean
+  /** The independent round's last pool entry, so a spiral or a returning entry in between does not restart the round
+   *  (DEMO-FIX 2: L9 looped n2, f2, b2 and never reached h2). */
+  poolAt?: string
 }
 
 export type State = {
@@ -810,12 +813,16 @@ function enterStep(s: State): State {
       out = b
     }
   }
-  // G3c starts from the parent's filled diagram, every electron the app's (ladder L12; steps-g1-g3.md §5.10)
+  // G3c starts from the parent's filled diagram (ladder L12; steps-g1-g3.md §5.10, DEMO-FIX 1): for a cation the
+  // parent's electrons are the student's own, so they can come off; for an anion the bank holds the electrons to add
   if (step === 'G3c.move' && Object.keys(out.board.placed).length === 0) {
     const parent = parentOf(out)
-    if (parent) {
+    const sp = speciesOf(out)
+    if (parent && sp) {
       const f = fill(parent).fill
-      out = { ...out, board: { ...out.board, placed: f, owner: Object.fromEntries(Object.entries(f).map(([k, e]) => [k, e!.map(() => 'app' as Who)])), bank: 0 } }
+      const delta = fill(sp).electrons - fill(parent).electrons
+      const who: Who = delta < 0 ? 'student' : 'app'
+      out = { ...out, board: { ...out.board, placed: f, owner: Object.fromEntries(Object.entries(f).map(([k, e]) => [k, e!.map(() => who)])), bank: Math.max(0, delta) } }
     }
   }
   // G7.1 opens on a start order that is neither right nor reversed (review w4b-mguided-code B2)
@@ -1032,11 +1039,13 @@ function guidedNextEntry(s: State): State {
     if (!nextPh) return toMap(s)
     return startPhase(s, nextPh)
   }
-  // independent: round the pool, skipping the entry just run
+  // independent: round the pool from its last round entry (not from a spiral or a returning entry run since), skipping
+  // the entry just run
+  const at = lad.poolAt !== undefined && pool.includes(lad.poolAt) ? pool.indexOf(lad.poolAt) : i
   for (let k = 1; k <= pool.length; k++) {
-    const e = pool[(i + k + pool.length) % pool.length]!
+    const e = pool[(at + k + pool.length) % pool.length]!
     const waiting = s.queue.some((q) => q.entry === e && q.after > 0)
-    if ((e !== s.entry && !waiting) || pool.length === 1) return openEntry(s, e)
+    if ((e !== s.entry && !waiting) || pool.length === 1) return openEntry(roundAt(s, e), e)
   }
   return s
 }
@@ -1049,7 +1058,12 @@ function startPhase(s: State, ph: Phase): State {
   const spiral = ph === 'independent' ? l.pools.spiral.map((entry, k) => ({ entry, after: 4 * (k + 1) - 1 })) : []
   const out: State = { ...s, ladder: { ...s.ladder, [set]: { ...lad, phase: ph } }, queue: [...s.queue, ...spiral] }
   const first = poolOf(out, ph)[0]
-  return first ? openEntry(out, first) : out
+  return first ? openEntry(ph === 'independent' ? roundAt(out, first) : out, first) : out
+}
+/** The independent round's place: the pool entry it opens now. */
+function roundAt(s: State, entry: string): State {
+  const set = s.set ?? 'main'
+  return { ...s, ladder: { ...s.ladder, [set]: { ...here(s), poolAt: entry } } }
 }
 
 function guidedTestOut(s: State, lesson: LessonId): State {
@@ -1227,12 +1241,26 @@ const respin = (n: number): readonly Spin[] => (n === 0 ? [] : n === 1 ? ['up'] 
 export function addElectron(s: State, key: OrbitalKey, who: Who = 'student'): State {
   const order = orderOn(s)
   if (!order) return s
-  if (who === 'student' && (!boardOpen(s) || s.board.bank <= 0)) return s
+  if (who === 'student' && (!boardOpen(s) || s.board.bank <= 0 || !g3cTakes(s, +1))) return s
   const op = engineAdd(s.board.placed, order, key)
   if (!op.ok) return s
   const owner = { ...s.board.owner, [key]: [...(s.board.owner[key] ?? []), who] }
   if (who === 'app') return { ...s, board: { ...s.board, placed: op.fill, owner } }
   return { ...s, history: remember(s), board: { ...s.board, placed: op.fill, owner, selected: key, bank: s.board.bank - 1 } }
+}
+
+/** G3c's one move (steps-g1-g3.md §5.10, DEMO-FIX 1): a cation's electrons come off until the count matches the ion,
+ *  an anion's go on until it matches; a move the other way is refused (Undo puts a removal back), and so is a removal
+ *  once the count already matches. An anion's added electron can come back off. Every other step takes any move. */
+function g3cTakes(s: State, d: 1 | -1): boolean {
+  if (s.step !== 'G3c.move') return true
+  const sp = speciesOf(s)
+  const parent = parentOf(s)
+  if (!sp || !parent) return true
+  const n = fill(sp).electrons
+  const placed = placedCount(s.board.placed)
+  if (n < fill(parent).electrons) return d < 0 && placed > n
+  return d > 0 ? placed < n : true
 }
 
 /** The board with the most recent student electron of `key` taken off, or null when it holds none. */
@@ -1247,7 +1275,7 @@ function takeStudent(b: Board, key: OrbitalKey): Board | null {
 /** Take one student electron off an orbital back to the bank (the most recent one). An orbital with no student
  *  electron changes nothing: the board plays the nudge, and the app-given toast where app electrons sit (§3.8). */
 export function removeElectron(s: State, key: OrbitalKey): State {
-  if (!boardOpen(s)) return s
+  if (!boardOpen(s) || !g3cTakes(s, -1)) return s
   const b = takeStudent(s.board, key)
   if (!b) return s
   return { ...s, history: remember(s), board: { ...b, selected: key, bank: b.bank + 1 } }
