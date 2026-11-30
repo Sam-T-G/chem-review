@@ -34,7 +34,8 @@ const LESSON_MS = 20 * 60 * 1000
 /** A lesson that has opened this many entries (species, items, series) with its gate still open does not finish. */
 const MAX_ENTRIES = 40
 /** The lessons that take one wrong first answer, one per kind. */
-const WRONG_IN = { L0: 'foundations', L3: 'guided', L7: 'L7', L10: 'L10' }
+// L12 and L14: one wrong G3c move (DEMO-FIX review), then the way back by the cue (Undo) and the right move
+const WRONG_IN = { L0: 'foundations', L3: 'guided', L7: 'L7', L10: 'L10', L12: 'G3c', L14: 'G3c' }
 
 // ---- arguments
 const argv = process.argv.slice(2)
@@ -443,7 +444,29 @@ async function guidedAct(R, r, wrong) {
     case 'G3c.move': {
       const ch = E.A.changesOf(st)?.[E.A.g3cIndex(st)]
       if (!ch) return false
-      const keys = (await s.eval(() => window.__mo.diagram().levels.flatMap((l) => l.orbitals).map((o) => o.key))).filter((k) => k.replace(/-[yz]$/, '') === ch.level)
+      // after a wrong move the cue is Undo: the way back, by a real press on it
+      if (E.A.g3cOff(st)) {
+        R.note('Undo after the wrong G3c move')
+        return await R.press('.mo [data-key="dock:undo"]')
+      }
+      const all = await s.eval(() => window.__mo.diagram().levels.flatMap((l) => l.orbitals).map((o) => o.key))
+      if (wrong) {
+        // the planned wrong move: an electron off (or onto) another level than the one the ion changes
+        const other = all.filter((k) => k.replace(/-[yz]$/, '') !== ch.level)
+        const k = ch.delta === 1 ? other.find((x) => (st.board.placed[x]?.length ?? 0) < 2) : other.find((x) => (st.board.placed[x]?.length ?? 0) > 0)
+        if (!k) return false
+        if (ch.delta === 1) {
+          R.note(`wrong G3c move: add on ${k}`)
+          await tapOrbital(R, k)
+          return true
+        }
+        const o = await orbitalAt(s, k)
+        const bank = await s.aim('.mo .mo-bank')
+        R.note(`wrong G3c move: drag an electron off ${k} to the bank`)
+        await s.drag({ x: o.box.x + o.box.w / 2, y: o.box.y + o.box.h / 2 - 6 }, { x: bank.x, y: bank.y + (s.touch ? 40 : 0) }, `.mo-hit[data-slot="${k}"]`, { after: 600 })
+        return true
+      }
+      const keys = all.filter((k) => k.replace(/-[yz]$/, '') === ch.level)
       if (ch.delta === 1) {
         const k = keys.find((x) => (st.board.placed[x]?.length ?? 0) < 2)
         await tapOrbital(R, k)
@@ -542,7 +565,9 @@ async function guidedAct(R, r, wrong) {
 }
 
 /** Whether the open question takes an answer now (so a planned wrong answer goes in here). */
-function answerable(E, st) {
+function answerable(E, st, L) {
+  // the G3c lessons spend their one wrong answer on G3c's first move
+  if (WRONG_IN[L] === 'G3c') return st.step === 'G3c.move' && E.A.stepMode(st, 'G3c.move') !== 'worked' && !E.A.settled(st.answers['G3c.move']) && E.A.g3cIndex(st) === 0 && !E.A.g3cOff(st)
   if (st.screen) {
     const p = E.A.openPart(st)
     return !!p && p.kind === 'ask'
@@ -632,7 +657,7 @@ async function playLesson(R, L) {
       coachWatch = false
       s.ok(true, `${tag}: the coach card shows after a wrong first answer`)
     }
-    const wrong = wrongLeft && answerable(E, r.st)
+    const wrong = wrongLeft && answerable(E, r.st, L)
     let did = false
     try {
       did = r.st?.screen ? await foundAct(R, r, wrong) : await guidedAct(R, r, wrong)

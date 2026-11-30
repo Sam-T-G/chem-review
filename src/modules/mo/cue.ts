@@ -29,6 +29,8 @@ export type CueView = {
   bank?: number
   /** A hint named this orbital (G3, G3c). */
   hinted?: string | null
+  /** G3c: the board is off the chain after a wrong move, so Undo is the place to act (DEMO-FIX review B1). */
+  g3cOff?: boolean
 }
 
 /** The data-cue name of the next action, or null when nothing waits on the student. */
@@ -53,6 +55,7 @@ export function cueName(v: CueView): CueName | null {
       if (v.hinted) return `slot:${v.hinted}`
       return (v.bank ?? 1) > 0 ? 'bank' : 'slots'
     case 'G3c.move':
+      if (v.g3cOff) return 'undo'
       if (v.hinted) return `slot:${v.hinted}`
       return 'slots'
     case 'G4.1':

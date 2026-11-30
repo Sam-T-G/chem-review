@@ -140,6 +140,11 @@ export type { LevelId }
 /** Whether the dock marks the bank as the step's cue (data-cue="bank"): in G3 while the bank holds electrons, the same
  *  rule as the guided cue (cue.ts, G3: 'bank' while the bank is not empty). The hand's demo is the board's own and still
  *  stops at the first try. */
-export function bankCue(s: State): boolean {
-  return s.mode !== 'build' && s.step === 'G3' && s.board.bank > 0
+export function bankCue(s: State, A: { f24Part: (s: State) => string | null; hintOrbital: (s: State) => OrbitalKey | null }): boolean {
+  if (s.mode === 'build' || s.step !== 'G3' || s.board.bank <= 0) return false
+  // the guided cue's own guards (DEMO-FIX review should-fix 2): F2-4's app move and its line point at Next, and a second
+  // hint names its orbital, which then is the one place to act
+  const f24 = A.f24Part(s)
+  if (f24 === 'move1' || f24 === 'line') return false
+  return !((s.hints.G3 ?? 0) >= 2 && A.hintOrbital(s))
 }

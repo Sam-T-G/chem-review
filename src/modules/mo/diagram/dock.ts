@@ -29,8 +29,9 @@ export function dockHtml(ctx: PartCtx, d: DockState, look: DockLook): string {
   const w = ctx.words
   const balls = Array.from({ length: d.sockets }, (_, i) => `<i class="mo-socket${i < d.bank ? ' has-ball' : ''}" data-i="${i}"><b class="mo-ball" data-bob></b></i>`).join('')
   const bank = `<button type="button" data-key="dock:bank" class="mo-bank${d.bank === 0 ? ' is-empty' : ''}" data-act="bank"${d.cue ? ' data-cue="bank"' : ''} aria-label="${w.markup(d.label)}"><span class="mo-balls">${balls}</span><span class="mo-bank-line" data-k="bank-line">${w.markup(d.line)}</span><span class="mo-bank-drop" aria-hidden="true">${w.html('w.board.bank-drop')}</span></button>`
+  // M-GUIDED (DEMO-FIX review B1): Undo is the cue's target after a wrong G3c move, so it carries data-cue="undo"
   const btn = (act: string, label: string, icon: string | null, on: boolean) =>
-    `<button type="button" data-key="dock:${act}" class="mb-btn mb-btn-soft mo-dock-btn${icon ? ' is-icon' : ''}" data-act="${act}"${on ? '' : ' disabled'}${icon ? ` aria-label="${label}"` : ''}>${icon ?? label}</button>`
+    `<button type="button" data-key="dock:${act}" class="mb-btn mb-btn-soft mo-dock-btn${icon ? ' is-icon' : ''}" data-act="${act}"${act === 'undo' ? ' data-cue="undo"' : ''}${on ? '' : ' disabled'}${icon ? ` aria-label="${label}"` : ''}>${icon ?? label}</button>`
   const remove = look.narrow || (look.phone && d.swap !== null && d.swap !== undefined) ? btn('remove', w.html('w.board.remove'), '<b aria-hidden="true">−</b>', d.canRemove) : btn('remove', w.html('w.board.remove'), null, d.canRemove)
   const tools = look.phone
     ? `${remove}${btn('undo', w.html('w.board.undo'), ICON.undo, d.canUndo)}${btn('clear', w.html('w.board.clear'), ICON.clear, d.canClear)}`

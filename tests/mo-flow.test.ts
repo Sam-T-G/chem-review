@@ -734,9 +734,11 @@ describe('DEMO-FIX 1: G3c takes the move the ion needs, and nothing else (steps-
     const off = A.removeElectron(s, 'sigma2p')
     expect(total(off)).toBe(9)
     expect(off.board.bank).toBe(1)
-    // once the count matches, a further removal is refused, and nothing goes back on but through Undo
+    // once the count matches, a further removal is refused; the electron can go back where it came from (review B1:
+    // the way back is open), and Undo puts it back too
     expect(A.removeElectron(off, 'sigma2s')).toBe(off)
-    expect(A.addElectron(off, 'sigma2p')).toBe(off)
+    expect(A.addElectron(off, 'sigma2s')).toBe(off)
+    expect(total(A.addElectron(off, 'sigma2p'))).toBe(10)
     expect(total(A.undo(off))).toBe(10)
   })
   it('an anion (L14 C2-): the bank holds the added electron, it goes on, and the parent\'s electrons stay', () => {
@@ -751,11 +753,17 @@ describe('DEMO-FIX 1: G3c takes the move the ion needs, and nothing else (steps-
     expect(total(A.removeElectron(on, 'sigma2p'))).toBe(8)
   })
   it('a two-electron ion (O2 2+): two removals, then no more', () => {
+    // each removal is judged before the next is taken (the panel answers it), as in the app
+    const judged = (x: A.State, k: Parameters<typeof A.removeElectron>[1]) => {
+      const out = A.removeElectron(x, k)
+      return A.answer(out, { step: 'G3c.move' }, { kind: 'change', delta: -1, level: A.changedLevel(x.board.placed, out.board.placed)! })
+    }
     let s = g3c('L12', 'o2-p2')
-    s = A.removeElectron(s, 'pi2p-star-y')
-    s = A.removeElectron(s, 'pi2p-star-z')
+    s = judged(s, 'pi2p-star-y')
+    expect(A.removeElectron(s, 'sigma2p')).not.toBe(s)
+    s = judged(s, 'pi2p-star-z')
     expect(total(s)).toBe(10)
-    expect(A.removeElectron(s, 'sigma2p')).toBe(s)
+    expect(s.step).toBe('G3c.dir')
   })
 })
 
@@ -812,13 +820,95 @@ describe('DEMO-FIX 3: the bank carries its glow target for the whole G3 fill', (
     const { bankCue } = await import('../src/modules/mo/diagram/model')
     let s = toStep(at('L5', 'o2'), 'G3')
     expect(cueOf(s)).toBe('bank')
-    expect(bankCue(s)).toBe(true)
+    expect(bankCue(s, A)).toBe(true)
     s = A.addElectron(s, 'sigma2s')
     expect(s.board.bank).toBeGreaterThan(0)
     expect(cueOf(s)).toBe('bank')
-    expect(bankCue(s)).toBe(true)
+    expect(bankCue(s, A)).toBe(true)
     // an empty bank is no longer the place to act
-    expect(bankCue({ ...s, board: { ...s.board, bank: 0 } })).toBe(false)
+    expect(bankCue({ ...s, board: { ...s.board, bank: 0 } }, A)).toBe(false)
+  })
+})
+
+describe('DEMO-FIX review: G3c after a wrong move, judged by the board (demo-fix-review.md B1, B2)', () => {
+  const total = (s: A.State) => A.placedCount(s.board.placed)
+  const counts = (f: Partial<Record<string, readonly unknown[]>>) => Object.fromEntries(Object.entries(f).filter(([, e]) => (e?.length ?? 0) > 0).map(([k, e]) => [k, e!.length]))
+  const g3c = (lesson: LessonId, entry: string, phase: Phase = 'independent') => {
+    let s = at(lesson, entry, phase)
+    const hook = A.openPrediction(s)
+    if (hook) s = A.commitHook(s, hook.choices[0]!.value)
+    return toStep(s, 'G3c.move')
+  }
+  /** A board action the way the panel runs it: when the count moves by one, the change is answered (judgeBoard). */
+  const act = (s: A.State, f: (x: A.State) => A.State): A.State => {
+    const out = f(s)
+    const d = total(out) - total(s)
+    const level = A.changedLevel(s.board.placed, out.board.placed)
+    if ((d === 1 || d === -1) && level && out.step === 'G3c.move' && !A.settled(out.answers['G3c.move'])) return A.answer(out, { step: 'G3c.move' }, { kind: 'change', delta: d as 1 | -1, level })
+    return out
+  }
+  const ionFill = (s: A.State) => counts(fill(A.speciesOf(s)!).fill)
+  it('B1: after a wrong removal on N2+, only the way back is open: a further removal is refused, putting it back works, the cue is Undo', async () => {
+    const { cueOf } = await import('../src/modules/mo/ui/panel')
+    let s = g3c('L12', 'n2-p1', 'faded')
+    s = act(s, (x) => A.removeElectron(x, 'sigma2s'))
+    expect(s.answers['G3c.move']?.right).toBe(false)
+    expect(A.removeElectron(s, 'sigma2p')).toBe(s)
+    expect(cueOf(s)).toBe('undo')
+    const back = act(s, (x) => A.addElectron(x, 'sigma2s'))
+    expect(total(back)).toBe(10)
+    expect(back.answers['G3c.move']?.tries).toBe(1)
+    // and from there the right removal is taken and judged right
+    const right = act(back, (x) => A.removeElectron(x, 'sigma2p'))
+    expect(right.answers['G3c.move']?.right).toBe(true)
+  })
+  it('B1: a drag cannot sidestep the move, and Clear on a cation goes back to the parent\'s diagram', () => {
+    const s = g3c('L12', 'o2-p1')
+    expect(A.moveElectron(s, 'sigma2p', 'pi2p-star-y')).toBe(s)
+    const off = act(s, (x) => A.removeElectron(x, 'sigma2s'))
+    const cleared = A.clearBoard(off)
+    expect(counts(cleared.board.placed)).toEqual(counts(fill(A.parentOf(s)!).fill))
+    expect(cleared.board.bank).toBe(0)
+  })
+  it('B2: O2 2+: a wrong first removal, then Undo and the two right ones: judged right only on the ion\'s board', () => {
+    let s = g3c('L12', 'o2-p2')
+    s = act(s, (x) => A.removeElectron(x, 'sigma2p'))
+    expect(A.removeElectron(s, 'pi2p-star-y')).toBe(s)
+    s = act(s, (x) => A.undo(x))
+    s = act(s, (x) => A.removeElectron(x, 'pi2p-star-y'))
+    expect(s.answers['G3c.move']?.right).toBe(false)
+    // the review's path: take the first right one back off the chain; it is refused, so the board cannot go wrong
+    expect(A.addElectron(s, 'pi2p-star-y')).toBe(s)
+    s = act(s, (x) => A.removeElectron(x, 'pi2p-star-z'))
+    expect(s.answers['G3c.move']?.right).toBe(true)
+    expect(counts(s.board.placed)).toEqual(ionFill(s))
+  })
+  it('B2: a right change on a board that is not the parent minus the right moves is judged wrong', () => {
+    const s = g3c('L12', 'o2-p1')
+    const off = { ...s, board: { ...s.board, placed: { ...s.board.placed, sigma2p: ['up'], 'pi2p-star-y': ['up', 'down'] } } } as A.State
+    const out = A.answer(A.removeElectron(off, 'pi2p-star-y'), { step: 'G3c.move' }, { kind: 'change', delta: -1, level: 'pi2p-star' as never })
+    expect(out.answers['G3c.move']?.right).not.toBe(true)
+  })
+  it('the 2+ ion\'s prompt says 2 fewer electrons', () => {
+    const s = g3c('L12', 'o2-p2')
+    expect(panelHtml(s).replace(/<[^>]+>/g, '')).toMatch(/2 fewer electrons/)
+  })
+  it('should-fix 1: the L12 worked O2+ walk-through takes no student removal', () => {
+    const s = g3c('L12', 'o2-p1', 'worked')
+    expect(A.worked(s)).not.toBe(null)
+    expect(A.removeElectron(s, 'pi2p-star-y')).toBe(s)
+  })
+  it('should-fix 2: the bank glows only when the guided cue is the bank (not with a hint naming an orbital, not on F2-4\'s line)', async () => {
+    const { cueOf } = await import('../src/modules/mo/ui/panel')
+    const { bankCue } = await import('../src/modules/mo/diagram/model')
+    let s = toStep(at('L5', 'o2'), 'G3')
+    s = A.useHint(A.useHint(s, { step: 'G3' }), { step: 'G3' })
+    expect(cueOf(s)).not.toBe('bank')
+    expect(bankCue(s, A)).toBe(false)
+    let f = toStep(at('L3', 'h2', 'worked'), 'G3')
+    f = A.next(f)
+    expect(A.f24Part(f)).toBe('line')
+    expect(bankCue(f, A)).toBe(false)
   })
 })
 

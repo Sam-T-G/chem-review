@@ -61,7 +61,8 @@ export type Feel = 'land' | 'bond' | 'refuse' | 'done' | 'tick'
  *  (F1-5, F1-P1, F1-P2). `picker`: free build's element picker. `well`: G6's configuration well. `backspace`: G6's
  *  backspace key. `see-3d`: "See it in 3D" after an F1-P reveal (glow only, never the main target). `ask`: the
  *  panel's open question (G4.3, G4.4, G5.2 point at it from the panel's left edge). */
-export const CUE_WORDS = ['next', 'check', 'bank', 'tray', 'flip', 'picker', 'well', 'backspace', 'see-3d', 'ask'] as const
+// 'undo': the dock's Undo after a wrong G3c move (DEMO-FIX review B1, lead 2026-11-29)
+export const CUE_WORDS = ['next', 'check', 'bank', 'tray', 'flip', 'picker', 'well', 'backspace', 'see-3d', 'ask', 'undo'] as const
 
 /** Prefixes, each with the id it takes:
  *  - `slot:<OrbitalKey>` an orbital line and its hit box (G3, G5.1, G3c; a hint's named orbital);

@@ -451,7 +451,7 @@ function bodyOf(s: State, step: SubStep, sp: MoSpecies, open: boolean): string {
       const ch = A.changesOf(s)!
       const P = formula(A.parentOf(s)!)
       if (A.worked(s)) break
-      out.push(p('g3c-q', say(t(ch[0]!.delta < 0 ? (s.lesson === 'L12' && mode === 'faded' ? 'w.g3c.prompt.faded' : 'w.g3c.prompt.remove') : ch.length > 1 ? 'w.g3c.prompt.add2' : 'w.g3c.prompt.add', { S: z.S, P }))))
+      out.push(p('g3c-q', say(t(ch[0]!.delta < 0 ? (ch.length > 1 ? 'w.g3c.prompt.remove2' : s.lesson === 'L12' && mode === 'faded' ? 'w.g3c.prompt.faded' : 'w.g3c.prompt.remove') : ch.length > 1 ? 'w.g3c.prompt.add2' : 'w.g3c.prompt.add', { S: z.S, P }))))
       // M-MAP (lead 2026-11-29), seam 8: a probe shows no Hint (ladder §5 item 3)
       if (!settled && probeStatus().hints) out.push(piece('g3c-hint', btn('hint', h('w.g47.btn.hint'), null, '', 'mb-btn mb-btn-quiet')))
       break
@@ -1140,6 +1140,7 @@ export function cueViewOf(s: State, local: { boxes: Set<string>; g51Moved?: bool
     terms: s.draft.G6?.kind === 'config' ? s.draft.G6.terms.length : 0,
     bank: s.board.bank,
     hinted: step === 'G4.1' ? g41Named(s) : s.step && (s.hints[s.step] ?? 0) >= 2 ? A.hintOrbital(s) : null,
+    g3cOff: step === 'G3c.move' && A.g3cOff(s),
   }
 }
 /** G4.1: the level a wrong drop's card names while it is still open (not right, not handed over), or null. */

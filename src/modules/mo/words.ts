@@ -43,6 +43,8 @@ export const OWN_WORDS = {
   'w.refresher.why': 'One from Lesson {N}: your first try at {step} was wrong on 2 of your last 3 molecules.',
   // M-GUIDED design fix round 1 (first wording, learning review)
   'w.g7.rail': 'Compare',
+  // DEMO-FIX review: a 2+ ion's G3c prompt (O2 2+, C2 2+, F2 2+), the add2 row's pattern
+  'w.g3c.prompt.remove2': '{S} has 2 fewer electrons than {P}. Take them off {P}\'s diagram.',
   'w.g1b.right.p1-neutral': 'Each {X} atom brings {v}, so {S} has {n} electrons, all from the 1s orbitals.',
   'w.pr-lewis.aria': 'Lewis structure of O2: a double bond between the two oxygen atoms, and 2 lone pairs on each oxygen.',
   'w.g7-1.aria.up': 'Move {S} up',

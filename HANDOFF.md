@@ -2,6 +2,18 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-29 (mo) DEMO-FIX review fixes: G3c after a wrong move, judged by the board (plan/reviews/demo-fix-review.md)
+
+On `mo/demo-fix` after merging lead/mo-hooks 380271b (a merge commit: the tip held the squash of 6845d04, so no fast-forward). Each fix has a mo-flow test written first and seen failing.
+- B1: a G3c try starts from its base (the parent's fill less the electrons settled, counted per level). Off that base after a wrong move, the only move taken is the one that puts the board back; Undo works too. The cue goes to Undo (`'undo'` added to `CUE_WORDS` in contract.ts, a frozen W4a contract: lead please confirm; the dock's Undo carries `data-cue="undo"`, a marked line in M-DIAG's dock.ts), and a refused move shows `w.g3c.toast.extra`. `moveElectron` is refused in G3c; Clear goes back to the base.
+- B2: a G3c change is judged right only when the board after it is the chain's next fill (a board still at the try's start means no board move, as in the answer-only tests). With the base rule every judged move starts on the chain, so G3c.dir and G4 never run on a wrong board. A handed-over electron keeps a cation's electrons the student's.
+- 2+ cations: `w.g3c.prompt.remove2` ("{S} has 2 fewer electrons than {P}. Take them off {P}'s diagram.") in OWN_WORDS for learning to review.
+- Should-fix 1: the L12 worked O2+ board is the app's and takes no student move. Should-fix 2: `bankCue` follows the guided cue's guards (no bank glow on F2-4's app move and line, or with a hint naming an orbital); the guards come in as functions, since diagram/ may not import actions.
+- Two DEMO-FIX 1 test lines changed with the rule: the electron can now go back (B1's way out), and the O2²⁺ test answers each removal before the next, as the panel does.
+- `check-mo-demo.mjs`: WRONG_IN makes one wrong G3c move in L12 and L14, then presses Undo (the cue) and makes the right move.
+- Checked: `check-mo-demo 390x664 full --from L12` 16/0, L12, L13 and L14 finished, with the wrong G3c move and Undo in L12 (N2+, σ2s off) and L14 (C2−, π*2p on); `CI=true pnpm verify` exits 0.
+- Not done: review should-fix 3 (L14's repeated pool entries and `poolAt` by name, not a regression) and 4 (a decision record for the bank-glow ruling).
+
 ## 2026-11-29 (mo) DEMO-FIX: the three dead ends the demo pass found (G3c, L9's round, G3's bank glow)
 
 On `mo/demo-fix` from ca98b14 (team mo, M-GUIDED's code). Each fix has a mo-flow test written first and seen failing.

@@ -571,10 +571,18 @@ const STEP_JUDGES: Readonly<Record<SubStep, Judge>> = {
   'G3c.move': (s, _a, v) => {
     const ch = changesOf(s)
     if (!ch || v.kind !== 'change') return null
-    const c = ch[g3cIndex(s)]
+    const k = g3cIndex(s)
+    const c = ch[k]
     if (!c || v.delta !== c.delta) return null
     const dir = c.after > c.before ? 'up' : c.after < c.before ? 'down' : 'same'
-    return fromCheck(checkChange(c.from, c.delta, v.level, dir))
+    const verdict = fromCheck(checkChange(c.from, c.delta, v.level, dir))
+    // the board decides too (review B2): a right change counts only when the board is the chain's next fill. A board
+    // still at the try's start means the change came with no board move (a script or a test), and the change decides.
+    const board = countsOf(s.board.placed)
+    const next = countsOf(fill(ch[k + 1]?.from ?? speciesOf(s)!).fill)
+    const untouched = ch.slice(0, k + 1).some((x) => sameCounts(board, countsOf(fill(x.from).fill)))
+    if (verdict.right && !untouched && !sameCounts(board, next)) return { right: false, ideas: [] }
+    return verdict
   },
   'G3c.dir': (s, _a, v) => {
     const ch = changesOf(s)
@@ -724,11 +732,7 @@ function answerG3c(s: State, value: Answer, v: Verdict): State {
   let out = record(s, 'G3c.move', { tries, right: all && !given, answer: value, given: all && given, parts })
   out = { ...out, lastWrong: v.right ? omit(out.lastWrong, key) : { ...out.lastWrong, [key]: value } }
   // a handed-over electron: the board shows the change made, every electron the app's
-  if (!part.right && part.tries >= 3) {
-    const after = ch[i + 1]?.from ?? speciesOf(s)!
-    const f = fill(after).fill
-    out = { ...out, board: { ...out.board, placed: f, owner: Object.fromEntries(Object.entries(f).map(([k, e]) => [k, e!.map(() => 'app' as Who)])) } }
-  }
+  if (!part.right && part.tries >= 3) out = { ...out, board: g3cBoard(out, i + 1) }
   if (all) out = advanceInGroup(settlePredictions(out, 'G3c.move'))
   return out
 }
@@ -816,14 +820,7 @@ function enterStep(s: State): State {
   // G3c starts from the parent's filled diagram (ladder L12; steps-g1-g3.md §5.10, DEMO-FIX 1): for a cation the
   // parent's electrons are the student's own, so they can come off; for an anion the bank holds the electrons to add
   if (step === 'G3c.move' && Object.keys(out.board.placed).length === 0) {
-    const parent = parentOf(out)
-    const sp = speciesOf(out)
-    if (parent && sp) {
-      const f = fill(parent).fill
-      const delta = fill(sp).electrons - fill(parent).electrons
-      const who: Who = delta < 0 ? 'student' : 'app'
-      out = { ...out, board: { ...out.board, placed: f, owner: Object.fromEntries(Object.entries(f).map(([k, e]) => [k, e!.map(() => who)])), bank: Math.max(0, delta) } }
-    }
+    if (parentOf(out) && speciesOf(out)) out = { ...out, board: g3cBoard(out, 0) }
   }
   // G7.1 opens on a start order that is neither right nor reversed (review w4b-mguided-code B2)
   if (step === 'G7.1' && !out.draft['G7.1'] && !settled(out.answers['G7.1'])) {
@@ -1241,7 +1238,7 @@ const respin = (n: number): readonly Spin[] => (n === 0 ? [] : n === 1 ? ['up'] 
 export function addElectron(s: State, key: OrbitalKey, who: Who = 'student'): State {
   const order = orderOn(s)
   if (!order) return s
-  if (who === 'student' && (!boardOpen(s) || s.board.bank <= 0 || !g3cTakes(s, +1))) return s
+  if (who === 'student' && (!boardOpen(s) || s.board.bank <= 0 || !g3cTakes(s, +1, key))) return s
   const op = engineAdd(s.board.placed, order, key)
   if (!op.ok) return s
   const owner = { ...s.board.owner, [key]: [...(s.board.owner[key] ?? []), who] }
@@ -1252,15 +1249,53 @@ export function addElectron(s: State, key: OrbitalKey, who: Who = 'student'): St
 /** G3c's one move (steps-g1-g3.md §5.10, DEMO-FIX 1): a cation's electrons come off until the count matches the ion,
  *  an anion's go on until it matches; a move the other way is refused (Undo puts a removal back), and so is a removal
  *  once the count already matches. An anion's added electron can come back off. Every other step takes any move. */
-function g3cTakes(s: State, d: 1 | -1): boolean {
+function g3cTakes(s: State, d: 1 | -1, key: OrbitalKey): boolean {
   if (s.step !== 'G3c.move') return true
-  const sp = speciesOf(s)
-  const parent = parentOf(s)
-  if (!sp || !parent) return true
-  const n = fill(sp).electrons
-  const placed = placedCount(s.board.placed)
-  if (n < fill(parent).electrons) return d < 0 && placed > n
-  return d > 0 ? placed < n : true
+  const base = g3cBase(s)
+  const ch = changesOf(s)
+  if (!base || !ch) return true
+  // the worked walk-through is the app's to show (DEMO-FIX review should-fix 1)
+  if (stepMode(s, 'G3c.move') === 'worked') return false
+  const now = countsOf(s.board.placed)
+  const lv = levelOfOrbital(key)
+  const after = { ...now, [lv]: (now[lv] ?? 0) + d }
+  // off the chain (a wrong move): only the move that puts the board back where the try started (review B1)
+  if (!sameCounts(countsOf(s.board.placed), base)) return sameCounts(after, base)
+  // on the chain: one move the ion's way, from where the try starts (review B2: every judged move starts there)
+  return d === ch[0]!.delta
+}
+/** G3c's try starts here: the parent's fill after the electrons already settled (right or handed over). */
+export function g3cBase(s: State): Record<string, number> | null {
+  const ch = changesOf(s)
+  if (s.step !== 'G3c.move' || !ch) return null
+  const k = g3cIndex(s)
+  return countsOf(fill(ch[k]?.from ?? speciesOf(s)!).fill)
+}
+/** The board is off G3c's chain: a wrong move waits to be put back or undone (the cue goes to Undo). */
+export function g3cOff(s: State): boolean {
+  const base = g3cBase(s)
+  return !!base && !settled(s.answers['G3c.move']) && !sameCounts(countsOf(s.board.placed), base)
+}
+/** Electrons per level (a π pair's two orbitals are one level: which of the pair holds the electron is not the
+ *  question), from a fill or a board. */
+const countsOf = (f: Partial<Record<string, readonly unknown[]>>): Record<string, number> => {
+  const out: Record<string, number> = {}
+  for (const [k, e] of Object.entries(f)) if ((e?.length ?? 0) > 0) out[levelOfOrbital(k as OrbitalKey)] = (out[levelOfOrbital(k as OrbitalKey)] ?? 0) + e!.length
+  return out
+}
+const sameCounts = (a: Record<string, number>, b: Record<string, number>): boolean => {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)])
+  return [...keys].every((k) => (a[k] ?? 0) === (b[k] ?? 0))
+}
+
+/** G3c's board with `k` electrons settled: the chain's fill there; a cation's electrons the student's (they come off),
+ *  an anion's the app's with the rest to add in the bank; the worked walk-through's all the app's. */
+function g3cBoard(s: State, k: number): Board {
+  const ch = changesOf(s)!
+  const f = fill(ch[k]?.from ?? speciesOf(s)!).fill
+  const removal = ch[0]!.delta < 0
+  const who: Who = removal && stepMode(s, 'G3c.move') !== 'worked' ? 'student' : 'app'
+  return { ...s.board, placed: f, owner: Object.fromEntries(Object.entries(f).map(([key, e]) => [key, e!.map(() => who)])), marks: [], selected: null, bank: removal ? k : ch.length - k }
 }
 
 /** The board with the most recent student electron of `key` taken off, or null when it holds none. */
@@ -1275,7 +1310,7 @@ function takeStudent(b: Board, key: OrbitalKey): Board | null {
 /** Take one student electron off an orbital back to the bank (the most recent one). An orbital with no student
  *  electron changes nothing: the board plays the nudge, and the app-given toast where app electrons sit (§3.8). */
 export function removeElectron(s: State, key: OrbitalKey): State {
-  if (!boardOpen(s) || !g3cTakes(s, -1)) return s
+  if (!boardOpen(s) || !g3cTakes(s, -1, key)) return s
   const b = takeStudent(s.board, key)
   if (!b) return s
   return { ...s, history: remember(s), board: { ...b, selected: key, bank: b.bank + 1 } }
@@ -1284,7 +1319,8 @@ export function removeElectron(s: State, key: OrbitalKey): State {
 /** Carry a student electron from one orbital to another (G3, G3c.move and free build): one move, one undo step. */
 export function moveElectron(s: State, from: OrbitalKey, to: OrbitalKey): State {
   const order = orderOn(s)
-  if (!order || from === to || !boardOpen(s)) return s
+  // G3c takes one electron off or on, never a carry between orbitals (review B1: a drag sidestepped the judged move)
+  if (!order || from === to || !boardOpen(s) || s.step === 'G3c.move') return s
   const b = takeStudent(s.board, from)
   if (!b) return s
   const op = engineAdd(b.placed, order, to)
@@ -1300,6 +1336,12 @@ export function selectOrbital(s: State, key: OrbitalKey | null): State {
 /** Every student electron back to the bank; app-given ones stay (board-and-sim.md §3.4). One undo step. */
 export function clearBoard(s: State): State {
   if (!boardOpen(s)) return s
+  // G3c: Clear goes back to where the try starts, the parent's diagram less the moves already settled (review B1)
+  if (s.step === 'G3c.move') {
+    const base = g3cBase(s)
+    if (!base || sameCounts(countsOf(s.board.placed), base) || stepMode(s, 'G3c.move') === 'worked') return s
+    return { ...s, history: remember(s), board: g3cBoard(s, g3cIndex(s)) }
+  }
   let back = 0
   const placed: Partial<Record<OrbitalKey, readonly Spin[]>> = {}
   const owner: Partial<Record<OrbitalKey, readonly Who[]>> = {}

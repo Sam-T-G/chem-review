@@ -285,7 +285,7 @@ export function createBoard(ctx: PartCtx): BoardApi {
           // the what-if switch: on desktop in the dock; on a phone it goes to free build's panel row (W5, lead r3)
           swap: view.step === 'free' && view.order !== '1s' && geo.l.mode === 'desktop' ? whatIf : null,
           // M-GUIDED (DEMO-FIX 3): the bank stays the glow target through the fill, not only until the first try
-          cue: bankCue(S()),
+          cue: bankCue(S(), actions),
         },
         { phone, narrow: window.innerWidth <= 340 || geo.l.mode === 'landscape' },
       ),
@@ -423,12 +423,24 @@ export function createBoard(ctx: PartCtx): BoardApi {
     const idx = (s.board.owner[k] ?? []).lastIndexOf('student')
     const from = layer?.electronPoint(k, idx) ?? null
     const next = actions.removeElectron(s, k)
-    if (next === s) return
+    if (next === s) {
+      if (g3cRefused()) layer?.nudge(k)
+      return
+    }
     firstTry = true
     store.set(next)
     if (from) layer?.flyToBank(from, bankBallPoint())
     const n = next.board.placed[k]?.length ?? 0
     announce(words.text('w.g3.aria.remove', { 'orb spoken': orbSpoken(snapName(k)), electrons: words.plural(n, 'electron'), m: placedCount(next), n: total() }))
+  }
+
+  // M-GUIDED (DEMO-FIX review B1, lead 2026-11-29): a G3c move the step does not take says why and points at Undo
+  function g3cRefused(): boolean {
+    const s = S()
+    if (s.step !== 'G3c.move' || !view.species) return false
+    const n = Object.values(s.board.placed).reduce((m, e) => m + (e?.length ?? 0), 0)
+    showToast(words.text('w.g3c.toast.extra', { S: moFormulaText(view.species), n }), true)
+    return true
   }
 
   function given() {
@@ -635,6 +647,7 @@ export function createBoard(ctx: PartCtx): BoardApi {
         const s = S()
         const next = actions.removeElectron(s, k)
         if (next !== s) store.set(next)
+        else g3cRefused()
         dock.querySelector('.mo-bank')?.animate([{ scale: 0.94 }, { scale: 1 }], { duration: still() ? 0 : T.quick, easing: EASE.spring })
       }
       return
@@ -706,7 +719,8 @@ export function createBoard(ctx: PartCtx): BoardApi {
     // the line, the strawDeep blink and the haptic all start on the first shake frame (DS §4.4 F-04)
     const shake = () => {
       if (k) {
-        showToast(words.text('w.board.full', { orb: snapName(k) }), true, k)
+        // M-GUIDED (DEMO-FIX review B1): in G3c a refused move is the step's rule unless the orbital is full
+        if ((S().board.placed[k]?.length ?? 0) >= 2 || !g3cRefused()) showToast(words.text('w.board.full', { orb: snapName(k) }), true, k)
         layer?.refuse(k)
       }
       onShake?.()
