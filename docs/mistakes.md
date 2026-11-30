@@ -283,3 +283,23 @@ What went wrong, what it cost, and the rule or check that catches it next time. 
 - What happened: after a wrong Check that marked a paired electron, `cueViewOf` called the marks changed whenever any mark was on the board, so the glow stayed on Check. The same marks again are not a new try, so Check did nothing. The steppers move the glow back to the input after a wrong Check because their draft equals the last wrong answer; the marks live on the board, outside the draft, and had no such test. The how-to line still read as if nothing had been checked.
 - Cost: a student told to press a button that does nothing, with no line saying what to change.
 - Prevention: G5.1's cue counts the marks as changed only when they differ from the last wrong Check's marks, so the glow moves to the electrons; the how-to line after a wrong Check says to change the marks. The playthrough fails when the cue names a place where no move changes anything, and `tests/mo-flow.test.ts` (M-PLAYFIX) checks the cue and the line.
+## M-0040 A practice part row's key value held the value's markup unescaped, so its text spilled onto the page
+
+- Date: 2026-11-30. Team: mo (M-PRACTICE). Found in the design gate's evidence (`evidence/m-practice/r1`, sheet-p7-dir and sheet-finished).
+- What happened: each part row's `data-kv` was `state|value|open`, and an answered row's value is markup (an orbital name in a span with a class). Its first quote ended the attribute, so `σ2p below π2p|false">` and the configuration's tail showed as text in the panel, and the configuration also ran 50 px past the panel's edge. `check-mo practice` looked for sideways scroll on the page only, not inside the panel, and never read the panel's text for markup.
+- Cost: a broken finished sheet on every size; one fix commit and a recheck.
+- Prevention: `piece()` escapes the key value (and the rows now change in place with an empty key), and the row wraps its value. `check-mo practice` reads the finished sheet's panel for its own overflow and for markup shown as text; both rows went red on the old build (50 px, `|false`).
+
+## M-0041 The board's fill demo stayed on the board after the first electron in practice
+
+- Date: 2026-11-30. Team: mo (M-PRACTICE). Found by both design gate critics (blocker), in every desktop Full screen after part 2.
+- What happened: the board clears its fill demo (the see-through ball and its orbital tag) only from its own cue frame, when the bank's glow ends. Practice called that frame only while the bank glowed, so a first electron placed while the demo was carrying left the ball and the "σ*2p" tag in the fx layer for the rest of the session, quiz included, where it read as a 13th electron in O2.
+- Cost: a design blocker; fix round 2.
+- Prevention: practice calls the board's cue frame once more when the bank's glow ends, from its cue frame and from its paint. `check-mo practice` waits for the demo to carry, fills over it and checks no `.mo-ghost.is-demo` or lit snap tag is left; that row did not go red on the old build (the check's path never left the ball behind), so evidence r2 is the proof the demo is gone [TBD: a path that reproduces it].
+
+## M-0042 Practice's panel paint dropped the board's dock when the phone was held sideways
+
+- Date: 2026-11-30. Team: mo (M-PRACTICE). Found by `check-mo practice` at 844 x 340 (no undo to press in part 3).
+- What happened: the same mistake as M-0034 in a new part. Held sideways the board moves its dock into the panel, and practice's paint rewrote the panel region's HTML, so the bank, undo and clear left the page for the whole fill. M-0034's fix lived in `ui/panel.ts` only, and practice's own runs had used 1360 x 840 and 390 x 664 until its last round.
+- Cost: the fill could not be undone held sideways; two reruns.
+- Prevention: practice's paint notes whether the dock sits in the panel and puts it back after painting (`practice/part.ts` paint, as `ui/panel.ts` does). `check-mo practice` at 844 x 340 presses the dock's undo in part 3. [TBD: the panel region could keep the dock outside the painted node so no part can drop it; the lead decides with M-DIAG.]

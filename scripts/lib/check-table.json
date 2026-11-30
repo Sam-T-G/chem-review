@@ -257,7 +257,7 @@
     },
     {
       "id": "practice",
-      "label": "practice/ (P-PRACTICE, not built yet)",
+      "label": "practice/ (M-PRACTICE)",
       "paths": [
         "src/modules/mo/practice/"
       ],

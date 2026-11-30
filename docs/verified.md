@@ -24,6 +24,14 @@ On `platform/lock-slots` at 737e0eb (from `lead/mo-hooks` 4aacd9c), the build fr
 - Real run with `MB_LOCK_SLOTS=2`, through `scripts/lib/browser.mjs --locked`: `check-mo.mjs desktop` against 5237 held `browser.lock` from 11:06:22.5 to 11:06:34.6Z (45 passed, 0 failed). `check-mo.mjs terms desktop` against 5238 held `browser.lock-2` from 11:06:25.4 to 11:06:54.7Z (58 passed, 0 failed). The two overlapped for 9.2 s, and both runners gave their slot back and waited the 40 s gap.
 - Before that run, another session's older runner held `browser.lock` for a demo pass. Both 2-slot runners printed that slot 1's holder does not say it shares, and neither took slot 2 beside it.
 - Not covered: a solo check-mo mode run for real beside a shared one (the runner tests cover solo with stand-in commands), and how much two Chromiums slow each other on this machine.
+## 2026-11-30: M-PRACTICE, the Practice tab (builder session, team mo)
+
+On `mo/practice` from lead/mo-hooks 4aacd9c. Browser runs through `--locked` (lock slot `browser.lock-2` by `MB_LOCK_PATH`, this checkout's `browser.mjs` predates P-SLOTS), build served on 5230, other sessions' runs sharing the machine.
+- `CI=true pnpm verify`: exit 0 (see the return for the last run's test count). Unit sweeps: `mo-items`, `mo-exercise` (the give-away sweep over every sheet and part, cards and why-lines, every lesson state), `mo-deck` (the quiz ends from every lesson state; QT8's 1 in 6), `mo-words`, `mo-termcards` with the practice screens.
+- `check-mo.mjs practice` at 1360 x 840 and 390 x 664 in Full and Still, and at 844 x 340 and 320 x 568 in Full: an O2 sheet with a wrong answer per part, a reload, the quiz to a known row, the keyboard path, the give-away scan, the panel's overflow, cards, why-lines and part 6's Check in view, the series glow. New rows each ran red on the build before their fix (logged in the return), except "no fill demo left on the board", which this path does not reproduce; evidence r2 shows the demo gone.
+- `desktop` 45/0 and `phone` 301/0 with practice in the parts row. `guided`, `extras`, `predict`, `still`, `found`, `found-motion`, `found-items`, `map` at 390 x 664 Full passed; `motion` (idle loop and H-BOND rows), `land` (item 9) and `3d phone` (poster-card line rows) fail the same rows on the base build 4aacd9c, so they are not this package's.
+- Evidence: `evidence/m-practice/r1` (the design gate) and `r2` (after the fixes), 1360 x 840 and 390 x 664.
+- Not covered: Lite, the other phone heights, timing rows (shared load), a real phone.
 
 ## 2026-11-29: M-MAP must-fix round MF1 to MF7 (builder session, team mo)
 

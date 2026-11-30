@@ -27,7 +27,7 @@ const mode = process.argv[2] ?? 'desktop'
 // `land` alone takes --every-tier (every row in every tier; otherwise layout rows run in Still, film rows in Full).
 const ARGS = process.argv.slice(3).filter((a) => !a.startsWith('--'))
 ARGS.flags = process.argv.slice(3).filter((a) => a.startsWith('--'))
-const USAGE = 'usage: node scripts/check-mo.mjs desktop|phone|guided|motion|extras|predict|still|lite|land|3d|found|found-motion|found-items|map|terms [sizes] [tiers] (3d: desktop|phone [tiers]; land: [--every-tier])'
+const USAGE = 'usage: node scripts/check-mo.mjs desktop|phone|guided|motion|extras|predict|still|lite|land|3d|found|found-motion|found-items|map|practice|terms [sizes] [tiers] (3d: desktop|phone [tiers]; land: [--every-tier])'
 if (ARGS.flags.some((f) => !(mode === 'land' && f === '--every-tier'))) {
   console.log(`check-mo ${mode} takes no ${ARGS.flags.join(' ')}\n${USAGE}`)
   process.exit(2)
@@ -36,7 +36,7 @@ if (ARGS.flags.some((f) => !(mode === 'land' && f === '--every-tier'))) {
 if (mode === 'terms') process.exit(await termsCheck(ARGS[0] ?? 'desktop', ARGS[1]))
 /** Subcommands each W4b package adds in its own section at the end of this file (MO11): name -> async (args) => sessions. */
 const SUBCOMMANDS = {}
-if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion', 'extras', 'predict', 'still', 'lite', 'land', '3d', 'found', 'found-motion', 'found-items', 'map'].includes(mode)) {
+if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion', 'extras', 'predict', 'still', 'lite', 'land', '3d', 'found', 'found-motion', 'found-items', 'map', 'practice'].includes(mode)) {
   console.log(USAGE)
   process.exit(2)
 }
@@ -95,8 +95,8 @@ async function oneSize(size, tier) {
     s.ok(root.moFeel === '100ms', `${tag}: timing variables on the root (--mo-feel-gap ${root.moFeel})`)
     s.ok(root.regions.length === 6, `${tag}: all six regions (${root.regions.join(', ')})`)
     s.ok(root.hosts.length === 3, `${tag}: the three part hosts board, screen, sheet (${root.hosts.join(', ')})`)
-    // M-MAP (W5) adds the map part last (ui/parts.ts)
-    s.ok(root.parts.join(',') === 'found,diagram,guided,shape3d,terms,map', `${tag}: the six parts mounted in order (${root.parts.join(', ')})`)
+    // M-MAP (W5) adds the map part, then M-PRACTICE (W5) the practice part last (ui/parts.ts)
+    s.ok(root.parts.join(',') === 'found,diagram,guided,shape3d,terms,map,practice', `${tag}: the seven parts mounted in order (${root.parts.join(', ')})`)
     s.ok(Array.isArray(root.diagram.levels) && Array.isArray(root.diagram.copies) && root.shape.contexts === 0, `${tag}: diagram() and shape() answer in their frozen shapes`)
     s.ok(root.scrollW <= root.innerW, `${tag}: no sideways scroll (${root.scrollW} > ${root.innerW})`)
     const z = root.safe
@@ -2771,3 +2771,13 @@ async function* mapCheck(args) {
 }
 SUBCOMMANDS.map = mapCheck
 // ---- end M-MAP
+
+// ---- M-PRACTICE (W5): `practice`, the Practice tab with real input (scripts/check-mo-practice.mjs): an O2 sheet with one
+// wrong answer per part, a reload, the quiz to a known row, the keyboard path and the give-away scan, at 1360x840 and
+// 390x664 in Full and Still by default.
+//   MB_URL=http://localhost:5230 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs practice [sizes] [tiers]
+SUBCOMMANDS.practice = async function* (args) {
+  const { practiceSessions } = await import('./check-mo-practice.mjs')
+  yield* practiceSessions(args)
+}
+// ---- end M-PRACTICE

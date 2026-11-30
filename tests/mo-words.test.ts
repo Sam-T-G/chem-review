@@ -1132,3 +1132,53 @@ describe('DEMO-ITEMS: the hold item and compare item cards', () => {
     }
   })
 })
+
+// ---- M-PRACTICE (W5): practice/words.ts through the same scans (MO1)
+import { ALL_PRACTICE_WORDS, PRACTICE_OWN, PRACTICE_WORDS, pslotsOf, pt, type PracticeWordId } from '../src/modules/mo/practice/words'
+
+describe('M-PRACTICE: practice/words.ts', () => {
+  const pids = Object.keys(ALL_PRACTICE_WORDS) as PracticeWordId[]
+  const pbare = (id: string) => (ALL_PRACTICE_WORDS[id] ?? '').replace(/\{[^}]*\}/g, ' ')
+  const plabel = (id: string) => /\.(btn|next|back|choice|lbl|part|chip|title|set)(\.|$)|^w\.quiz\.cards\.(next|back|start)$|^w\.series\.next$/.test(id)
+  it('holds the draft rows and its own rows, ids in the w.* grammar, no id twice', () => {
+    expect(Object.keys(PRACTICE_WORDS).length).toBeGreaterThan(170)
+    for (const id of pids) expect(id).toMatch(/^w\.[a-z0-9.-]+$/i)
+    for (const id of Object.keys(PRACTICE_OWN)) expect(PRACTICE_WORDS, id).not.toHaveProperty(id)
+    for (const id of pids) expect(WORDS, id).not.toHaveProperty(id)
+  })
+  it('fills every slot and throws on a missing one', () => {
+    for (const id of pids) {
+      expect(() => pt(id, Object.fromEntries(pslotsOf(id).map((s) => [s, 'x']))), id).not.toThrow()
+      if (pslotsOf(id).length) expect(() => pt(id), id).toThrow(/needs/)
+    }
+  })
+  it('passes the wording scan: voiceProblems(), no "species", "tally", "(s)", no "next" in body copy, no em dash, no Hund', () => {
+    expect(pids.map((id) => [id, voiceProblems(pbare(id))] as const).filter(([, p]) => p.length)).toEqual([])
+    expect(pids.filter((id) => /\b(species|tally|axis|as before|later)\b|\(s\)/i.test(pbare(id)))).toEqual([])
+    expect(pids.filter((id) => !plabel(id) && /\bnext\b/i.test(pbare(id)))).toEqual([])
+    expect(pids.filter((id) => /—/.test(ALL_PRACTICE_WORDS[id]!))).toEqual([])
+    expect(pids.filter((id) => /Hund|\bBO\b|\bPara\b|\bDia\b/.test(pbare(id)))).toEqual([])
+  })
+  it('writes no Unicode superscript or subscript (DS §2.2)', () => {
+    expect(pids.filter((id) => /[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻₀₁₂₃₄₅₆₇₈₉]/.test(ALL_PRACTICE_WORDS[id]!))).toEqual([])
+  })
+  it('shares no run of 8 words with the homework prompts as the digest paraphrases them (§5.2 rule 5)', () => {
+    // digest-ch8.md §4, the homework MO items, as the digest words them
+    const HW = [
+      'can an odd-electron molecule be diamagnetic? No; at least one electron is unpaired.',
+      'can an even-electron molecule be paramagnetic? Yes; example O2 (Hund\'s rule in degenerate π*).',
+      'bond order of (σ2s)²(σ*2s)²(σ2p)²(π2p)⁴(π*2p)³. BO = (8 − 5)/2 = 1.5.',
+      'bond orders and strongest bond in each group.',
+      'what charge on F2 gives BO 2? +2 (F2²⁺, BO = (8 − 4)/2); each electron removed from π* raises BO by ½.',
+      'stronger bond and its BO. B2 (1) over B2⁺ (½); F2⁺ (1½) over F2 (1); O2²⁺ (3) over O2 (2); C2⁻ (2½) over C2⁺ (1½), because the extra electron goes into bonding σ2p.',
+      'MO configurations. N2²⁺ = (σ2s)²(σ*2s)²(π2py, π2pz)⁴, BO 2, diamagnetic.',
+    ]
+    const runs = (t: string) => {
+      const ws = t.toLowerCase().replace(/[^a-z0-9σπ* ]/g, ' ').split(/\s+/).filter(Boolean)
+      return new Set(ws.slice(0, Math.max(0, ws.length - 7)).map((_, i) => ws.slice(i, i + 8).join(' ')))
+    }
+    const hw = new Set(HW.flatMap((t) => [...runs(t)]))
+    expect(pids.filter((id) => [...runs(pbare(id))].some((r) => hw.has(r)))).toEqual([])
+  })
+})
+// ---- end M-PRACTICE

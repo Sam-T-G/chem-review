@@ -26,6 +26,7 @@ import { mapEvidence } from './lib/mo-map-path.mjs'
 import { FILL, placeFill, setUp } from './check-mo-guided.mjs'
 import { FOUND_MOMENTS, foundPath } from './lib/mo-found-path.mjs'
 import { termsEvidence } from './lib/mo-terms-path.mjs'
+import { PRACTICE_MOMENTS, practiceEvidence } from './lib/mo-practice-path.mjs'
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -209,6 +210,8 @@ const PLANS = {
     ignore: ['.mb-fx'],
     census: ['map-first', 'map-first-lite', 'h9-end', 'h10-end'],
   },
+  // M-PRACTICE (W5): the Practice tab, an O2 sheet part by part, the quiz and a series sheet
+  'mo-practice': { drive: (b, at) => practiceEvidence(b, at), moments: PRACTICE_MOMENTS, ignore: ['.mb-fx'], census: ['practice-home', 'sheet-finished'] },
 }
 
 const planName = flag('--plan', 'lewis-methane')

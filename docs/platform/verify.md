@@ -53,7 +53,7 @@ pnpm check:changed --write-docs          # writes the table below from scripts/l
 | `src/modules/mo/map/` | map | guided at 390x664 Full (the seams between the map and the lessons); check-mo-demo at landing |
 | words, coach, terms: `src/modules/mo/words.ts`, `src/modules/mo/words-found.ts`, `src/modules/mo/words-nav.ts`, `src/modules/mo/words-steps.ts`, `src/modules/mo/coach.ts`, `src/modules/mo/foundations/coach.ts`, `src/modules/mo/terms.ts` | terms (at 390x664 only) | `pnpm exec vitest run mo-words mo-termcards` |
 | `src/modules/mo/orbital3d/` | 3d | nothing more |
-| practice/ (P-PRACTICE, not built yet) | practice | check-mo-demo at landing |
+| practice/ (M-PRACTICE) | practice | check-mo-demo at landing |
 | shared: `src/modules/mo/actions.ts`, `src/modules/mo/contract.ts`, `src/modules/mo/plug.ts`, `src/modules/mo/flow.ts`, `src/modules/mo/store.ts`, `src/modules/mo/mo.css`, `src/modules/mo/timing.ts`, `src/modules/mo/MoModule.tsx`, `src/modules/mo/ui/mount.ts`, `src/modules/mo/ui/parts.ts`, `src/modules/mo/ui/director.ts`, `src/modules/mo/ui/shots.ts` | desktop, phone | phone at every phone size; every MO mode at 390x664 Full; check-mo-demo at landing |
 | the MO judges in the engine: `src/chem/mo.ts`, `src/chem/mo-assess.ts` | none | `pnpm exec vitest run mo-engine mo-assess mo-flow mo-play`; check-mo-demo at landing |
 | `src/kit/`, `src/theme/` | every MO mode | the Lewis suites at both sizes; check-ghost; the snap-dom diff |

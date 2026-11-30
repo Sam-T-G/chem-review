@@ -197,6 +197,19 @@ export const TIMING = {
   mapHop: t(2600, 'terms-and-nav.md §9.5 Up next: the Lewis rail hop (styles.css mb-hop, 2.6 s)'),
   mapYes: t(420, 'terms-and-nav.md §9.5 H9 map part B: the node pop (Lewis mb-yes, 0.42 s)'),
   doneMergeFade: t(150, 'terms-and-nav.md §9.6 H9 B: the dots and marks fade over the merge\'s last 150 ms'),
+  // ---- M-PRACTICE (W5): practice.md §6.5, §6.9, §7.6 and the right-answer moment (M-RIGHT's rule: the why-line in view,
+  // then Next after a read pause)
+  practiceLine: t(120, 'practice.md §7.6: the right line inflates at +120 ms'),
+  practiceRead: t(600, 'practice.md §7.6 with M-RIGHT\'s rule (look-and-motion.md "A right answer"): the read pause after the why-line, from 600 ms'),
+  practiceReadPerChar: t(8, 'practice.md §7.6 with M-RIGHT\'s rule: the read pause grows 8 ms per character past 60'),
+  practiceReadMax: t(1400, 'practice.md §7.6 with M-RIGHT\'s rule: the read pause is capped at 1.4 s'),
+  practiceInflate: t(420, 'DS §4.6, the kit bubble: the why-line inflates over 420 ms (kit.css mb-fb)'),
+  practiceBreathe: t(2400, 'practice.md §6.7: the open part\'s mark breathes on Lewis\'s 2.4 s loop'),
+  practiceNextIgnore: t(400, 'practice.md §6.5, §7.6 (M-0016): Next and Enter ignore presses for 400 ms from the first frame drawn'),
+  practiceLive: t(700, 'practice.md §6.7, §7.6 (DS P1): a new control takes presses by 700 ms'),
+  practiceHop: t(200, 'practice.md §6.5 step 2: the diagram-finished hop starts at +200 ms'),
+  practiceCard: t(160, 'DS §4.6: the coach card arrives at +160 ms'),
+  // ---- end M-PRACTICE
 } as const satisfies Record<string, Timing>
 
 export type TimingName = keyof typeof TIMING

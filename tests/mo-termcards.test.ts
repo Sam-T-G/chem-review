@@ -1408,3 +1408,33 @@ describe('M-FOUND (lead 2026-11-28): holds on states made by the real foundation
     expect(cardFor('antibonding', s)).toBeNull()
   })
 })
+
+// ---- M-PRACTICE (W5): the exercise sheet's screens join every sweep above (ALL is read when the tests run): each sheet
+// at each stage, its open parts' kinds as their union (terms-and-nav §3 "Practice item"), registered for the term rules
+// the way the practice part registers them (practice/status.ts)
+import { openKinds, openSheet, answer as sheetAnswer, checkFill as sheetFill, rightOf as sheetRight, asked as sheetAsked, settled as sheetSettled } from '../src/modules/mo/practice/sheet'
+import { knownOf } from '../src/modules/mo/practice/pool'
+import { setPracticeStatus } from '../src/modules/mo/practice/status'
+import { fill as engineFill } from '../src/chem/mo'
+
+function sheetScreens(): Ctx[] {
+  const out: Ctx[] = []
+  const known = knownOf(LESSON_IDS.filter((x) => x.startsWith('L')))
+  for (const key of ['h2-m1', 'he2-p1', 'li2', 'be2-p1', 'b2', 'c2', 'n2-m2', 'o2', 'o2-p1', 'f2-m1', 'c2-p4', 'n2-p2']) {
+    let sh = openSheet(key, known)
+    for (let stage = 0; stage <= 7; stage++) {
+      const open = openKinds(sh)
+      const state: State = { ...initialState('practice', LESSON_IDS.filter((x) => x.startsWith('L')), 'full'), entry: key, species: key }
+      setPracticeStatus(state, { open, species: [key] })
+      out.push({ name: `practice sheet ${key} stage ${stage} (open ${open.join(',')})`, state, open: new Set(open), lesson: null, species: [key], atoms: [elementOf(key)!] })
+      // answer the next part right
+      const p = ([1, 2, 3, 4, 5, 6, 7] as const).find((q) => sheetAsked(sh, q) && !sheetSettled(sh, q))
+      if (!p) break
+      if (p === 3) { const pk = parseMoKey(key); if (pk.ok) sh = sheetFill(sh, engineFill(pk.s).fill).sheet }
+      else while (!sheetSettled(sh, p)) sh = sheetAnswer(sh, p, sheetRight(sh, p)!).sheet
+    }
+  }
+  return out
+}
+ALL.push(...sheetScreens())
+// ---- end M-PRACTICE

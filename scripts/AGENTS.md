@@ -21,6 +21,7 @@ Node scripts, run by hand or from `package.json`. They import nothing from `src/
 - `lib/lewis-path.mjs`: real-input paths through the Lewis module's screens, shared by `snap-dom.mjs`, `evidence.mjs` and `check-ghost.mjs`.
 - `lib/mo-map-path.mjs`: the MO lesson map's evidence path (the `mo-map` plan): the map, the lock line, H9, H9.again, H9.chips and L14's H10, with each shot filmed at its beats. Team mo.
 - `lib/mo-found-path.mjs`: the MO foundations screens and their H1, H2 and H4 moments for `evidence.mjs` (plans `mo-found`, `mo-found-lite`).
+- `lib/mo-practice-path.mjs`: the Practice tab's evidence path (the `mo-practice` plan): the tab, an O2 sheet part by part, the quiz and a series sheet. Team mo.
 - `lib/mo-terms-path.mjs`: the MO key-term cases (set-up screens, real sentences of `words.ts` in the panel), shared by `check-mo.mjs terms` and the `mo-terms` evidence plan.
 - `shot.mjs`: a helper that opens the app in headless Chromium and saves screenshots.
 - `deploy-pages.mjs`: builds the web app for GitHub Pages and replaces the `gh-pages` branch with it. A deploy needs Sam's go-ahead.
@@ -32,6 +33,7 @@ Node scripts, run by hand or from `package.json`. They import nothing from `src/
 - `check-mo-demo.mjs`: the MO demo pass: every lesson, L0 to L14, played from the lesson map by real presses, drags and keys, with the module's own judges (loaded at run time through Vite) as the answer key; dead ends (20 s with no progress), cue targets that are not hit-testable, MF1 after each H9, the saved progress, H10 and one wrong first answer in L0, L3, L7 and L10. Team mo.
 - `check-mo-guided.mjs`: the guided panel's sessions for `check-mo.mjs` guided, motion, extras, predict, still, lite and land (M-GUIDED, W4b), at 1360 x 840 and 390 x 664; `land` runs each row once per size, layout rows in Still and film rows in Full (`LAND_ROWS`). Team mo.
 - `check-mo.mjs`: the MO module's real-input browser check: `desktop` and `phone` open `/mo` at every DESIGN-SPEC §6.2 size (pinned with `?fx=`): the root and its tier class, the token and timing variables, no sideways scroll, the safe-area probe at 0, Still's empty `getAnimations()` and zero loops, also with a glow on and when its target moves, the back button, and a refused saved read. W4b adds the lesson paths; `terms` (M-TERMS) opens, places and closes key-term cards and presses held words. Every mode takes `[sizes] [tiers]` and runs Full and Still unless Lite is named (P-CHECKS). Team mo.
+- `check-mo-practice.mjs`: `check-mo.mjs practice` (M-PRACTICE): an O2 sheet with one wrong answer per part, a reload, the quiz to a known row, the keyboard path and the give-away scan. Team mo.
 - `check-orb.mjs`: the orbital name (`orbHtml` and `.kit .mo-orb`) inside a sentence in Chrome: the letter drawn as an svg (no system font), on the sentence's baseline, the line no taller, the star over the subscript, at 12, 14, 17 and 28 px in Nunito 600 and 700. It reads `src/kit/greek.ts` and `kit.css` as text, so it imports nothing from `src/`. Team design.
 
 ## Read first

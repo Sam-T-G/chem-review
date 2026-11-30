@@ -22,7 +22,7 @@
       "name": "MO module",
       "does": "The molecular orbital module: the energy diagram, the guided steps, free build, practice and its state.",
       "docs": ["docs/learning/mo-steps.md", "docs/learning/wrong-answers.md", "docs/design/look-and-motion.md"],
-      "check": "pnpm exec vitest run mo-diagram mo-flow mo-play mo-motion mo-color mo-words mo-plug mo-imports"
+      "check": "pnpm exec vitest run mo-diagram mo-flow mo-play mo-motion mo-color mo-words mo-plug mo-imports mo-items mo-deck mo-exercise"
     },
     "shell": {
       "name": "App shell",
@@ -61,6 +61,7 @@
     { "dir": "src/modules/mo", "files": true },
     { "dir": "src/modules/mo/foundations", "files": true },
     { "dir": "src/modules/mo/orbital3d", "files": true },
+    { "dir": "src/modules/mo/practice", "files": true },
     { "dir": "src/kit", "files": true },
     { "dir": "src/app", "files": true },
     { "dir": "src/shell", "files": true },
@@ -111,6 +112,9 @@
     { "path": "tests/mo-plug.test.ts", "team": "mo", "review": ["platform"] },
     { "path": "tests/mo-shape3d.test.ts", "team": "mo", "review": ["design"] },
     { "path": "tests/mo-imports.test.ts", "team": "mo", "review": ["platform"] },
+    { "path": "tests/mo-items.test.ts", "team": "mo", "review": ["learning", "chem"] },
+    { "path": "tests/mo-exercise.test.ts", "team": "mo", "review": ["learning"] },
+    { "path": "tests/mo-deck.test.ts", "team": "mo", "review": ["learning"] },
     { "path": "scripts/check-mo.mjs", "team": "mo", "review": ["platform"] },
     { "path": "src/modules/AGENTS.md", "team": "lead" },
     { "path": "src/modules/CLAUDE.md", "team": "lead" },

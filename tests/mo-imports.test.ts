@@ -64,11 +64,17 @@ function allowed(file: string, to: string): boolean {
   if (file === 'words' || file.startsWith('words-')) return to === 'flow' || to.startsWith('words-')
   // M-MAP (lead 2026-11-28): terms.ts reads the probe's read-only status
   if (file === 'terms' && to === 'map/status') return true
+  // M-PRACTICE (W5): terms.ts reads a practice screen's open parts (practice/status.ts, as map/status.ts)
+  if (file === 'terms' && to === 'practice/status') return true
   if (['cue', 'coach', 'terms'].includes(file)) return to === 'flow' || to === 'plug'
   if (file === 'plug') return false
   // lead ruling R2-B1: foundations/ may import diagram/
   if (file.startsWith('foundations/') && to.startsWith('diagram/')) return true
   if (/^(diagram|foundations|map|orbital3d)\//.test(file)) return to === 'flow' || to.split('/')[0] === file.split('/')[0]
+  // ---- M-PRACTICE (W5): practice/ draws the board's still pictures (diagram/), shows the catalog's coach cards (coach.ts)
+  // and the key-term cards (terms.ts), and reads the saved-id prefixes and lesson titles (contract.ts, no imports)
+  if (file.startsWith('practice/')) return to.startsWith('practice/') || to.startsWith('diagram/') || ['flow', 'contract', 'coach', 'words', 'terms'].includes(to)
+  // ---- end M-PRACTICE
   return false
 }
 

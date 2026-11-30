@@ -24,6 +24,16 @@ On `mo/playthrough` from 4aacd9c. Tests only; no file under src/ changed.
 - Checked: `CI=true pnpm verify` exits 0; the new files run in 7.5 s on one worker.
 - Asks (M-GUIDED, lead): three findings are open in `mo-play.test.ts` OPEN and OPEN_GATES, each asserted to still happen so a fix makes its row leave: PLAY-2 L10's test-out and Practice again never close (the independent pool has no O2, the gate needs it); PLAY-3 L4 and L5 at an entry's end, Next returns the same finished entry while the pool waits in the spiral queue, and counts the entry again on each press; PLAY-1 G5.1's glow stays on Check after a wrong Check that marked a paired electron.
 - Next: when a glue line in foundations/part.ts, ui/panel.ts or map/part.ts changes, change its mirror in `mo-play.ts`. M-PRACTICE's flow joins as another view in `offered`, `cueAt` and `intent`.
+## 2026-11-30 (mo) M-PRACTICE (W5): the Practice tab, its sheets, series sheets and quiz
+
+On `mo/practice` from lead/mo-hooks 4aacd9c (team mo; FINISH-BRIEF rules). Plan `C-practice/practice.md`, `terms-and-nav.md` §3 and §9.4.
+- `src/modules/mo/practice/` (new, `practice/AGENTS.md`): the 45-species pool and six sets, item builders and judges for QT0 to QT15, the cards (catalog faces through `coachShown`, practice's own for QT1, QT3, QT6, QT14, QT15 and the cross-element pick), every sentence in `practice/words.ts`, the sheet, series and quiz as pure state -> state (drivable from a store test, for P-PLAY), the part (tab, picker, sheet, quiz, series), still pictures, and the right-answer moment behind `practice/right.ts` (M-RIGHT's rule from look-and-motion.md; swap for the shared helper when it lands).
+- Seams, each marked M-PRACTICE: `plug.ts` PartId and `ui/parts.ts` add `practice` last (MO11 says the lead owns these; flagged), `diagram/model.ts` draws the sheet's board, `ui/panel.ts` paints nothing in practice mode, `terms.ts` holds practice's open parts, `timing.ts` practice rows, `mo.css` M-PRACTICE section; `check-mo.mjs desktop`'s parts row now lists practice.
+- Reviews: one combined code-and-words review (B1, M1 to M6 fixed in f4a0474), one design gate with two read-only critics on `evidence/m-practice/r1` (blocker: the board's fill demo stayed on the board; the phone card, head, foot and scroll; fixed in e7f3887 and after). What is left is in the return to the lead and goes to a PM agent.
+- Checked: see `docs/verified.md` (2026-11-30, M-PRACTICE).
+- Asks (coach.ts catalog owner): O2's 16 has two ideas (core counted and full shells) and falls to the plain W-MO-91 card; a COLLISIONS row could use W-MO-07. O2's bond order 4 (§9.3 collision card) says "4 is a number of electrons", which is true for only one of its two ideas.
+- Asks (M-DIAG): the "spins the other way" pills sat about a row off their levels in a mid-fill screenshot at 390x664; the electrons placed chip keeps an empty ring at 12 of 12.
+- Next: the lead merges; M-RIGHT's shared helper replaces `practice/right.ts`.
 
 ## 2026-11-29 (mo) DEMO-FIX review fixes: G3c after a wrong move, judged by the board (plan/reviews/demo-fix-review.md)
 

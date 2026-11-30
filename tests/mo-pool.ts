@@ -191,3 +191,82 @@ export const series = (id: string): MoSeries => {
   if (!r) throw new Error(`no series ${id}`)
   return r
 }
+
+// ---- M-PRACTICE (W5): practice's hand keys (plan C-practice/practice.md §2.3 to §3.4, §5.1), worked by hand from the
+// rows above and the slides, never from what src/modules/mo/practice returns. tests/mo-items.test.ts and
+// tests/mo-exercise.test.ts read them.
+
+/** §2.5's tiers: S slides, H homework, D derived teaching species, G generated (quiz questions only). */
+export const PRACTICE_TIER_KEY: Readonly<Record<'S' | 'H' | 'D' | 'G', readonly string[]>> = {
+  S: ['he2', 'li2', 'o2', 'o2-p2', 'n2-m2', 'c2', 'c2-p2', 'c2-p4', 'ne2'],
+  H: ['h2', 'h2-p1', 'h2-m1', 'be2', 'be2-p1', 'b2', 'b2-p1', 'c2-p1', 'c2-m1', 'c2-m2', 'n2', 'n2-p1', 'n2-m1', 'n2-p2', 'o2-m1', 'o2-m2', 'f2', 'f2-p1', 'f2-m1', 'f2-p2'],
+  D: ['o2-p1', 'he2-p1'],
+  G: ['h2-m2', 'he2-p2', 'li2-p1', 'li2-m1', 'li2-m2', 'be2-p2', 'be2-m1', 'be2-m2', 'b2-p2', 'b2-m1', 'b2-m2', 'f2-m2', 'ne2-p2', 'ne2-p1'],
+}
+
+/** §2.5's exercise sets and the lesson that opens each (§2.6). */
+export const PRACTICE_SET_KEY: readonly { keys: readonly string[]; opens: number }[] = [
+  { keys: ['h2', 'h2-p1', 'h2-m1', 'he2', 'he2-p1'], opens: 5 },
+  { keys: ['li2', 'be2', 'be2-p1'], opens: 7 },
+  { keys: ['b2', 'c2', 'n2'], opens: 8 },
+  { keys: ['o2', 'f2', 'ne2'], opens: 10 },
+  { keys: ['o2-p2', 'n2-m2', 'c2-p2', 'c2-p4'], opens: 12 },
+  { keys: ['b2-p1', 'c2-p1', 'c2-m1', 'c2-m2', 'n2-p1', 'n2-m1', 'n2-p2', 'o2-p1', 'o2-m1', 'o2-m2', 'f2-p1', 'f2-m1', 'f2-p2'], opens: 12 },
+]
+
+/** §2.3 "Where the order changes an answer": the unpaired count on each order, for the electron counts where it
+ *  differs (6 and 8); every other count gives the same unpaired count on both orders. */
+export const ORDER_CHANGES_KEY: Readonly<Record<number, { mixed: number; unmixed: number }>> = {
+  6: { mixed: 2, unmixed: 0 },
+  8: { mixed: 0, unmixed: 2 },
+}
+
+/** Part 7 on each sheet that asks it (§6.1): the species the move makes, the electron added (+1) or taken (−1), the
+ *  level it goes into or leaves and the bond order's direction. Worked from the configurations above: an added
+ *  electron goes to the lowest level with room, a taken one leaves the highest filled level. */
+export const PRACTICE_CHANGE_KEY: Readonly<Record<string, { to: string; delta: 1 | -1; level: string; dir: 'up' | 'down' }>> = {
+  o2: { to: 'o2-p1', delta: -1, level: 'pi2p-star', dir: 'up' },
+  n2: { to: 'n2-p1', delta: -1, level: 'sigma2p', dir: 'down' },
+  c2: { to: 'c2-m1', delta: 1, level: 'sigma2p', dir: 'up' },
+  'o2-p2': { to: 'o2-p1', delta: 1, level: 'pi2p-star', dir: 'down' },
+  'n2-m2': { to: 'n2-m1', delta: -1, level: 'pi2p-star', dir: 'up' },
+  'c2-p2': { to: 'c2-p1', delta: 1, level: 'pi2p', dir: 'up' },
+  'b2-p1': { to: 'b2', delta: 1, level: 'pi2p', dir: 'up' },
+  'c2-p1': { to: 'c2', delta: 1, level: 'pi2p', dir: 'up' },
+  'c2-m1': { to: 'c2', delta: -1, level: 'sigma2p', dir: 'down' },
+  'c2-m2': { to: 'c2-m1', delta: -1, level: 'sigma2p', dir: 'down' },
+  'n2-p1': { to: 'n2', delta: 1, level: 'sigma2p', dir: 'up' },
+  'n2-m1': { to: 'n2', delta: -1, level: 'pi2p-star', dir: 'up' },
+  'n2-p2': { to: 'n2-p1', delta: 1, level: 'sigma2p', dir: 'up' },
+  'o2-p1': { to: 'o2', delta: 1, level: 'pi2p-star', dir: 'down' },
+  'o2-m1': { to: 'o2', delta: -1, level: 'pi2p-star', dir: 'up' },
+  'o2-m2': { to: 'o2-m1', delta: -1, level: 'pi2p-star', dir: 'up' },
+  'f2-p1': { to: 'f2', delta: 1, level: 'pi2p-star', dir: 'down' },
+  'f2-m1': { to: 'f2', delta: -1, level: 'sigma2p-star', dir: 'up' },
+  'f2-p2': { to: 'f2-p1', delta: 1, level: 'pi2p-star', dir: 'down' },
+}
+
+/** §3.4's series table: bond orders in rail order (highest first), the most stable member, the longest bond (null: not
+ *  asked, the lowest bond order is a tie), and whether the length pick is the "Of the ones that form a bond" form. */
+export const PRACTICE_SERIES_KEY: Readonly<Record<string, { keys: readonly string[]; bo: readonly number[]; stable: string; longest: string | null; bo0: boolean }>> = {
+  s28: { keys: ['c2', 'c2-p2', 'c2-p4'], bo: [2, 1, 0], stable: 'c2', longest: 'c2-p2', bo0: true },
+  o2s: { keys: ['o2-p2', 'o2-p1', 'o2', 'o2-m1', 'o2-m2'], bo: [3, 2.5, 2, 1.5, 1], stable: 'o2-p2', longest: 'o2-m2', bo0: false },
+  f2s: { keys: ['f2-p2', 'f2-p1', 'f2', 'f2-m1'], bo: [2, 1.5, 1, 0.5], stable: 'f2-p2', longest: 'f2-m1', bo0: false },
+  q41e: { keys: ['n2', 'n2-p1', 'n2-m1'], bo: [3, 2.5, 2.5], stable: 'n2', longest: null, bo0: false },
+  q41a: { keys: ['h2', 'h2-p1', 'h2-m1'], bo: [1, 0.5, 0.5], stable: 'h2', longest: null, bo0: false },
+  q50a: { keys: ['b2', 'b2-p1'], bo: [1, 0.5], stable: 'b2', longest: 'b2-p1', bo0: false },
+  q50d: { keys: ['c2-m1', 'c2-p1'], bo: [2.5, 1.5], stable: 'c2-m1', longest: 'c2-p1', bo0: false },
+  q50c: { keys: ['o2-p2', 'o2'], bo: [3, 2], stable: 'o2-p2', longest: 'o2', bo0: false },
+  q50b: { keys: ['f2-p1', 'f2'], bo: [1.5, 1], stable: 'f2-p1', longest: 'f2', bo0: false },
+}
+
+/** §5.1's charge items (HW Q47 and the rotation): the element, the bond order asked and the one charge from 2− to 2+
+ *  that gives it. N2 → 2 has two (N2²⁺ and N2²⁻) and is never asked (§3.3 rule 7). */
+export const PRACTICE_CHARGE_KEY: readonly { el: MoAtom; bo: number; charge: number }[] = [
+  { el: 'F', bo: 2, charge: 2 },
+  { el: 'O', bo: 3, charge: 2 },
+  { el: 'O', bo: 1, charge: -2 },
+  { el: 'C', bo: 3, charge: -2 },
+  { el: 'B', bo: 2, charge: -2 },
+]
+// ---- end M-PRACTICE

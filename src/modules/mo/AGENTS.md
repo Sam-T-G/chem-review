@@ -10,12 +10,12 @@ card is not in `OPEN` in `src/modules/registry.ts`, so students cannot reach it 
 - `timing.ts`: every one-off duration with its DESIGN-SPEC section, written on the root as `--mo-*`. Imports nothing.
 - `store.ts`, `actions.ts`: `createStore()`, one per mount; `State`, `Answer`, `Ask` and each action, state -> state.
 - `words.ts`, `words-found.ts`, `words-steps.ts`, `words-nav.ts`: `text()`, `html()`, `markup()`, `plural()`, `OWN_WORDS`, `HELD`; the reviewed draft row for row.
-- `coach.ts`, `cue.ts`: coach cards (wrong-ideas.md §1.3, §1.4); the next action's cue (M-GUIDED).
-- `terms.ts`: the 38 terms, the finder, the hold table, each card picked against the screen (`cardFor`, `plainTerms`, `makeRich(state)`), the card pictures and `termsPart` (M-TERMS).
+- `coach.ts`, `cue.ts`, `terms.ts`: coach cards (wrong-ideas.md §1.3, §1.4); the next action's cue (M-GUIDED); the 38 terms, the finder, the hold table, each card picked against the screen (`cardFor`, `plainTerms`, `makeRich(state)`), the card pictures and `termsPart` (M-TERMS).
 - `plug.ts`: the plug-in API: `definePart`, `Part`, `PartCtx`, hosts, regions and the handle's report shapes.
 - `ui/parts.ts`, `ui/mount.ts`, `ui/director.ts`, `ui/shots.ts`: the parts in order; the mount and `window.__mo`; the shot player; the shot rows (beats, section, `lite`, `feel`) and `shotVersion()`, the one place for beat times.
 - `ui/panel.ts`, `diagram/part.ts`, `foundations/part.ts`, `orbital3d/part.ts`, `map/part.ts`: the parts of M-GUIDED, M-DIAG, M-FOUND, M-3D (`orbital3d/AGENTS.md`), M-MAP (W5: the map, H9, H10).
 - `map/model.ts`, `map/probes.ts`, `map/picture.ts`, `map/status.ts`: M-MAP's pure half: map rows, gate events and picks, done table, lineup; probes P1 to P4; tray pictures; the read-only probe status (terms.ts reads it).
+- `practice/pool.ts`, `practice/items.ts`, `practice/cards.ts`, `practice/words.ts`, `practice/sheet.ts`, `practice/series.ts`, `practice/deck.ts`, `practice/status.ts`, `practice/part.ts`, `practice/quiz.ts`, `practice/right.ts`, `practice/picture.ts`: practice (M-PRACTICE, W5; `practice/AGENTS.md`): the rules (pure) and the part.
 - `mo.css`: the root grid, the regions and the hosts, every rule under `.mo`.
 - `diagram/layout.ts`, `diagram/svg.ts`, `diagram/model.ts`, `diagram/board.ts`, `diagram/layer.ts`, `diagram/dock.ts`, `diagram/glyphs.ts`, `diagram/swap.ts`, `diagram/mini.ts`, `diagram/pairview.ts`: M-DIAG's board: layout and still SVG (pure), what shows when (model), input and films, dock, H5, G2 picks, pair view.
 

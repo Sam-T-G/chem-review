@@ -1219,6 +1219,12 @@ export const guidedPart = definePart({
     let touching = false
     let snapOwn = false
     const paint = (s: State, before: State | null) => {
+      // ---- M-PRACTICE (W5): the practice part paints the panel, the check strip and the ledger on the Practice tab
+      if (s.mode === 'practice') {
+        lastCue = null
+        return
+      }
+      // ---- end M-PRACTICE
       // ---- M-MAP (lead 2026-11-29), seams 1 and 2: the map part paints the lesson map and the gate-closed (done)
       // screen; the guided panel paints neither, so it never covers or deflates them
       if (mapOwns(s)) {

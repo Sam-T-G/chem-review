@@ -38,6 +38,11 @@ export function boardView(s: State): BoardView {
   const species = parsed?.ok ? parsed.s : null
   const none: BoardView = { center: 'none', species: null, key: null, order: null, step: 'G3', asks: 'g2', orderBox: false, fill: false, aoElectrons: 'none', inner1s: false }
   if (!species || s.screen) return none
+  // ---- M-PRACTICE (W5): an exercise sheet's board (practice.md §6.1, §6.4): the G3 column for the sheet's whole life, G1's
+  // empty outline until the diagram part is answered (or filled in), the order box on every period 2 board, the atoms'
+  // electrons hidden until the count is answered and ghosts from the fill on, fill input only while the fill is open
+  if (s.mode === 'practice') return practiceBoard(s, species, none)
+  // ---- end M-PRACTICE
   const order = orderFor(species)
   const lesson = s.lesson ? LESSONS[s.lesson] : null
   const g2 = lesson?.steps.G2 ?? 'H'
@@ -148,3 +153,18 @@ export function bankCue(s: State, A: { f24Part: (s: State) => string | null; hin
   if (f24 === 'move1' || f24 === 'line') return false
   return !((s.hints.G3 ?? 0) >= 2 && A.hintOrbital(s))
 }
+
+// ---- M-PRACTICE (W5): the practice part writes the sheet into the store as these fields (practice/part.ts): `step` 'G3'
+// while the fill is open, 'G1b' while the count is open, otherwise the open part's step; `answers.G1b` and `answers.G2`
+// settled once the count and the diagram are answered (or the diagram is filled in); `answers.G3` once the fill is checked
+function practiceBoard(s: State, species: MoSpecies, none: BoardView): BoardView {
+  const order = orderFor(species)
+  const ok = (k: string) => s.answers[k]?.right === true || s.answers[k]?.given === true
+  const counted = ok('G1b')
+  const fillOn = s.step === 'G3'
+  const center: Center = ok('G2') ? 'diagram' : 'empty'
+  const aoElectrons: BoardView['aoElectrons'] = !counted ? 'none' : fillOn || ok('G3') ? 'ghost' : 'full'
+  void none
+  return { center, species, key: s.species, order, step: 'G3', asks: 'g1', orderBox: order !== '1s', fill: fillOn && center === 'diagram', aoElectrons, inner1s: order !== '1s' && aoElectrons !== 'none' }
+}
+// ---- end M-PRACTICE

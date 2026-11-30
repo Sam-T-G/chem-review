@@ -4233,3 +4233,180 @@
   }
 }
 /* ---- end DEMO-ITEMS ---- */
+
+/* ---- M-PRACTICE (W5): the Practice tab, the picker and the exercise sheet (practice.md §6.5, §6.7, §9.1; terms-and-nav
+   §9.4). Lewis exercise parts' look (exercise.css .ex-part: Fredoka part names, 22 px marks, values in mint) in MO's names */
+.mo .mo-practice { display: flex; flex-direction: column; gap: 10px; }
+.mo .mo-practice h2 { margin: 2px 0 0; font-family: var(--display); font-size: 24px; font-weight: 600; }
+.mo .mo-plink { align-self: flex-start; min-height: 44px; padding: 0 10px; }
+.mo .mo-prow { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'n c' 's s' 'a a'; gap: 4px 10px; width: 100%; min-height: 72px; padding: 12px 14px; border: 0; border-radius: 16px; background: var(--paper); box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 1.5px var(--tint-2); text-align: left; color: var(--ink); cursor: pointer; }
+.mo .mo-prow:active:not(:disabled) { translate: 0 2px; box-shadow: 0 1px 0 var(--paper-lip), inset 0 0 0 1.5px var(--tint-2); }
+.mo .mo-prow[data-locked='1'] { background: var(--tint-2); }
+.mo .mo-prow-n { grid-area: n; font-family: var(--display); font-size: 19px; font-weight: 600; }
+.mo .mo-prow-s { grid-area: s; font-size: 14px; font-weight: 700; color: var(--ink-2); line-height: 1.4; }
+.mo .mo-prow-c { grid-area: c; align-self: center; font-size: 13.5px; font-weight: 800; color: var(--grape-deep); }
+.mo .mo-prow-a { grid-area: a; font-size: 13.5px; font-weight: 800; color: var(--straw-deep); }
+.mo .mo-prow-lock { position: absolute; right: 12px; bottom: 10px; width: 14px; height: 14px; color: var(--ink-2); }
+.mo .mo-prow { position: relative; height: auto; align-content: start; }
+/* the panel's scroll is a flex column: its pieces keep their own height instead of shrinking when the column overflows
+   (the rows' descriptions ran out of their boxes, design gate r1) */
+.mo .mo-practice > * { flex-shrink: 0; }
+/* the formula is one inline run, so its sub- and superscripts sit on the text's baseline (design gate r1) */
+.mo .mo-pspecies-f { display: inline; white-space: nowrap; }
+.mo .mo-pevery { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14.5px; font-weight: 800; color: var(--ink-2); }
+.mo .mo-pevery input { width: 20px; height: 20px; accent-color: var(--grape-deep); }
+.mo .mo-pset { margin: 6px 0 0; font-size: 14px; font-weight: 800; color: var(--ink-2); }
+.mo .mo-pspecies-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.mo .mo-pspecies { min-width: 64px; min-height: 48px; font-family: var(--display); font-size: 18px; }
+.mo .mo-pspecies > svg { width: 16px; height: 16px; margin-right: 4px; color: var(--mint-deep); fill: none; stroke: currentColor; stroke-width: 2.6; }
+.mo .mo-pspecies[data-state='done'] { background: var(--mint-soft); }
+.mo .mo-pspecies[data-state='again'] { box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 2px var(--straw-line); }
+.mo .mo-psheet { gap: 6px; }
+.mo .mo-psheet-h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.mo .mo-psheet-head { display: grid; justify-items: start; gap: 2px; }
+/* part 6's Check stays in view at the panel's foot at every size (PM ruling A1: the only way to answer; on desktop a
+   handed-over part 5 card above it pushed it below the panel) */
+.mo .mo-psheet > .mo-pfootchk { position: sticky; bottom: 0; z-index: 3; padding: 8px 0; background: var(--paper); }
+/* a phone, upright or held sideways (design gate r1, §6.7): the compact head (back link and formula) is pinned at the
+   panel's top, and the finished sheet's "Next molecule or ion" is pinned in the foot */
+@media (max-width: 880px) {
+  /* a sticky foot sits inside the scroll's padding: the 120 px kept past a guided foot would hold it 104 px up */
+  .mo .mo-panel .mo-scroll.mo-practice.mo-psheet:has(> .mo-footrow) { padding-bottom: 16px; }
+  .mo .mo-psheet-head { position: sticky; top: -16px; z-index: 4; display: flex; align-items: center; gap: 6px; min-height: 44px; margin: -16px -16px 0; padding: 0 16px; background: var(--paper); box-shadow: 0 6px 6px -6px var(--paper-lip); }
+  .mo .mo-psheet-head .mo-plink { min-height: 44px; padding: 0 8px 0 0; }
+  .mo .mo-psheet-head .mo-psheet-f { font-size: 22px; }
+  .mo .mo-psheet-head .mo-psheet-n { display: none; }
+  .mo .mo-psheet > .mo-pfootchk { position: sticky; bottom: -16px; z-index: 3; margin: 0 -16px; padding: 6px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--paper); box-shadow: 0 -6px 6px -6px var(--paper-lip); }
+  .mo .mo-panel .mo-scroll.mo-practice.mo-psheet:has(> .mo-pfootchk) { padding-bottom: 16px; }
+  .mo .mo-psheet > .mo-footrow { position: sticky; bottom: -16px; z-index: 3; margin: 0 -16px -16px; padding: 6px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--paper); }
+}
+/* a phone held sideways (under 500 px tall, two columns): a practice card stays in the panel; hung from the top bar it
+   would cover the board and its dock (check-mo practice at 844x340) */
+/* with the board folded away (a quiz or series question with no picture) the panel has the screen: the card sits in
+   it, since hung from the top bar it would cover the question and its choices (check-mo practice at 320x568) */
+.mo[data-mo-pfold] .mo-pcoach[data-sheet] { position: static; max-height: none; margin: 0 0 12px; }
+.mo[data-mo-pfold] .mo-pcoach[data-sheet] .mo-sheet-h { display: none; }
+@media (max-width: 880px) and (max-height: 499px) {
+  .mo .mo-pcoach[data-sheet] { position: static; max-height: none; margin: 0 0 12px; }
+  /* as the guided panel's card held sideways: at most the room under the pinned head and the part's control, and it
+     scrolls inside, so the whole card and the control that answers it are in view together */
+  .mo .mo-panel .mo-scroll .mo-coach.mo-pcoach { max-height: calc(100vh - 176px); overflow-y: auto; overscroll-behavior: contain; }
+}
+.mo .mo-psheet-f { font-family: var(--display); font-size: 28px; font-weight: 600; }
+.mo .mo-psheet-n { font-size: 14px; font-weight: 700; color: var(--ink-2); }
+.mo .mo-pp-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; width: 100%; min-height: 44px; padding: 4px 6px; border: 0; border-radius: 12px; background: none; color: var(--ink-2); font-family: var(--display); font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+.mo .mo-pp-mark { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--tint-2); }
+.mo .mo-pp-mark > svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 3; }
+.mo .mo-pp-mark[data-state='done'] { background: var(--mint-deep); color: var(--paper); box-shadow: none; }
+.mo .mo-pp-mark[data-state='given'] { background: var(--paper); color: var(--ink-dim); box-shadow: inset 0 0 0 2px var(--ink-dim); }
+.mo .mo-pp-mark[data-state='open'] { box-shadow: inset 0 0 0 2.5px var(--grape-deep); animation: mo-pbreathe var(--mo-practice-breathe) var(--ease-ease) infinite; }
+.mo .mo-pp-mark[data-state='wait'] { background: var(--tint); box-shadow: inset 0 0 0 1.5px var(--tint-2); }
+.mo .mo-pp-mark[data-state='filled'] { background: var(--tint-2); box-shadow: none; }
+.mo .mo-pp-name { flex: 1 1 0; min-width: 0; color: var(--ink-2); }
+.mo .mo-pp-h[data-state='open'] .mo-pp-name { color: var(--ink); }
+.mo .mo-pp-val { min-width: 0; max-width: 100%; overflow-wrap: anywhere; font-family: var(--display); font-size: 20px; font-weight: 600; color: var(--mint-deep); text-align: right; }
+/* the configuration is too long for the row: it takes its own line under the part's name */
+.mo .mo-pp-h[data-v='6'] .mo-pp-val { flex-basis: 100%; padding-left: 32px; font-size: 17px; text-align: left; }
+.mo .mo-pp-given .mo-pp-val { color: var(--ink); }
+.mo .mo-pp-line { margin: 0 0 4px 38px; }
+.mo .mo-pnumrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mo .mo-pnumrow .mo-num { margin: 0; }
+.mo .mo-pnote { color: var(--straw-deep); }
+.mo .mo-pright .mb-fb { margin: 0; }
+.mo .mo-pminis .mo-mini-row { display: flex; gap: 11px; }
+.mo .mo-pmini-l { display: flex; gap: 11px; margin-top: 4px; }
+.mo .mo-pmini-l > span { flex: 1; max-width: 125px; text-align: center; font-size: 12.5px; font-weight: 800; color: var(--ink-2); }
+.mo .mo-pminis[data-two='1'] .mo-pmini-l > span { max-width: 125px; }
+.mo .mo-pcp { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 13.5px; font-weight: 800; color: var(--ink-2); }
+.mo .mo-pcp-atom { display: flex; align-items: center; gap: 6px; }
+.mo .mo-pcp-atom .mb-ball { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--tint-2); font-family: var(--display); font-weight: 600; color: var(--ink); }
+.mo .mo-pcp-q { padding: 2px 8px; border-radius: 999px; background: var(--paper); }
+.mo .mo-pcp-t { font-family: var(--display); font-size: 16px; color: var(--ink); }
+.mo .mo-pboxes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.mo .mo-pbox { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 14px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--tint-2); }
+.mo .mo-pbox-t { font-size: 13px; font-weight: 800; color: var(--ink-2); }
+.mo .mo-pbox-c { display: flex; flex-wrap: wrap; gap: 4px; }
+.mo .mo-pchip { padding: 1px 7px; border-radius: 999px; background: var(--tint); font-size: 14px; font-weight: 800; }
+.mo .mo-pbox-n { font-family: var(--display); font-size: 15px; font-weight: 600; color: var(--ink); }
+.mo .mo-pdone { padding: 16px 18px; border-radius: 18px; background: var(--mint-soft); box-shadow: 0 4px 0 var(--mint-line); }
+.mo .mo-pdone-h { margin: 0 0 8px; font-family: var(--display); font-size: 18px; font-weight: 600; color: var(--mint-deep); }
+.mo .mo-pdone-g { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.mo .mo-pdone-r { display: flex; flex-direction: column; }
+.mo .mo-pdone-wide { grid-column: 1 / -1; }
+.mo .mo-pdone-l { font-size: 14px; font-weight: 800; color: var(--ink-2); }
+.mo .mo-pdone-v { font-family: var(--display); font-size: 20px; font-weight: 600; color: var(--ink); }
+.mo .mo-plock { position: absolute; left: 16px; right: 16px; top: 8px; z-index: 20; display: grid; gap: 8px; padding: 12px 14px; }
+.mo .mo-plock p { margin: 0; font-size: 14.5px; font-weight: 700; }
+.mo .mo-chip .mo-ring { width: 14px; height: 14px; fill: none; stroke: var(--ink-2); stroke-width: 2; }
+.mo .mo-chip[data-state='wrong'] { box-shadow: inset 0 0 0 2px var(--straw-deep); color: var(--straw-deep); }
+@keyframes mo-pbreathe { 50% { scale: 1.12; } }
+/* the right moment's mint flash: a ring that fades out, opacity and scale only (practice/right.ts) */
+.mo .mo-pflash { position: relative; }
+.mo .mo-pflash::after { content: ''; position: absolute; inset: -3px; border-radius: 16px; box-shadow: 0 0 0 3px var(--mint-deep); pointer-events: none; animation: mo-pflash var(--t-celebrate) var(--ease-ease) both; }
+/* what leads on waits for the why-line and its read pause (M-RIGHT's rule) */
+.mo [data-held='1'] { pointer-events: none; opacity: 0.55; }
+@keyframes mo-pflash { from { opacity: 1; scale: 1; } to { opacity: 0; scale: 1.06; } }
+.mo.fx-still .mo-pp-mark[data-state='open'] { animation: none; }
+@media (max-width: 880px) and (min-height: 500px) {
+  .mo[data-mo-practice='home'], .mo[data-mo-practice='picker'] { grid-template-rows: auto 0 minmax(0, 1fr); }
+  .mo[data-mo-practice='home'] .mo-board, .mo[data-mo-practice='picker'] .mo-board { visibility: hidden; }
+}
+.mo .mo-empty-col { display: grid; place-items: center; }
+.mo .mo-pwait { padding: 0 12px; font-size: 15px; font-weight: 700; color: var(--ink-2); text-align: center; }
+.mo .mo-pcoach .mo-pcp, .mo .mo-pcoach .mo-pboxes { margin: 10px 0 0; }
+.mo .mo-pboard { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.mo .mo-pboard > * { pointer-events: auto; }
+.mo:not([data-mo-practice='quiz']):not([data-mo-practice='series']) .mo-pboard { display: none; }
+.mo .mo-ppic { position: relative; }
+.mo .mo-ppic svg { position: absolute; inset: 0; }
+.mo .mo-plevel { position: absolute; border: 0; border-radius: 12px; background: transparent; cursor: pointer; }
+.mo .mo-plevel:focus-visible, .mo .mo-plevel[data-state='selected'] { box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--grape-deep); }
+.mo .mo-plevel[data-state='wrong'] { box-shadow: inset 0 0 0 2.5px var(--straw-deep); animation: mb-no var(--t-enter) var(--ease-ease); }
+.mo .mo-plevel[data-state='right'] { box-shadow: inset 0 0 0 2.5px var(--mint-deep); }
+.mo .mo-ppairs { display: grid; place-items: center; }
+.mo .mo-pbar { display: flex; justify-content: space-between; gap: 8px; }
+.mo .mo-pdots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.mo .mo-pdot { width: 12px; height: 12px; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--tint-2); }
+.mo .mo-pdot[data-state='known'] { background: var(--mint-deep); box-shadow: none; }
+.mo .mo-pdot[data-state='once'] { box-shadow: inset 0 0 0 4px var(--mint-deep); }
+.mo .mo-pdot[data-state='missed'] { box-shadow: inset 0 0 0 2px var(--straw-deep); }
+.mo .mo-pband { margin: 0; text-align: center; font-family: var(--display); font-size: 40px; font-weight: 600; }
+.mo .mo-pq { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.45; }
+.mo .mo-pqv { display: flex; align-items: center; gap: 6px; margin: 0; font-family: var(--display); font-size: 20px; font-weight: 600; color: var(--ink); }
+.mo .mo-pqv > svg { width: 18px; height: 18px; fill: none; stroke: var(--mint-deep); stroke-width: 3; }
+.mo .mo-pknown { margin: 0; font-weight: 800; color: var(--mint-deep); }
+.mo .mo-ptallies { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mo .mo-ptallies label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 800; color: var(--ink-2); }
+.mo .mo-ptallies .mo-num { width: 100%; margin: 0; }
+.mo .mo-pslots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 8px; }
+.mo .mo-pslot { min-height: 44px; }
+.mo .mo-pslot-empty { border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--tint-2); background: var(--tint); }
+.mo .mo-pstack .mo-g6tray { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mo .mo-g6trayl[data-used='1'] { opacity: 0.35; }
+.mo .mo-ppicks { display: flex; gap: 11px; }
+.mo .mo-ppick { flex: 1; display: grid; place-items: center; padding: 4px; border: 0; border-radius: 14px; background: var(--paper); box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 1.5px var(--tint-2); cursor: pointer; }
+.mo .mo-ppick svg { width: 100%; height: auto; }
+.mo .mo-ppick[data-state='wrong'] { box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 2px var(--straw-deep); }
+.mo .mo-pcfg { flex-direction: column; }
+.mo .mo-pcfg .mo-choice { justify-content: flex-start; width: 100%; min-height: 56px; text-align: left; }
+.mo .mo-pcfgline { margin: 0; font-family: var(--display); font-size: 18px; }
+.mo .mo-pfoot { display: flex; gap: 10px; justify-content: flex-end; }
+.mo .mo-pcardn { padding-left: 10px; border-left: 4px solid var(--tint-2); }
+.mo .mo-pseries-list { display: grid; gap: 8px; }
+.mo .mo-pseries { justify-content: flex-start; min-height: 48px; text-align: left; }
+.mo .mo-pseries > svg { width: 16px; height: 16px; margin-right: 6px; fill: none; stroke: var(--mint-deep); stroke-width: 2.6; }
+.mo .mo-prail { margin: 0; }
+.mo .mo-pscard { padding: 0; }
+.mo .mo-pscard-b { display: flex; align-items: center; gap: 10px; flex: 1; min-height: 48px; padding: 4px 8px 4px 14px; border: 0; border-radius: 14px; background: transparent; font-family: var(--display); font-size: 18px; color: var(--ink); text-align: left; cursor: pointer; }
+.mo .mo-pscard[data-focus='1'], .mo .mo-pscard[data-lifted='1'] { box-shadow: 0 3px 0 var(--paper-lip), 0 0 0 3px var(--grape-deep); }
+.mo .mo-pscard[data-state='wrong'] { box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 2px var(--straw-deep); }
+.mo .mo-pscard[data-state='nobond'] { background: var(--tint); }
+.mo .mo-pscard .mo-wellbo { margin-left: auto; min-width: 40px; text-align: center; }
+.mo .mo-prail-l { margin: 0; }
+@media (max-width: 880px) and (min-height: 500px) {
+  .mo:is([data-mo-practice='quiz'], [data-mo-practice='series'])[data-mo-pfold] { grid-template-rows: auto 0 minmax(0, 1fr); }
+  .mo:is([data-mo-practice='quiz'], [data-mo-practice='series'])[data-mo-pfold] .mo-board { visibility: hidden; }
+  .mo .mo-pbo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .mo .mo-pbo .mo-choice { min-height: 48px; }
+}
+/* ---- end M-PRACTICE ---- */

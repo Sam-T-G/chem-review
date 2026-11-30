@@ -23,6 +23,7 @@ import { createRich, makeTermFinder, type Rich, type TermCard, type TermEntry, t
 import type { State } from './actions'
 import { LESSON_IDS, LESSONS, SUB_STEPS, type LessonId, type SubStep } from './flow'
 import { probeStatus } from './map/status'
+import { practiceStatusOf } from './practice/status'
 import { definePart, type PartCtx } from './plug'
 import { motion } from '../../theme/tokens'
 
@@ -241,6 +242,14 @@ function placeOfState(s: State): TermPlace {
     } else if (!resolved(s, base)) open.add(`${kind}:${id}`)
   }
   const species = [...new Set([...entryList(s.entry), ...(s.species && !s.entry?.startsWith('series:') ? [s.species] : []), ...(screen ? SCREEN_SPECIES[screen] ?? [] : []), ...(item ? SCREEN_SPECIES[item] ?? [] : [])])]
+  // ---- M-PRACTICE (W5): a practice screen asks the union of its open parts (terms-and-nav §3 "Practice item"), and every
+  // species it names is on screen (practice/status.ts, registered per state by the practice part)
+  const ps = s.mode === 'practice' ? practiceStatusOf(s) : null
+  if (ps) {
+    for (const o of ps.open) open.add(o)
+    for (const k of ps.species) if (!species.includes(k)) species.push(k)
+  }
+  // ---- end M-PRACTICE
   for (const p of PREDICTIONS) {
     if (lesson !== p.lesson || !species.includes(p.on)) continue
     const r = s.predictions[p.id]
@@ -879,8 +888,10 @@ const BUILD: Record<MoTermId, Builder> = {
       isOpen(p, 'G2')
         ? []
         : [
-            { text: 'Even so, an ion goes on its own element\'s diagram: N2^2− has as many electrons as O2 but uses N2\'s order.', about: { sp: ['n2-m2', 'o2', 'n2'], order: true } },
-            { text: 'Even so, an ion goes on its own element\'s diagram: O2^2+ has as many electrons as N2 but uses O2\'s order.', about: { sp: ['o2-p2', 'n2', 'o2'], order: true } },
+            // M-PRACTICE (W5): the notes name a period 2 order, so MT5 holds them while a fill or a configuration is asked on
+            // a period 2 diagram (a practice sheet's fill opens with this card reachable; mo-termcards MT5)
+            { text: 'Even so, an ion goes on its own element\'s diagram: N2^2− has as many electrons as O2 but uses N2\'s order.', about: { sp: ['n2-m2', 'o2', 'n2'], order: true, fill: ['mixed', 'unmixed'] } },
+            { text: 'Even so, an ion goes on its own element\'s diagram: O2^2+ has as many electrons as N2 but uses O2\'s order.', about: { sp: ['o2-p2', 'n2', 'o2'], order: true, fill: ['mixed', 'unmixed'] } },
           ],
       { pic: { kind: 'formulas', items: [] }, label: '' },
     ),
