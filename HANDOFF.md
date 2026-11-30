@@ -2,6 +2,16 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-30 (mo) P-PLAY: the MO playthrough as vitest tests (no browser)
+
+On `mo/playthrough` from 4aacd9c. Tests only; no file under src/ changed.
+- `tests/mo-play.ts`: a model-level student. It drives the store with the actions the parts call, reads what it may press from the panels as drawn at rest (`ui/panel.ts panelHtml`, `foundations/panel.ts panelHtml`), the board's moves and the map's buttons, and runs the parts' glue at rest (screenDue, judgeBoard, the map's visit, gate, test-out and probe run). The engine and the module's judges are the answer key.
+- `tests/mo-play.test.ts`: L0 to L14 from the map, the test-out of L1 to L13, the placement check at every draw position and with a miss, and one wrong-then-recover per step kind in every lesson. It fails on a dead end (no move changes anything and no message, or the cue names a place where no move works), a gate that never closes or takes more than a round of its pool and spirals, a Next that changes nothing on screen, and a second press of an advance that does more. A step kind with no row in `RECOVERY` fails it.
+- `tests/mo-play-dead-ends.test.ts`: the eight dead ends of the build by name, each seen red on the code before its fix (logs in the P-PLAY scratch folder).
+- Checked: `CI=true pnpm verify` exits 0; the new files run in 7.5 s on one worker.
+- Asks (M-GUIDED, lead): three findings are open in `mo-play.test.ts` OPEN and OPEN_GATES, each asserted to still happen so a fix makes its row leave: PLAY-2 L10's test-out and Practice again never close (the independent pool has no O2, the gate needs it); PLAY-3 L4 and L5 at an entry's end, Next returns the same finished entry while the pool waits in the spiral queue, and counts the entry again on each press; PLAY-1 G5.1's glow stays on Check after a wrong Check that marked a paired electron.
+- Next: when a glue line in foundations/part.ts, ui/panel.ts or map/part.ts changes, change its mirror in `mo-play.ts`. M-PRACTICE's flow joins as another view in `offered`, `cueAt` and `intent`.
+
 ## 2026-11-29 (mo) DEMO-FIX review fixes: G3c after a wrong move, judged by the board (plan/reviews/demo-fix-review.md)
 
 On `mo/demo-fix` after merging lead/mo-hooks 380271b (a merge commit: the tip held the squash of 6845d04, so no fast-forward). Each fix has a mo-flow test written first and seen failing.

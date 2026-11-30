@@ -2,6 +2,14 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-11-30: the MO playthrough at the model level (P-PLAY builder session, team mo)
+
+On `mo/playthrough` from lead/mo-hooks 4aacd9c. Tests only, in plain Node: `tests/mo-play.ts`, `mo-play.test.ts`, `mo-play-dead-ends.test.ts` (CHECK-AUDIT-2026-11-30 §5 items 1, 4 and 5).
+- `pnpm exec vitest run mo-play --maxWorkers=1`: 35 passed in 7.5 s on one worker at load 5. The runs: L0 to L14 from the map with every answer right; the same with one wrong or refused move the first time each step kind opens in each lesson (every row of `RECOVERY` ran in every lesson its kind opens in); the test-out of L1 to L13; the placement check at each of the 4 draw positions, and with a miss in P1.
+- Each of the eight named dead ends in `mo-play-dead-ends` failed on 4aacd9c with its fix taken back out (L10 unclosable 7660a0c, L14 never closing 87ec6d8, L2's test-out 9ada3ae, P4 af915c1, L9's round 6845d04, G3c with no allowed move 6845d04, G3c after a wrong move 00cf0c5, L3 after F2-5 6fae946) and passes on the branch. Commands, the reverts and each output are in P-PLAY's scratch folder (`red-summary.log`, `red-<case>.log`, `revert.py`, `red.sh`).
+- Found at 4aacd9c and listed as open in `mo-play.test.ts`, each asserted to still happen: PLAY-1 (G5.1's glow stays on Check after a wrong Check with a mark on a paired electron), PLAY-2 (L10's test-out never closes: its independent pool has no O2), PLAY-3 (L4 and L5: Next at an entry's end returns the same finished entry while every pool entry waits in the spiral queue, and a pool entry counts toward the streak again on each press).
+- Not covered: anything only the DOM shows (timing, arrival guards, the done screen's disabled buttons during H9, stage gestures on the foundations screens, scroll and fit). The glue of foundations/part.ts, ui/panel.ts and map/part.ts is mirrored in `mo-play.ts`, so a glue change there needs the same change there.
+
 ## 2026-11-29: M-MAP must-fix round MF1 to MF7 (builder session, team mo)
 
 On `mo/map`, the lead's must-fix list from design r2 and code review r2. Browser runs through `--locked`, build in the session scratch folder on 5234.
