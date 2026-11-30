@@ -1,0 +1,498 @@
+{
+  "about": "The path-to-check table (FINISH-BRIEF 'Checks and gates', CHECK-AUDIT-2026-11-30 section 6). scripts/check-changed.mjs reads it and docs/platform/verify.md shows it (pnpm check:changed --write-docs). A path can match several rows; a row with alone: true is the only one a path that matches it gets.",
+  "base": "lead/mo-hooks",
+  "sizes": {
+    "builder": [
+      "1360x840",
+      "390x664"
+    ],
+    "lastRound": [
+      "844x340",
+      "320x568"
+    ],
+    "landing": [
+      "1360x840",
+      "390x664",
+      "375x548",
+      "320x568",
+      "844x340"
+    ],
+    "tall": "390x844",
+    "spot": "390x664",
+    "all": [
+      "1360x840",
+      "390x664",
+      "390x763",
+      "390x844",
+      "375x667",
+      "375x548",
+      "320x568",
+      "844x340"
+    ],
+    "phones": [
+      "390x664",
+      "390x763",
+      "390x844",
+      "375x667",
+      "375x548",
+      "320x568",
+      "844x340"
+    ]
+  },
+  "tiers": {
+    "round": [
+      "full",
+      "still"
+    ],
+    "release": [
+      "full",
+      "lite",
+      "still"
+    ]
+  },
+  "modes": {
+    "desktop": {
+      "sizes": [
+        "1360x840"
+      ]
+    },
+    "phone": {
+      "sizes": "phones"
+    },
+    "guided": {
+      "tallPitch": true
+    },
+    "motion": {
+      "timing": true
+    },
+    "extras": {
+      "tier": "full"
+    },
+    "predict": {
+      "tier": "full"
+    },
+    "still": {
+      "tier": "still"
+    },
+    "lite": {
+      "tier": "lite"
+    },
+    "land": {
+      "timing": true,
+      "everyTier": "--every-tier"
+    },
+    "3d": {
+      "which": true,
+      "timing": true
+    },
+    "found": {},
+    "found-motion": {
+      "timing": true
+    },
+    "found-items": {},
+    "map": {
+      "timing": true
+    },
+    "terms": {
+      "sizes": [
+        "1360x840",
+        "390x664",
+        "390x763",
+        "390x844",
+        "375x667",
+        "375x548",
+        "320x568"
+      ],
+      "why": "its phone rows read the portrait sheet; held sideways there is no sheet"
+    },
+    "practice": {
+      "planned": "P-PRACTICE adds check-mo.mjs practice; until then its screens have no browser check"
+    }
+  },
+  "checks": {
+    "lewis": [
+      "check-browser.mjs desktop",
+      "check-browser.mjs phone",
+      "check-browser.mjs desktop extras",
+      "check-browser.mjs phone extras",
+      "check-browser.mjs desktop terms",
+      "check-browser.mjs phone terms",
+      "check-board.mjs desktop",
+      "check-board.mjs phone",
+      "check-shapes.mjs desktop",
+      "check-shapes.mjs phone",
+      "check-exercise.mjs desktop",
+      "check-exercise.mjs phone"
+    ],
+    "shell": [
+      "check-browser.mjs desktop shell",
+      "check-browser.mjs phone shell"
+    ],
+    "ghost": [
+      "check-ghost.mjs take <scratch>/ghost --expect-fail <baseline>/failures.txt"
+    ],
+    "snap": [
+      "snap-dom.mjs take <scratch>/snap-base   # against the base build",
+      "snap-dom.mjs take <scratch>/snap-branch   # against this build",
+      "node scripts/snap-dom.mjs diff <scratch>/snap-base <scratch>/snap-branch"
+    ],
+    "orb": [
+      "check-orb.mjs <scratch>/orb.png"
+    ],
+    "demo": [
+      "check-mo-demo.mjs"
+    ]
+  },
+  "rows": [
+    {
+      "id": "docs",
+      "label": "an `AGENTS.md`, `CLAUDE.md` or other `.md` file",
+      "paths": [
+        "**/*.md"
+      ],
+      "alone": true,
+      "modes": [],
+      "note": "no browser check: check:repo in verify reads the docs"
+    },
+    {
+      "id": "diagram",
+      "label": "`src/modules/mo/diagram/`",
+      "paths": [
+        "src/modules/mo/diagram/"
+      ],
+      "modes": [
+        "guided",
+        "motion",
+        "found"
+      ]
+    },
+    {
+      "id": "panel",
+      "label": "the guided panel: `src/modules/mo/ui/panel.ts`, `src/modules/mo/cue.ts`",
+      "paths": [
+        "src/modules/mo/ui/panel.ts",
+        "src/modules/mo/cue.ts"
+      ],
+      "modes": [
+        "guided",
+        "extras",
+        "predict",
+        "still",
+        "land",
+        "motion"
+      ],
+      "release": [
+        "lite"
+      ],
+      "demo": true
+    },
+    {
+      "id": "foundations",
+      "label": "`src/modules/mo/foundations/`",
+      "paths": [
+        "src/modules/mo/foundations/"
+      ],
+      "modes": [
+        "found",
+        "found-motion",
+        "found-items"
+      ],
+      "demo": true
+    },
+    {
+      "id": "map",
+      "label": "`src/modules/mo/map/`",
+      "paths": [
+        "src/modules/mo/map/"
+      ],
+      "modes": [
+        "map"
+      ],
+      "extra": [
+        {
+          "mode": "guided",
+          "sizes": [
+            "390x664"
+          ],
+          "tiers": [
+            "full"
+          ],
+          "why": "the seams between the map and the lessons"
+        }
+      ],
+      "demo": true
+    },
+    {
+      "id": "words",
+      "label": "words, coach, terms: `src/modules/mo/words.ts`, `src/modules/mo/words-found.ts`, `src/modules/mo/words-nav.ts`, `src/modules/mo/words-steps.ts`, `src/modules/mo/coach.ts`, `src/modules/mo/foundations/coach.ts`, `src/modules/mo/terms.ts`",
+      "paths": [
+        "src/modules/mo/words.ts",
+        "src/modules/mo/words-found.ts",
+        "src/modules/mo/words-nav.ts",
+        "src/modules/mo/words-steps.ts",
+        "src/modules/mo/coach.ts",
+        "src/modules/mo/foundations/coach.ts",
+        "src/modules/mo/terms.ts"
+      ],
+      "modes": [
+        "terms"
+      ],
+      "roundSizes": [
+        "390x664"
+      ],
+      "vitest": [
+        "mo-words",
+        "mo-termcards"
+      ]
+    },
+    {
+      "id": "orbital3d",
+      "label": "`src/modules/mo/orbital3d/`",
+      "paths": [
+        "src/modules/mo/orbital3d/"
+      ],
+      "modes": [
+        "3d"
+      ]
+    },
+    {
+      "id": "practice",
+      "label": "practice/ (P-PRACTICE, not built yet)",
+      "paths": [
+        "src/modules/mo/practice/"
+      ],
+      "modes": [
+        "practice"
+      ],
+      "demo": true
+    },
+    {
+      "id": "shared",
+      "label": "shared: `src/modules/mo/actions.ts`, `src/modules/mo/contract.ts`, `src/modules/mo/plug.ts`, `src/modules/mo/flow.ts`, `src/modules/mo/store.ts`, `src/modules/mo/mo.css`, `src/modules/mo/timing.ts`, `src/modules/mo/MoModule.tsx`, `src/modules/mo/ui/mount.ts`, `src/modules/mo/ui/parts.ts`, `src/modules/mo/ui/director.ts`, `src/modules/mo/ui/shots.ts`",
+      "paths": [
+        "src/modules/mo/actions.ts",
+        "src/modules/mo/contract.ts",
+        "src/modules/mo/plug.ts",
+        "src/modules/mo/flow.ts",
+        "src/modules/mo/store.ts",
+        "src/modules/mo/mo.css",
+        "src/modules/mo/timing.ts",
+        "src/modules/mo/MoModule.tsx",
+        "src/modules/mo/ui/mount.ts",
+        "src/modules/mo/ui/parts.ts",
+        "src/modules/mo/ui/director.ts",
+        "src/modules/mo/ui/shots.ts"
+      ],
+      "modes": [
+        "desktop",
+        "phone"
+      ],
+      "modeSizes": {
+        "phone": "phones"
+      },
+      "everyMode": {
+        "sizes": [
+          "390x664"
+        ],
+        "tiers": [
+          "full"
+        ]
+      },
+      "demo": true
+    },
+    {
+      "id": "mo-engine",
+      "label": "the MO judges in the engine: `src/chem/mo.ts`, `src/chem/mo-assess.ts`",
+      "paths": [
+        "src/chem/mo.ts",
+        "src/chem/mo-assess.ts"
+      ],
+      "modes": [],
+      "vitest": [
+        "mo-engine",
+        "mo-assess",
+        "mo-flow",
+        "mo-play"
+      ],
+      "demo": true
+    },
+    {
+      "id": "kit",
+      "label": "`src/kit/`, `src/theme/`",
+      "paths": [
+        "src/kit/",
+        "src/theme/"
+      ],
+      "modes": "all",
+      "checks": [
+        "lewis",
+        "ghost",
+        "snap"
+      ]
+    },
+    {
+      "id": "lewis",
+      "label": "`src/modules/lewis/`",
+      "paths": [
+        "src/modules/lewis/"
+      ],
+      "modes": [],
+      "checks": [
+        "lewis",
+        "ghost"
+      ]
+    },
+    {
+      "id": "shell",
+      "label": "`src/shell/`, `src/app/`, `src/modules/registry.ts`",
+      "paths": [
+        "src/shell/",
+        "src/app/",
+        "src/modules/registry.ts"
+      ],
+      "modes": [],
+      "checks": [
+        "lewis",
+        "shell",
+        "ghost"
+      ]
+    },
+    {
+      "id": "check-mo",
+      "label": "`scripts/check-mo.mjs`, `scripts/check-mo-guided.mjs`, `scripts/lib/mo-terms-path.mjs`",
+      "paths": [
+        "scripts/check-mo.mjs",
+        "scripts/check-mo-guided.mjs",
+        "scripts/lib/mo-terms-path.mjs"
+      ],
+      "modes": [],
+      "script": true,
+      "modesText": "for check-mo.mjs, the modes of the sections its changed lines fall in (every mode for a change above the first section); for the other two, the modes they run"
+    },
+    {
+      "id": "check-demo",
+      "label": "`scripts/check-mo-demo.mjs`",
+      "paths": [
+        "scripts/check-mo-demo.mjs"
+      ],
+      "modes": [],
+      "script": true,
+      "demoRound": true
+    },
+    {
+      "id": "check-lewis",
+      "label": "`scripts/check-browser.mjs`, `scripts/check-board.mjs`, `scripts/check-shapes.mjs`, `scripts/check-exercise.mjs`",
+      "paths": [
+        "scripts/check-browser.mjs",
+        "scripts/check-board.mjs",
+        "scripts/check-shapes.mjs",
+        "scripts/check-exercise.mjs"
+      ],
+      "modes": [],
+      "script": true,
+      "checks": [
+        "lewis",
+        "shell"
+      ]
+    },
+    {
+      "id": "check-kit",
+      "label": "`scripts/check-ghost.mjs`, `scripts/check-orb.mjs`, `scripts/snap-dom.mjs`, `scripts/lib/snap.mjs`, `scripts/lib/lewis-path.mjs`",
+      "paths": [
+        "scripts/check-ghost.mjs",
+        "scripts/check-orb.mjs",
+        "scripts/snap-dom.mjs",
+        "scripts/lib/snap.mjs",
+        "scripts/lib/lewis-path.mjs"
+      ],
+      "modes": [],
+      "script": true,
+      "checks": [
+        "ghost",
+        "orb",
+        "snap"
+      ]
+    }
+  ],
+  "scriptModes": {
+    "scripts/check-mo-guided.mjs": [
+      "guided",
+      "motion",
+      "extras",
+      "predict",
+      "still",
+      "lite",
+      "land"
+    ],
+    "scripts/lib/mo-terms-path.mjs": [
+      "terms"
+    ]
+  },
+  "sections": {
+    "scripts/check-mo.mjs": [
+      {
+        "from": "^/\\*\\* Opens /mo pinned to a tier",
+        "modes": [
+          "desktop",
+          "phone"
+        ]
+      },
+      {
+        "from": "^// M-DIAG \\(W4b\\): `guided`",
+        "modes": [
+          "guided"
+        ]
+      },
+      {
+        "from": "^// M-DIAG \\(W4b\\): `motion`",
+        "modes": [
+          "motion"
+        ]
+      },
+      {
+        "from": "^// M-GUIDED \\(W4b\\): the guided panel's subcommands",
+        "modes": [
+          "guided",
+          "motion",
+          "extras",
+          "predict",
+          "still",
+          "lite",
+          "land"
+        ]
+      },
+      {
+        "from": "^// M-TERMS \\(W4b\\): the key-term cards",
+        "modes": [
+          "terms"
+        ]
+      },
+      {
+        "from": "^// M-3D: the 3D shape card",
+        "modes": [
+          "3d"
+        ]
+      },
+      {
+        "from": "^// M-FOUND \\(W4b\\): `found`",
+        "modes": [
+          "found",
+          "found-motion"
+        ]
+      },
+      {
+        "from": "^// DEMO-ITEMS: ",
+        "modes": [
+          "found-items",
+          "found"
+        ]
+      },
+      {
+        "from": "^// M-MAP \\(W5\\): `map`",
+        "modes": [
+          "map"
+        ]
+      }
+    ]
+  }
+}

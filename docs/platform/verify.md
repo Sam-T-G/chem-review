@@ -10,6 +10,72 @@ What each check proves, when to run it, and what to do when it fails. Nothing is
 | 2 | `pnpm verify` | Typecheck, lint, every unit test, the repo's structure rules, and a production web build in `dist/` | Before you call anything done |
 | 3 | The browser checks below | A student can do it with a real mouse and a real finger | Any change to what a student sees or touches |
 
+## Four tiers of checks (CHECK-AUDIT-2026-11-30, accepted by the lead 2026-11-30)
+
+Browser runs and the wait for a browser slot take the time; `pnpm verify` takes about a minute. So each tier runs only what can find something new at that point.
+
+1. While you edit: `pnpm exec vitest related <changed files> --run`, `pnpm typecheck` when types change, and at most one browser mode at one size and tier for the screen you are changing (`check-mo.mjs extras 390x664`). No verify, no evidence, no matrix.
+2. Round end (builder): `CI=true pnpm verify`, then the modes for the files you touched at 1360x840 and 390x664 in Full and Still. Your last round before you hand over also runs them at 844x340 and 320x568 in Full. Timing rows are not judged at shared load. `pnpm check:changed` prints these commands.
+3. Landing (lead): verify on a detached snapshot of the tip; the affected modes at 1360x840, 390x664, 375x548, 320x568 and 844x340 in Full and Still, plus 390x844 Full for the tall-phone pitch row; every other MO mode once at 390x664 Full; `check-mo-demo.mjs` at 390x664 Full when lesson flow, judges, gates or the map changed; the Lewis suites and check-ghost only for kit, theme, Lewis or shell paths. After the squash, `node scripts/land.mjs <branch> --after` compares the trees: the same tree needs no second verify. `pnpm check:changed --landing` prints the browser set.
+4. Release, once before the MO card opens: verify on the exact commit, every MO mode at all 8 sizes in Full, Lite and Still, the demo at its three settings, every Lewis suite, check-ghost, the snap-dom diff against `main`, check-orb, check-browser shell, and the timing rows solo three times each. `pnpm check:changed --release` prints it.
+
+### Tiers in the MO checks
+
+Every `check-mo.mjs` mode runs Full and Still when no tier is named (`tiersOf` in `scripts/lib/check-plan.mjs`). Name Lite to run it (`check-mo.mjs map 390x664 lite`); the `lite` mode is always Lite. Each mode also takes `[sizes] [tiers]`: `desktop` and `phone` keep their own sizes, `3d` takes `desktop|phone [tiers]`, and `terms` takes `desktop`, `phone` or a size list.
+
+`land` runs each of its rows once per size: a layout row (items 3, 6 with M2 and B1, 8, 9: does a line or tray fit and stay in view) in Still, and a film row (items 1, 2, 4, 5, W5, H8: what a shot shows and when) or a flow row (item 7, M1, the hand-off rows) in Full. A run without a row's own tier runs it in the run's first tier, so `land 844x340 full` still runs the layout rows. The log prints `land rows <size> <tier>: ...` for each session and `land <size> <tier>: row <id>` as each row starts. `--every-tier` runs every row in every tier named, as the release matrix does. The row list and each row's class are `LAND_ROWS` in `scripts/lib/check-plan.mjs`, and a test fails when it and the `on('<id>')` calls in `scripts/check-mo-guided.mjs` differ.
+
+`MB_DRY=1` before a check prints the sessions it would open (`dry: <size> <tier>`) with no browser and no server. `tests/check-plan.test.ts` reads the default tiers and sizes of each mode this way. `MB_TRACE=1` prints each press and page open of a real run, so a run that stops can be placed (M-0020).
+
+### `pnpm check:changed`
+
+```bash
+pnpm check:changed                       # round end: the commands for what differs from lead/mo-hooks
+pnpm check:changed <base>                # against another base
+pnpm check:changed --landing             # the landing browser set (lead)
+pnpm check:changed --release             # the final matrix
+pnpm check:changed --files src/kit/painter.ts,src/modules/mo/words.ts   # for these paths instead of the diff
+pnpm check:changed --write-docs          # writes the table below from scripts/lib/check-table.json
+```
+
+- It reads `git diff --name-only <base>...HEAD` and adds what is not committed yet, so it works before your round's commit. It lists every changed path with its rows, and names a path with no row.
+- For `scripts/check-mo.mjs` it reads the changed lines and runs only the modes of the sections they fall in (a change above the first section runs every mode). A changed check also needs a red run on the old build: the output says how.
+- It prints commands and runs none. Serve your build on your port, `export MB_URL=http://localhost:<port> MB_LOCK_SLOTS=2`, then run them.
+- The table lives in `scripts/lib/check-table.json`. A new part folder, file or mode without a row fails `tests/check-plan.test.ts`.
+
+<!-- check-table:start (pnpm check:changed --write-docs writes this table from scripts/lib/check-table.json) -->
+| Files touched | Round end: modes at 1360x840 and 390x664, Full and Still | Also |
+|---|---|---|
+| an `AGENTS.md`, `CLAUDE.md` or other `.md` file | none | no browser check: check:repo in verify reads the docs |
+| `src/modules/mo/diagram/` | guided, motion, found | nothing more |
+| the guided panel: `src/modules/mo/ui/panel.ts`, `src/modules/mo/cue.ts` | guided, extras, predict, still, land, motion | lite in the release matrix; check-mo-demo at landing |
+| `src/modules/mo/foundations/` | found, found-motion, found-items | check-mo-demo at landing |
+| `src/modules/mo/map/` | map | guided at 390x664 Full (the seams between the map and the lessons); check-mo-demo at landing |
+| words, coach, terms: `src/modules/mo/words.ts`, `src/modules/mo/words-found.ts`, `src/modules/mo/words-nav.ts`, `src/modules/mo/words-steps.ts`, `src/modules/mo/coach.ts`, `src/modules/mo/foundations/coach.ts`, `src/modules/mo/terms.ts` | terms (at 390x664 only) | `pnpm exec vitest run mo-words mo-termcards` |
+| `src/modules/mo/orbital3d/` | 3d | nothing more |
+| practice/ (P-PRACTICE, not built yet) | practice | check-mo-demo at landing |
+| shared: `src/modules/mo/actions.ts`, `src/modules/mo/contract.ts`, `src/modules/mo/plug.ts`, `src/modules/mo/flow.ts`, `src/modules/mo/store.ts`, `src/modules/mo/mo.css`, `src/modules/mo/timing.ts`, `src/modules/mo/MoModule.tsx`, `src/modules/mo/ui/mount.ts`, `src/modules/mo/ui/parts.ts`, `src/modules/mo/ui/director.ts`, `src/modules/mo/ui/shots.ts` | desktop, phone | phone at every phone size; every MO mode at 390x664 Full; check-mo-demo at landing |
+| the MO judges in the engine: `src/chem/mo.ts`, `src/chem/mo-assess.ts` | none | `pnpm exec vitest run mo-engine mo-assess mo-flow mo-play`; check-mo-demo at landing |
+| `src/kit/`, `src/theme/` | every MO mode | the Lewis suites at both sizes; check-ghost; the snap-dom diff |
+| `src/modules/lewis/` | none | the Lewis suites at both sizes; check-ghost |
+| `src/shell/`, `src/app/`, `src/modules/registry.ts` | none | the Lewis suites at both sizes; check-browser shell; check-ghost |
+| `scripts/check-mo.mjs`, `scripts/check-mo-guided.mjs`, `scripts/lib/mo-terms-path.mjs` | for check-mo.mjs, the modes of the sections its changed lines fall in (every mode for a change above the first section); for the other two, the modes they run | a red run on the old build |
+| `scripts/check-mo-demo.mjs` | none | check-mo-demo at both sizes, Full; a red run on the old build |
+| `scripts/check-browser.mjs`, `scripts/check-board.mjs`, `scripts/check-shapes.mjs`, `scripts/check-exercise.mjs` | none | the Lewis suites at both sizes; check-browser shell; a red run on the old build |
+| `scripts/check-ghost.mjs`, `scripts/check-orb.mjs`, `scripts/snap-dom.mjs`, `scripts/lib/snap.mjs`, `scripts/lib/lewis-path.mjs` | none | check-ghost; check-orb; the snap-dom diff; a red run on the old build |
+<!-- check-table:end -->
+
+### Landing: `scripts/land.mjs`
+
+```bash
+node scripts/land.mjs <branch> [--into <ref>]   # before the squash, in the lead checkout
+node scripts/land.mjs <branch> --after          # after the squash
+```
+
+- Before: `git merge-tree --write-tree --name-only <ref> <branch>` (`<ref>` is HEAD unless named). On a conflict it lists the files and stops with exit 1. Clean: it says whether the merged tree is the branch's own tree, lists the files that differ when it is not, and prints the commands for the lead (verify on a detached snapshot, check:changed --landing, the squash, the `--after` step).
+- After: `HEAD^{tree}` against `<branch>^{tree}`. The same tree needs no post-land verify and no merged-tree rerun. Different trees: it lists the files and prints verify and the affected modes at 390x664 Full.
+- It runs only `merge-tree`, `rev-parse`, `diff`, `merge-base` and `symbolic-ref`, and refuses any other git command. The lead runs every history command.
+
 ## Browser checks (D-0013)
 
 They run against the production build, so build and serve it first.

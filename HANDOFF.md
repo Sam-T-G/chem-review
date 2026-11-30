@@ -2,6 +2,19 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-30 (platform) P-CHECKS: tier defaults full,still, land's row split, pnpm check:changed and scripts/land.mjs
+
+On `platform/check-tiers` from lead/mo-hooks d61919c. The check plan of CHECK-AUDIT-2026-11-30 (sections 6, 8, 9), which the lead accepted. Tests first in `tests/check-plan.test.ts` (red log: P-CHECKS scratch folder, `red-before-scripts.log`).
+- Tiers: every `check-mo.mjs` mode runs Full and Still when no tier is named (`tiersOf` in `scripts/lib/check-plan.mjs`); Lite runs by name (`map 390x664 lite`, the `lite` mode) and in `check:changed --release`. `desktop`, `phone`, `motion`'s board half, `found-motion` and `3d` now take a tier list too (they had three tiers written in); `terms` takes a size list.
+- `land`: each row runs once per size, layout rows (items 3, 6 with M2 and B1, 8, 9) in Still, film rows (1, 2, 4, 5, W5, H8) and flow rows (7, M1, the hand-off) in Full; setup that a later row reads still runs in both. A run without a row's tier runs it in its first tier. `--every-tier` keeps the old matrix. The log prints `land rows <size> <tier>: ...`.
+- `extras` with sizes named now also runs the head-fit rows at a named 320x568, 844x340 or 900x700 (before, only a run with no sizes did).
+- `MB_DRY=1`: `launch()` gives a dry session that prints the session's size and tier and stops; the tests read each mode's default sessions that way.
+- `pnpm check:changed [base] [--landing | --release | --files a,b]` prints the commands from `scripts/lib/check-table.json`; `--write-docs` writes the table into docs/platform/verify.md (a test fails when they differ, or when a file, folder or mode under MO has no row). `scripts/land.mjs <branch>`: merge-tree first, stops on conflicts; `--after` compares the trees. It only reads git.
+- Checked: `CI=true pnpm verify` exit 0 (2652 tests); `check-mo.mjs land 390x664` with the split, 58 passed, 1 failed (item 9, debt GD11, in Still where it belongs); `pnpm check:changed` and `scripts/land.mjs` run on this branch. No new browser assert, so no red run on the old build; the new tests' red run is in the scratch log.
+- Found, outside this package: in `land` at 390x664 Full, item 1's L10 case and M1 each press `.mo-footrow [data-act]` with a `.catch`, find no Next, and wait out `aim()`'s 40 tries (about 3.5 min each, 7 of the session's 10 min). The presses were there before this change.
+- Asks (lead): rule on the row choices I made beyond the brief's table (P-CHECKS return); `scripts/lib/browser.mjs` has no row yet.
+- Next: the lead's landing script can call `node scripts/land.mjs <branch>` and `--after`; FINISH-BRIEF "Checks and gates" can point at `pnpm check:changed`.
+
 ## 2026-11-30 (mo) P-PLAY: the MO playthrough as vitest tests (no browser)
 
 On `mo/playthrough` from 4aacd9c. Tests only; no file under src/ changed.

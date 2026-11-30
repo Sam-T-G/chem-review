@@ -18,19 +18,28 @@
 //   MB_URL=http://localhost:5225 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs desktop
 //   MB_URL=http://localhost:5225 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs phone
 import { baseUrl, countTrace, launch, loadAverage, PHONE_HEIGHTS, SIZES, sizeOf } from './lib/browser.mjs'
+import { tiersOf } from './lib/check-plan.mjs'
 import { cardState, setScreen, writeSentence } from './lib/mo-terms-path.mjs'
 
 const mode = process.argv[2] ?? 'desktop'
-// M-TERMS (W4b): `check-mo.mjs terms desktop|phone` runs the key-term section at the end of this file
-if (mode === 'terms') process.exit(await termsCheck(process.argv[3] ?? 'desktop'))
+// P-CHECKS (CHECK-AUDIT-2026-11-30 §6): the positional arguments after the mode, and its flags. A tier list not passed
+// is full,still (tiersOf); Lite runs when it is named and in the release matrix (pnpm check:changed --release).
+// `land` alone takes --every-tier (every row in every tier; otherwise layout rows run in Still, film rows in Full).
+const ARGS = process.argv.slice(3).filter((a) => !a.startsWith('--'))
+ARGS.flags = process.argv.slice(3).filter((a) => a.startsWith('--'))
+const USAGE = 'usage: node scripts/check-mo.mjs desktop|phone|guided|motion|extras|predict|still|lite|land|3d|found|found-motion|found-items|map|terms [sizes] [tiers] (3d: desktop|phone [tiers]; land: [--every-tier])'
+if (ARGS.flags.some((f) => !(mode === 'land' && f === '--every-tier'))) {
+  console.log(`check-mo ${mode} takes no ${ARGS.flags.join(' ')}\n${USAGE}`)
+  process.exit(2)
+}
+// M-TERMS (W4b): `check-mo.mjs terms desktop|phone|<sizes> [tiers]` runs the key-term section at the end of this file
+if (mode === 'terms') process.exit(await termsCheck(ARGS[0] ?? 'desktop', ARGS[1]))
 /** Subcommands each W4b package adds in its own section at the end of this file (MO11): name -> async (args) => sessions. */
 const SUBCOMMANDS = {}
 if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion', 'extras', 'predict', 'still', 'lite', 'land', '3d', 'found', 'found-motion', 'found-items', 'map'].includes(mode)) {
-  console.log('usage: node scripts/check-mo.mjs desktop|phone|guided|motion|extras|predict|still|lite|land|3d|found|found-motion|found-items|map|terms [sizes] [tiers]')
+  console.log(USAGE)
   process.exit(2)
 }
-const sizes = mode === 'desktop' ? [SIZES.desktop] : PHONE_HEIGHTS
-const TIERS = ['full', 'lite', 'still']
 
 let passed = 0
 const failed = []
@@ -40,7 +49,7 @@ const tally = (s) => {
   for (const e of s.errors) failed.push(`${s.size.name}: page error ${e.split('\n')[0]}`)
 }
 // M-3D: `check-mo.mjs 3d desktop|phone` runs the 3D card's rows (section "M-3D" at the end of this file)
-if (mode === '3d') process.exit(await shape3d(process.argv[3] ?? 'desktop'))
+if (mode === '3d') process.exit(await shape3d(ARGS[0] ?? 'desktop', tiersOf(ARGS[1])))
 
 /** Opens /mo pinned to a tier and waits for the handle. */
 async function open(s, tier) {
@@ -184,7 +193,7 @@ async function failedRead() {
 // the subcommands register in their sections below this line, so the run starts after the whole file has loaded
 setTimeout(() => void (SUBCOMMANDS[mode] ? runSub() : runSizes()), 0)
 async function runSub() {
-  for await (const s of SUBCOMMANDS[mode](process.argv.slice(3))) {
+  for await (const s of SUBCOMMANDS[mode](ARGS)) {
     tally(s)
     await s.close()
   }
@@ -193,6 +202,9 @@ async function runSub() {
   process.exit(failed.length ? 1 : 0)
 }
 async function runSizes() {
+// P-CHECKS: [sizes] [tiers] as the subcommands take them; each mode's own sizes and full,still when not named
+const sizes = ARGS[0] ? ARGS[0].split(',').map((x) => sizeOf(x).name) : mode === 'desktop' ? [SIZES.desktop] : PHONE_HEIGHTS
+const TIERS = tiersOf(ARGS[1])
 console.log(`check-mo ${mode} against ${baseUrl()} (${sizes.join(', ')}; tiers ${TIERS.join(', ')})`)
 for (const size of sizes)
   for (const tier of TIERS) {
@@ -246,7 +258,7 @@ const toastText = (s) => s.eval(() => (document.querySelector('.mo .mo-toast.is-
 
 async function* guidedFill(args) {
   const sizes = args[0] ? args[0].split(',').map((x) => sizeOf(x).name) : [SIZES.desktop, ...PHONE_HEIGHTS]
-  const tiersFor = (size) => (args[1] ? args[1].split(',') : size === SIZES.desktop || size === '390x664' ? ['full', 'lite', 'still'] : ['full'])
+  const tiersFor = (size) => (args[1] ? tiersOf(args[1]) : size === SIZES.desktop || size === '390x664' ? tiersOf() : ['full'])
   console.log(`check-mo guided (M-DIAG fill steps) against ${baseUrl()}`)
   for (const size of sizes)
     for (const tier of tiersFor(size)) {
@@ -542,9 +554,10 @@ async function followShot(s, sample) {
 
 async function* boardMotion(args) {
   const sizes = args[0] ? args[0].split(',').map((x) => sizeOf(x).name) : [SIZES.desktop, '390x664']
-  console.log(`check-mo motion (M-DIAG board) against ${baseUrl()}`)
+  const tiers = tiersOf(args[1])
+  console.log(`check-mo motion (M-DIAG board) against ${baseUrl()} (${sizes.join(', ')}; ${tiers.join(', ')})`)
   for (const size of sizes)
-    for (const tier of ['full', 'lite', 'still']) {
+    for (const tier of tiers) {
       const s = await launch({ size, reducedMotion: tier === 'still', census: true })
       const tag = `${size} ${tier}`
       try {
@@ -929,19 +942,21 @@ async function termsCase(s, tag, phone) {
   s.ok(scroll.w <= scroll.iw, `${tag}: no sideways scroll (${scroll.w} > ${scroll.iw})`)
 }
 
-async function termsCheck(which) {
-  const sizes = which === 'phone' ? ['390x844', '375x548', '390x664'] : [SIZES.desktop]
-  console.log(`check-mo terms ${which} against ${baseUrl()} (${sizes.join(', ')}; tiers full, still)`)
+async function termsCheck(which, tiersArg) {
+  // P-CHECKS: desktop, phone (its three sizes) or a comma list of sizes; tiers full,still unless named
+  const sizes = which === 'phone' ? ['390x844', '375x548', '390x664'] : which === 'desktop' ? [SIZES.desktop] : which.split(',').map((x) => sizeOf(x).name)
+  const tiers = tiersOf(tiersArg)
+  console.log(`check-mo terms ${which} against ${baseUrl()} (${sizes.join(', ')}; tiers ${tiers.join(', ')})`)
   let passed = 0
   const failed = []
   for (const size of sizes)
-    for (const tier of ['full', 'still']) {
+    for (const tier of tiers) {
       const s = await launch({ size, reducedMotion: tier === 'still' })
       const tag = `terms ${size} ${tier}`
       try {
         await s.goto(`/mo?fx=${tier}`)
         const ok = await s.page.waitForFunction(() => !!window.__mo && !!document.querySelector('.mo'), null, { timeout: 15000 }).then(() => true, () => false)
-        if (s.ok(ok, `${tag}: /mo opens`)) await termsCase(s, tag, which === 'phone')
+        if (s.ok(ok, `${tag}: /mo opens`)) await termsCase(s, tag, size !== SIZES.desktop)
       } catch (e) {
         s.failed.push(`${tag}: ${String(e).split('\n')[0]}`)
         console.log(`  ERROR ${tag}: ${String(e).split('\n').slice(0, 3).join(' ')}`)
@@ -1517,15 +1532,17 @@ async function shapeLite(s, tag) {
   await s.press('.mo [data-act="shape-close"]')
 }
 
-async function shape3d(which) {
+async function shape3d(which, tiers) {
   const sizes = which === 'phone' ? [SIZES.phone] : [SIZES.desktop]
-  console.log(`check-mo 3d ${which} against ${baseUrl()} (${sizes.join(', ')})`)
+  console.log(`check-mo 3d ${which} against ${baseUrl()} (${sizes.join(', ')}; ${tiers.join(', ')})`)
   for (const size of sizes) {
-    for (const [tier, body] of [['full', shapeFull], ['still', shapeStill], ['lite', shapeLite]]) {
+    for (const [tier, body] of [['full', shapeFull], ['still', shapeStill], ['lite', shapeLite]].filter(([t]) => tiers.includes(t))) {
       const s = await shapeRun(size, tier, body)
       tally(s)
       await s.close()
     }
+    // the rows below run in Full only, so a run that names other tiers leaves them out
+    if (!tiers.includes('full')) continue
     const t = await shapeRun(size, 'full', shapeTimers, { clock: true })
     tally(t)
     await t.close()
@@ -1540,14 +1557,14 @@ async function shape3d(which) {
     tally(s)
     await s.close()
   }
-  if (which !== 'phone') {
+  if (which !== 'phone' && tiers.includes('full')) {
     const l = await shapeRun('844x340', 'full', shapeLandscape)
     tally(l)
     await l.close()
   }
   // the poster card, the switch off (PM-2026-11-28-m3d): every tier, and 844 x 340 with the desktop run
   for (const size of which === 'phone' ? [SIZES.phone] : [SIZES.desktop, '844x340'])
-    for (const tier of ['full', 'lite', 'still']) {
+    for (const tier of tiers) {
       const p = await shapeRun(size, tier, shapePosterCard, { poster: true })
       tally(p)
       await p.close()
@@ -1641,7 +1658,7 @@ const ownLabelClear = (s) => s.eval(() => {
 
 async function* found(args) {
   const sizes = args[0] ? args[0].split(',').map((x) => sizeOf(x).name) : [SIZES.desktop, '390x664', '375x548']
-  const tiersFor = (size) => (args[1] ? args[1].split(',') : size === '375x548' ? ['full'] : ['full', 'lite', 'still'])
+  const tiersFor = (size) => (args[1] ? tiersOf(args[1]) : size === '375x548' ? ['full'] : tiersOf())
   console.log(`check-mo found (M-FOUND, L0 to L3 and L6) against ${baseUrl()}`)
   for (const size of sizes)
     for (const tier of tiersFor(size)) {
@@ -2027,7 +2044,7 @@ async function* foundMotion(args) {
   console.log(`check-mo found-motion (M-FOUND shots) against ${baseUrl()}`)
   const within = (got, want) => got !== undefined && Math.abs(got - want) <= Math.max(0.1 * want, 50)
   for (const size of sizes)
-    for (const tier of ['full', 'lite', 'still']) {
+    for (const tier of tiersOf(args[1])) {
       const s = await launch({ size, reducedMotion: tier === 'still', census: true })
       const tag = `${size} ${tier}`
       try {
@@ -2305,7 +2322,7 @@ async function demoItems(s, tag, tier) {
 
 async function* foundItems(args) {
   const sizes = args[0] ? args[0].split(',').map((x) => sizeOf(x).name) : [SIZES.desktop, '390x664']
-  const tiers = args[1] ? args[1].split(',') : ['full', 'still']
+  const tiers = tiersOf(args[1])
   console.log(`check-mo found-items (DEMO-ITEMS: L7 hold item, L10 compare items) against ${baseUrl()}`)
   for (const size of sizes)
     for (const tier of tiers) {
@@ -2738,7 +2755,7 @@ async function mapCase(s, size, tier) {
 
 async function* mapCheck(args) {
   const sizes = args[0] ? args[0].split(',').map((x) => sizeOf(x).name) : [SIZES.desktop, ...PHONE_HEIGHTS]
-  const tiers = args[1] ? args[1].split(',') : ['full', 'lite', 'still']
+  const tiers = tiersOf(args[1])
   console.log(`check-mo map (M-MAP) against ${baseUrl()} (${sizes.join(', ')}; ${tiers.join(', ')})`)
   for (const size of sizes)
     for (const tier of tiers) {

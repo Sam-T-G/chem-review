@@ -2,6 +2,14 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-11-30: P-CHECKS, the check plan in the scripts (builder session, team platform)
+
+On `platform/check-tiers` from lead/mo-hooks d61919c; the build from `CI=true pnpm verify` served on 5240, every browser run through `scripts/lib/browser.mjs --locked` with `MB_LOCK_SLOTS=2`.
+- `tests/check-plan.test.ts` failed first on the old scripts (22 of 49 red: three tiers by default, no row split, no table in this doc), then passed. Each mode's default sessions are read from its dry run (`MB_DRY=1`).
+- `check-mo.mjs land 390x664` (full,still by default): `land rows 390x664 full: item2 item4 item5 item1 W5 H8 item7 M1 handoff`, `land rows 390x664 still: item3 item8 item9 item6`; 58 passed, 1 failed, the failure item 9 (a line cut under the sticky pieces after a -70 px finger scroll), the GD11 debt that fails in every run (CHECK-AUDIT-2026-11-30 §4.5). The Full session took about 10 min, about 7 of them in two presses on `.mo-footrow [data-act]` (item 1's L10 case and M1) that find no Next and give up only after `aim()`'s 40 tries; both presses were there before this change, with the same `.catch`.
+- `check-mo.mjs desktop` with no arguments: 1360x840 in Full and Still only, 33 passed, 0 failed. `terms 390x664` (its phone rows now follow the size) and `extras 844x340` (the head-fit rows at a named size) did not get a browser slot in 30 min while other sessions' runners held slot 1, so they are not run; `land 1360x840` was stopped in its lock wait for the same reason.
+- Not covered: Lite at any size (it runs only by name now), the release matrix, and a `land.mjs --after` on a squash with a moved tip outside the made-up repos of the test.
+
 ## 2026-11-30: the MO playthrough at the model level (P-PLAY builder session, team mo)
 
 On `mo/playthrough` from lead/mo-hooks 4aacd9c. Tests only, in plain Node: `tests/mo-play.ts`, `mo-play.test.ts`, `mo-play-dead-ends.test.ts` (CHECK-AUDIT-2026-11-30 §5 items 1, 4 and 5).

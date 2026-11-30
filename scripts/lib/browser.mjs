@@ -155,6 +155,7 @@ function installProbe(win) {
  */
 export async function launch({ size = 'desktop', reducedMotion = false, census = false, seed = null, scale = 2 } = {}) {
   const v = sizeOf(size)
+  if (process.env.MB_DRY === '1') return drySession(v)
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
   const ctx = await browser.newContext({
     viewport: { width: v.width, height: v.height },
@@ -188,6 +189,36 @@ export async function launch({ size = 'desktop', reducedMotion = false, census =
   return new Session({ browser, ctx, page, cdp, size: v, reducedMotion })
 }
 
+/**
+ * The dry run (MB_DRY=1, P-CHECKS): no browser and no server. A session prints `dry launch: <size>`, then
+ * `dry: <size> <tier>` where it would open a page (the tier from `?fx=`), and stops there: every other call on it, or
+ * on its page, fails with "dry run", which the checks' own try blocks record. tests/check-plan.test.ts reads the
+ * sessions a check would open this way, so the tiers and sizes a mode runs by default are tested without a browser.
+ */
+function drySession(v) {
+  console.log(`dry launch: ${v.name}`)
+  const stop = () => Promise.reject(new Error('dry run'))
+  const deep = () => new Proxy(stop, { get: (_, k) => (k === 'then' ? undefined : deep()), apply: stop })
+  const s = {
+    size: v,
+    touch: v.touch,
+    passed: 0,
+    failed: [],
+    errors: [],
+    ok(cond) {
+      if (cond) this.passed++
+      return !!cond
+    },
+    async goto(path) {
+      console.log(`dry: ${v.name} ${/[?&]fx=([a-z]+)/.exec(path)?.[1] ?? 'auto'}`)
+      throw new Error('dry run')
+    },
+    async close() {},
+    page: deep(),
+  }
+  return new Proxy(s, { get: (t, k) => (k in t ? t[k] : k === 'then' ? undefined : deep()) })
+}
+
 export class Session {
   constructor({ browser, ctx, page, cdp, size, reducedMotion }) {
     Object.assign(this, { browser, ctx, page, cdp, size, reducedMotion })
@@ -208,7 +239,10 @@ export class Session {
   }
   wait(ms) { return this.page.waitForTimeout(ms) }
   eval(fn, arg) { return this.page.evaluate(fn, arg) }
-  async goto(path) { await this.page.goto(`${baseUrl()}${path}`, { waitUntil: 'networkidle' }) }
+  async goto(path) {
+    if (process.env.MB_TRACE === '1') console.log(`  trace ${this.size.name}: goto ${path}`)
+    await this.page.goto(`${baseUrl()}${path}`, { waitUntil: 'networkidle' })
+  }
   async close() { await this.browser.close() }
 
   /** The middle of the first element that matches `sel`, scrolled into view first. Null when it has no box. */
@@ -263,6 +297,7 @@ export class Session {
 
   /** Presses the first element that matches `sel` at its middle, once the hit test lands in it. */
   async press(sel, { after = 140 } = {}) {
+    if (process.env.MB_TRACE === '1') console.log(`  trace ${this.size.name}: press ${sel}`)
     const p = await this.aim(sel)
     await this.down(p)
     await this.up(p)
