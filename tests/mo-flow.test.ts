@@ -2380,3 +2380,125 @@ describe('M-MAP round 3 fixes', () => {
     expect(panelHtml(made)).toMatch(/data-k="pr-plus-PR-O2-PLUS"/)
   })
 })
+
+// =============================================================================================
+// M-PLAYFIX (2026-11-30): the three dead ends the model-level playthrough found (tests/mo-play.test.ts PLAY-1 to
+// PLAY-3; docs/mistakes.md M-0037 to M-0039)
+import { cueOf as playfixCue, h7Done } from '../src/modules/mo/ui/panel'
+
+describe("M-PLAYFIX: L10's test-out and Practice again run O2 (M-0037, ladder §5 P3 and item 5)", () => {
+  it('the test-out opens O2 in the independent phase with no warm-up prediction, then the three compare items close the gate', () => {
+    let s = testOut(initialState('lessons'), 'L10')
+    expect(here(s).phase).toBe('independent')
+    expect(s.entry).toBe('o2')
+    expect(s.masked).toEqual([])
+    s = runClean(s)
+    expect(here(s).streak.on).toEqual(['o2'])
+    for (const item of ['agree-N2', 'agree-F2', 'agree-O2']) {
+      expect(s.entry).toBe(`item:${item}`)
+      s = A.next(answerItem(s))
+    }
+    expect(here(s).known).toBe(true)
+    expect(s.solved).toContain('L10')
+  })
+  it('Practice again on L10 (the same testOut, with the lesson in the list) closes the same way', () => {
+    let s = initialState('lessons', ['L10'])
+    s = testOut({ ...s, refresher: { ...s.refresher, again: ['L10'] } }, 'L10')
+    expect(s.entry).toBe('o2')
+    s = runClean(s)
+    for (const item of ['agree-N2', 'agree-F2', 'agree-O2']) {
+      expect(s.entry).toBe(`item:${item}`)
+      s = A.next(answerItem(s))
+    }
+    expect(here(s).known).toBe(true)
+    expect(s.refresher.again).not.toContain('L10')
+  })
+  it("H7 (PR-O2-LEWIS's reveal) is due on the faded O2 after the prediction, never on the test-out's O2", () => {
+    let t = testOut(initialState('lessons'), 'L10')
+    t = toStep(t, 'G5.2')
+    expect(A.settled(t.answers['G5.1'])).toBe(true)
+    expect(h7Done(t)).toBe(false)
+    let f = A.openLesson(initialState('lessons'), 'L10')
+    f = A.answer(f, { item: 'PR-O2-LEWIS' }, num(0))
+    f = A.commitHook(f, 'paired')
+    f = A.next(f)
+    expect(f.entry).toBe('o2')
+    f = toStep(f, 'G5.2')
+    expect(h7Done(f)).toBe(true)
+  })
+})
+
+describe('M-PLAYFIX: the independent round never hands back a finished entry (M-0038, ladder §2.4)', () => {
+  it("no lesson's spiral list holds an entry of its own independent pool (layer 2: a spiral entry is from an earlier pool)", () => {
+    for (const id of LESSON_IDS) {
+      const l = LESSONS[id]
+      for (const p of [l.pools, ...(l.sets ?? []).map((x) => x.pools)]) expect(p.spiral.filter((e) => p.independent.includes(e)), id).toEqual([])
+    }
+  })
+  it('with every other pool entry waiting, Next opens the queued entry with the shortest wait, fresh, and out of the queue', () => {
+    for (const lesson of ['L4', 'L5'] as LessonId[]) {
+      const s0 = testOut(initialState('lessons'), lesson)
+      const first = s0.entry!
+      const others = LESSONS[lesson].pools.independent.filter((e) => e !== first)
+      const s = { ...s0, queue: [{ entry: 'h2', after: 9 }, ...others.map((entry, k) => ({ entry, after: 5 + k }))] }
+      const n = A.nextSpecies(s)
+      expect(n.entry, lesson).toBe(others[0])
+      expect(n.answers).toEqual({})
+      expect(n.queue.map((q) => q.entry)).not.toContain(others[0])
+    }
+  })
+  it('L4 and L5: Next after each independent entry opens a new one, and the streak counts each entry once', () => {
+    for (const lesson of ['L4', 'L5'] as LessonId[]) {
+      let s = testOut(initialState('lessons'), lesson)
+      for (let i = 0; i < 6 && !here(s).known; i++) {
+        const before = here(s).streak.count
+        const entry = s.entry
+        s = runClean(s)
+        expect(s.entry === entry && !here(s).known, `${lesson} ${entry}`).toBe(false)
+        expect(here(s).streak.count - before).toBeLessThanOrEqual(1)
+      }
+      expect(here(s).known, lesson).toBe(true)
+    }
+  })
+})
+
+describe('M-PLAYFIX: G5.1 after a wrong Check (M-0039, steps-g4-g7.md §5.1)', () => {
+  const m = { key: 'sigma1s', spot: 'left' } as const
+  it('a wrong Check on a marked paired electron moves the glow to the electrons; a changed mark brings it back to Check', () => {
+    let s = toStep(at('L5', 'he2'), 'G5.1')
+    expect(A.stepMode(s, 'G5.1')).not.toBe('faded')
+    s = A.toggleMark(s, m)
+    expect(playfixCue(s)).toBe('check')
+    s = A.answer(s, { step: 'G5.1' }, { kind: 'marks', marks: s.board.marks })
+    expect(s.answers['G5.1']).toMatchObject({ right: false, tries: 1 })
+    expect(playfixCue(s)).toBe('slots')
+    s = A.toggleMark(s, m)
+    expect(playfixCue(s)).toBe('check')
+  })
+  it("the same after the glow's timed move to Check (local.g51Moved), and with no marks on a species with unpaired electrons", () => {
+    let s = toStep(at('L5', 'he2'), 'G5.1')
+    s = A.toggleMark(s, m)
+    s = A.answer(s, { step: 'G5.1' }, { kind: 'marks', marks: s.board.marks })
+    expect(playfixCue(s, { boxes: new Set(), g51Moved: true })).toBe('slots')
+    let u = toStep(at('L5', 'h2-m1'), 'G5.1')
+    expect(playfixCue(u, { boxes: new Set(), g51Moved: true })).toBe('check')
+    u = A.answer(u, { step: 'G5.1' }, { kind: 'marks', marks: [] })
+    expect(u.answers['G5.1']).toMatchObject({ right: false, tries: 1 })
+    expect(playfixCue(u, { boxes: new Set(), g51Moved: true })).toBe('slots')
+  })
+  it('the faded G5.1 steppers keep their own cue (L5 faded H2^+)', () => {
+    const s = toStep(at('L5', 'h2-p1', 'faded'), 'G5.1')
+    expect(A.stepMode(s, 'G5.1')).toBe('faded')
+    expect(playfixCue(s)).toMatch(/^stepper:/)
+  })
+  it('after a wrong Check the how-to line says to change the marks', () => {
+    let s = toStep(at('L5', 'he2'), 'G5.1')
+    const plain = (x: State) => panelHtml(x).replace(/<[^>]+>/g, '').replace(/&quot;/g, '"')
+    const fix = text('w.g5-1.howto.fix', { btn: text('w.g5-1.btn.check') })
+    expect(plain(s)).not.toContain(fix)
+    s = A.toggleMark(s, m)
+    s = A.answer(s, { step: 'G5.1' }, { kind: 'marks', marks: s.board.marks })
+    expect(plain(s)).toContain(fix)
+    expect(plain(s)).not.toContain(text('w.g5-1.howto'))
+  })
+})

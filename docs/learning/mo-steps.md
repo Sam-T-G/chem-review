@@ -32,3 +32,8 @@ Built in `src/modules/mo/foundations/items.ts` as two foundations screens inside
 - L10, independent phase: for N2, F2 and O2, "Do the Lewis structure and the MO diagram agree about unpaired electrons?" shows the Lewis structure (from the Lewis engine) beside the filled MO diagram. "They agree" or "They don't agree", first pick final, as the pick pill. N2 and F2 agree; O2 does not. A miss resets L10's one-pass streak.
 - Neither screen labels a bond order or an unpaired count; the student reads them off the drawn electrons and dots.
 
+
+## Test-outs and the independent round (M-PLAYFIX)
+
+- L10's "I've done this before" and its Practice again open O2 first in the independent phase, with no Lewis warm-up prediction, then the three compare items. That is L10's one-pass gate, and the same evidence placement probe P3 gives L10 (ladder §5). A miss in "I've done this before" drops to the lesson from its start, as every test-out does; Practice again keeps going in the independent phase (M-0037).
+- A spiral entry is a species from an earlier lesson's pool that is not in the lesson's own independent pool (ladder §2.4 layer 2): L4's are H2 and H2⁺, L5's the same. When every other pool entry is waiting to come back, Next opens the one with the shortest wait, so Next never shows the finished entry again (M-0038).

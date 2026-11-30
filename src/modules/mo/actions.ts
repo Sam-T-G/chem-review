@@ -1044,7 +1044,13 @@ function guidedNextEntry(s: State): State {
     const waiting = s.queue.some((q) => q.entry === e && q.after > 0)
     if ((e !== s.entry && !waiting) || pool.length === 1) return openEntry(roundAt(s, e), e)
   }
-  return s
+  // ---- M-PLAYFIX (M-0038): every other pool entry waits, so the queued entry with the shortest wait comes now; Next
+  // never hands back the finished entry, whose end would count again on every press
+  const soonest = s.queue.filter((q) => q.entry !== s.entry && !q.entry.startsWith(REFRESHER_MARK)).sort((a, b) => a.after - b.after)[0]
+  if (soonest) return openEntry({ ...s, queue: s.queue.filter((q) => q !== soonest) }, soonest.entry)
+  const e = pool[(at + 1 + pool.length) % pool.length]
+  return e ? openEntry(roundAt(s, e), e) : s
+  // ---- end M-PLAYFIX
 }
 
 /** Start a phase: its first entry; the independent phase queues the spiral entries, about 1 in 4 (ladder §2.4). */
@@ -1065,6 +1071,12 @@ function roundAt(s: State, entry: string): State {
 
 function guidedTestOut(s: State, lesson: LessonId): State {
   const at = goTo(s, lesson, null)
+  // ---- M-PLAYFIX (M-0037): L10's gate is one pass of O2 and the three compare items (ladder L10 gate), and O2 runs as
+  // its faded phase (PM S-6), so its test-out (and Practice again) opens O2 first in the independent phase, as P3 gives
+  // L10 "O2 and the compare items" (ladder §5). No warm-up prediction: that is the lesson's teaching lead-in. The round
+  // then starts at the pool's first entry.
+  if (lesson === 'L10') return openEntry({ ...at, ladder: { main: { ...here(at), phase: 'independent' } } }, 'o2')
+  // ---- end M-PLAYFIX
   return startPhase({ ...at, ladder: { main: { ...here(at), phase: null } } }, 'independent')
 }
 

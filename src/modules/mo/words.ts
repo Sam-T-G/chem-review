@@ -95,6 +95,8 @@ export const OWN_WORDS = {
   'w.map.lu.unpaired': '{S}: {lines}, {unpaired}',
   'w.map.lu.apart': '{S}: no bond',
   'w.map.phases.done': 'All 3 phases done',
+  // M-PLAYFIX (M-0039): G5.1's how-to line after a wrong Check
+  'w.g5-1.howto.fix': 'Change your marks: tap an electron to mark it or unmark it. Then tap "{btn}" again.',
 } as const
 /** The rows learning still has to review (all of OWN_WORDS). */
 export const NEEDS_REVIEW: readonly (keyof typeof OWN_WORDS)[] = Object.keys(OWN_WORDS) as (keyof typeof OWN_WORDS)[]

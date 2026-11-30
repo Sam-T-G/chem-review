@@ -377,7 +377,8 @@ export const LESSONS: Readonly<Record<LessonId, Lesson>> = {
     title: 'Bond order',
     k: LESSON_K.L4,
     steps: states({ ...R_G1, G2: 'P', G3: 'R', 'G4.1': 'N', 'G4.2': 'N', 'G4.3': 'N', 'G4.4': 'N' }),
-    pools: pools(['item:F2-6', 'h2'], ['h2-p1'], ['h2-m1', 'he2-p1', 'he2'], ['h2', 'he2', 'h2-p1', 'h2-m1', 'he2-p1']),
+    // spiral from L3 (ladder L4): L3's species outside L4's own pool, so no pool entry waits as a spiral (M-0038)
+    pools: pools(['item:F2-6', 'h2'], ['h2-p1'], ['h2-m1', 'he2-p1', 'he2'], ['h2', 'h2-p1']),
     streak: 2,
     clean: steps('G4.1', 'G4.2', 'G4.3', 'G4.4'),
     coverage: [kind('boHalf(s)', boHalf), kind('boZero(s)', boZero)],
@@ -394,7 +395,8 @@ export const LESSONS: Readonly<Record<LessonId, Lesson>> = {
     title: 'Unpaired electrons',
     k: LESSON_K.L5,
     steps: states({ ...R_G1, G2: 'P', G3: 'R', ...R_G4, 'G5.1': 'N', 'G5.2': 'N' }),
-    pools: pools(['h2'], ['h2-p1'], ['he2-p1', 'h2-m1', 'he2'], ['h2', 'he2', 'h2-p1', 'h2-m1', 'he2-p1']),
+    // spiral from L3 and L4 (ladder L5): their species outside L5's own pool (M-0038)
+    pools: pools(['h2'], ['h2-p1'], ['he2-p1', 'h2-m1', 'he2'], ['h2', 'h2-p1']),
     streak: 2,
     // G5.2 is logged for spiral and does not count toward the streak (MO-PLAN §6.4)
     clean: steps('G5.1'),

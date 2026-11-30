@@ -17,39 +17,11 @@ import { countIndependent, cueAt, fresh, kindAt, MAP_IDS, offered, play, RECOVER
  *  scope). Each is matched exactly, and 'each open finding still happens' fails once it is fixed, so the row goes then.
  *  Never add a row to make a new dead end pass: route it to its owner first (the lead's call). */
 const OPEN: readonly { id: string; owner: string; what: string; match: (dead: string, w: World) => boolean }[] = [
-  {
-    id: 'PLAY-1',
-    owner: 'M-GUIDED (ui/panel.ts cueViewOf)',
-    what: 'G5.1 after a wrong Check with a mark on a paired electron: the glow stays on Check (marks.length > 0), and Check takes nothing (the same marks again are not a new try). The steppers move the glow back to the input after a wrong Check; the marks do not.',
-    match: (dead, w) => {
-      const s = w.s
-      const last = s.lastWrong['G5.1']
-      const key = (m: readonly { key: string; spot: string }[]) => m.map((x) => `${x.key}:${x.spot}`).sort().join()
-      return s.step === 'G5.1' && cueAt(w) === 'check' && dead.startsWith('the cue names "check"') && last?.kind === 'marks' && key(last.marks) === key(s.board.marks)
-    },
-  },
-  {
-    id: 'PLAY-3',
-    owner: 'M-GUIDED (actions.ts guidedNextEntry)',
-    what: "L4 and L5 independent: the spiral list holds the independent pool's own entries, so once they are queued every pool entry is 'waiting' and the round finds none; guidedNextEntry then returns the finished entry itself. Next shows the same finished screen: on a pool entry each press counts that entry again (H2- went 0/2, 1/2, 2/2 with no new answer); on a spiral entry nothing on screen changes. It ends when a queued entry's wait runs out.",
-    match: (dead, w) => {
-      const s = w.s
-      if (!(dead.startsWith('"next" changes nothing the student can see') || dead.startsWith('a second press')) || !s.lesson) return false
-      const lad = s.ladder[s.set ?? 'main']
-      const pool = LESSONS[s.lesson].pools.independent
-      return lad?.phase === 'independent' && A.groupDone(s) && pool.every((e) => e === s.entry || s.queue.some((q) => q.entry === e && q.after > 0))
-    },
-  },
+  // PLAY-1 (M-0039) and PLAY-3 (M-0038) fixed by M-PLAYFIX: the playthrough now requires the fixed behavior
 ]
 /** Open findings where a gate never closes (the run cannot finish): the lesson and how it was opened. */
 const OPEN_GATES: readonly { id: string; owner: string; what: string; lesson: LessonId; how: 'test-out' }[] = [
-  {
-    id: 'PLAY-2',
-    owner: 'M-GUIDED (actions.ts gateClosed, flow.ts L10) with the lead',
-    what: "L10's \"I've done this before\" (and \"Practice again\", the same testOut) opens the independent phase, whose pool has no O2, but L10's gate needs O2 in the streak (one pass of O2 and the three compare items): the gate never closes.",
-    lesson: 'L10',
-    how: 'test-out',
-  },
+  // PLAY-2 (M-0037) fixed by M-PLAYFIX: L10's test-out closes in its independent phase like every other lesson
 ]
 const seenOpen = new Set<string>()
 const known = (dead: string, w: World) => {

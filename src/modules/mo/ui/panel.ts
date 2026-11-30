@@ -544,7 +544,8 @@ function bodyOf(s: State, step: SubStep, sp: MoSpecies, open: boolean): string {
         break
       }
       out.push(p('g51-q', say(t('w.g5-1.prompt'))))
-      if (!settled) out.push(howRich([{ gesture: 'tap', text: t('w.g5-1.howto') }]))
+      // after a wrong Check the line says what to change (M-PLAYFIX, M-0039)
+      if (!settled) out.push(howRich([{ gesture: 'tap', text: s.lastWrong['G5.1']?.kind === 'marks' ? t('w.g5-1.howto.fix', { btn: t('w.g5-1.btn.check') }) : t('w.g5-1.howto') }]))
       if (!settled) out.push(piece('g51-btn', btn('check', h('w.g5-1.btn.check'), 'check')))
       break
     }
@@ -1133,7 +1134,7 @@ export function cueViewOf(s: State, local: { boxes: Set<string>; g51Moved?: bool
     worked: w ? (s.move < w.lines.length || !w.predict || s.predictions.worked?.committed ? 'line' : 'pick') : null,
     // G5.1 marks: the glow moves to Check at the first mark or 4000 ms after the diagram's glow began, and stays there
     // (§5.1: the timer depends only on time and the student's own taps, so it never hints at the count)
-    changed: step ? (changed(s, step) && !(step === 'G5.1' && A.stepMode(s, 'G5.1') === 'faded' && s.draft['G5.1']?.kind === 'levels' && fadedCue(s, local) === 'unpaired')) || (step === 'G5.1' && A.stepMode(s, 'G5.1') !== 'faded' && (local.g51Moved || s.board.marks.length > 0)) : false,
+    changed: step ? (step === 'G5.1' && A.stepMode(s, 'G5.1') !== 'faded' ? g51Changed(s, local) : changed(s, step) && !(step === 'G5.1' && A.stepMode(s, 'G5.1') === 'faded' && s.draft['G5.1']?.kind === 'levels' && fadedCue(s, local) === 'unpaired')) : false,
     atom: sp?.atoms[0],
     box: step === 'G4.2' ? (!local.boxes.has('bonding') ? 'bonding' : !local.boxes.has('antibonding') ? 'antibonding' : null) : null,
     faded: step === 'G5.1' && A.stepMode(s, 'G5.1') === 'faded' ? fadedCue(s, local) : null,
@@ -1142,6 +1143,15 @@ export function cueViewOf(s: State, local: { boxes: Set<string>; g51Moved?: bool
     hinted: step === 'G4.1' ? g41Named(s) : s.step && (s.hints[s.step] ?? 0) >= 2 ? A.hintOrbital(s) : null,
     g3cOff: step === 'G3c.move' && A.g3cOff(s),
   }
+}
+/** G5.1 marks (M-PLAYFIX, M-0039): before a Check, changed at the first mark or once the glow has moved; after a wrong
+ *  Check, only once the marks differ from the ones it judged, so the glow goes back to the electrons as a stepper's
+ *  does (the same marks again are not a new try). */
+function g51Changed(s: State, local: { g51Moved?: boolean }): boolean {
+  const w = s.lastWrong['G5.1']
+  const key = (m: readonly { key: string; spot: string }[]) => m.map((x) => `${x.key}:${x.spot}`).sort().join()
+  if (w?.kind === 'marks') return key(w.marks) !== key(s.board.marks)
+  return !!local.g51Moved || s.board.marks.length > 0
 }
 /** G4.1: the level a wrong drop's card names while it is still open (not right, not handed over), or null. */
 function g41Named(s: State): string | null {
@@ -2582,7 +2592,9 @@ function shotsFor(ctx: PartCtx, s: State, before: State) {
   if (justSettled(s, before, 'G2') && A.stepMode(s, 'G2') === 'asked') play(ctx, s, { shot: 'H5', part: 'pick' }, 'G2')
   if (s.step === 'G2' && before.step !== 'G2' && A.worked(s) && s.lesson === 'L9') play(ctx, s, { shot: 'H5', part: 'morph' }, 'G2')
   if (justSettled(s, before, 'G4.4')) play(ctx, s, { shot: 'H3', part: 'apart' }, 'G4.4')
-  if (justSettled(s, before, 'G5.1') && s.lesson === 'L10') play(ctx, s, { shot: 'H7', part: 'main' }, 'G5.1')
+  // H7 is PR-O2-LEWIS's reveal, so it plays only on O2 with the prediction made (h7Done); a test-out's O2 and O2 back
+  // after a reset have no prediction and get G5.1's own right line (M-PLAYFIX review M1)
+  if (justSettled(s, before, 'G5.1') && s.lesson === 'L10' && h7Done(s)) play(ctx, s, { shot: 'H7', part: 'main' }, 'G5.1')
   if (justSettled(s, before, 'G5.2')) play(ctx, s, { shot: 'H7', part: 'magnet' }, 'G5.2')
   if (justSettled(s, before, 'G7.1')) play(ctx, s, { shot: 'H8', part: 'rank' }, 'G7.1')
   const part = s.answers['G7.2']?.parts
