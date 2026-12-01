@@ -15,10 +15,11 @@
 // MB_LOCK_HELD, so a script inside it that takes the lock itself (snap-dom.mjs, evidence.mjs) does not
 // wait on its parent. Exit code: the command's.
 //
-// Slots (P-SLOTS, lock.mjs): MB_LOCK_SLOTS=2 lets two runs hold the browser at once, each in its own slot. A run that
-// measures time (lock.mjs `SOLO_RUNS`: check-mo motion, found-motion, map, 3d, land; evidence; ghost and snapshot
-// takes) goes solo on its own: it waits until no other run holds a slot, then holds them all. `--solo` or
-// MB_LOCK_SOLO=1 makes any other command solo too.
+// Slots (P-SLOTS, lock.mjs): up to 4 runs hold the browser at once, each in its own slot (MB_LOCK_SLOTS lowers it; 1 is
+// the old single lock). A run that measures time (lock.mjs `SOLO_RUNS`: check-mo motion, found-motion, map, 3d, land;
+// evidence; ghost and snapshot takes) goes solo on its own: it waits until no other run holds a slot, then holds them
+// all. `--solo` or MB_LOCK_SOLO=1 makes any other command solo too. Waiting runs stand in one line, first come first
+// served (P-QUEUE, lock.mjs).
 //
 //   node scripts/lib/browser.mjs --locked [--solo] <command> [args ...]
 import { spawn } from 'node:child_process'
@@ -57,7 +58,7 @@ export const baseUrl = () => (process.env.MB_URL ?? 'http://localhost:5210').rep
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 let release = null
-/** Takes a browser slot (lock.mjs `takeLock`, with its 30 s retry), unless the lock runner that started this process
+/** Takes a browser slot (lock.mjs `takeLock`: a ticket in the line, looked at every second), unless the lock runner that started this process
  *  already holds one. Solo (every slot) when `solo` says so, MB_LOCK_SOLO=1, or this script's own command measures time
  *  (`soloReason`); a solo script under a runner that holds only one slot says so and goes on. */
 export async function acquireLock({ every = LOCK_TIMES.every, max = LOCK_TIMES.max, log = console.log, solo } = {}) {
@@ -418,8 +419,9 @@ export class PressError extends Error {}
 /** The load average, to record beside any timing (M-0007). */
 export const loadAverage = () => loadavg().map((n) => Math.round(n * 10) / 10)
 
-/** The lock runner: `node scripts/lib/browser.mjs --locked [--solo] <command> [args ...]`. MB_LOCK_SLOTS sets the slots,
- *  MB_LOCK_SOLO=1 is `--solo`. MB_LOCK_GAP_MS, MB_LOCK_EVERY_MS and MB_LOCK_MAX_MS change the waits (the tests). */
+/** The lock runner: `node scripts/lib/browser.mjs --locked [--solo] <command> [args ...]`. MB_LOCK_SLOTS sets the slots
+ *  (4 when unset), MB_LOCK_SOLO=1 is `--solo`. MB_LOCK_GAP_MS, MB_LOCK_EVERY_MS (how often a waiting run looks at the
+ *  line) and MB_LOCK_MAX_MS (how long the line may stand still before the run gives up) change the waits (the tests). */
 async function runLocked(argv) {
   const gap = Number(process.env.MB_LOCK_GAP_MS ?? LOCK_TIMES.gap)
   const every = Number(process.env.MB_LOCK_EVERY_MS ?? LOCK_TIMES.every)

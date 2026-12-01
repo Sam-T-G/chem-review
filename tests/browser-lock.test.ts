@@ -1,13 +1,13 @@
 // The browser lock and the lock runner (scripts/lib/lock.mjs, `node scripts/lib/browser.mjs --locked`),
 // run against a lock folder in a temp directory, never the shared one. Every wait is shortened.
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { heldSlot, lockSlots, MAX_SLOTS, ownsLock, releaseLockAt, slotPath, soloReason, takeLock, withLock } from '../scripts/lib/lock.mjs'
+import { heldSlot, lockSlots, MAX_SLOTS, ownsLock, queuePath, readLine, releaseLockAt, slotPath, soloReason, takeLock, withLock } from '../scripts/lib/lock.mjs'
 
 const BROWSER = fileURLToPath(new URL('../scripts/lib/browser.mjs', import.meta.url))
 const quiet = () => {}
@@ -236,8 +236,10 @@ describe('slots: the names and the settings', () => {
     expect(slotPath(4, lock)).toBe(`${lock}-4`)
   })
 
-  it('MB_LOCK_SLOTS: 1 when unset or not a number, capped at MAX_SLOTS', () => {
-    expect(lockSlots({})).toBe(1)
+  // P-QUEUE: unset is now 4 (every slot), so builders no longer set it; 1 still means the old single lock
+  it('MB_LOCK_SLOTS: 4 when unset, 1 when not a number, capped at MAX_SLOTS', () => {
+    expect(lockSlots({})).toBe(MAX_SLOTS)
+    expect(lockSlots({ MB_LOCK_SLOTS: '1' })).toBe(1)
     expect(lockSlots({ MB_LOCK_SLOTS: '2' })).toBe(2)
     expect(lockSlots({ MB_LOCK_SLOTS: 'two' })).toBe(1)
     expect(lockSlots({ MB_LOCK_SLOTS: '0' })).toBe(1)
@@ -345,7 +347,7 @@ describe('slots: takeLock', () => {
     holdSlot(MAX_SLOTS, process.pid, 'solo')
     await expect(takeLock(fast({ slots: 2, max: 100 }))).rejects.toThrow(/solo run waits/)
     expect(existsSync(lock)).toBe(false)
-    // with one slot it is the old lock: no queue, it takes slot 1
+    // with one slot it is the old lock: a solo run in the top slot with no ticket in the line does not stop it taking slot 1
     const release = await takeLock(fast())
     expect(release.slot).toBe(lock)
     release()
@@ -423,11 +425,12 @@ describe('slots: the --locked runner', () => {
     expect(slotDirs()).toEqual([])
   }, 20000)
 
-  it('SLOTS unset: a second runner waits for the first, and only browser.lock is ever used', async () => {
+  // P-QUEUE: unset is 4 now, so the old single lock is SLOTS=1
+  it('SLOTS=1: a second runner waits for the first, and only browser.lock is ever used', async () => {
     const [a, b] = [stamp('a', 600), stamp('b', 300)]
-    const ra = runner(a.args)
+    const ra = runner(a.args, { MB_LOCK_SLOTS: '1' })
     await until(() => ownerOf(lock).includes('slots: shared'))
-    const rb = runner(b.args)
+    const rb = runner(b.args, { MB_LOCK_SLOTS: '1' })
     await Promise.all([ra.done, rb.done])
     const [A, B] = [a.read(), b.read()]
     expect(overlap(A, B)).toBe(false)
@@ -525,5 +528,311 @@ describe('slots: the --locked runner', () => {
     child.kill('SIGHUP')
     await done
     expect(slotDirs()).toEqual([])
+  }, 15000)
+})
+
+// ---------------------------------------------------------------------------------------------
+// P-QUEUE: a waiting run takes a ticket in the queue folder beside the lock (`browser.queue` for `browser.lock`), and a
+// free slot goes to the oldest live ticket that fits it. A ticket whose run is gone is skipped and removed. A solo run
+// keeps its place in line: it holds no slot while runs are ahead of it, and once it is first, runs behind it wait.
+
+/** A ticket as this version writes it: token, when and what, solo or shared, and how many slots the run may use. */
+const ticketText = (pid: number, kind: 'shared' | 'solo', slots: number) => `${pid} token-${Math.random()}\nWaiting since ${new Date().toISOString()} by pid ${pid}: node a-waiting-check.mjs\nkind: ${kind}\nslots: ${slots}\n`
+/** A ticket another run holds, at number `n`. */
+function holdTicket(n: number, pid: number, kind: 'shared' | 'solo' = 'shared', slots = 1) {
+  const q = queuePath(lock)
+  mkdirSync(q, { recursive: true })
+  const f = join(q, `${String(n).padStart(15, '0')}.ticket`)
+  writeFileSync(f, ticketText(pid, kind, slots))
+  return f
+}
+const queueFiles = () => { try { return readdirSync(queuePath(lock)).sort() } catch { return [] } }
+
+describe('the queue: names and tickets', () => {
+  it('the queue folder sits beside the lock and does not share its name (older runners and slot listings never see it)', () => {
+    expect(queuePath(lock)).toBe(join(dir, 'browser.queue'))
+    expect(queuePath(lock).startsWith(lock)).toBe(false)
+  })
+
+  it('a waiting run holds a ticket while it waits and removes it once it holds its slot', async () => {
+    const other = holdSlot(1, process.pid, 'shared')
+    let seen: ReturnType<typeof readLine> = []
+    const p = takeLock(fast({ max: 3000 }))
+    await until(() => (seen = readLine(lock)).length === 1)
+    expect(seen[0]!.pid).toBe(process.pid)
+    expect(seen[0]!.slots).toBe(1)
+    expect(seen[0]!.solo).toBe(false)
+    rmSync(other, { recursive: true })
+    const release = await p
+    expect(readLine(lock)).toEqual([])
+    expect(queueFiles()).toEqual([])
+    release()
+  })
+
+  it('a ticket whose run is gone is skipped and removed, and no lock is touched', async () => {
+    const dead = holdTicket(1, 99999999, 'shared', 1)
+    const deadSolo = holdTicket(2, 99999998, 'solo', MAX_SLOTS)
+    const other = holdSlot(3, process.pid, 'shared')
+    const before = readFileSync(join(other, 'owner'), 'utf8')
+    const release = await takeLock(fast({ max: 300 }))
+    expect(release.slot).toBe(lock)
+    expect(existsSync(dead)).toBe(false)
+    expect(existsSync(deadSolo)).toBe(false)
+    expect(readFileSync(join(other, 'owner'), 'utf8')).toBe(before)
+    release()
+  })
+
+  it('a ticket nobody touched for 2 min counts as gone even when its pid runs (a reused pid, a stopped run)', async () => {
+    const stale = holdTicket(1, process.pid, 'shared', 1)
+    const old = new Date(Date.now() - 3 * 60_000)
+    utimesSync(stale, old, old)
+    const release = await takeLock(fast({ max: 300 }))
+    expect(release.slot).toBe(lock)
+    expect(existsSync(stale)).toBe(false)
+    release()
+  })
+
+  it('a waiting run touches its ticket at every look, so a long wait never makes its own ticket stale', async () => {
+    const other = holdSlot(1, process.pid, 'shared')
+    const p = takeLock(fast({ max: 3000 }))
+    let line: ReturnType<typeof readLine> = []
+    await until(() => (line = readLine(lock)).length === 1)
+    const old = new Date(Date.now() - 3 * 60_000)
+    utimesSync(line[0]!.file, old, old)
+    await tick(100)
+    expect(Date.now() - statSync(line[0]!.file).mtimeMs).toBeLessThan(1000)
+    rmSync(other, { recursive: true })
+    ;(await p)()
+  })
+
+  it('a live ticket ahead that fits the free slot goes first; the run behind it takes the slot once that ticket is gone', async () => {
+    const ahead = holdTicket(1, process.pid, 'shared', 1)
+    let got = false
+    const p = takeLock(fast({ max: 3000 })).then((r) => { got = true; return r })
+    await tick(250)
+    expect(got).toBe(false)
+    expect(existsSync(lock)).toBe(false)
+    rmSync(ahead)
+    const release = await p
+    expect(release.slot).toBe(lock)
+    release()
+  })
+
+  it('a live ticket ahead that cannot fit (it wants slot 1, which is held) does not hold back a run that fits slot 2', async () => {
+    holdSlot(1, process.pid, 'shared')
+    holdTicket(1, process.pid, 'shared', 1)
+    const release = await takeLock(fast({ slots: 2, max: 300 }))
+    expect(release.slot).toBe(`${lock}-2`)
+    release()
+  })
+
+  it('a run with more slots leaves slot 1 to the ticket ahead that wants it and takes slot 2', async () => {
+    holdTicket(1, process.pid, 'shared', 1)
+    const release = await takeLock(fast({ slots: 4, max: 300 }))
+    expect(release.slot).toBe(`${lock}-2`)
+    expect(existsSync(lock)).toBe(false)
+    release()
+  })
+
+  it('on a machine in shared use a run takes slot 2 and up before slot 1, so older runners (slot 1 only) still find it free', async () => {
+    holdSlot(3, process.pid, 'shared')
+    const release = await takeLock(fast({ slots: 4, max: 300 }))
+    expect(release.slot).toBe(`${lock}-2`)
+    expect(existsSync(lock)).toBe(false)
+    release()
+  })
+
+  it('a ticket is judged stale only by a run that has looked recently (after a closed lid every ticket looks old)', () => {
+    const t = holdTicket(1, process.pid, 'shared', 1)
+    const old = new Date(Date.now() - 3 * 60_000)
+    utimesSync(t, old, old)
+    expect(readLine(lock, { judgeStale: false })).toHaveLength(1)
+    expect(existsSync(t)).toBe(true)
+    expect(readLine(lock)).toHaveLength(0)
+    expect(existsSync(t)).toBe(false)
+  })
+
+  it('a solo run first in line stops at once, naming it, when a slot it needs is held by a run that was killed', async () => {
+    holdSlot(1, 99999999, 'shared')
+    const t0 = Date.now()
+    const err = await takeLock(fast({ solo: true, max: 3000 })).catch((e: Error) => e)
+    expect(Date.now() - t0).toBeLessThan(1000)
+    expect(String(err)).toMatch(/pid 99999999 holds it and is no longer running/)
+    // the slots it took on the way are given back, and the killed run's slot stays for a person to remove
+    expect(slotDirs()).toEqual(['browser.lock'])
+    expect(queueFiles()).toEqual([])
+  })
+})
+
+describe('the queue: the give-up', () => {
+  it('gives up only when the line has not moved for max, and names the ticket ahead', async () => {
+    holdTicket(1, process.pid, 'shared', 1)
+    const t0 = Date.now()
+    const err = await takeLock(fast({ max: 200 })).catch((e: Error) => e)
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(190)
+    expect(String(err)).toMatch(/still held/)
+    expect(String(err)).toMatch(/has not moved/)
+    expect(String(err)).toContain('node a-waiting-check.mjs')
+    expect(queueFiles()).toHaveLength(1)
+  })
+
+  it('a run behind a solo run does not give up while the solo run ahead keeps taking slots', async () => {
+    const soloTicket = holdTicket(1, process.pid, 'solo', MAX_SLOTS)
+    let settled = false
+    const p = takeLock(fast({ slots: 4, max: 400, every: 20 })).then((r) => { settled = true; return r }, (e) => { settled = true; throw e })
+    // the solo run ahead takes slot 4, then 3, then 2, 250 ms apart: longer in all than max, but each one moves the line
+    for (const k of [4, 3, 2]) { await tick(250); holdSlot(k, process.pid, 'solo') }
+    await tick(250)
+    expect(settled).toBe(false)
+    for (const k of [4, 3, 2]) rmSync(slotPath(k, lock), { recursive: true })
+    rmSync(soloTicket)
+    const release = await p
+    release()
+  })
+
+  it('a run whose ticket moves up does not give up at max, however long the whole wait', async () => {
+    // five one-slot runs of about 800 ms each: the last waits well over max (2500 ms), but its ticket moves up every run.
+    // Each starts once the one before it is in line (holding its ticket, or the slot), so the order is fixed.
+    const runs = ['a', 'b', 'c', 'd', 'e'].map((n) => stamp(n, 800))
+    const started = []
+    const inLine = (pid: number | undefined) => readLine(lock).some((t) => t.pid === pid) || ownerOf(lock).startsWith(`${pid} `)
+    for (let i = 0; i < runs.length; i++) {
+      const r = runner(runs[i]!.args, { MB_LOCK_SLOTS: '1', MB_LOCK_MAX_MS: '2500', MB_LOCK_EVERY_MS: '20', MB_LOCK_GAP_MS: '0' })
+      started.push(r)
+      await until(() => inLine(r.child.pid) || existsSync(join(dir, `${'abcde'[i]}.json`)))
+    }
+    const done = await Promise.all(started.map((r) => r.done))
+    expect(done.map((r) => r.code)).toEqual([0, 0, 0, 0, 0])
+    const got = runs.map((r) => r.read())
+    for (let i = 1; i < got.length; i++) expect(got[i]!.start).toBeGreaterThanOrEqual(got[i - 1]!.end)
+    expect(got[4]!.start - got[0]!.start).toBeGreaterThan(2500)
+  }, 30000)
+})
+
+describe('the queue: the --locked runner', () => {
+  it('first come, first served: runs waiting for one slot start in ticket order, however often each one looks', async () => {
+    const held = holdSlot(1, process.pid, 'shared')
+    const [a, b, c] = [stamp('a', 250), stamp('b', 250), stamp('c', 250)]
+    // A looks every 400 ms, B and C every 20 ms: with a retry race B or C would get in ahead of A
+    const ra = runner(a.args, { MB_LOCK_SLOTS: '1', MB_LOCK_EVERY_MS: '400' })
+    await until(() => readLine(lock).length === 1)
+    const rb = runner(b.args, { MB_LOCK_SLOTS: '1', MB_LOCK_EVERY_MS: '20' })
+    await until(() => readLine(lock).length === 2)
+    const rc = runner(c.args, { MB_LOCK_SLOTS: '1', MB_LOCK_EVERY_MS: '20' })
+    await until(() => readLine(lock).length === 3)
+    rmSync(held, { recursive: true })
+    const codes = await Promise.all([ra.done, rb.done, rc.done].map((d) => d.then((r) => r.code)))
+    expect(codes).toEqual([0, 0, 0])
+    const [A, B, C] = [a.read(), b.read(), c.read()]
+    expect(B.start).toBeGreaterThanOrEqual(A.end)
+    expect(C.start).toBeGreaterThanOrEqual(B.end)
+    expect(queueFiles()).toEqual([])
+    expect(slotDirs()).toEqual([])
+  }, 20000)
+
+  it('SLOTS unset: a runner takes slot 2 beside a shared run in slot 1 (four slots by default)', async () => {
+    holdSlot(1, process.pid, 'shared')
+    const a = stamp('a', 100)
+    const r = await runner(a.args).done
+    expect(r.code).toBe(0)
+    expect(a.read().held).toBe(`${lock}-2`)
+  }, 15000)
+
+  it('a solo run keeps its place: shared runs ahead of it go first, it holds no slot meanwhile, and shared runs behind it wait for it', async () => {
+    // the machine is full: four shared runs from elsewhere
+    const fakes = [1, 2, 3, 4].map((k) => holdSlot(k, process.pid, 'shared'))
+    const [a, s, c] = [stamp('a', 1500), stamp('s', 300), stamp('c', 100)]
+    const ra = runner(a.args)
+    await until(() => readLine(lock).length === 1)
+    const rs = runner(['--solo', ...s.args])
+    await until(() => readLine(lock).length === 2)
+    const rc = runner(c.args)
+    await until(() => readLine(lock).length === 3)
+    // slot 4 frees: A, ahead of the solo run, takes it (a waiting solo run used to take slot 4 and keep A out)
+    rmSync(fakes[3], { recursive: true })
+    await until(() => ownerOf(`${lock}-4`).includes('slots: shared'))
+    // slots 1 to 3 free while A runs: the solo run is first in line now, so C behind it takes none of them
+    for (const f of fakes.slice(0, 3)) rmSync(f, { recursive: true })
+    await tick(250)
+    expect(slotDirs()).toEqual(['browser.lock-4'])
+    const [ar, sr, cr] = await Promise.all([ra.done, rs.done, rc.done])
+    expect([ar.code, sr.code, cr.code]).toEqual([0, 0, 0])
+    const [A, S, C] = [a.read(), s.read(), c.read()]
+    expect(A.held).toBe(`${lock}-4`)
+    expect(S.start).toBeGreaterThanOrEqual(A.end)
+    expect(S.solo).toBe('1')
+    expect(S.ls).toEqual(['browser.lock', 'browser.lock-2', 'browser.lock-3', 'browser.lock-4'])
+    expect(C.start).toBeGreaterThanOrEqual(S.end)
+    expect(cr.out).toMatch(/a solo run is waiting/)
+    expect(queueFiles()).toEqual([])
+  }, 20000)
+
+  it('a solo run behind a shared run holds no slot, even free ones, until it is first in line', async () => {
+    holdSlot(1, process.pid, 'shared')
+    holdTicket(1, process.pid, 'shared', 1) // ahead: waits for slot 1, which is held
+    const { child, done } = runner(['--solo', process.execPath, '-e', 'setTimeout(() => {}, 20000)'])
+    await until(() => readLine(lock).length === 2)
+    await tick(300)
+    // slots 2 to 4 are free, and the solo run is not first: it takes none of them
+    expect(slotDirs()).toEqual(['browser.lock'])
+    child.kill('SIGTERM')
+    await done
+  }, 15000)
+
+  it('older runners that do not know the queue still get the lock, and nothing deadlocks against them', async () => {
+    // an older runner: mkdir browser.lock every 30 ms, owner file with two lines, hold 200 ms, remove only its own, three times
+    const log = join(dir, 'old.json')
+    const old = `const fs=require('fs'),path=require('path');const L=${JSON.stringify(lock)};const out=[];const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+(async()=>{for(let i=0;i<3;i++){for(;;){try{fs.mkdirSync(L);break}catch(e){if(e.code!=='EEXIST')throw e;await sleep(30)}}
+const tok=process.pid+' old-'+i;fs.writeFileSync(path.join(L,'owner'),tok+'\\nTaken '+new Date().toISOString()+' by pid '+process.pid+': old runner\\n');const t0=Date.now();await sleep(200);
+const mine=fs.readFileSync(path.join(L,'owner'),'utf8').split('\\n')[0]===tok;out.push({start:t0,end:Date.now(),mine});fs.unlinkSync(path.join(L,'owner'));fs.rmdirSync(L);await sleep(60)}
+fs.writeFileSync(${JSON.stringify(log)},JSON.stringify(out))})()`
+    const oldRun = spawn(process.execPath, ['-e', old], { stdio: 'ignore' })
+    const oldDone = new Promise<number | null>((r) => oldRun.on('exit', r))
+    await until(() => existsSync(lock))
+    const [a, b, s] = [stamp('a', 200), stamp('b', 200), stamp('s', 200)]
+    const ra = runner(a.args, { MB_LOCK_SLOTS: '1', MB_LOCK_MAX_MS: '8000' })
+    const rb = runner(b.args, { MB_LOCK_MAX_MS: '8000' })
+    const rs = runner(['--solo', ...s.args], { MB_LOCK_MAX_MS: '8000' })
+    const [ac, bc, sc, oc] = await Promise.all([ra.done.then((r) => r.code), rb.done.then((r) => r.code), rs.done.then((r) => r.code), oldDone])
+    expect([ac, bc, sc, oc]).toEqual([0, 0, 0, 0])
+    const olds = JSON.parse(readFileSync(log, 'utf8')) as { start: number; end: number; mine: boolean }[]
+    expect(olds).toHaveLength(3)
+    // nobody removed or replaced the older runner's lock while it held it
+    expect(olds.every((o) => o.mine)).toBe(true)
+    // the solo run never shared the machine with the older runner or the others
+    const S = s.read()
+    for (const o of [...olds, a.read(), b.read()]) expect(overlap(S, o)).toBe(false)
+    // and neither did run A in slot 1 overlap the older runner's slot 1
+    for (const o of olds) expect(overlap(a.read(), o)).toBe(false)
+    expect(slotDirs()).toEqual([])
+    expect(queueFiles()).toEqual([])
+  }, 30000)
+
+  for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {
+    it(`${sig} while waiting in line removes the run's ticket and leaves the other run's lock alone`, async () => {
+      holdSlot(1, process.pid, 'shared')
+      const { child, done } = runner([process.execPath, '-e', 'setTimeout(() => {}, 20000)'], { MB_LOCK_SLOTS: '1' })
+      await until(() => readLine(lock).length === 1)
+      child.kill(sig)
+      const r = await done
+      expect(r.code).not.toBe(0)
+      expect(queueFiles()).toEqual([])
+      expect(ownerOf(lock)).toContain('slots: shared')
+    }, 15000)
+  }
+
+  it('a run killed with kill -9 while waiting leaves its ticket; the next run skips it and removes it', async () => {
+    const held = holdSlot(1, process.pid, 'shared')
+    const { child, done } = runner([process.execPath, '-e', 'setTimeout(() => {}, 20000)'], { MB_LOCK_SLOTS: '1' })
+    await until(() => readLine(lock).length === 1)
+    child.kill('SIGKILL')
+    await done
+    expect(queueFiles()).toHaveLength(1)
+    rmSync(held, { recursive: true })
+    const release = await takeLock(fast({ max: 300 }))
+    expect(release.slot).toBe(lock)
+    expect(queueFiles()).toEqual([])
+    release()
   }, 15000)
 })

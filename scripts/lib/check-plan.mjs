@@ -261,7 +261,7 @@ export function renderPlan(p) {
   const title = { after: 'After the landing (the trees differ)', round: 'Round end', landing: 'Landing (lead, from a detached snapshot and its own dist)', release: 'Release (once, before the MO card opens)' }[p.kind]
   block(`${title}:`, [...p.verify, ...p.vitest])
   if (p.browser.length || p.checks.length || p.timing.length)
-    out.push('', 'Browser: build and serve dist on your port first, then export MB_URL=http://localhost:<port> MB_LOCK_SLOTS=2')
+    out.push('', 'Browser: build and serve dist on your port first, then export MB_URL=http://localhost:<port> (browser runs share 4 slots by default)')
   block('MO modes (land runs its layout rows in Still and its film rows in Full on its own):', p.browser)
   block('Your last round before hand-off, also:', p.last)
   block('Other browser checks:', p.checks)

@@ -498,6 +498,17 @@ const linesUnderSticky = (s) => s.eval(() => {
   }
   return { edge: Math.round(edge), fade, cut: cut.slice(0, 4) }
 })
+/** A phone at G5.2: its two choices, or, after H7, the Next that opens them (panel.ts h7Wait). Once that Next was
+ *  pressed for an entry, a later visit in the same page opens on the choices at once (h7NextDone). Waits up to 4 s for
+ *  either, presses Next only when Next is the one drawn, and says what it found: 'choices', 'next' or 'neither'
+ *  (P-QUEUE: a blind press on the foot row's button waited out 40 aim tries, about 4 min, when no Next was drawn). */
+async function openG52(s, after) {
+  const found = await s.page
+    .waitForFunction(() => (document.querySelectorAll('.mo [data-act="pick"]').length === 2 ? 'choices' : document.querySelector('.mo [data-act="h7next"]') ? 'next' : ''), null, { timeout: 4000 })
+    .then((h) => h.jsonValue(), () => 'neither')
+  if (found === 'next') await s.press('.mo [data-act="h7next"]', { after })
+  return found
+}
 async function waitQuiet(s, tier, ms) {
   await s.wait(tier === 'still' ? 400 : ms)
 }
@@ -615,7 +626,11 @@ async function land(s, tag, tier, on) {
   if (on('item1')) {
     for (const c of [{ lesson: 'L10', phase: 'faded', entry: 'o2', fill: FILL.o2, pick: 'paramagnetic', bo: 2, predictions: PRED }, { lesson: 'L5', phase: 'independent', entry: 'n2', fill: N2, pick: 'diamagnetic', bo: 3 }]) {
       await setUp(s, { lesson: c.lesson, phase: c.phase, entry: c.entry, step: 'G5.2', settled: UPTO('G5.1'), fill: c.fill, predictions: c.predictions })
-      if (phone && c.lesson === 'L10') await s.press('.mo .mo-footrow [data-act]', { after: 600 }).catch(() => undefined)
+      // the row needs G5.2's choices: on a phone O2 shows them, or the Next after H7 that opens them
+      if (phone && c.lesson === 'L10' && (await openG52(s, 600)) === 'neither') {
+        s.ok(false, `${tag}: item 1: on ${c.entry} neither G5.2's two choices nor the Next after H7 is drawn, so there is no magnet to play`)
+        continue
+      }
       await s.press(`.mo [data-act="pick"][data-v="${c.pick}"]`, { after: 300 })
       await afterFilm(s)
       const h = await headRead(s)
@@ -829,9 +844,10 @@ async function land(s, tag, tier, on) {
     if (!back) throw new Error('M1: /mo did not mount again after the way back')
     await setUp(s, { lesson: 'L10', phase: 'faded', entry: 'o2', step: 'G5.2', settled: UPTO('G5.1'), fill: FILL.o2, masked: ['magnetism'], predictions: PRED })
     await s.wait(600)
-    if (phone) await s.press('.mo .mo-footrow [data-act]', { after: 700 }).catch(() => undefined)
+    // a phone shows the choices, or the Next after H7 that opens them; either way G5.2 is there to answer
+    const way = phone ? `, phone: ${await openG52(s, 700)}` : ''
     const picks = await s.eval(() => document.querySelectorAll('.mo [data-act="pick"]').length)
-    s.ok(/^H7/.test(mid) && left && back && picks === 2, `${tag}: M1: leaving during H7 (${mid}) and coming back, G5.2's two choices render (left ${left}, back ${back}, picks ${picks})`)
+    s.ok(/^H7/.test(mid) && left && back && picks === 2, `${tag}: M1: leaving during H7 (${mid}) and coming back, G5.2's two choices render (left ${left}, back ${back}, picks ${picks}${way})`)
   }
 }
 

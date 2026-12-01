@@ -40,7 +40,7 @@ pnpm check:changed --write-docs          # writes the table below from scripts/l
 
 - It reads `git diff --name-only <base>...HEAD` and adds what is not committed yet, so it works before your round's commit. It lists every changed path with its rows, and names a path with no row.
 - For `scripts/check-mo.mjs` it reads the changed lines and runs only the modes of the sections they fall in (a change above the first section runs every mode). A changed check also needs a red run on the old build: the output says how.
-- It prints commands and runs none. Serve your build on your port, `export MB_URL=http://localhost:<port> MB_LOCK_SLOTS=2`, then run them.
+- It prints commands and runs none. Serve your build on your port, `export MB_URL=http://localhost:<port>`, then run them. Browser runs share up to 4 slots by default, so there is no `MB_LOCK_SLOTS` to set.
 - The table lives in `scripts/lib/check-table.json`. A new part folder, file or mode without a row fails `tests/check-plan.test.ts`.
 
 <!-- check-table:start (pnpm check:changed --write-docs writes this table from scripts/lib/check-table.json) -->
@@ -106,7 +106,7 @@ MB_SHOTS=1 node scripts/check-browser.mjs ... # also saves screenshots to shots/
 
 ## The browser lock and the lock runner (M-0024)
 
-One browser run at a time on Sam's machine (M-0007), or up to `MB_LOCK_SLOTS` runs with the slots below. The lock is a folder, `~/Documents/Claude/chem-review-review-modes-2026-11-17/browser.lock`: `mkdir` takes it, and the run that took it writes an `owner` file inside with its own token. Only that run removes it, and a bare `rmdir` from anyone else fails on the file instead of removing it. `scripts/lib/lock.mjs` holds the code; `scripts/lib/browser.mjs` re-exports it (`takeLock`, `withLock`, `ownsLock`) and adds the runner.
+Up to 4 browser runs at a time on Sam's machine, one per slot (below), and waiting runs stand in one line (the queue, below). Runs that time things still get the machine alone (M-0007). The lock is a folder, `~/Documents/Claude/chem-review-review-modes-2026-11-17/browser.lock`: `mkdir` takes it, and the run that took it writes an `owner` file inside with its own token. Only that run removes it, and a bare `rmdir` from anyone else fails on the file instead of removing it. `scripts/lib/lock.mjs` holds the code; `scripts/lib/browser.mjs` re-exports it (`takeLock`, `withLock`, `ownsLock`) and adds the runner.
 
 ```bash
 node scripts/lib/browser.mjs --locked <command> [args ...]    # take the lock, run the command, give it back, wait 40 s, exit with the command's code
@@ -114,21 +114,21 @@ for i in 1 2 3 4; do node scripts/lib/browser.mjs --locked node scripts/check-br
 ```
 
 - Shell loops of browser runs use the runner. Never write your own `mkdir`/`rmdir` loop (M-0024).
-- It tries every 30 s for up to 30 min, gives the lock back on exit, Ctrl-C, SIGTERM, SIGHUP or a crash, and waits 40 s after giving it back before it exits, so a loop cannot take the lock straight back (the other runs retry every 30 s). A run stopped with Ctrl-C, SIGTERM or SIGHUP skips the wait; a second signal stops it at once.
+- A waiting run takes a ticket in the queue and looks at the line every second (below). It gives the lock back on exit, Ctrl-C, SIGTERM, SIGHUP or a crash, and waits 40 s after giving it back before it exits, so a loop cannot take the lock straight back (older runners in other checkouts still retry every 30 s). A run stopped with Ctrl-C, SIGTERM or SIGHUP skips the wait; a second signal stops it at once.
 - The 40 s after a command's summary is the gap, not a hang (M-0033). The runner gives the lock back on the command's `exit` event, before the gap, and prints `lock runner: gave the lock back; waiting 40 s ...` with the exit code. It never waits on the command's stdout, so a server or browser helper that the command left running and that still holds the pipe does not keep the runner alive (it does keep a `| tail` or a tool that reads the pipe waiting, so stop what the command started). Killing a runner during its gap only cuts the gap short; it no longer holds anything.
-- Waiting runs print the holder's pid, how long it has held the lock and its command on the first wait line, and again when the 30 min run out. A 30 min give-up with a holder that is still running means the lock was busy, not stuck: there is no queue, so a run that starts while the lock is free takes it ahead of runs already waiting, and several sessions running suites of several minutes each can keep a waiter out for 30. Run fewer locked suites at once, or wait and run again.
+- Waiting runs print the holder's pid, how long it has held the lock and its command on the first wait line, then a short line when their place in line or the reason changes (at most every 30 s otherwise), and the holder again if they give up. A run gives up only when the line has not moved for 30 min: nobody ahead of it got a slot and no slot changed hands. A give-up with a holder that is still running means the same runs held every slot it could use for 30 min.
 - The command sees `MB_LOCK_HELD`, so a script inside it that takes the lock itself (`snap-dom.mjs`, `evidence.mjs`, `check-ghost.mjs`) does not wait on its own parent. The four Lewis check scripts take no lock of their own, so run them through the runner.
 - In a script: `await withLock(async () => { ... })` gives the lock back when the function throws, and a second `withLock` in the same process waits the 40 s first.
 - A lock left by a run that was killed with `kill -9` keeps its `owner` file. When the 30 min run out, the message says whether the pid in it is still running; remove the folder (`rm -r`) by hand only when it is not. Nothing removes it on its own.
-- `tests/browser-lock.test.ts` runs all of it against a lock folder in a temp directory (`MB_LOCK_PATH`, and `MB_LOCK_GAP_MS`, `MB_LOCK_EVERY_MS`, `MB_LOCK_MAX_MS` for short waits).
+- `tests/browser-lock.test.ts` runs all of it against a lock folder in a temp directory (`MB_LOCK_PATH`, and `MB_LOCK_GAP_MS`, `MB_LOCK_EVERY_MS` for how often a run looks, `MB_LOCK_MAX_MS` for how long the line may stand still, all for short waits).
 
-### Two runs at once: `MB_LOCK_SLOTS` (P-SLOTS)
+### Up to 4 runs at once: the slots (P-SLOTS)
 
-Each check launches its own headless Chromium with a fresh context, so two checks share only the CPU. With `MB_LOCK_SLOTS=2` the runner takes the first free slot of two: slot 1 is `browser.lock` itself (same name, same `owner` file, so other sessions' older runners still wait on it), and slot 2 is `browser.lock-2` beside it. Unset, it is 1: the run takes only `browser.lock`, the same way as before. That does not stop a session that set 2 from running in `browser.lock-2` beside it, so one run at a time on the machine holds only while every session leaves it unset. The most is 4 (`MAX_SLOTS`).
+Each check launches its own headless Chromium with a fresh context, so runs in different slots share only the CPU. The runner takes the first free slot of four: slot 1 is `browser.lock` itself (same name, same `owner` file, so other sessions' older runners still wait on it), and slots 2 to 4 are `browser.lock-2` to `browser.lock-4` beside it. `MB_LOCK_SLOTS` lowers the number for one run: `MB_LOCK_SLOTS=1` takes only `browser.lock`, the way the old single lock did. Before P-QUEUE (2026-11-30) unset meant 1 and builders set 2; unset is 4 now (`MAX_SLOTS`).
 
 ```bash
-MB_LOCK_SLOTS=2 MB_URL=http://localhost:<port> node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs extras
-MB_LOCK_SLOTS=2 MB_URL=http://localhost:<port> node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs found 1360x840 full   # in another shell: both run at once
+MB_URL=http://localhost:<port> node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs extras
+MB_URL=http://localhost:<port> node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs found 1360x840 full   # in another shell: both run at once
 node scripts/lib/browser.mjs --locked --solo <command>      # any command, alone on the machine (MB_LOCK_SOLO=1 does the same)
 ```
 
@@ -147,11 +147,24 @@ node scripts/lib/browser.mjs --locked --solo <command>      # any command, alone
 
 - Every other run shares: `check-mo.mjs desktop`, `phone`, `guided`, `extras`, `predict`, `still`, `lite`, `found`, `found-items`, `terms`; `check-mo-demo.mjs`; the four Lewis checks and `check-orb.mjs`. None of them checks a time against a number: they wait for a state on the page, or wait a fixed time well past a shot's end, then read it. A second Chromium slows them down. `check-mo-demo.mjs` calls a screen stuck after 20 s with no progress, so if it reports a stuck screen while other runs share the machine, run it again solo before you believe it.
 - The runner finds a solo run by the script's file name and the word after it, also inside `sh -c "..."` and in the `pnpm check:mo`, `pnpm evidence`, `pnpm check:ghost` and `pnpm snap:dom` aliases. A wrapper it cannot see into needs `--solo`. `evidence.mjs`, `check-ghost.mjs` and `snap-dom.mjs` started without the runner take every slot themselves, and under a runner that holds one shared slot they print a line saying so.
-- A solo run takes the slots from 4 down to 1 and holds each while it waits for the next. While it holds slot 4, a run with `MB_LOCK_SLOTS` above 1 takes no slot, so the solo run goes next instead of waiting behind new runs. Two solo runs take turns. A solo run takes all 4 even when `MB_LOCK_SLOTS` is unset, so a session running with 2 slots cannot start beside it.
+- A solo run waits its turn in the line like any other run. Once it is first in line, it takes the slots from 4 down to 1 as they free and holds each while it waits for the next; while it holds slot 4, older runners with more than 1 slot take nothing either. Two solo runs take turns. A solo run takes all 4 whatever `MB_LOCK_SLOTS` says.
 - A run takes slot 2 only while the run in slot 1 wrote `slots: shared` as the third line of its `owner` file. An older runner (no third line), a bare `mkdir` and a solo run might be timing something, so nothing starts beside them. The gaps: an older runner from another checkout only knows `browser.lock`, so it can take slot 1 while this checkout's run is in slot 2, since it does not know to wait. And an older checkout's script run inside this runner reads `MB_LOCK_HELD=...browser.lock-2` as not held and waits for `browser.lock`, so run another checkout's scripts with that checkout's runner.
 - The command sees `MB_LOCK_HELD` set to the slot it holds (`browser.lock-2` in slot 2; slot 1 for a solo run), and `MB_LOCK_HELD_SOLO=1` in a solo run. A script inside it that calls `acquireLock` sees any of these slots and takes nothing.
 - Everything above still holds per slot: the owner file and its token, giving back only its own slots on exit, Ctrl-C, SIGTERM, SIGHUP or a crash, the 40 s gap, and the kill -9 rule (a slot left behind keeps its `owner` file; remove it by hand only when its pid no longer runs). A solo run killed with kill -9 leaves all 4 folders, and until they are removed every solo run waits on `browser.lock-4` and runs with more than 1 slot take nothing. A slot 1 whose pid no longer runs does not stop others from using slot 2.
 - Frame times and beats from a shared run are still compared run against run only. Any number you record beside a load average comes from a solo run.
+
+### The line: first come, first served (P-QUEUE)
+
+Before 2026-11-30 every waiting run retried every 30 s and whoever retried first after a slot freed got it, so some runs waited 30 min and gave up while later ones got in, and a waiting solo run sat on slots 2 to 4 for 50 min while older runners kept slot 1. Now:
+
+- A waiting run takes a ticket: a file in `browser.queue`, the folder beside `browser.lock`, named by a number that only grows, holding its pid, its command, solo or shared, and how many slots it may use. It removes its ticket once it holds its slot, when it gives up, and on exit, Ctrl-C, SIGTERM or SIGHUP.
+- A free slot goes to the oldest ticket that fits it. Every waiting run looks every second, works out which slots the tickets ahead of it will take, and takes one only if one is left for it, so runs start in the order they came, however often each one looks. A ticket ahead that cannot use the free slot (it wants slot 1 and slot 1 is held) does not hold back a run behind it that can.
+- While the machine is in use, a run takes slots 2 to 4 before slot 1, so older runners, which only know slot 1, still find it free. On an idle machine slot 1 goes first, as before. Nothing starts beside a slot 1 run that does not say it shares, or beside a solo run.
+- A ticket whose pid no longer runs (a run killed with kill -9) is skipped, and the next run that reads the line removes it. So is a ticket nobody touched for 2 min: a waiting run touches its own at every look, so an old one belongs to a stopped run or to a pid that a new process got. A run that has just woken from a long sleep (a closed lid) judges no ticket by age on that look. Tickets are not locks: removing one frees no slot, and no run ever removes another run's slot.
+- A solo run keeps its place in line. While runs are ahead of it, it holds no slot and keeps none of them out. Once it is first, it takes slots from 4 down as they free, and every run behind it waits until it has had the machine. If a slot it needs is held by a run that was killed, it stops at once and names the folder to remove by hand.
+- A run gives up only when the line has not moved for 30 min (`MB_LOCK_MAX_MS`): no ticket ahead of it left and no slot changed hands. A long line that keeps moving never times out.
+- Older runners from checkouts made before P-QUEUE do not read the queue. They still take `browser.lock` by `mkdir` every 30 s, and nothing waits on them in a way that can lock up: a solo run still takes slots in the same 4-to-1 order as theirs. An older runner can get slot 1 ahead of the line, and a queued run in slot 2 can find an older runner start in slot 1 beside it (as with P-SLOTS), until that checkout merges P-QUEUE.
+- To see the line: `ls ~/Documents/Claude/chem-review-review-modes-2026-11-17/browser.queue` (oldest first), and `cat` a ticket for its pid and command. Never remove a ticket whose pid still runs.
 
 ## The ghost check: what leaving text is drawn with (plan `platform.md` §2.4 step 5)
 
