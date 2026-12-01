@@ -2,6 +2,13 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-11-30: M-EXTRAS, the extra lessons X1 and X2 (builder session, team mo)
+
+On `mo/extras` from lead/mo-hooks 581b1ef; `CI=true pnpm verify` exit 0 (2850 tests); the build served on 5244, every browser run through `scripts/lib/browser.mjs --locked` with `MB_LOCK_SLOTS=2`.
+- `check-mo.mjs extras-x` (new, `scripts/check-mo-extras.mjs`): red on the base build 581b1ef (1360x840 Full: 1 passed, 5 failed, no X1 screen). On b96f8fd: 256 passed, 0 failed at 1360x840 and 390x664 in Full and Still; 129 passed, 1 failed at 844x340 and 320x568 in Full (the CN⁻ side choices under the fold at 320x568, fixed in 4cab5fa).
+- `tests/mo-play.test.ts` M-EXTRAS: X1 and X2 from their map rows, with one wrong answer per kind, and each test-out, reach their gates with no dead end.
+- Not covered: the shared modes for `actions.ts`, `flow.ts` and `mo.css` beyond the runs named in the M-EXTRAS return; Lite.
+
 ## 2026-11-30: P-CHECKS, the check plan in the scripts (builder session, team platform)
 
 On `platform/check-tiers` from lead/mo-hooks d61919c; the build from `CI=true pnpm verify` served on 5240, every browser run through `scripts/lib/browser.mjs --locked` with `MB_LOCK_SLOTS=2`.

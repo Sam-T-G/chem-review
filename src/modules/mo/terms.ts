@@ -36,6 +36,8 @@ export type MoTermId =
   | 'mo-diagram' | 'energy-level' | 'bonding-electrons' | 'spin' | 'aufbau' | 'pauli' | 'hund' | 'degenerate'
   | 'paired' | 'bond-order' | 'stability' | 'sigma' | 'pi' | 'label' | 'diatomic' | 'sp-mixing' | 'same-count'
   | 'paramagnetic' | 'diamagnetic' | 'lewis' | 'mo-config' | 'bond-length' | 'bond-energy'
+  // M-EXTRAS: EXT rows 41 and 42 (terms-and-nav.md §5, §6.39 to §6.45); X1 is built (DECISIONS Q57)
+  | 'homo' | 'lumo'
 
 export type MoTermInfo = { name: string; also: string | null; from: LessonId; match: string; related: readonly MoTermId[] }
 
@@ -80,6 +82,9 @@ export const MO_TERMS: Readonly<Record<MoTermId, MoTermInfo>> = {
   lewis: { name: 'Lewis structure', also: null, from: 'L6', match: 'Lewis structures?', related: [] },
   'bond-length': { name: 'Bond length', also: null, from: 'L13', match: 'bond lengths?|(?:longer|shorter|longest|shortest) bonds?', related: ['bond-order', 'bond-energy'] },
   'bond-energy': { name: 'Bond energy', also: 'How strong a bond is', from: 'L13', match: 'bond energ(?:y|ies)|bond strengths?|(?:stronger|weaker|strongest|weakest) bonds?', related: ['bond-order', 'bond-length'] },
+  // ---- M-EXTRAS (terms-and-nav.md §5 rows 41, 42; §6.39 to §6.45)
+  homo: { name: 'HOMO', also: 'Short for highest occupied molecular orbital', from: 'X1', match: 'HOMOs?', related: ['lumo'] },
+  lumo: { name: 'LUMO', also: 'Short for lowest unoccupied molecular orbital', from: 'X1', match: 'LUMOs?', related: ['homo'] },
 }
 const TERM_IDS = Object.keys(MO_TERMS) as MoTermId[]
 
@@ -90,6 +95,8 @@ export const MO_TERM_ENTRIES: readonly TermEntry<MoTermId>[] = TERM_IDS.map((id)
  *  order or a molecule (§4.3), "bonding orbital" right after "non-", and "MO" in capitals only. */
 export const moSkip: TermSkip<MoTermId> = (id, words, text, at) => {
   if (id === 'stability') return !/bond order|molecule/i.test(text)
+  // M-EXTRAS: HOMO and LUMO in capitals only ("homonuclear" is another word)
+  if (id === 'homo' || id === 'lumo') return !/^(HOMO|LUMO)s?$/.test(words)
   if (id === 'bonding' || id === 'bonding-electrons') return /non-?$/i.test(text.slice(0, at))
   if (id === 'molecular-orbital' && /^mos?$/i.test(words)) return !/^MOs?$/.test(words)
   if (id === 'mo-diagram' || id === 'mo-config') return /^mo /i.test(words) && !/^MO /.test(words)
@@ -127,7 +134,9 @@ const boOf = (key: string) => fill(sp(key)).bondOrder
 const unpairedOf = (key: string) => fill(sp(key)).unpaired
 
 /** Pool entries that name a molecule or ion: a species, a series, or one of these items. */
-const ITEM_SPECIES: Record<string, string[]> = { 'hold-be2': ['be2'], 'PR-O2-LEWIS': ['o2'], 'agree-N2': ['n2'], 'agree-F2': ['f2'], 'agree-O2': ['o2'], 'F2-6': ['h2', 'he2'] }
+// M-EXTRAS: CN⁻ is outside the engine's species; it has N2's 10 valence electrons and N2's order, so its screen counts
+// as N2's for MT1 and MT2 (terms-and-nav.md §3 X1 row: "N2 has CN⁻'s 10 electrons, so the HOMO card skips N2")
+const ITEM_SPECIES: Record<string, string[]> = { 'x1-cn': ['n2'], 'hold-be2': ['be2'], 'PR-O2-LEWIS': ['o2'], 'agree-N2': ['n2'], 'agree-F2': ['f2'], 'agree-O2': ['o2'], 'F2-6': ['h2', 'he2'] }
 /** What a foundations screen shows (foundations.md §4): its molecule or its atom. */
 const SCREEN_SPECIES: Record<string, string[]> = { 'F2-1': ['h2'], 'F2-2': ['h2'], 'F2-3': ['h2'], 'F2-4': ['h2'], 'F2-L': ['he2'], 'F2-5': ['he2'], 'F2-6': ['h2', 'he2'], 'F2-I': ['h2'], label: ['h2'], 'tap-bonding': ['h2'], 'mo-count': ['h2'] }
 const SCREEN_ATOMS: Record<string, string[]> = { 'F2-3': ['H'], 'F1-P1': ['N'], 'F1-P2': ['N'], 'F1-P3': ['N'] }
@@ -401,7 +410,7 @@ const PLAIN_FROM_L7: readonly MoTermId[] = ['atomic-orbital', 's-p', 'orbital-di
 
 /** One atom's boxes in an atom pair: its name over its groups, rings on lone arrows, the magnet beside it. */
 export type AtomBoxes = { el: string; name: string; groups: { label: string; e: number[] }[]; magnet: 'para' | 'dia' }
-export type LevelsPic = { kind: 'levels'; diagram: MoOrder | '2s'; species: string | null; filled: boolean; bands?: boolean; rings?: boolean; core?: boolean; magnet?: 'para' | 'dia'; counts?: boolean; numbers?: boolean }
+export type LevelsPic = { kind: 'levels'; diagram: MoOrder | '2s'; species: string | null; filled: boolean; bands?: boolean; rings?: boolean; core?: boolean; magnet?: 'para' | 'dia'; counts?: boolean; numbers?: boolean; mark?: { level: LevelId; text: string } }
 export type MoTermPicture =
   | { kind: 'sphere'; label: string; dots: number }
   | { kind: 'sp' }
@@ -897,6 +906,28 @@ const BUILD: Record<MoTermId, Builder> = {
     ),
   paramagnetic: (p) => paraDia(p, 'para'),
   diamagnetic: (p) => paraDia(p, 'dia'),
+  // ---- M-EXTRAS: the cards of rows 41 and 42 (terms-and-nav.md §6.39 to §6.45, as drafted there; S33). The example is
+  // a 1s diagram (H2) or Li2's, closed-shell as the lead kept X1's pool, so it never works a molecule of X1's pool and never has its electron count (MT1, MT2)
+  homo: (p) =>
+    card(
+      p,
+      'The HOMO is the highest-energy molecular orbital that has electrons in it.',
+      [
+        { text: 'In H2 the HOMO is σ1s: its 2 electrons sit there, and σ*1s above it is empty.', about: { sp: ['h2'], fill: ['1s'] }, pic: lv('1s', 'h2', { mark: { level: 'sigma1s', text: 'HOMO' } }), label: "H2's 1s diagram with its 2 electrons in σ1s, and σ1s marked HOMO." },
+        { text: 'In Li2 the HOMO is σ2s: its 2 electrons sit there, and every level above it is empty.', about: { sp: ['li2'], fill: ['mixed'] }, pic: lv('mixed', 'li2', { mark: { level: 'sigma2s', text: 'HOMO' } }), label: "Li2's diagram with its 2 electrons in σ2s, and σ2s marked HOMO." },
+      ],
+      [fixed('In a reaction, electrons move from the occupied orbitals of one molecule into the unoccupied orbitals of another.')],
+      { pic: lv('1s', null), label: '' },
+    ),
+  lumo: (p) =>
+    card(
+      p,
+      'The LUMO is the lowest-energy molecular orbital with no electrons in it.',
+      [{ text: 'In H2 the LUMO is σ*1s: it is empty, and σ1s below it holds both electrons.', about: { sp: ['h2'], fill: ['1s'] }, pic: lv('1s', 'h2', { mark: { level: 'sigma1s-star', text: 'LUMO' } }), label: "H2's 1s diagram with its 2 electrons in σ1s, and the empty σ*1s marked LUMO." }],
+      [fixed('In a reaction, electrons move from the occupied orbitals of one molecule into the unoccupied orbitals of another.')],
+      { pic: lv('1s', null), label: '' },
+    ),
+  // ---- end M-EXTRAS
   lewis: (p) =>
     card(
       p,
@@ -1329,6 +1360,16 @@ function levelsPic(pic: LevelsPic, w = 260, h = 200): string {
     for (const [y, name] of [[h - 6, 'σ1s'], [h - 30, 'σ*1s']] as const) {
       body += `<path d="M${r1(cx - 13)} ${r1(y)} h26" data-core="${y}" stroke="${INK2}" stroke-opacity="0.75" stroke-width="2"/>${pair(cx, y - 6, 2, true)}`
       body += orbName(name, cx + 40, y + 4, 12, INK2)
+    }
+  }
+  // M-EXTRAS: one level marked (terms-and-nav.md §7 `levels`: "a 1.5 px dotted ink2 box, EXT") with its name at its left
+  if (pic.mark) {
+    const l = levels.find((x) => x.level === pic.mark!.level)
+    if (l) {
+      const y = yOf(l.level)
+      const half = (l.orbitals.length === 2 ? 2 * bar : bar / 2) + 8
+      body += `<rect x="${r1(cx - half)}" y="${r1(y - 18)}" width="${r1(2 * half)}" height="24" rx="6" fill="none" stroke="${INK2}" stroke-width="1.5" stroke-dasharray="1.5 3" stroke-linecap="round"/>`
+      body += txt(pic.mark.text, cx - half - 24, y + 4, { size: 12, weight: 700, face: 'body' })
     }
   }
   if (pic.counts && f) body += txt(`${f.bonding} bonding, ${f.antibonding} antibonding`, w / 2, h - 6, { size: 12, weight: 700, face: 'body' })

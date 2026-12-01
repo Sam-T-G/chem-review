@@ -17,6 +17,7 @@ from React, the DOM, Three.js, modules or screens.
 - `problems.ts`: the guided problems in teaching order. Learning design reviews changes to it.
 - `mo.ts`: the molecular orbital engine: its own atom table H to Ne (D-0042), species, the 1s and two period 2 diagrams (D-0041), fill, bond order, magnetism, configurations, moves and hints on a fill, ranking. Learning reviews it.
 - `mo-assess.ts`: the MO checks for every guided step and the wrong ideas they name, what each idea predicts, and where it fires. Learning reviews it.
+- `mo-ext.ts`: the MO extras: a diagram of two different atoms (CN⁻, S30's labels, HOMO and LUMO, S33) and ozone's π system (ChemPRIME §21.08, S31), with each wrong idea of their questions. Learning reviews it.
 - `exercises.ts`: the exercise pool in its sets (the class worksheet first), the finished Lewis structure of any problem, and whether it has resonance. Learning design reviews changes to it.
 
 ## Read first

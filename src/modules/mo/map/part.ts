@@ -21,7 +21,7 @@ import { LESSONS, type LessonId, type Phase, type ShotContext } from '../flow'
 import { definePart, type PartCtx } from '../plug'
 import { ms } from '../timing'
 import type { WordId } from '../words'
-import { changedSince, doneTable, endLine, firstVisit, nudgeAct, gateEvent, gatePick, glowTarget, GROUPS, lessonNumber, LINEUP, lineupLayout, LINK_OPENS, MAP_IDS, mapRows, molsOf, needsOf, notation, placementLink, probeStop, rowLabel, tabOpen, testOutMissed, upNext, type Link, type MapPick, type MapRow, type Progress, type Visit, type Words } from './model'
+import { isExtra, lessonLine, changedSince, doneTable, endLine, firstVisit, nudgeAct, gateEvent, gatePick, glowTarget, GROUPS, lessonNumber, LINEUP, lineupLayout, LINK_OPENS, MAP_IDS, mapRows, molsOf, needsOf, notation, placementLink, probeStop, rowLabel, tabOpen, testOutMissed, upNext, type Link, type MapPick, type MapRow, type Progress, type Visit, type Words } from './model'
 import { mapPicture } from './picture'
 import { abandon, afterProbe, entryEnded, PROBES, probeLesson, probeStepName, probeTests, verdict, type ProbeTest } from './probes'
 import { setLessonNote, setProbeStatus } from './status'
@@ -122,14 +122,15 @@ export function createMapPart() {
 
   function rowHtml(r: MapRow, target: LessonId | null): string {
     const n = lessonNumber(r.id)
-    const title = r.id === 'L0' ? h('w.map.row.ready') : ctx.words.markup(ctx.words.lessonTitle(r.id))
+    // M-EXTRAS: an extra's row says "Extra 1" before its title
+    const title = r.id === 'L0' ? h('w.map.row.ready') : isExtra(r.id) ? w(lessonLine(r.id)) : ctx.words.markup(ctx.words.lessonTitle(r.id))
     const mols = molsOf(r.id)
     // a long pool (L13's series, L14's 31) shows its first six and an ellipsis, so a row stays a row (§9.5)
     const molLine = mols === 'sim' ? h('w.map.row.mols.sim') : mols.slice(0, 6).map((m) => ctx.words.markup(m)).join(', ') + (mols.length > 6 ? ', …' : '')
     const node = r.status === 'finished' || r.status === 'again' ? CHECK : r.id === 'L0' ? '' : String(n)
     const tag = r.uses ? `<span class="mo-node-tag">${lessonNumber(r.uses)}</span>` : ''
     const pill = r.pill ? `<span class="mo-piece mo-pill" data-k="pill-${r.id}" data-pill="${r.status === 'progress' ? 'progress' : r.next && r.status === 'open' ? 'next' : r.status}">${r.status === 'again' ? AGAIN : r.status === 'finished' ? CHECK : ''}${w(r.pill)}</span>` : ''
-    const name = r.id === 'L0' ? ctx.words.text('w.map.btn.start.ready') : ctx.words.text('w.map.btn.start.aria', { N: n, title: ctx.words.lessonTitle(r.id) })
+    const name = r.id === 'L0' ? ctx.words.text('w.map.btn.start.ready') : isExtra(r.id) ? ctx.words.text('w.xm.start.aria', { k: n, title: ctx.words.lessonTitle(r.id) }) : ctx.words.text('w.map.btn.start.aria', { N: n, title: ctx.words.lessonTitle(r.id) })
     // the row's name carries its status (design and learning M5)
     const label = rowLabel(r).map((x) => ctx.words.text(x.word, x.slots)).join(', ').replace(/"/g, '&quot;')
     // Practice again says why and what finishes it (learning M3)
@@ -344,9 +345,11 @@ export function createMapPart() {
   /** The map's polite line after lessons finish (learning M2): the ready check's, one lesson's, or a run of them, and
    *  where the Start button went. Nothing when no lesson is Up next. */
   function announceFinished(ids: readonly LessonId[], solved: readonly string[]) {
+    // M-EXTRAS: an extra finished is announced by its own line
+    if (ids.length === 1 && isExtra(ids[0]!)) return say(polite, ctx.words.text('w.xm.done', { k: lessonNumber(ids[0]!), title: ctx.words.lessonTitle(ids[0]!) }))
     const nid = upNext(solved)
     if (!nid || ids.length === 0) return
-    const ns = ids.filter((id) => id !== 'L0').map(lessonNumber).sort((a, b) => a - b)
+    const ns = ids.filter((id) => id !== 'L0' && !isExtra(id)).map(lessonNumber).sort((a, b) => a - b)
     const next = { title: ctx.words.lessonTitle(nid) }
     if (ns.length === 0) return say(polite, ctx.words.text('w.map.aria.afterready'))
     if (ns.length === 1) return say(polite, ctx.words.text('w.map.aria.afterlesson', { N: ns[0]!, N2: lessonNumber(nid), ...next }))
@@ -381,7 +384,7 @@ export function createMapPart() {
     return `<div class="mo-dots" data-k="dots" role="img" aria-label="${name}" style="--mo-bar-w:${width}px"><span class="mo-dotrow">${dots}<span class="mo-marks">${marks}</span></span><span class="mo-mergebar" aria-hidden="true"><i class="mo-bar-cap is-l"></i><i class="mo-bar-body"></i><i class="mo-bar-cap is-r"></i></span></div>`
   }
   function headHtml(lesson: LessonId): string {
-    const line = lesson === 'L0' ? h('w.nav.lesson.line.ready') : h('w.nav.lesson.line', { N: lessonNumber(lesson), title: ctx.words.lessonTitle(lesson) })
+    const line = w(lessonLine(lesson))
     return `<div class="mo-donetop"><div class="mo-donehead" data-k="head"><span class="mo-donechip" aria-hidden="true">${CHECK}</span><span class="mo-doneline">${line}</span></div>${marksHtml(lesson)}</div>`
   }
   function valueHtml(v: string | { word: WordId } | { html: string }): string {
@@ -630,7 +633,7 @@ export function createMapPart() {
     // the buttons take presses 0.7 s after the panel opens: onPress drops an earlier press (M-0006)
     const wait = ''
     if (need) {
-      const k = `w.l${id.slice(1)}`
+      const k = isExtra(id) ? `w.x${id.slice(1)}` : `w.l${id.slice(1)}`
       const M = lessonNumber(need)
       const slot: Record<string, number> = id === 'L14' ? { M } : {}
       return `<p class="mo-notetext">${h(`${k}.nudge` as WordId, slot)}</p><div class="mo-notebtns"><button type="button" class="mb-btn mb-btn-soft" data-act="${nudgeAct(need)}" data-v="${need}"${wait}>${h(`${k}.nudge.test` as WordId, slot)}</button><button type="button" class="mb-btn mb-btn-soft" data-act="open" data-v="${need}"${wait}>${h(`${k}.nudge.go` as WordId, slot)}</button></div>`

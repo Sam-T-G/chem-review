@@ -14,7 +14,7 @@ import { LESSON_IDS, LESSONS, MODULE_SHOTS, phasesOf, SHOT_CONTEXTS, SUB_STEPS, 
 import { createStore } from '../src/modules/mo/store'
 import { beatsOf, SHOT_ROWS, shotVersion, type ShotPick, type ShotResult } from '../src/modules/mo/ui/shots'
 // M-MAP (W5)
-import { changedSince, doneTable, endLine, firstVisit, gateEvent, gatePick, glowTarget, GROUPS, LINEUP, lineupLayout, MAP_IDS, mapRows, molsOf, needsOf, notation, nudgeAct, placementLink, probeStop, rowLabel, tabOpen, testOutMissed, upNext, type Progress } from '../src/modules/mo/map/model'
+import { lessonLine, changedSince, doneTable, endLine, firstVisit, gateEvent, gatePick, glowTarget, GROUPS, LINEUP, lineupLayout, MAP_IDS, mapRows, molsOf, needsOf, notation, nudgeAct, placementLink, probeStop, rowLabel, tabOpen, testOutMissed, upNext, type Progress } from '../src/modules/mo/map/model'
 import { mapPicture } from '../src/modules/mo/map/picture'
 import { abandon, afterProbe, entryEnded, PROBES, probeLesson, probeStepName, probeTests, verdict } from '../src/modules/mo/map/probes'
 import { MO_LESSONS } from '../src/modules/mo/contract'
@@ -238,10 +238,22 @@ describe('flow.ts against ladder.md (review w4a B3, B4, B5, M5, M6, M8)', () => 
     for (const e of pool.filter((x) => x.startsWith('series:'))) expect(l13, e).toContain(e)
     expect(pool.length % 5).toBe(0)
   })
-  it('X1 holds O2 and B2 until the chem check, and runs CN- in its independent phase (ladder X1)', () => {
-    expect(LESSONS.X1.held).toEqual(['o2', 'b2'])
-    expect(LESSONS.X1.pools.independent).toContain('item:CN-')
+  // ---- M-EXTRAS: the lead's Q57 ruling (BUILD-LOG 2026-11-30) supersedes the chem-check hold: the X1 pool is
+  // closed-shell, O2 and B2 are out of it (not held), CN- runs worked and independent, N2 faded, F2 and C2 independent
+  it('X1: CN- worked then independent, N2 faded, F2 and C2 independent; O2 and B2 out, nothing held (lead ruling Q57)', () => {
+    expect(LESSONS.X1.pools).toEqual({ worked: ['item:x1-cn'], faded: ['n2'], independent: ['item:x1-cn', 'f2', 'c2'], spiral: [] })
+    expect(LESSONS.X1.held ?? []).toEqual([])
+    const all = [...LESSONS.X1.pools.worked, ...LESSONS.X1.pools.faded, ...LESSONS.X1.pools.independent]
+    expect(all).not.toContain('o2')
+    expect(all).not.toContain('b2')
+    expect(LESSONS.X1.coverage.map((k) => k.id)).toEqual(["item('x1-cn')", 'one homonuclear species'])
   })
+  it('X2: one ozone entry run as one pass, twice (ladder X2 gate)', () => {
+    expect(LESSONS.X2.pools).toEqual({ worked: [], faded: [], independent: ['item:ozone'], spiral: [] })
+    expect(LESSONS.X2.streak).toBe(2)
+    expect(LESSONS.X2.coverage.map((k) => k.id)).toEqual(["item('ozone')"])
+  })
+  // ---- end M-EXTRAS
 })
 
 describe('store and actions (W4a skeleton)', () => {
@@ -1177,9 +1189,27 @@ const ALL14 = L(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
 describe('M-MAP: the map rows (terms-and-nav.md §9.5)', () => {
   it('lists the ready check and lessons 1 to 14 once each, in the group order of §9.13', () => {
     expect(MAP_IDS).toEqual(L(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14))
-    expect(GROUPS.flatMap((g) => g.ids)).toEqual(MAP_IDS)
-    expect(GROUPS.map((g) => g.word)).toEqual(['w.map.group.ready', 'w.map.group.waves', 'w.map.group.fill', 'w.map.group.p2', 'w.map.group.o2', 'w.map.group.capstone'])
+    // M-EXTRAS (DECISIONS Q57, lead 2026-11-30: built after the core): the extras follow under their own heading
+    expect(GROUPS.flatMap((g) => g.ids)).toEqual([...MAP_IDS, 'X1', 'X2'])
+    expect(GROUPS.map((g) => g.word)).toEqual(['w.map.group.ready', 'w.map.group.waves', 'w.map.group.fill', 'w.map.group.p2', 'w.map.group.o2', 'w.map.group.capstone', 'w.map.group.ext'])
   })
+  // ---- M-EXTRAS
+  it('the extras are rows "Extra 1" and "Extra 2" that never take Up next and never block the module (§9.2, §9.5)', () => {
+    const all = MAP_IDS.filter((x) => x !== 'L0')
+    expect(upNext(['L0', ...all])).toBe(null)
+    expect(upNext(['L0', 'X1', 'X2'])).toBe('L1')
+    const rows = mapRows(['L0', ...all], [], null)
+    expect(rows.map((r) => r.id).slice(-2)).toEqual(['X1', 'X2'])
+    expect(rows.filter((r) => r.next)).toEqual([])
+    expect(rows.find((r) => r.id === 'X1')!.status).toBe('open')
+    expect(lessonLine('X2')).toEqual({ word: 'w.xm.line', slots: { k: 2, title: "Ozone's pi electrons and resonance" } })
+    // X1 starts from filled period 2 diagrams (L9 picks the diagram); X2 fills π levels from the bottom (L8)
+    expect(needsOf('X1', ['L0'])).toBe('L9')
+    expect(needsOf('X2', ['L0', 'L8'])).toBe(null)
+    expect(molsOf('X1')).toEqual(['CN^−', 'N2', 'F2', 'C2'])
+    expect(endLine('X1', [])).toEqual({ word: 'w.x1.end', slots: {} })
+  })
+  // ---- end M-EXTRAS
   it('Up next is the ready check on a first visit, then the lowest unfinished of lessons 1 to 14 (the home card rule)', () => {
     expect(upNext([])).toBe('L0')
     expect(upNext(['x:o2', 'q:o2', 'L15'])).toBe('L0')

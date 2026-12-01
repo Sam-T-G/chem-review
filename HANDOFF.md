@@ -2,6 +2,17 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-11-30 (mo) M-EXTRAS: the extra lessons X1 (two different atoms, HOMO and LUMO) and X2 (ozone's π electrons)
+
+On `mo/extras` from lead/mo-hooks 581b1ef (team mo, with chem for `src/chem/mo-ext.ts`). Plan: ladder MO-X1 and MO-X2, wrong-ideas W-MO-51 to W-MO-60, SOURCES-2026-11-30 §Q57 and the lead's Q57 rulings.
+- `src/chem/mo-ext.ts` (new): CN⁻ on the N2 order with S30's labels, the count, HOMO 3σ and LUMO 1π*, the closed-shell pool's HOMO and LUMO, ozone's counts, fill, node counts and O–O bond order 1½ (ChemPRIME §21.08), and every wrong idea of the extras' questions. Sources in `docs/chemistry/sources.md` "MO extras".
+- `flow.ts`: X1 pool CN⁻ worked and independent, N2 faded, F2 and C2 independent (O2 and B2 out, nothing held); X2 one ozone entry, one clean pass twice. `actions.ts` M-EXTRAS section: the screens X1-cn, X1-pick and X2-ozone and their parts, the judges, an X1 molecule's pick screen after its steps (seams in advanceGroup, guidedNext and cleanTry, marked).
+- `foundations/extras.ts`, `extras-panel.ts`, `rich.ts`: the screens (CN⁻'s diagram with its sides moving apart at the reveal, level taps, ozone's Lewis structures, π pictures, levels, drag or tap-then-tap, tap-to-fill), their own panel with three-part cards and M-RIGHT's read pause, and a key-term hook that ui/panel.ts sets at mount (foundations/ may not import terms.ts). `terms.ts`: HOMO and LUMO cards (EXT rows 41, 42; H2 and Li2 examples). Map: "Extra 1" and "Extra 2" after Lesson 14, never Up next.
+- Tests: `tests/mo-ext.test.ts` (hand-worked, sourced), `tests/mo-extras.test.ts` (parts, gates, every card at every try, the give-away sweep, term cards), `tests/mo-play.test.ts` M-EXTRAS (X1 and X2 from the map, wrong-then-recover, test-outs). Browser: `check-mo.mjs extras-x` (`scripts/check-mo-extras.mjs`).
+- Checked: `CI=true pnpm verify` exit 0 (2850 tests). `check-mo.mjs extras-x`: red on 581b1ef (1 passed, 5 failed); on b96f8fd 256 passed, 0 failed at 1360x840 and 390x664 Full and Still, 129 passed, 1 failed at 844x340 and 320x568 Full (fixed in 4cab5fa, not re-run: the browser lock stayed full). Shared modes for actions.ts, flow.ts, mo.css, map/, terms.ts and ui/panel.ts not run (lock); unit and playthrough tests cover them.
+- Asks (lead): accept the seams (actions.ts, foundations/part.ts and panel.ts, ui/panel.ts's term hook, map/part.ts); the words are first wording for learning's review.
+- Next: the lead's landing matrix (shared modes), extras-x at 320x568 on 4cab5fa, and learning's review of words-extras.ts.
+
 ## 2026-11-30 (platform) P-CHECKS: tier defaults full,still, land's row split, pnpm check:changed and scripts/land.mjs
 
 On `platform/check-tiers` from lead/mo-hooks d61919c. The check plan of CHECK-AUDIT-2026-11-30 (sections 6, 8, 9), which the lead accepted. Tests first in `tests/check-plan.test.ts` (red log: P-CHECKS scratch folder, `red-before-scripts.log`).

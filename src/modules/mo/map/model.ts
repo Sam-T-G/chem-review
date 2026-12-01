@@ -14,6 +14,21 @@ import { entryEnded } from './probes'
 export const MAP_IDS: readonly LessonId[] = ['L0', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'L8', 'L9', 'L10', 'L11', 'L12', 'L13', 'L14']
 const CORE: readonly LessonId[] = MAP_IDS.filter((id) => id !== 'L0')
 
+// ---- M-EXTRAS: X1 and X2 on the map as "Extra 1" and "Extra 2", under their own heading after Lesson 14 (DECISIONS
+// Q57: built after the core; terms-and-nav.md §9.1, §9.5, §9.13). They never take Up next, never count in the meter
+// and never gate "finished" (§9.2: counted only if D4 makes them core).
+export const EXTRA_IDS: readonly LessonId[] = ['X1', 'X2']
+export const isExtra = (id: LessonId): boolean => id.startsWith('X')
+/** Every row the map draws, in order. */
+export const ROW_IDS: readonly LessonId[] = [...MAP_IDS, ...EXTRA_IDS]
+/** A lesson's line as the map and the done screen name it: "Ready check", "Lesson 4 · Bond order", "Extra 1 · ...". */
+export function lessonLine(id: LessonId): Words {
+  if (id === 'L0') return { word: 'w.nav.lesson.line.ready', slots: {} }
+  if (isExtra(id)) return { word: 'w.xm.line', slots: { k: lessonNumber(id), title: LESSONS[id].title } }
+  return { word: 'w.nav.lesson.line', slots: { N: lessonNumber(id), title: LESSONS[id].title } }
+}
+// ---- end M-EXTRAS
+
 /** The group headings and their rows (§9.5 "Rows", §9.13). */
 export const GROUPS: readonly { word: WordId; ids: readonly LessonId[] }[] = [
   { word: 'w.map.group.ready', ids: ['L0'] },
@@ -22,6 +37,8 @@ export const GROUPS: readonly { word: WordId; ids: readonly LessonId[] }[] = [
   { word: 'w.map.group.p2', ids: ['L6', 'L7', 'L8', 'L9'] },
   { word: 'w.map.group.o2', ids: ['L10', 'L11', 'L12', 'L13'] },
   { word: 'w.map.group.capstone', ids: ['L14'] },
+  // M-EXTRAS
+  { word: 'w.map.group.ext', ids: ['X1', 'X2'] },
 ]
 
 /** The lesson number on screen ("Lesson 4"); the ready check has none. */
@@ -40,7 +57,8 @@ export function upNext(ids: readonly string[]): LessonId | null {
 
 /** The lesson each lesson starts from (ladder §2.6; the nudge rows w.l<N>.nudge of words-draft part A). L14 needs the
  *  first of lessons 1 to 13 not finished (w.l14.nudge). */
-const NEEDS: Readonly<Partial<Record<LessonId, LessonId>>> = { L1: 'L0', L2: 'L1', L3: 'L2', L4: 'L3', L5: 'L4', L6: 'L1', L7: 'L6', L8: 'L7', L9: 'L8', L10: 'L9', L11: 'L9', L12: 'L11', L13: 'L12' }
+// M-EXTRAS: X1 starts from filled period 2 diagrams (L9 picks the diagram); X2 fills π levels from the bottom (L8)
+const NEEDS: Readonly<Partial<Record<LessonId, LessonId>>> = { L1: 'L0', L2: 'L1', L3: 'L2', L4: 'L3', L5: 'L4', L6: 'L1', L7: 'L6', L8: 'L7', L9: 'L8', L10: 'L9', L11: 'L9', L12: 'L11', L13: 'L12', X1: 'L9', X2: 'L8' }
 export function needsOf(id: LessonId, ids: readonly string[]): LessonId | null {
   if (id === 'L14') return CORE.find((l) => l !== 'L14' && !known(ids, l)) ?? null
   const need = NEEDS[id]
@@ -78,7 +96,7 @@ function progressPill(p: Progress): Words {
 /** The rows of §9.5's status table. `again` is the visit's "Practice again" list (state.refresher.again, I-14). */
 export function mapRows(ids: readonly string[], again: readonly LessonId[], progress: Progress | null): MapRow[] {
   const nextId = upNext(ids)
-  return MAP_IDS.map((id): MapRow => {
+  return ROW_IDS.map((id): MapRow => {
     const done = known(ids, id)
     const next = id === nextId
     const going = !done && progress?.lesson === id
@@ -106,7 +124,7 @@ export function glowTarget(rows: readonly MapRow[]): LessonId | null {
 /** What changed since the map was last drawn: the lessons finished since, and the links they open (H9's map part). */
 export function changedSince(seen: readonly string[], ids: readonly string[]): { finished: LessonId[]; unlocks: Link[] } {
   return {
-    finished: MAP_IDS.filter((id) => known(ids, id) && !known(seen, id)),
+    finished: ROW_IDS.filter((id) => known(ids, id) && !known(seen, id)),
     unlocks: (['build', 'practice'] as const).filter((l) => tabOpen(l, ids) && !tabOpen(l, seen)),
   }
 }
@@ -131,9 +149,13 @@ export function notation(key: string): string {
 /** The molecules line of a row (§9.5): the lesson's pool species as formulas, in pool order, spiral left out; the sim
  *  lessons L1 and L6 say "two atoms' orbitals" ('sim'); the ready check has none. */
 export function molsOf(id: LessonId): string[] | 'sim' {
+  // ---- M-EXTRAS: CN^− is an item (two different atoms), and ozone is the only molecule of X2
+  if (id === 'X2') return ['O3']
+  // ---- end M-EXTRAS
   const p = LESSONS[id].pools
   const keys = [...p.worked, ...p.faded, ...p.independent].flatMap((e) => (e.startsWith('series:') ? e.slice(7).split(',') : e.includes(':') ? [] : [e]))
   const out = [...new Set(keys)].map(notation)
+  if (id === 'X1') out.unshift('CN^−')
   if (out.length === 0 && (id === 'L1' || id === 'L6')) return 'sim'
   return out
 }
@@ -245,6 +267,7 @@ const END_LIST: readonly LessonId[] = ['L3', 'L4', 'L5', 'L7', 'L8', 'L9', 'L11'
  *  reviewed draft row. A run with no species recorded names the lesson's first pool species. */
 export function endLine(lesson: LessonId, keys: readonly string[]): Words {
   if (lesson === 'L0') return { word: 'w.map.end.ready', slots: {} }
+  if (lesson === 'X1' || lesson === 'X2') return { word: lesson === 'X1' ? 'w.x1.end' : 'w.x2.end', slots: {} }
   const ran = [...new Set(keys)].map(notation)
   const pool = molsOf(lesson)
   const list = listOf(ran.length ? ran : pool === 'sim' ? [] : pool.slice(0, 3))
@@ -270,7 +293,7 @@ export function probeStop(knownNow: readonly LessonId[], step: string, to: Lesso
 
 /** A row's accessible name: the lesson line, then its pill (design and learning M5: the status is the row's news). */
 export function rowLabel(r: MapRow): Words[] {
-  const line: Words = r.id === 'L0' ? { word: 'w.nav.lesson.line.ready', slots: {} } : { word: 'w.nav.lesson.line', slots: { N: lessonNumber(r.id), title: LESSONS[r.id].title } }
+  const line = lessonLine(r.id)
   return r.pill ? [line, r.pill] : [line]
 }
 

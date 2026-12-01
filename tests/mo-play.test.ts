@@ -207,3 +207,51 @@ describe('the tables the playthrough reads', () => {
     expect(new Set(w.gates.map((g) => g.lesson))).toEqual(new Set(LESSON_MAP))
   })
 })
+
+// =============================================================================================
+// M-EXTRAS: the two extra lessons after the core (ladder MO-X1, MO-X2), played from the map with every lesson before
+// them finished: every answer right, then one wrong answer the first time each kind opens, then each test-out. Each
+// must reach its gate with no dead end and leave the module's "finished" alone.
+describe('M-EXTRAS: X1 and X2 from the lesson map', () => {
+  const core = [...LESSON_MAP]
+  // the run ends on the done screen: with every lesson finished the map's one target is the Practice link, which this
+  // student does not press (mo-play.ts offers the map's rows only)
+  const toGate = (lesson: LessonId) => (x: World) => x.gates.some((g) => g.lesson === lesson) && viewOf(x) === 'done'
+  for (const lesson of ['X1', 'X2'] as const) {
+    it(`${lesson}: every answer right, from its map row, closes its gate`, () => {
+      let w = fresh(core)
+      expect(offered(w).map((m) => m.id)).toContain(`row:${lesson}`)
+      w = offered(w).find((m) => m.id === `row:${lesson}`)!.press(w)
+      const kinds = new Set<string>()
+      w = play(w, { until: toGate(lesson), known, maxEntries: 12, seen: (x) => void (kindAt(x) && kinds.add(kindAt(x)!)) })
+      expect(w.gates).toEqual([{ lesson, context: 'gate' }])
+      expect(w.s.solved).toContain(lesson)
+      expect(kinds).toContain(lesson === 'X1' ? 'screen:X1-cn' : 'screen:X2-ozone')
+      if (lesson === 'X1') expect(kinds).toContain('screen:X1-pick')
+    })
+    it(`${lesson}: one wrong answer the first time each kind opens; every state after it is live and the gate closes`, () => {
+      let w = fresh(core)
+      w = offered(w).find((m) => m.id === `row:${lesson}`)!.press(w)
+      const fired = new Map<string, Set<string>>()
+      w = play(w, { until: toGate(lesson), known, wrong: wrongOnce(fired), maxEntries: 20 })
+      expect(w.gates).toEqual([{ lesson, context: 'gate' }])
+      const want = lesson === 'X1' ? ['screen:X1-cn', 'screen:X1-pick'] : ['screen:X2-ozone']
+      for (const k of want) expect([...(fired.get(k) ?? [])], k).toEqual([lesson])
+    })
+    it(`${lesson}: the test-out ("I've done this before") closes in its independent phase`, () => {
+      let w = fresh(core)
+      w = offered(w).find((m) => m.id === `row:${lesson}`)!.press(w)
+      expect(offered(w).map((m) => m.id)).toContain(`note:test:${lesson}`)
+      w = offered(w).find((m) => m.id === `note:test:${lesson}`)!.press(w)
+      // a test-out's gate goes straight back to the map (H9's chips), where the one target is the Practice link
+      const atMap = (d: string, x: World) => known(d, x) || (x.gates.some((g) => g.lesson === lesson) && viewOf(x) === 'map')
+      w = play(w, { until: (x) => x.gates.some((g) => g.lesson === lesson) && viewOf(x) !== 'lesson', known: atMap, maxEntries: 12 })
+      // X2 has only its independent phase, so its test-out is the lesson itself (map/model.ts gateEvent, as L14)
+      expect(w.gates).toEqual([{ lesson, context: lesson === 'X2' ? 'gate' : 'done-before' }])
+    })
+  }
+  it('with the extras done and the core not, Up next is still the core (the extras never gate the module)', () => {
+    const w = fresh(['L0', 'X1', 'X2'])
+    expect(offered(w).find((m) => m.places.includes('next'))!.id).toBe('start:L1')
+  })
+})

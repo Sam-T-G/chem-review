@@ -9,6 +9,8 @@ import { LESSONS, type LessonId } from './flow'
 import { FOUNDATION_COACH, FOUNDATION_EXTRA, FOUNDATION_OWN, FOUNDATION_REWORDED, FOUNDATION_WORDS } from './words-found'
 import { NAV_WORDS } from './words-nav'
 import { STEP_WORDS } from './words-steps'
+// M-EXTRAS: the extra lessons' rows (first wording, for learning's review)
+import { EXTRAS_WORDS } from './words-extras'
 
 /**
  * Rows written in W4a's fix round (review w4a M3, minor 15), not in the reviewed draft. First wording, following
@@ -102,7 +104,7 @@ export const OWN_WORDS = {
 export const NEEDS_REVIEW: readonly (keyof typeof OWN_WORDS)[] = Object.keys(OWN_WORDS) as (keyof typeof OWN_WORDS)[]
 
 /** The draft's text by id, and the rows written here. */
-export const WORDS: Readonly<Record<string, string>> = { ...FOUNDATION_WORDS, ...FOUNDATION_EXTRA, ...FOUNDATION_COACH, ...FOUNDATION_REWORDED, ...FOUNDATION_OWN, ...STEP_WORDS, ...NAV_WORDS, ...OWN_WORDS }
+export const WORDS: Readonly<Record<string, string>> = { ...FOUNDATION_WORDS, ...FOUNDATION_EXTRA, ...FOUNDATION_COACH, ...FOUNDATION_REWORDED, ...FOUNDATION_OWN, ...STEP_WORDS, ...NAV_WORDS, ...OWN_WORDS, ...EXTRAS_WORDS }
 
 /** Draft rows held back from the screen, each with the reason. W4b rewords them with learning as reviewer. */
 export const HELD = {} as const satisfies Record<string, { draft: string; why: string }>
@@ -113,7 +115,7 @@ export const REWORDED = {
   'w.worked.g6.2': { draft: 'Tap the orbital that goes next in the configuration.', why: 'copy.md no-ref list: \'next\' in body copy' },
 } as const satisfies Record<string, { draft: string; why: string }>
 
-export type WordId = keyof typeof FOUNDATION_WORDS | keyof typeof FOUNDATION_EXTRA | keyof typeof FOUNDATION_COACH | keyof typeof FOUNDATION_REWORDED | keyof typeof FOUNDATION_OWN | keyof typeof STEP_WORDS | keyof typeof NAV_WORDS | keyof typeof OWN_WORDS | keyof typeof HELD
+export type WordId = keyof typeof FOUNDATION_WORDS | keyof typeof FOUNDATION_EXTRA | keyof typeof FOUNDATION_COACH | keyof typeof FOUNDATION_REWORDED | keyof typeof FOUNDATION_OWN | keyof typeof STEP_WORDS | keyof typeof NAV_WORDS | keyof typeof OWN_WORDS | keyof typeof EXTRAS_WORDS | keyof typeof HELD
 /** Slot values by the text inside the braces: `{ S: 'O2^+', 'left / right': 'left' }`. */
 export type Slots = Readonly<Record<string, string | number>>
 

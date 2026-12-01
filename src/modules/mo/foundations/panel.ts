@@ -8,6 +8,9 @@ import type { Answer, Ask, FoundPart, State, StepRecord } from '../actions'
 import type { Slots, WordId } from '../words'
 import { cardText, foundCoach, splitCombined, type FoundCase } from './coach'
 import { pictureHtml } from './picture'
+// M-EXTRAS: the extra lessons' screens have their own panel
+import { isExtrasScreen } from './extras'
+import { extrasPanelHtml } from './extras-panel'
 import type { Env } from './env'
 
 type A = Env['ctx']['actions']
@@ -235,6 +238,9 @@ const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 /** The panel's HTML for the screen on display. */
 export function panelHtml(env: Env, s: State): string {
+  // ---- M-EXTRAS
+  if (isExtrasScreen(s.screen)) return extrasPanelHtml(env, s)
+  // ---- end M-EXTRAS
   const a = env.ctx.actions
   const w = env.ctx.words
   const parts = a.partsOf(s)

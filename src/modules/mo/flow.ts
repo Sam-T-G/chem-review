@@ -626,18 +626,21 @@ export const LESSONS: Readonly<Record<LessonId, Lesson>> = {
     ],
     notes: ['Runs of 5; L1 to L13 known first; no worked or faded phase.'],
   },
+  // ---- M-EXTRAS: the extras after the core (DECISIONS Q57), with the lead's rulings of 2026-11-30 (SOURCES §Q57): the
+  // X1 pool is closed-shell, O2 and B2 out. CN- is an item (its two atoms are outside the core engine): its screen
+  // shows S30's diagram filled, asks which atom sits higher, the count, the HOMO and the LUMO. N2, F2 and C2 run every
+  // step they have (G2 filled in), then the HOMO and LUMO on their own diagram. X2 is one ozone entry whose parts are
+  // the item kinds (nodes to levels, the π count and fill, the level type, the O–O bond order): one clean pass, twice.
   X1: {
     id: 'X1',
     title: 'Two different atoms, HOMO and LUMO',
     k: LESSON_K.X1,
     steps: states({ ...R_G1, G2: 'P', G3: 'R', ...R_G4, ...R_G5 }),
     items: ['homo', 'lumo'],
-    // CN- is outside the core engine (heteronuclear); X1 is built after the core (MO-PLAN §3.16)
-    pools: pools(['item:CN-'], ['n2'], ['item:CN-', 'o2', 'f2', 'c2', 'b2']),
-    held: ['o2', 'b2'],
+    pools: pools(['item:x1-cn'], ['n2'], ['item:x1-cn', 'f2', 'c2']),
     streak: 2,
     clean: ITEMS,
-    coverage: [item('homo', 'CN-'), { id: 'one homonuclear species', test: (x) => x.kind === 'species' }],
+    coverage: [item('x1-cn'), { id: 'one homonuclear species', test: (x) => x.kind === 'species' }],
     shots: [FILLED_IN_G2, GATE_H9],
   },
   X2: {
@@ -645,14 +648,15 @@ export const LESSONS: Readonly<Record<LessonId, Lesson>> = {
     title: "Ozone's pi electrons and resonance",
     k: LESSON_K.X2,
     steps: states({}),
-    items: ['nodes-to-level', 'fill-pi', 'level-type'],
-    pools: pools([], [], ['item:nodes-to-level', 'item:fill-pi', 'item:level-type']),
+    items: ['nodes-to-level', 'fill-pi', 'level-type', 'oo-bond-order'],
+    pools: pools([], [], ['item:ozone']),
     streak: 2,
     clean: ITEMS,
-    coverage: [item('nodes-to-level'), item('fill-pi'), item('level-type')],
+    coverage: [item('ozone')],
     shots: [GATE_H9],
     notes: ['Streak: one pass, twice.'],
   },
+  // ---- end M-EXTRAS
 }
 
 /** A lesson's phases in order; L14 runs only its independent runs (ladder L14). */

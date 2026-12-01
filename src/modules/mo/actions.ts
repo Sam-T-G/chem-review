@@ -5,6 +5,7 @@
 // Each field names the spec section it serves.
 import { electronChange, fill, fillCount, levelOfOrbital, levelParts, moKey, nextMove, orderFor, parseMoKey, valenceElectrons, type AtomBox, type AtomFill, type ConfigChip, type Fill, type LevelId, type MoAtom, type MoOrder, type MoSpecies, type OrbitalKey, type RankKey, type UnpairedMark, addElectron as engineAdd, fill as engineFill, type Spin, atomBoxes, atomGroundFill, combine as foundCombine, fill as foundFill, MO_ATOMS, type AoPick, type MoAtom as FoundAtom, type MoSpecies as FoundSpecies } from '../../chem/mo'
 import { assessFill, checkAtomCount, checkBondOrder, checkChange, checkConfig, checkForms, checkLevelCount, checkMagnetism, checkOrder, checkRanking, checkSort, checkStrongest, checkTallies, checkTotal, checkUnpaired, checkUnpairedMarks, type Check, type FactValue, type MoIdea, assessAtomFill, checkAtomCount as foundAtomCount, checkCombine, checkForms as foundForms, checkMoCount, checkNodeAt, checkPCount, checkShapeLabel, checkSplit, checkTotal as foundTotal, type Check as FoundCheck, type MoIdea as FoundIdea } from '../../chem/mo-assess'
+import { cnCountIdeas, frontierCase, nbLevelIdeas, nbWhereIdeas, nodeIdeas, ooIdeas, piCountIdeas, piFillIdeas, sideIdeas, SLOTS, X1_POOL, OZONE_LEVELS, type FrontierCase, type OzoneLevel, type Slot } from '../../chem/mo-ext'
 import type { Tier } from '../../kit/motion'
 import type { Mode } from './contract'
 import { LESSON_IDS, LESSONS, phasesOf, REFRESHER, RETURN_AFTER, SUB_STEPS, type LessonId, type Phase, type Subject, type SubStep, RETURN_AFTER as FOUND_RETURN, type Subject as FoundSubject } from './flow'
@@ -883,6 +884,9 @@ function guidedNext(s: State): State {
   if (openPrediction(s)) return s
   // a prediction entry (PR-O2-LEWIS) with nothing else to run
   if (s.entry?.startsWith('item:') && !speciesOf(s)) return guidedNextEntry(endEntry(s))
+  // ---- M-EXTRAS: an X1 molecule whose HOMO and LUMO screen has closed ends its entry
+  if (s.lesson === 'X1' && frontierOf(s) && !s.step && !s.screen && pickDone(s)) return guidedNextEntry(endEntry(s))
+  // ---- end M-EXTRAS
   const w = worked(s)
   if (w) {
     if (s.move < w.lines.length) return { ...s, move: s.move + 1 }
@@ -898,6 +902,10 @@ function advanceGroup(s: State): State {
   const g = s.step ? groupOf(s.step) : null
   const nextStep = list.find((x, i) => i > list.indexOf(s.step!) && groupOf(x) !== g && !settled(s.answers[x]))
   if (nextStep) return enterStep({ ...s, step: nextStep, move: 0, predictions: omit(s.predictions, 'worked') })
+  // ---- M-EXTRAS: an X1 molecule's steps are done: its HOMO and LUMO are asked on its own diagram (ladder X1)
+  // (a refresher from another lesson, which X1's pool does not hold, ends as usual: no HOMO or LUMO of its own here)
+  if (s.lesson === 'X1' && frontierOf(s) && !pickDone(s)) return openScreen(s, 'X1-pick')
+  // ---- end M-EXTRAS
   // a series: the next member runs G1 to G6 on its own species (ladder L13)
   const series = seriesOf(s)
   if (series && (s.member ?? 0) < series.length - 1) {
@@ -935,6 +943,13 @@ function subjectOf(s: State): Subject | null {
 export function cleanTry(s: State): boolean {
   if (!s.lesson) return false
   const l = LESSONS[s.lesson]
+  // ---- M-EXTRAS: an extra's clean try is its asks (ladder X1: the HOMO and LUMO picks; X2: every part of the pass),
+  // right on the first try; a Next part (a worked move, the fill the app makes) holds no try
+  if (s.lesson === 'X1' || s.lesson === 'X2') {
+    const recs = Object.entries(s.answers).filter(([k, r]) => k.startsWith('item:') && !(r.tries === 0 && r.right && !r.given)).map(([, r]) => r)
+    return recs.length > 0 && recs.every((r) => r.right && !r.given && r.tries === 1)
+  }
+  // ---- end M-EXTRAS
   // an item entry: every item record right on the first try (review w4b-mguided-code B1)
   if (!speciesOf(s) && !seriesOf(s)) {
     const recs = Object.entries(s.answers).filter(([k]) => k.startsWith('item:')).map(([, r]) => r)
@@ -1512,6 +1527,11 @@ export function screensOf(s: State): string[] {
       return item === 'hold-be2' ? ['L7-hold'] : []
     case 'L10':
       return /^agree-(N2|F2|O2)$/.test(item) ? ['L10-agree'] : []
+    // ---- M-EXTRAS
+    case 'X1':
+    case 'X2':
+      return extrasScreens(s)
+    // ---- end M-EXTRAS
     default:
       return []
   }
@@ -1583,6 +1603,12 @@ export function partsOf(s: State, screen: string | null = s.screen): FoundPart[]
       return [it('hold-be2', 'be2p'), it('hold-be2', 'be2')]
     case 'L10-agree':
       return [it(item)]
+    // ---- M-EXTRAS
+    case 'X1-cn':
+    case 'X1-pick':
+    case 'X2-ozone':
+      return extrasParts(s, screen)
+    // ---- end M-EXTRAS
     default:
       return []
   }
@@ -2229,3 +2255,110 @@ export function openFound(s: State, lesson: LessonId, set?: string, rand: () => 
   const pools = setLadder(base).pools
   return ph ? openFoundEntry(base, firstOf(base, pools[ph], null, rand), rand) : base
 }
+
+// =============================================================================================
+// M-EXTRAS: the two extra lessons after the core (ladder MO-X1, MO-X2; plan final/SOURCES-2026-11-30.md §Q57 and the
+// lead's rulings, BUILD-LOG 2026-11-30). Three screens run as foundations screens inside M-GUIDED's ladder:
+// - X1-cn (item:x1-cn): CN⁻'s diagram, two different atoms. Worked: four moves (the atoms' heights, the count, the
+//   fill, the HOMO) and the LUMO asked. Independent: which atom's orbitals sit higher, the count, the app's fill (a
+//   Next), the HOMO, the LUMO.
+// - X1-pick: after N2, F2 or C2 has run its steps, the HOMO and the LUMO on its own filled diagram.
+// - X2-ozone (item:ozone): a lead-in with the two Lewis structures (a Next), the three π pictures to their levels by
+//   nodes, the π electron count, the fill, which level is nonbonding, where its pair sits, the O–O bond order.
+// The engine judges (src/chem/mo-ext.ts); a verdict carries no idea id (the extras' ideas are mo-ext's, read again by
+// the coach in foundations/extras-panel.ts from the answer itself).
+
+/** The screens of an X1 or X2 entry. An X1 molecule's pick screen opens only once its steps are done (advanceGroup). */
+function extrasScreens(s: State): string[] {
+  const item = itemOf(s.entry)
+  if (s.lesson === 'X2') return item === 'ozone' ? ['X2-ozone'] : []
+  if (item === 'x1-cn') return ['X1-cn']
+  return frontierOf(s) && (s.screen === 'X1-pick' || (!s.step && pickDone(s))) ? ['X1-pick'] : []
+}
+
+/** Each screen's parts in order (ladder X1 "Guided steps", X2 "Guided steps"). */
+function extrasParts(s: State, screen: string): FoundPart[] {
+  const at = (id: string, part: string, kind: FoundPart['kind'] = 'ask'): FoundPart => ({ id: part, kind, ask: { item: id, part } })
+  if (screen === 'X1-cn') {
+    if (here(s).phase === 'worked') return [at('x1-cn', 'm1', 'next'), at('x1-cn', 'm2', 'next'), at('x1-cn', 'm3', 'next'), at('x1-cn', 'm4', 'next'), at('x1-cn', 'lumo')]
+    return [at('x1-cn', 'side'), at('x1-cn', 'count'), at('x1-cn', 'fill', 'next'), at('x1-cn', 'homo'), at('x1-cn', 'lumo')]
+  }
+  if (screen === 'X1-pick') return [at('x1-pick', 'homo'), at('x1-pick', 'lumo')]
+  if (screen === 'X2-ozone') return [at('ozone', 'intro', 'next'), at('ozone', 'nodes'), at('ozone', 'count'), at('ozone', 'fill'), at('ozone', 'type'), at('ozone', 'where'), at('ozone', 'bo')]
+  return []
+}
+
+/** An X1 molecule's HOMO and LUMO are both settled. */
+function pickDone(s: State): boolean {
+  return ['homo', 'lumo'].every((p) => isSettled(s.answers[askKey({ item: 'x1-pick', part: p })]))
+}
+
+/** The answers a HOMO or LUMO tap is read against on the screen: CN⁻ or the molecule on screen. */
+export function frontierOf(s: State): FrontierCase | null {
+  if (s.entry === 'item:x1-cn') return frontierCase('cn')
+  const k = s.species as (typeof X1_POOL)[number] | null
+  return k && (X1_POOL as readonly string[]).includes(k) ? frontierCase(k) : null
+}
+
+/** The O–O bond order stepper's values: halves from 0 to 3. */
+export const OO_VALUES: readonly number[] = [0, 0.5, 1, 1.5, 2, 2.5, 3]
+/** The π pictures in the tray, by their node count, in an order that is never bottom to top or top to bottom. */
+export const NODE_TRAY: readonly number[] = [2, 0, 1]
+/** A fill as taps (each tap one electron on a level) counted per level. */
+export function piFillOf(targets: readonly string[]): Record<OzoneLevel, number> {
+  const f = { pi: 0, nb: 0, 'pi-star': 0 } as Record<OzoneLevel, number>
+  for (const t of targets) if ((OZONE_LEVELS as readonly string[]).includes(t)) f[t as OzoneLevel]++
+  return f
+}
+
+const frontierJudge = (s: State, a: Ask, v: Answer): FoundVerdict | null => {
+  const c = frontierOf(s)
+  const p = pickOf(v)
+  const part = partOf(a)
+  if (!c || !p || (part !== 'homo' && part !== 'lumo') || !c.levels.some((x) => x.level === p)) return null
+  return picked(p === (part === 'homo' ? c.homo : c.lumo), [], { choices: c.levels.length })
+}
+
+/** The extras' judges, by item. */
+export const EXTRAS_JUDGES: Record<string, FoundJudge> = {
+  'x1-cn': (s, a, v) => {
+    const part = partOf(a)
+    if (part === 'side') {
+      const p = pickOf(v)
+      return p === 'C' || p === 'N' ? picked(sideIdeas(p).length === 0, [], { choices: 2 }) : null
+    }
+    if (part === 'count') return v.kind === 'number' && Number.isInteger(v.value) && v.value >= 0 ? picked(cnCountIdeas(v.value).length === 0) : null
+    return frontierJudge(s, a, v)
+  },
+  'x1-pick': frontierJudge,
+  ozone: (_s, a, v) => {
+    const part = partOf(a)
+    if (part === 'nodes') {
+      if (v.kind !== 'labels') return null
+      const map: Record<number, Slot> = {}
+      for (const [k, slot] of Object.entries(v.map)) if ((SLOTS as readonly string[]).includes(slot)) map[Number(k)] = slot as Slot
+      if ([0, 1, 2].some((n) => !map[n]) || new Set(Object.values(map)).size !== 3) return null
+      return picked(nodeIdeas(map).length === 0)
+    }
+    if (part === 'count') return v.kind === 'number' && Number.isInteger(v.value) && v.value >= 0 ? picked(piCountIdeas(v.value).length === 0) : null
+    if (part === 'fill') {
+      if (v.kind !== 'taps' || v.targets.length !== 4) return null
+      const f = piFillOf(v.targets)
+      if (OZONE_LEVELS.some((l) => f[l] > 2) || f.pi + f.nb + f['pi-star'] !== 4) return null
+      return picked(piFillIdeas(f).length === 0)
+    }
+    if (part === 'type') {
+      const p = pickOf(v)
+      return p && (OZONE_LEVELS as readonly string[]).includes(p) ? picked(nbLevelIdeas(p as OzoneLevel).length === 0, [], { choices: 3 }) : null
+    }
+    if (part === 'where') {
+      const p = pickOf(v)
+      return p === 'middle' || p === 'one-end' || p === 'both-ends' ? picked(nbWhereIdeas(p).length === 0, [], { choices: 3 }) : null
+    }
+    if (part === 'bo') return v.kind === 'number' && OO_VALUES.includes(v.value) ? picked(ooIdeas(v.value).length === 0) : null
+    return null
+  },
+}
+Object.assign(FOUND_JUDGES, EXTRAS_JUDGES)
+Object.assign(ITEM_JUDGES, EXTRAS_JUDGES)
+// ---- end M-EXTRAS

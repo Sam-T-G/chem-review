@@ -82,8 +82,9 @@ describe('the five parts (plug.ts, ui/parts.ts)', () => {
 
 describe('the terms.ts names (review w4a M2; the stub filled by M-TERMS, W4b)', () => {
   it('keeps the stub\'s names, and the finder, rich() and termCard answer from the filled table', () => {
-    expect(MO_TERM_ENTRIES.length).toBe(38)
-    expect(Object.keys(MO_TERM_CARDS).length).toBe(38)
+    // M-EXTRAS: the 38 core terms and EXT rows 41, 42 (HOMO, LUMO)
+    expect(MO_TERM_ENTRIES.length).toBe(40)
+    expect(Object.keys(MO_TERM_CARDS).length).toBe(40)
     expect(termCard('bond-order')?.name).toBe('Bond order')
     expect(termCard('no-such-term')).toBeNull()
     expect(moFinder.pieces('Bond order is 2.')).toEqual([{ text: 'Bond order', term: 'bond-order' }, { text: ' is 2.', term: null }])

@@ -107,7 +107,8 @@
     },
     "practice": {
       "planned": "P-PRACTICE adds check-mo.mjs practice; until then its screens have no browser check"
-    }
+    },
+    "extras-x": {}
   },
   "checks": {
     "lewis": [
@@ -317,6 +318,27 @@
       "demo": true
     },
     {
+      "id": "extras",
+      "label": "the extra lessons X1 and X2 (M-EXTRAS): `src/modules/mo/foundations/extras.ts`, `extras-panel.ts`, `rich.ts`, `src/modules/mo/words-extras.ts`, `src/chem/mo-ext.ts`",
+      "paths": [
+        "src/modules/mo/foundations/extras.ts",
+        "src/modules/mo/foundations/extras-panel.ts",
+        "src/modules/mo/foundations/rich.ts",
+        "src/modules/mo/words-extras.ts",
+        "src/chem/mo-ext.ts"
+      ],
+      "modes": [
+        "extras-x"
+      ],
+      "vitest": [
+        "mo-ext",
+        "mo-extras",
+        "mo-words",
+        "mo-termcards",
+        "mo-play"
+      ]
+    },
+    {
       "id": "kit",
       "label": "`src/kit/`, `src/theme/`",
       "paths": [
@@ -426,6 +448,9 @@
     ],
     "scripts/lib/mo-terms-path.mjs": [
       "terms"
+    ],
+    "scripts/check-mo-extras.mjs": [
+      "extras-x"
     ]
   },
   "sections": {
@@ -491,6 +516,12 @@
         "from": "^// M-MAP \\(W5\\): `map`",
         "modes": [
           "map"
+        ]
+      },
+      {
+        "from": "^// M-EXTRAS: `extras-x`",
+        "modes": [
+          "extras-x"
         ]
       }
     ]

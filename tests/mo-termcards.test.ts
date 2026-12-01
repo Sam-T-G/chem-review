@@ -447,8 +447,10 @@ const hasPi = (key: string) => /π/.test(fact(key).config)
 // ---------------------------------------------------------------------------------------------
 
 describe('the term table (terms-and-nav.md §5)', () => {
-  it('has the 38 core terms, each with a name, a lesson, a pattern, related terms and a card', () => {
-    expect(IDS.length).toBe(38)
+  // M-EXTRAS: plus EXT rows 41 and 42 (HOMO, LUMO), from X1, now that X1 is built (DECISIONS Q57)
+  it('has the 38 core terms and the 2 EXT terms of X1, each with a name, a lesson, a pattern, related terms and a card', () => {
+    expect(IDS.length).toBe(40)
+    expect(IDS.filter((id) => MO_TERMS[id].from.startsWith('X'))).toEqual(['homo', 'lumo'])
     for (const id of IDS) {
       const t = MO_TERMS[id]
       expect(t.name.length, id).toBeGreaterThan(2)

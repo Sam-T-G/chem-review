@@ -20,6 +20,8 @@ import { cueName, cueSelector, type CueView } from '../cue'
 import { LESSON_IDS, LESSONS, placeSpecies, type ShotContext, type SubStep } from '../flow'
 import type { CheckReport, PartCtx } from '../plug'
 import { decorateHtml, makeRich } from '../terms'
+// M-EXTRAS
+import { setFoundRich } from '../foundations/rich'
 import { html, lessonTitle, markup, text, type WordId } from '../words'
 import { definePart } from '../plug'
 import * as Diagram from '../diagram/part'
@@ -1209,6 +1211,12 @@ export const guidedPart = definePart({
     // a mount starts with H7 at rest, whatever an earlier mount left (review pm-code M1)
     h7Reset()
     rich = makeRich(() => store.getState())
+    // ---- M-EXTRAS: a foundations screen's sentences link their key terms through a finder of their own (the extras'
+    // screens read it; foundations/ may not import terms.ts)
+    const foundTerms = makeRich(() => store.getState())
+    setFoundRich({ screen: () => foundTerms.screen([]), html: (plain) => decorateHtml(foundTerms(plain), markup) })
+    ctx.signal.addEventListener('abort', () => setFoundRich(null), { once: true })
+    // ---- end M-EXTRAS
     stage = { ctx, head: null, cards: new Map(), film: 0, hold: 0 }
 
     // a typed box keeps its own text and caret: a keystroke changes only the draft, so the panel is not redrawn

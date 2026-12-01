@@ -12,6 +12,8 @@ import { createPairView, PAIR_LOOK, type PairView } from '../diagram/pairview'
 import { definePart, type PartCtx } from '../plug'
 import { ms } from '../timing'
 import { createDia } from './dia'
+// M-EXTRAS: the extra lessons' screens
+import { createExtras } from './extras'
 import { createItems } from './items'
 import { centerOf, commitFeel, haloOf, roundOf, type CueSpec, type Env, type Stage, type Ui } from './env'
 import { createL0 } from './l0'
@@ -68,7 +70,7 @@ function createFound(ctx: PartCtx): Found {
           }),
   }
   const gone = () => ctx.signal.aborted
-  const stages: Stage[] = [createL0(env), createWaves(env), createDia(env), createItems(env)]
+  const stages: Stage[] = [createL0(env), createWaves(env), createDia(env), createItems(env), createExtras(env)]
   let stage: Stage | null = null
   let shownScreen: string | null = null
 

@@ -56,6 +56,7 @@ pnpm check:changed --write-docs          # writes the table below from scripts/l
 | practice/ (M-PRACTICE) | practice | check-mo-demo at landing |
 | shared: `src/modules/mo/actions.ts`, `src/modules/mo/contract.ts`, `src/modules/mo/plug.ts`, `src/modules/mo/flow.ts`, `src/modules/mo/store.ts`, `src/modules/mo/mo.css`, `src/modules/mo/timing.ts`, `src/modules/mo/MoModule.tsx`, `src/modules/mo/ui/mount.ts`, `src/modules/mo/ui/parts.ts`, `src/modules/mo/ui/director.ts`, `src/modules/mo/ui/shots.ts` | desktop, phone | phone at every phone size; every MO mode at 390x664 Full; check-mo-demo at landing |
 | the MO judges in the engine: `src/chem/mo.ts`, `src/chem/mo-assess.ts` | none | `pnpm exec vitest run mo-engine mo-assess mo-flow mo-play`; check-mo-demo at landing |
+| the extra lessons X1 and X2 (M-EXTRAS): `src/modules/mo/foundations/extras.ts`, `extras-panel.ts`, `rich.ts`, `src/modules/mo/words-extras.ts`, `src/chem/mo-ext.ts` | extras-x | `pnpm exec vitest run mo-ext mo-extras mo-words mo-termcards mo-play` |
 | `src/kit/`, `src/theme/` | every MO mode | the Lewis suites at both sizes; check-ghost; the snap-dom diff |
 | `src/modules/lewis/` | none | the Lewis suites at both sizes; check-ghost |
 | `src/shell/`, `src/app/`, `src/modules/registry.ts` | none | the Lewis suites at both sizes; check-browser shell; check-ghost |

@@ -48,6 +48,16 @@ Every rule and number the app shows, with its source. No citations go on screen:
 - The expected answers are the 46 species in `tests/mo-pool.ts`, each with its source on the line above it: OpenStax Figures 8.35 and 8.36, Table 8.3 and Examples 8.6 and 8.7; HW Q35, Q36, Q38, Q41, Q47, Q50 and item A; and rows marked D, derived by hand from the rules above. A second session worked all 46 rows again by hand on 2026-11-26 and all agreed (`plan/D-platform/key-check-2026-11-26.md` in the plan folder on Sam's machine).
 - The wrong-idea fixtures in `tests/mo-assess.test.ts` come from the plan's `engine.md` §7.5, and the predicted wrong answers are checked against the learning team's tables (`plan/A-ladder/wrong-ideas.md` §1.5 and §1.6 in the same folder).
 
+### MO extras: two different atoms and ozone (M-EXTRAS, DECISIONS Q57)
+
+`src/chem/mo-ext.ts` holds the two extra lessons' chemistry. Sources were read and quoted on 2026-11-30 in `plan/final/SOURCES-2026-11-30.md` §Q57 (plan folder on Sam's machine); the lead's rulings on them are in `plan/final/BUILD-LOG.md` the same day.
+
+- Two different atoms: the less electronegative atom's orbitals sit higher (S30: "The less electronegative atom is higher in energy"; carbon over nitrogen in CN⁻). Electronegativities from the course table (`polarity.ts` `COURSE_EN`, D-0021): C 2.5, N 3.0.
+- CN⁻'s labels, bottom to top: 2σ, 2σ*, 1π, 3σ, 1π*, 3σ* (S30), the same set LibreTexts CH 215 §3.4.8 gives for CO ("orbitals are given serial labels according to type"). CN⁻ fills in N2's order with 1π below 3σ (S30; LibreTexts: "a similar order of π and σ orbitals" to N2's). 10 valence electrons (4 + 5 + 1). HOMO 3σ (S30 labels it; LibreTexts gives 3σ for CO); LUMO 1π* (Rzepa, the MOs of CN⁻: the π* pair is the lowest empty level). Bond order 3 and no unpaired electron are derived from that fill.
+- HOMO: the highest occupied molecular orbital; LUMO: the lowest unoccupied one (S33). The lead kept the pool closed-shell (CN⁻, N2, F2, C2), so a half-filled level never comes up; on N2, F2 and C2 the picks are worked from the engine's fills (rows marked derived in `tests/mo-ext.test.ts`).
+- Ozone (ChemPRIME §21.08, Moore et al., LibreTexts): the σ bonds and lone pairs use 14 of the 18 valence electrons, so 4 are π electrons; they fill the bonding and the nonbonding π levels; each O–O bond order is 1½ ("this gives 1½ bonds between each pair of oxygens"; Carnegie Mellon 09-105 gives 1 + 0.5); the nonbonding pair sits "half on the left oxygen and half on the right". S31 gives the node counts 0, 1 and 2. In each Lewis structure the 4 π electrons are the double bond's second pair and the lone pair on the oxygen with the single bond (derived from ChemPRIME's counts, SOURCES §Q57).
+- The π pictures size each lobe by the usual three-center coefficients (1/2, 1/√2, 1/2; 1/√2, 0, −1/√2; 1/2, −1/√2, 1/2): a drawing choice that keeps S31's signs and node counts; no number from them reaches the screen.
+
 ## Conventions
 
 ### Expanded octets (D-0005)

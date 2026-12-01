@@ -290,7 +290,8 @@ function envOf(w: World, phone = true): Env {
   const shown = new Set<string>()
   const cards = new Set<string>()
   for (const [k, r] of Object.entries(s.answers)) {
-    if (A.settled(r)) shown.add(k).add(`${k}#2`)
+    // M-EXTRAS: the extras' read pause after a settled answer (foundations/extras.ts) has run at rest
+    if (A.settled(r)) shown.add(k).add(`${k}#2`).add(`${k}#read`)
     if (!r.right && r.tries > 0) cards.add(`${k}#${r.tries}`)
   }
   if (s.answers.G3?.right) shown.add('screen:F2-4')
@@ -569,6 +570,14 @@ function foundCandidates(s: State, ask: Ask): Answer[] {
   for (const t of [['x'], ['y'], ['z'], ['y', 'z'], ['x', 'y'], ['left-nucleus'], ['halfway'], ['right-nucleus'], ['past-right']]) out.push({ kind: 'taps', targets: t })
   for (const [label, places] of [['bonding', ['added', 'flipped']], ['anti', ['added', 'flipped']], ['node', ['added', 'flipped']], ['density', ['added', 'flipped']], ['s', ['low', 'high']], ['ss', ['low', 'high']]] as const) for (const p of places) out.push({ kind: 'labels', map: { [label]: p } })
   if (s.atom) out.push(...atomFills(s.atom.el))
+  // ---- M-EXTRAS: a level tapped (X1's HOMO and LUMO, ozone's nonbonding level), CN⁻'s side, where the nonbonding pair
+  // sits, counts up to 20, the O–O bond order in halves, every way to put the 3 pictures on the 3 levels, and fills of 4
+  for (const v of ['sigma2s', 'sigma2s-star', 'pi2p', 'sigma2p', 'pi2p-star', 'sigma2p-star', 'C', 'N', 'pi', 'nb', 'pi-star', 'middle', 'one-end', 'both-ends']) out.push({ kind: 'choice', value: v })
+  for (let n = 17; n <= 20; n++) out.push({ kind: 'number', value: n })
+  for (const n of [0.5, 1.5, 2.5]) out.push({ kind: 'number', value: n })
+  for (const p of [['low', 'mid', 'high'], ['high', 'mid', 'low'], ['low', 'high', 'mid'], ['mid', 'low', 'high'], ['mid', 'high', 'low'], ['high', 'low', 'mid']]) out.push({ kind: 'labels', map: { 0: p[0]!, 1: p[1]!, 2: p[2]! } })
+  for (const t of [['pi', 'pi', 'nb', 'nb'], ['pi', 'pi', 'pi-star', 'pi-star'], ['pi', 'pi', 'nb', 'pi-star'], ['pi', 'nb', 'pi-star', 'pi-star']]) out.push({ kind: 'taps', targets: t })
+  // ---- end M-EXTRAS
   void ask
   return out
 }
@@ -671,7 +680,8 @@ export function intent(w: World): string | null {
     const cands = foundCandidates(s, open.ask).filter((x) => isRightFound(s, open.ask, x))
     // a label part takes one label at a time: the first one not placed yet
     const placed = s.answers[A.askKey(open.ask)]?.answer
-    const done = placed?.kind === 'labels' ? placed.map : {}
+    // M-EXTRAS: ozone's pictures-to-levels part takes the whole map at once, so a wrong map is not labels placed
+    const done = placed?.kind === 'labels' && s.screen !== 'X2-ozone' ? placed.map : {}
     const pick = cands.find((x) => x.kind !== 'labels' || !done[Object.keys(x.map)[0]!])
     return pick ? `found:${A.askKey(open.ask)}=${JSON.stringify(pick)}` : null
   }
@@ -1016,6 +1026,11 @@ export const RECOVERY: Readonly<Record<string, Recovery>> = {
   'screen:L6-pair': wrongFound,
   'screen:L7-hold': wrongFound,
   'screen:L10-agree': wrongFound,
+  // ---- M-EXTRAS
+  'screen:X1-cn': wrongFound,
+  'screen:X1-pick': wrongFound,
+  'screen:X2-ozone': wrongFound,
+  // ---- end M-EXTRAS
 }
 
 /** The wrong-then-recover policy: the first time each step kind opens in each lesson, its recovery case runs once. The
