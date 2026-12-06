@@ -11,7 +11,10 @@ import * as A from '../src/modules/mo/actions'
 import { LESSONS, SUB_STEPS, type LessonId } from '../src/modules/mo/flow'
 import { needsOf } from '../src/modules/mo/map/model'
 import { PROBES } from '../src/modules/mo/map/probes'
-import { countIndependent, cueAt, fresh, kindAt, MAP_IDS, offered, play, RECOVERY, roundBound, sightOf, viewOf, wrongOnce, type Move, type World } from './mo-play'
+import { countIndependent, cueAt, deadEnd, fresh, kindAt, MAP_IDS, offered, play, press, RECOVERY, roundBound, sightOf, viewOf, where, wrongOnce, type Move, type World } from './mo-play'
+// M-FREE (W5)
+import { moKey } from '../src/chem/mo'
+import { freeScope } from '../src/modules/mo/free/model'
 
 /** Open findings: a dead end this playthrough finds at HEAD that is not this package's to fix (src is out of P-PLAY's
  *  scope). Each is matched exactly, and 'each open finding still happens' fails once it is fixed, so the row goes then.
@@ -205,6 +208,84 @@ describe('the tables the playthrough reads', () => {
     const { w } = cleanRun()
     for (const l of LESSON_MAP) expect(LESSONS[l], l).toBeDefined()
     expect(new Set(w.gates.map((g) => g.lesson))).toEqual(new Set(LESSON_MAP))
+  })
+})
+
+// ---- M-FREE (W5): free build is reachable and has no dead end (platform.md §13 W5; board-and-sim.md §10)
+describe('free build (M-FREE)', () => {
+  const ALL = MAP_IDS as readonly string[]
+  const onMap = (solved: readonly string[]) => fresh(solved)
+  /** Press each id in order, checking every state on the way for a dead end. */
+  const walk = (w0: World, ids: readonly string[]) =>
+    ids.reduce((w, id) => {
+      const x = press(w, id)
+      expect(deadEnd(x), `${id} at ${where(x)}`).toBeNull()
+      return x
+    }, w0)
+  it('the map links to free build once L3 is finished, and not before', () => {
+    expect(offered(onMap(['L0', 'L1', 'L2'])).map((m) => m.id)).not.toContain('link:build')
+    const w = press(onMap(['L0', 'L1', 'L2', 'L3']), 'link:build')
+    expect(viewOf(w)).toBe('build')
+    expect(cueAt(w)).toBe('picker')
+    expect(deadEnd(w)).toBeNull()
+  })
+  it('the tab opened before L3 (the /mo/build route) offers Lesson 3 and the map, and both lead somewhere', () => {
+    const w = { ...fresh([]), s: A.initialState('build', []) }
+    expect(deadEnd(w)).toBeNull()
+    expect(press(w, 'free-goto:L3').s.lesson).toBe('L3')
+    expect(viewOf(press(w, 'free-map'))).toBe('map')
+  })
+  it('following the cue picks the first open element and fills it, with no dead end, then the map is one press away', () => {
+    const w = play(press(onMap(['L0', 'L1', 'L2', 'L3']), 'link:build'), { until: (x) => x.s.species !== null && x.s.board.bank === 0 })
+    expect(w.s.species).toBe('h2')
+    expect(deadEnd(w)).toBeNull()
+    expect(viewOf(press(w, 'free-map'))).toBe('map')
+  })
+  it('every species in scope is reachable by the picker and the stepper and fills to its end with no dead end', () => {
+    let w = press(onMap(ALL), 'link:build')
+    const reached = new Set<string>()
+    for (const m of offered(w).filter((x) => x.id.startsWith('free-el:'))) {
+      w = walk(w, [m.id])
+      for (const d of ['free-q:1', 'free-q:-1'] as const) {
+        // from the element's first charge, step one way until the stepper stops; every species on the way fills
+        let x = walk(press(onMap(ALL), 'link:build'), [m.id])
+        for (let i = 0; i < 6; i++) {
+          reached.add(x.s.species!)
+          const filled = play(x, { until: (y) => y.s.board.bank === 0 })
+          expect(deadEnd(filled)).toBeNull()
+          expect(walk(filled, ['free-fill']).s.board.bank).toBe(0)
+          const next = press(x, d)
+          if (next.s.species === x.s.species) break
+          x = next
+        }
+      }
+    }
+    expect([...reached].sort()).toEqual(freeScope().map(moKey).sort())
+  })
+  it('a locked element and a charge passed over each offer the lesson that opens them (lead fix round ruling 1)', () => {
+    const to9 = MAP_IDS.slice(0, MAP_IDS.indexOf('L10'))
+    const o = walk(press(onMap(to9), 'link:build'), ['free-el:O'])
+    expect(o.s.species).toBeNull()
+    expect(press(o, 'free-goto:L10').s.lesson).toBe('L10')
+    const to11 = MAP_IDS.slice(0, MAP_IDS.indexOf('L12'))
+    // fix round 2 (plan gap ruling): N2's ions wait for L12, so the stepper passes over C2+ to C2 2+ (L8's pool)
+    const n = walk(press(onMap(to11), 'link:build'), ['free-el:C', 'free-q:1'])
+    expect(n.s.species).toBe('c2-p2')
+    expect(offered(n).map((m) => m.id)).toContain('free-goto:L12')
+    expect(press(n, 'free-goto:L12').s.lesson).toBe('L12')
+    // a locked charge with none open past it keeps N2 and offers L12
+    const n2 = walk(press(onMap(to11), 'link:build'), ['free-el:N', 'free-q:1'])
+    expect(n2.s.species).toBe('n2')
+    expect(offered(n2).map((m) => m.id)).toContain('free-goto:L12')
+  })
+  it('a refused move or a locked element leaves a live state, and the locked line leads to its lesson', () => {
+    const locked = walk(press(onMap(['L0', 'L1', 'L2', 'L3']), 'link:build'), ['free-el:Li'])
+    expect(press(locked, 'free-goto:L7').s.lesson).toBe('L7')
+    let w = walk(locked, ['free-el:He', 'free-fill', 'add:sigma1s', 'free-q:-1'])
+    expect(w.s.species).toBe('he2')
+    expect(deadEnd(w)).toBeNull()
+    w = walk(w, ['remove:sigma1s-star', 'undo', 'clear', 'free-el:H'])
+    expect(w.s.species).toBe('h2')
   })
 })
 

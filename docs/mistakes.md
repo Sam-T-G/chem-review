@@ -303,6 +303,26 @@ What went wrong, what it cost, and the rule or check that catches it next time. 
 - What happened: the same mistake as M-0034 in a new part. Held sideways the board moves its dock into the panel, and practice's paint rewrote the panel region's HTML, so the bank, undo and clear left the page for the whole fill. M-0034's fix lived in `ui/panel.ts` only, and practice's own runs had used 1360 x 840 and 390 x 664 until its last round.
 - Cost: the fill could not be undone held sideways; two reruns.
 - Prevention: practice's paint notes whether the dock sits in the panel and puts it back after painting (`practice/part.ts` paint, as `ui/panel.ts` does). `check-mo practice` at 844 x 340 presses the dock's undo in part 3. [TBD: the panel region could keep the dock outside the painted node so no part can drop it; the lead decides with M-DIAG.]
+## M-0043 Free build's CSS reused foundations' class names
+
+- Date: 2026-11-30. Team: mo (M-FREE). Found by the builder while reading check-mo's 3D and foundations failures, then confirmed by the M-FREE code review (`plan/reviews/w5-mfree-code.md`, "Proposed test for the CSS class clash").
+- What happened: free build's first commit (e068439) wrote `mo-fline`, `mo-fnote` and `mo-fconfig` in its markup and styled them in its own `mo.css` section. Foundations already used all three (`foundations/panel.ts`, `foundations/l0.ts`; `mo-fnote` passed as a function argument), so free build's rules restyled foundations' lines. Nothing checked that a class mo.css styles belongs to one package.
+- Cost: one rename commit (82bfbab) and a rerun of every MO browser mode the batch had already run.
+- Prevention: `tests/mo-css-owners.test.ts` reads every `mo-…` token in each file (not only `class="…"`) and fails when two package folders (`free/`, `foundations/`, `map/`, `practice/`, `orbital3d/`) use one styled class with no shared folder using it and no `SHARED` row giving the reason. It is red on e068439 with the three classes named, and its planted fixture keeps a regex change from passing silently. Free build's classes now take the `mo-free-` prefix.
+
+## M-0044 Free build's pinned head covered the charge stepper after a fill on a small phone
+
+- Date: 2026-11-30. Team: mo (M-FREE). Found by `check-mo free` at 320x568 (full and still) on 28b8d13: after N2 is filled with Fill for me, the press on + "would land on span.mo-pv-sticks".
+- What happened: on a phone the free head (formula plus pair view) is sticky. The panel's `scroll-padding-top` reads `--mo-sticky-h`, which the guided panel and practice's sheet set for their own heads, but free build never set it. A scroll that brought the charge row into view (a press, focus) left it under the head.
+- Cost: two browser runs of the free mode and one wrong first fix (6b507a1 resets the scroll on a species change; it holds, but it did not cover a scroll after a fill).
+- Prevention: free build's paint sets `--mo-sticky-h` from its own head, as practice does. `check-mo free` at 320x568 presses + after a fill through real input, so the press fails when the head covers it again.
+
+## M-0045 Free build's leak test read the pair view with no memory, so the distance answer to L13 got through
+
+- Date: 2026-11-30 (found), 2026-12-05 (fixed). Team: mo (M-FREE). Found by the M-FREE code review round 2 (`plan/reviews/w5-mfree-code-r2.md`, R2-M1). The lead asks for a number.
+- What happened: `READS` had no row for L13, and its comment said free build "ranks nothing". The pair view still moved the atoms 0.2 d per unit of bond order on each charge step and showed "Not to scale", which answers L13's "which has the shortest bond" from L4 on. `tests/mo-free-leak.test.ts` called `freePair(r, null, solved)` with no memo, so every pair it read sat at the middle distance and the test could not see the distance at all.
+- Cost: one fix round item; the gate and code reviews of round 1 passed it.
+- Prevention: `READS.length` is L13 and `freePair` holds the middle distance before it. The leak test walks the charge stepper over every open element with the memo carried as `free/part.ts` carries it (`chargeWalk`), red on 1fd7694 with 50 off-middle states. A leak row reads each answer the way the part builds it, state carried across steps included.
 
 ## M-0047 The shot check's map path opened the next page before H9.again and H9.chips played
 

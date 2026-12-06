@@ -1233,6 +1233,12 @@ export const guidedPart = definePart({
         return
       }
       // ---- end M-PRACTICE
+      // ---- M-FREE (W5): the free part paints the panel, the check strip and the ledger on the Free build tab
+      if (s.mode === 'build') {
+        lastCue = null
+        return
+      }
+      // ---- end M-FREE
       // ---- M-MAP (lead 2026-11-29), seams 1 and 2: the map part paints the lesson map and the gate-closed (done)
       // screen; the guided panel paints neither, so it never covers or deflates them
       if (mapOwns(s)) {

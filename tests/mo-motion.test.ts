@@ -90,6 +90,10 @@ export function rawDurations(path: string, src: string): string[] {
     const v = m[1] === 'span' ? args[2] : args[0]
     if (v !== undefined && /^[1-9]\d*(?:\.\d+)?$/.test(v.trim())) out.push(`${m[1]}(..., ${v.trim()})`)
   }
+  // M-FREE F-R3 (PM-2026-12-05-mfree item 4): a raw ms window against performance.now(), and a raw ms added to a
+  // token or a timing row ('motion.t.move + 100')
+  for (const m of code.matchAll(/performance\.now\(\)[^;\n]*?[<>]=?\s*([1-9]\d{2,})(?![\w.])/g)) out.push(m[0])
+  for (const m of code.matchAll(/(?:motion\.t\.\w+|\bms\('\w+'\))\s*[+-]\s*([1-9]\d+)(?![\w.])/g)) out.push(m[0])
   return out
 }
 
@@ -123,6 +127,11 @@ describe('the scanner itself (gate n1)', () => {
     expect(rawDurations('ui/x.ts', 'setInterval(go, 16)')).toHaveLength(1)
     expect(rawDurations('ui/x.ts', 'const o = { waitMs: 120 }')).toHaveLength(1)
     expect(rawDurations('ui/x.ts', 'setTimeout(go, 0); setTimeout(go, ms("nextIgnore")); el.animate(f, { duration: t.fade })')).toEqual([])
+  })
+  it('a raw window against performance.now() and a raw ms added to a token fail (M-FREE F-R3 item 4)', () => {
+    expect(rawDurations('free/part.ts', 'if (touching || performance.now() - userScrollAt < 800) return')).toHaveLength(1)
+    expect(rawDurations('free/part.ts', 'for (const t of [motion.t.move + 100, x]) f(t)')).toHaveLength(1)
+    expect(rawDurations('free/part.ts', "if (performance.now() - userScrollAt < ms('freeUserScroll')) return; const w = motion.t.move + ms('x')")).toEqual([])
   })
   it('a time-named const, a ternary in a duration, wait(n), span(t, a, n) and tween(n) fail (review w4b-mfound-code 3)', () => {
     expect(rawDurations('foundations/h4.ts', 'const FLY = 450')).toHaveLength(1)

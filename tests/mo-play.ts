@@ -25,10 +25,12 @@ import { cueName } from '../src/modules/mo/cue'
 import { LESSONS, type LessonId, type Phase, type SubStep } from '../src/modules/mo/flow'
 import * as FP from '../src/modules/mo/foundations/panel'
 import type { Env } from '../src/modules/mo/foundations/env'
-import { gateEvent, glowTarget, mapRows, MAP_IDS, needsOf, nudgeAct, placementLink, testOutMissed, upNext } from '../src/modules/mo/map/model'
+import { gateEvent, glowTarget, mapRows, MAP_IDS, needsOf, nudgeAct, placementLink, tabOpen, testOutMissed, upNext } from '../src/modules/mo/map/model'
 import { abandon, afterProbe, entryEnded, probeLesson, PROBES, probeTests, verdict, type ProbeTest } from '../src/modules/mo/map/probes'
 import * as G from '../src/modules/mo/ui/panel'
 import * as Words from '../src/modules/mo/words'
+// M-FREE (W5): free build's pure half (the picker, the charge stepper, the cue)
+import { elementOpen, elementOpensAfter, firstCharge, FREE_ELEMENTS, freeCue, freeOpen, FREE_OPENS, stepCharge } from '../src/modules/mo/free/model'
 
 // ---------------------------------------------------------------------------------------------
 // the world
@@ -54,15 +56,19 @@ export type World = {
   probes: readonly { id: string; results: boolean[]; known: LessonId[] }[]
   /** The last moves, for a failure's message. */
   trail: readonly string[]
+  /** M-FREE (W5): the lesson free build's line under the picker names after a locked press (free/part.ts `note`). */
+  freeNote?: LessonId | null
 }
 
 export function fresh(solved: readonly string[] = [], draw = 0): World {
   return { s: A.initialState('lessons', solved), visit: null, probe: null, done: null, note: null, h7: [], draw, gates: [], probes: [], trail: [] }
 }
 
-export type View = 'map' | 'done' | 'lesson' | 'other'
+export type View = 'map' | 'done' | 'lesson' | 'build' | 'other'
 export function viewOf(w: World): View {
   const s = w.s
+  // M-FREE (W5): the Free build tab
+  if (s.mode === 'build') return 'build'
   if (s.mode !== 'lessons') return 'other'
   if (!s.lesson) return 'map'
   if (G.mapOwns(s)) return 'done'
@@ -341,6 +347,7 @@ export function messageAt(w: World): string | null {
  *  the Up next row on the map and the main button on the done screen. */
 export function cueAt(w: World): string | null {
   const v = viewOf(w)
+  if (v === 'build') return freeCue(w.s)
   if (v === 'map' || v === 'done') return 'next'
   if (v !== 'lesson') return null
   const s = w.s
@@ -383,6 +390,9 @@ export function offered(w: World): Move[] {
     const target = glowTarget(rows)
     const out: Move[] = rows.map((r) => ({ id: `${r.id === target ? 'start' : 'row'}:${r.id}`, kind: 'nav', places: r.id === target ? ['next'] : [], press: (x) => begin(x, r.id, r.status === 'again' ? 'again' : 'start') }))
     if (placementLink(s.solved)) out.push({ id: 'place-check', kind: 'nav', places: [], press: (x) => startPlacement(x) })
+    // M-FREE (W5): the map's quiet link to free build, once L3 is finished: the map's own gate (map/model.ts tabOpen, the
+    // one map/part.ts linkHtml reads; code review m14), not free build's copy of it
+    if (tabOpen('build', s.solved)) out.push({ id: 'link:build', kind: 'nav', places: [], press: (x) => update(x, (y) => A.setMode(A.toMap(y), 'build')) })
     return out
   }
   if (v === 'done') {
@@ -392,6 +402,7 @@ export function offered(w: World): Move[] {
     if (nid && nid !== l) return [{ id: `start:${nid}`, kind: 'nav', places: ['next'], press: (x) => begin(x, nid, 'start') }]
     return [{ id: 'map', kind: 'nav', places: ['next'], press: (x) => update(x, A.toMap) }]
   }
+  if (v === 'build') return freeMoves(w)
   if (v !== 'lesson') return []
   const out: Move[] = [...noteMoves(w)]
   const { by, html } = panelAt(w)
@@ -671,6 +682,7 @@ const isRightFound = (s: State, ask: Ask, v: Answer) => !!A.judgeFound(s, ask, v
 export function intent(w: World): string | null {
   const v = viewOf(w)
   if (v === 'map' || v === 'done') return offered(w).find((m) => m.places.includes('next'))?.id ?? null
+  if (v === 'build') return freeIntent(w)
   if (v !== 'lesson') return null
   const s = w.s
   if (s.screen) {
@@ -801,6 +813,8 @@ export function deadEnd(w: World): string | null {
   }
   if (!live.some(changes) && !messageAt(w)) return `no move changes anything and no message says why (offered: ${moves.map((m) => m.id).join(' ') || 'nothing'})`
   const cue = cueAt(w)
+  // M-FREE (W5): free build asks nothing; once every electron is placed no place is the next one (board-and-sim.md §6)
+  if (!cue && v === 'build') return null
   if (!cue) return messageAt(w) ? null : 'no cue: nothing names the place to act'
   const at = moves.filter((m) => m.places.includes(cue) || (cue === 'stage' && m.places.includes('stage')))
   // a refused press that nudges a control is a pointer: that control's place must take a move
@@ -1085,3 +1099,53 @@ export function countIndependent(into: Map<string, number>): (before: World, id:
 }
 
 export { MAP_IDS, LESSONS }
+
+// ---------------------------------------------------------------------------------------------
+// M-FREE (W5): the Free build tab (free/part.ts onPress, actions.ts section M-FREE, the board's moves)
+
+const freeKey = (el: string, q: number) => moKey({ atoms: [el as MoSpecies['atoms'][0], el as MoSpecies['atoms'][0]], charge: q })
+/** Every press the Free build tab offers: the elements (a locked one changes nothing and shows its line), the charge
+ *  stepper, Fill for me (its film's last frame), the board, and the Lesson map. Before L3 only the lock's two buttons. */
+export function freeMoves(w: World): Move[] {
+  const s = w.s
+  const out: Move[] = []
+  const toMap = mv('free-map', 'nav', [], A.toMap)
+  if (!freeOpen(s.solved)) return [mv(`free-goto:${FREE_OPENS}`, 'nav', [], (x) => A.openLesson(A.toMap(x), FREE_OPENS)), toMap]
+  const sp = A.speciesOf(s)
+  const noted = (x: World, lesson: LessonId | null): World => (x.freeNote === lesson ? x : { ...x, freeNote: lesson })
+  for (const el of FREE_ELEMENTS) {
+    const open = elementOpen(el, s.solved)
+    // a locked ball changes nothing on the store and puts its line, with its Go to Lesson button, under the picker
+    out.push({ id: `free-el:${el}`, kind: open ? 'input' : 'local', places: ['picker'], press: (x) => (!open ? noted(x, elementOpensAfter(el)) : A.speciesOf(x.s)?.atoms[0] === el ? x : noted(update(x, (y) => A.pickFree(y, freeKey(el, firstCharge(el, y.solved)))), null)) })
+  }
+  if (w.freeNote) {
+    const l = w.freeNote
+    out.push({ id: `free-goto:${l}`, kind: 'nav', places: [], press: (x) => noted(update(x, (y) => A.openLesson(A.toMap(y), l)), null) })
+  }
+  if (sp) {
+    for (const d of [1, -1] as const) {
+      const r = stepCharge(sp.atoms[0], sp.charge, d, s.solved)
+      out.push({ id: `free-q:${d}`, kind: 'input', places: [], press: (x) => (r.ok ? noted(update(x, (y) => A.pickFree(y, freeKey(sp.atoms[0], r.charge))), r.skipped?.lesson ?? null) : r.why === 'locked' ? noted(x, r.lesson) : x) })
+    }
+    out.push(mv('free-fill', 'input', [], (x) => A.freeFillSteps(x).at(-1) ?? x))
+    for (const k of orbitalsOf(s)) {
+      out.push(mv(`add:${k}`, 'board', ['bank', `slot:${k}`, 'slots'], (x) => A.addElectron(x, k)))
+      out.push(mv(`remove:${k}`, 'board', [`slot:${k}`, 'slots'], (x) => A.removeElectron(x, k)))
+    }
+    out.push(mv('undo', 'board', ['undo'], A.undo), mv('clear', 'board', ['clear'], A.clearBoard))
+  }
+  out.push(toMap)
+  return out
+}
+/** The free build student follows the cue: the first open element on the picker, then the board's next right move. */
+function freeIntent(w: World): string | null {
+  const s = w.s
+  const cue = freeCue(s)
+  if (cue === 'picker') return `free-el:${FREE_ELEMENTS.find((el) => elementOpen(el, s.solved))}`
+  const sp = A.speciesOf(s)
+  if (cue !== 'bank' || !sp) return null
+  const m = nextMove(sp, orderFor(sp), s.board.placed)
+  if (!m) return null
+  return 'add' in m ? `add:${m.add}` : 'remove' in m ? `remove:${m.remove}` : `remove:${m.move.from}`
+}
+// ---- end M-FREE

@@ -2,6 +2,14 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-05: M-FREE give-away rows for L12's ions and L13's distance (builder session, team mo)
+
+On `mo/free` (round 2, ae1e499, and the final round F-R3 on top of a1926b0); `CI=true pnpm verify` exit 0 each time.
+- `tests/mo-free-leak.test.ts` L12 row: with L0 to L11 finished, every ion free build opens is one a pool before L12 uses (the 9 of L4, L7, L8 and L10). Red on 1fd7694 (15 ions open, N2 2+ among them).
+- L13 row: with L0 to L12 finished, a walk of the charge stepper over every open element, the pair memo carried as `free/part.ts` carries it, stays at the middle distance with no "Not to scale". Red on 1fd7694 (50 off-middle states).
+- M3 row (F-R3): before L12, C2's + that passes over C2+ carries `film: false`; after L12 the steps carry `film: true`. Red on a1926b0. `check-mo free` checks the same on screen: no ghost, flight or electron animation for 600 ms.
+- Not covered: the readings a student could infer from the board picture itself (the board draws every species' orbitals from L3 on by design).
+
 ## 2026-12-05: P-SHOTS, the shot guard, the aria sweep, planted faults and the runner's time limit (builder session, team platform)
 
 On `platform/shot-guards` from 2c82a2f; the build served on 5247, old builds in scratch worktrees served on 5248, every browser run through `scripts/lib/browser.mjs --locked` with other sessions' runs sharing the machine. Logs in the P-SHOTS scratch folder.

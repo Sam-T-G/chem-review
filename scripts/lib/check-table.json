@@ -108,6 +108,7 @@
       ],
       "why": "its phone rows read the portrait sheet; held sideways there is no sheet"
     },
+    "free": {},
     "practice": {
       "planned": "P-PRACTICE adds check-mo.mjs practice; until then its screens have no browser check"
     },
@@ -168,6 +169,7 @@
         "guided",
         "motion",
         "found",
+        "free",
         "shots"
       ]
     },
@@ -237,6 +239,16 @@
         }
       ],
       "demo": true
+    },
+    {
+      "id": "free",
+      "label": "`src/modules/mo/free/`",
+      "paths": [
+        "src/modules/mo/free/"
+      ],
+      "modes": [
+        "free"
+      ]
     },
     {
       "id": "words",

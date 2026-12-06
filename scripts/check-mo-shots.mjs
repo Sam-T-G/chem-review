@@ -145,7 +145,8 @@ export const BLOCKS = [
     when: (s) => !s.touch,
     run: async (s, tier) => {
       await open(s, tier)
-      await s.eval((board) => { const st = window.__mo.store; st.set({ ...st.getState(), mode: 'build', set: 'main', member: null, screen: null, history: [], lesson: null, entry: 'o2', species: 'o2', step: null, answers: {}, board }) }, FILLED_O2)
+      // free build opens after L3, O2 after L10 and the switch after L9 (M-FREE rulings 1 and 2), so L0 to L10 finished
+      await s.eval((board) => { const st = window.__mo.store; st.set({ ...st.getState(), mode: 'build', set: 'main', member: null, screen: null, history: [], lesson: null, entry: 'o2', species: 'o2', step: null, answers: {}, board, solved: ['L0', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'L8', 'L9', 'L10'] }) }, FILLED_O2)
       await s.wait(500)
       await press(s, '.mo [data-act="whatif"]')
       await over(s)

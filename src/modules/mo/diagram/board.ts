@@ -38,6 +38,17 @@ export type BoardApi = {
   cueFrame: (now: number, box: DOMRect, free: boolean) => import('../../../kit/cue').CueFrame | null
   busy: () => boolean
   stop: () => void
+  // ---- M-FREE (lead fix round 1, rulings 2 and 7): free build's what-if switch and the refusal line
+  /** Whether the board shows the other period 2 order (the what-if switch is on). */
+  whatIf: () => boolean
+  /** Turn the what-if switch (free build's panel row at the widths where the dock has no room for it). */
+  toggleWhatIf: () => void
+  /** Take the refusal line off (a species change, Fill for me). */
+  clearToast: () => void
+  /** Fix round 2 (code r2 n3): the dock has no room for the switch (the same test the dock uses), so free build's panel
+   *  row carries it. */
+  swapInPanel: () => boolean
+  // ---- end M-FREE
 }
 
 type Carry = {
@@ -94,6 +105,8 @@ export function createBoard(ctx: PartCtx): BoardApi {
   let firstTry = false
   let carry: Carry | null = null
   let toastTimer = 0
+  /** M-FREE (lead fix round 1, ruling 7): the species the refusal line is about. */
+  let toastKey: string | null = null
   let retryRaf = 0
   const timers = new Set<number>()
   /** A timeout the board cancels when it stops (review r1 medium 7). */
@@ -177,6 +190,12 @@ export function createBoard(ctx: PartCtx): BoardApi {
       return
     }
     if (view.key !== whatIfKey || s.mode !== 'build') whatIf = false
+    // ---- M-FREE (lead fix round 1, ruling 7; design M2): a refusal line ends with the species it was about
+    if (view.key !== toastKey) {
+      hideToast()
+      toastKey = view.key
+    }
+    // ---- end M-FREE
     const order = whatIf && view.order !== '1s' ? (view.order === 'mixed' ? 'unmixed' : 'mixed') : view.order
     const f = frameOf(view)
     const l = layout(diagramOf(order), f)
@@ -282,17 +301,19 @@ export function createBoard(ctx: PartCtx): BoardApi {
           canRemove: student > 0,
           canUndo: s.history.length > 0,
           canClear: student > 0,
-          // the what-if switch: on desktop in the dock; on a phone it goes to free build's panel row (W5, lead r3)
-          swap: view.step === 'free' && view.order !== '1s' && geo.l.mode === 'desktop' ? whatIf : null,
+          // the what-if switch: in the dock on desktop and on a phone wide enough; at 320 wide and held sideways it goes
+          // to free build's panel row (W5, lead r3). M-FREE (lead fix round 1, ruling 2; DECISIONS Q52): only once L9
+          // is finished
+          swap: view.step === 'free' && view.order !== '1s' && S().solved.includes('L9') ? whatIf : null,
           // M-GUIDED (DEMO-FIX 3): the bank stays the glow target through the fill, not only until the first try
           cue: bankCue(S(), actions),
         },
-        { phone, narrow: window.innerWidth <= 340 || geo.l.mode === 'landscape' },
+        { phone, narrow: swapInPanel() },
       ),
     )
     dock.dataset.layout = phone ? 'seam' : 'desk'
     // 320 wide, and held sideways (the dock in the 300 px panel): the 117 px bank and icon buttons (§13.1)
-    dock.classList.toggle('is-narrow', window.innerWidth <= 340 || geo.l.mode === 'landscape')
+    dock.classList.toggle('is-narrow', swapInPanel())
   }
 
   /** The grape ring on the selected or focused orbital (§2.4 "Selected"); it slides between orbitals. */
@@ -304,11 +325,26 @@ export function createBoard(ctx: PartCtx): BoardApi {
     if (!o) return
     // the ring holds the orbital's arrows and its bar, never the label under a desktop line
     const lk = geo.l.look
-    const x = o.x1 - 6
-    const w = o.x2 - o.x1 + 12
-    const top = o.y - lk.bar / 2 + lk.arrowDrop - lk.arrowH - 4
     // its 6.5 px outset stays clear of the text under the line: a desktop label, or the phone's Inner 1s tag
     const lv = geo.l.levels.find((v) => v.orbitals.some((x) => x.key === k))!
+    // ---- M-FREE fix round 2 (gate r2 m5; a guided change too): a phone's label sits 6 px left of the line, so the
+    // ring's left edge and its 6.5 px outset start past the label's right edge, never over its last glyph
+    // edge. The drawn text (its star and subscript included) runs past the layout's label box, so it is measured
+    let labelRight = -Infinity
+    if (geo.l.mode !== 'desktop') {
+      const sr = stage.getBoundingClientRect()
+      const sk = stage.offsetWidth > 0 ? sr.width / stage.offsetWidth : 1
+      for (const g of stage.querySelectorAll<SVGGElement>('g.mo-label')) {
+        const r = g.getBoundingClientRect()
+        const cy = (r.top + r.height / 2 - sr.top) / sk
+        const right = (r.right - sr.left) / sk
+        if (r.width > 0 && Math.abs(cy - o.y) < lk.bar + lv.label.h && right <= o.x1 + 1) labelRight = Math.max(labelRight, right + 6.5 + 1)
+      }
+    }
+    // ---- end M-FREE
+    const x = Math.max(o.x1 - 6, Math.min(o.x1 + 3, labelRight))
+    const w = o.x2 + 6 - x
+    const top = o.y - lk.bar / 2 + lk.arrowDrop - lk.arrowH - 4
     // the ring ends at the bar's bottom plus the lip's peek, so the bar and its refusal overlay stay inside it (r3); it
     // pulls up toward the text under the line (the desktop label's drawn top, the phone's Inner 1s tag) but never onto
     // the bar itself
@@ -331,15 +367,46 @@ export function createBoard(ctx: PartCtx): BoardApi {
       // desktop: inside the tray under its rim; phone: in the band above the tray (r3), over the rim, never a row's text
       const trayTop = parseFloat(tray.style.top) || 0
       toast.style.top = geo.l.mode === 'desktop' ? `${trayTop + 18}px` : '2px'
+      // ---- M-FREE (lead fix round 1, ruling 6; design B2): on a phone and held sideways the check strip sits over that
+      // band, so the line goes under the strip, where nothing covers it
+      const strip = ctx.regions.checks.getBoundingClientRect()
+      if (geo.l.mode !== 'desktop' && strip.height > 0 && ctx.regions.checks.childElementCount > 0) toast.style.top = `${Math.round(strip.bottom - bd.getBoundingClientRect().top + 6)}px`
+      // ---- end M-FREE
       toast.style.bottom = ''
-      void k
     }
     toast.innerHTML = `<span class="mo-toast-in mo-piece">${orbMarkup(words.markup, text)}</span>`
+    // ---- M-FREE fix round 2 (gate r2 n3): on a phone the line under the strip covered the board's top rows, so a
+    // refused press on a top orbital hid that orbital. When the line would sit over the orbital it names, it goes just
+    // under that orbital's row, or above it where there is no room under it
+    if (geo && geo.l.mode !== 'desktop' && k) {
+      const hit = stage.querySelector<HTMLElement>(`.mo-hit[data-slot="${k}"]`)?.getBoundingClientRect()
+      const t = toast.getBoundingClientRect()
+      const b = bd.getBoundingClientRect()
+      if (hit && hit.height > 0 && t.top < hit.bottom && t.bottom > hit.top) {
+        // under the row where it fits, else above it where it fits, else in the bigger of the two gaps
+        const under = hit.bottom - b.top + 6
+        const above = hit.top - b.top - t.height - 6
+        const top = under + t.height <= b.height ? under : above >= 0 ? above : b.height - (hit.bottom - b.top) >= hit.top - b.top ? under : Math.max(0, above)
+        toast.style.top = `${Math.round(top)}px`
+      }
+    }
+    // ---- end M-FREE
     toast.classList.add('is-on')
     ;(loud ? shout : say).textContent = text
     window.clearTimeout(toastTimer)
     toastTimer = window.setTimeout(() => toast.classList.remove('is-on'), ms('toastHold'))
   }
+  // ---- M-FREE (lead fix round 1, ruling 7; fix round 2, code r2 n3: one rule for where the switch goes)
+  /** 320 wide, and held sideways (the dock in the 300 px panel): the 117 px bank and icon buttons, with no room for the
+   *  what-if switch (§13.1). Before a layout, the window's own shape. */
+  function swapInPanel(): boolean {
+    return window.innerWidth <= 340 || (geo ? geo.l.mode === 'landscape' : window.innerHeight < 500 && window.innerWidth > window.innerHeight)
+  }
+  function hideToast() {
+    window.clearTimeout(toastTimer)
+    toast.classList.remove('is-on')
+  }
+  // ---- end M-FREE
   const announce = (text: string) => {
     say.textContent = text
   }
@@ -842,6 +909,8 @@ export function createBoard(ctx: PartCtx): BoardApi {
       whatIfSwitch()
     } else if (act === 'clear') {
       firstTry = true
+      // M-FREE (design M2): Clear takes the refusal line off with the electrons
+      hideToast()
       const before = S()
       const next = actions.clearBoard(before)
       if (next !== before) {
@@ -861,6 +930,8 @@ export function createBoard(ctx: PartCtx): BoardApi {
     whatIfKey = view.key
     drawnKey = ''
     draw(S())
+    // M-FREE (lead fix round 1, ruling 2): free build's readings follow the order shown
+    root.dispatchEvent(new CustomEvent('mo-whatif'))
     if (!geo) return
     const t = tier()
     void ctx.shots.play(t === 'still' ? { play: 'H5', part: 'swap', version: 'end' } : { play: 'H5', part: 'swap', version: 'short', cuts: t === 'lite' ? 'lite' : 'none' })
@@ -1301,6 +1372,12 @@ export function createBoard(ctx: PartCtx): BoardApi {
     cue: cueName,
     cueFrame,
     busy: () => films > 0 || (layer?.busy() ?? false) || (swap?.running() ?? false),
+    // ---- M-FREE (lead fix round 1)
+    whatIf: () => whatIf && view.key === whatIfKey && S().mode === 'build',
+    toggleWhatIf: () => whatIfSwitch(),
+    clearToast: () => hideToast(),
+    swapInPanel: () => swapInPanel(),
+    // ---- end M-FREE
     stop: () => {
       // leaving: the film first (its end calls no cue), then every frame and timer the board asked for (review r1 m7)
       swap?.stop()

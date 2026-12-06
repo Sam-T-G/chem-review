@@ -4425,6 +4425,92 @@
   .mo .mo-pbo .mo-choice { min-height: 48px; }
 }
 /* ---- end M-PRACTICE ---- */
+/* ===== M-FREE (W5): free build (board-and-sim.md §10, §9.1, §9.2, §5.1; terms-and-nav.md §9.4) ===== */
+/* the element picker: two rows of 5 (§10.1 draws one row of 10 on desktop, but the 360 px panel gives 10 balls 33 px
+   each, under the 44 px target; review m8); a ball not open yet sits at 0.45 and stays pressable */
+.mo .mo-free-title { margin: 0 0 6px; font-family: var(--display); font-size: 22px; font-weight: 600; }
+.mo .mo-free-pick { display: grid; grid-template-columns: repeat(5, minmax(44px, 1fr)); gap: 2px; margin: 0 -4px 10px; padding: 4px; border-radius: 22px; }
+.mo .mo-free-el { display: grid; place-items: center; min-width: 0; height: 48px; padding: 0; border: 0; border-radius: 16px; background: none; cursor: pointer; transition: background-color var(--t-fade) var(--ease-ease); }
+.mo .mo-free-el .mb-ball { width: 34px; height: 34px; font-size: 14px; transition: translate var(--t-press) var(--ease-spring); }
+.mo .mo-free-el .mb-ball > b { translate: 0 5px; }
+.mo .mo-free-el:hover .mb-ball { translate: 0 -2px; }
+.mo .mo-free-el:active .mb-ball { translate: 0 2px; }
+.mo .mo-free-el[data-locked='1'] .mb-ball { opacity: 0.45; }
+.mo .mo-free-el[aria-pressed='true'] { background: var(--tint); box-shadow: inset 0 0 0 2px var(--grape); }
+.mo .mo-free-el:focus-visible { outline: 2.5px solid var(--grape); outline-offset: -2px; }
+/* the line under the picker after a refused press (§10.1, §10.2), and its Go to Lesson button */
+.mo .mo-free-note { display: grid; gap: 8px; justify-items: start; margin: 0 0 10px; padding: 10px 12px; border-radius: 14px; background: var(--paper); box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 1.5px var(--tint-2); font-size: 14.5px; font-weight: 700; }
+.mo .mo-free-note p { margin: 0; }
+.mo .mo-free-goto { min-height: 36px; }
+/* a phone pins the head over the panel's top (the compact head): a control scrolled into view, by focus or by a
+   press, lands below it, never under it (320x568: the Ne ball sat under the head) */
+@media (max-width: 880px) and (min-height: 500px) {
+  .mo .mo-free .mo-piece, .mo .mo-free-el { scroll-margin-top: 60px; }
+}
+/* the charge stepper and Fill for me share one control row (§10.1; §13.1 rule 1 puts the Fill control here on a phone) */
+.mo .mo-free-charge { width: auto; flex-wrap: wrap; }
+.mo .mo-free-charge .mo-stepper-l { min-width: 0; }
+.mo .mo-free-charge .mo-free-fill { margin-left: auto; min-height: 44px; }
+.mo .mo-free-line { margin: 0 0 8px; line-height: 1.4; }
+.mo .mo-free-warn { font-weight: 800; color: var(--ink-2); }
+.mo .mo-free-config { font-family: var(--display); font-size: 16px; }
+.mo .mo-free-scale { margin: -4px 0 8px; font-size: 11.5px; font-weight: 700; color: var(--ink-2); }
+/* a value chip reads the board live and carries no right-or-wrong mark (lead brief 2026-11-30) */
+.mo .mo-chip[data-state='live'] { padding-left: 12px; }
+@media (max-width: 880px) {
+  .mo .mo-chip[data-state='live'] { padding-left: 8px; }
+}
+/* before an element is picked: the 1s diagram's two empty levels at 0.35 on the board (V 14) */
+.mo .mo-freetray { position: absolute; inset: 0; z-index: 1; padding: 18px; pointer-events: none; }
+.mo .mo-freetray-pic { display: block; opacity: 0.35; }
+@media (max-width: 880px) {
+  .mo .mo-freetray { padding: 10px 16px; }
+  .mo .mo-freetray-pic svg { max-height: calc(var(--mo-board-h, 40vh) - 60px); width: auto; }
+}
+.mo .mo-freetray[hidden] { display: none; }
+/* ---- M-FREE fix round 1 (reviews w5-mfree-design and w5-mfree-code; lead rulings 2, 5, 6) ---- */
+/* the head: the formula with the name under it, so the name never gives way to the pair view (design M6, m8) */
+.mo .mo-free-head .mo-free-id { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; line-height: 1.1; }
+.mo .mo-free-head .mo-free-id .mo-hname { overflow: visible; white-space: nowrap; font-size: 13px; }
+.mo .mo-free-head .mo-pv-slot { flex: 0 1 194px; min-width: 0; }
+@media (max-width: 880px) {
+  .mo .mo-free-head .mo-pv-slot { flex-basis: 132px; }
+  .mo .mo-free-head .mo-free-id .mo-hname { font-size: 11.5px; }
+}
+/* a phone after a pick: the chosen element and Change element, one row (design M4) */
+.mo .mo-free-picked { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+.mo .mo-free-el.is-chosen { width: 48px; flex: none; border-radius: 16px; background: var(--tint); box-shadow: inset 0 0 0 2px var(--grape); }
+.mo .mo-free-change { min-height: 44px; }
+.mo .mo-free-swap { min-width: 44px; min-height: 44px; }
+.mo .mo-free-swap[aria-pressed='true'] { background: var(--tint-2); }
+.mo .mo-free-key { fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+/* Fill for me's order numbers (board-and-sim.md §7 number-fill): desktop 16 px paper circles with a 1.25 px ink2 ring,
+   Fredoka 11/600 ink2; a phone 12 px, Fredoka 9/600 */
+.mo .mo-free-nums { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.mo .mo-free-num { position: absolute; display: grid; place-items: center; box-sizing: border-box; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 1.25px var(--ink-2); font-family: var(--display); font-size: 11px; font-weight: 600; line-height: 1; color: var(--ink-2); }
+@media (max-width: 880px) {
+  .mo .mo-free-num { font-size: 9px; }
+}
+/* the charge films (§10.2): an electron in flight, and the ghost outline where a removed one sat */
+.mo .mo-free-fly { position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none; }
+.mo .mo-free-ghost { position: absolute; z-index: 2; box-sizing: border-box; border-radius: 8px; border: 1.5px dashed var(--ink-2); opacity: 0.6; pointer-events: none; }
+/* the pair view's symbols at any ball size: the kit sets them for a 46 px ball (17 px, 8 px down), which at a 30 px ball
+   sat on the ball's bottom edge, where the head cut them (design M5; the guided head had the same, WF1). The same
+   proportions of the ball, in a head's pair view only: G7's cards and the foundations pictures keep the kit's 17 px
+   (code r2 n8: G7's 24 px phone cards went to 8.9 px) */
+.mo .mo-head .mo-pv-atom .mb-ball { font-size: calc(var(--d) * 0.37); }
+.mo .mo-head .mo-pv-atom .mb-ball > b { translate: 0 calc(var(--d) * 0.17); }
+/* ---- M-FREE fix round 2 (reviews w5-mfree-design-r2 and w5-mfree-code-r2) ---- */
+/* the swap switch in the panel row (320 wide, held sideways) draws its icon as the dock's icon buttons do: 20 px,
+   stroked in the button's color (gate r2 NB1: the bare path drew a 6 px black glyph) */
+.mo .mo-free-swap { display: inline-grid; place-items: center; width: 44px; padding: 0; }
+.mo .mo-free-swap svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* the panel keeps its scroll where free build puts it: no scroll anchoring, which moved it after a fill (gate r2 NM2) */
+.mo .mo-scroll.mo-free { overflow-anchor: none; }
+/* an ion's name ("2 nitrogen atoms, 2+ charge") wraps in its own column rather than run under the pair view (gate r2
+   n1); a single word still never breaks */
+.mo .mo-free-head .mo-free-id .mo-hname { white-space: normal; overflow-wrap: normal; }
+/* ---- end M-FREE ---- */
 
 /* ---- M-EXTRAS: the extra lessons' screens (ladder MO-X1, MO-X2; DS §3, §4.5, §4.6, §4.11) ---- */
 .mo .mo-xs { gap: 10px; }

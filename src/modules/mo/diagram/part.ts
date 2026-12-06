@@ -41,3 +41,21 @@ export function boardCue(): string | null {
 export function boardCueFrame(now: number, box: DOMRect, free: boolean): CueFrame | null {
   return board?.cueFrame(now, box, free) ?? null
 }
+
+// ---- M-FREE (lead fix round 1, rulings 2 and 7): free build reads the order the board shows, turns the what-if switch
+// from its panel row where the dock has no room, and takes the refusal line off on a species change or Fill for me
+/** Whether the board shows the other period 2 order (free build's what-if switch is on). */
+export function boardWhatIf(): boolean {
+  return board?.whatIf() ?? false
+}
+export function boardToggleWhatIf(): void {
+  board?.toggleWhatIf()
+}
+export function boardClearToast(): void {
+  board?.clearToast()
+}
+/** Where the dock has no room for the what-if switch (code r2 n3: the dock's own test, so the switch is in one place). */
+export function boardSwapInPanel(): boolean {
+  return board?.swapInPanel() ?? (window.innerWidth <= 340 || (window.innerHeight < 500 && window.innerWidth > window.innerHeight))
+}
+// ---- end M-FREE

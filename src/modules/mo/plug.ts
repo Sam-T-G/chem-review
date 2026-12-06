@@ -25,8 +25,8 @@ export type Region = 'top' | 'ledger' | 'checks' | 'dock' | 'panel'
 export type HostName = 'board' | 'screen' | 'sheet'
 
 /** The five W4b parts (platform.md §13 W4b), W5's map (M-MAP: the lesson map, H9 and H10; lead brief 2026-11-28) and
- *  W5's practice (M-PRACTICE: the Practice tab; added as the map was, for the lead). */
-export type PartId = 'diagram' | 'guided' | 'found' | 'shape3d' | 'terms' | 'map' | 'practice'
+ *  W5's practice (M-PRACTICE: the Practice tab) and free build (M-FREE: the Free build tab); each added as the map was, for the lead. */
+export type PartId = 'diagram' | 'guided' | 'found' | 'shape3d' | 'terms' | 'map' | 'practice' | 'free'
 
 export type Box = { x: number; y: number; w: number; h: number }
 

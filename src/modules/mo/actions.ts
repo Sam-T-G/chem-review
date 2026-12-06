@@ -9,6 +9,8 @@ import { cnCountIdeas, frontierCase, nbLevelIdeas, nbWhereIdeas, nodeIdeas, ooId
 import type { Tier } from '../../kit/motion'
 import type { Mode } from './contract'
 import { LESSON_IDS, LESSONS, phasesOf, REFRESHER, RETURN_AFTER, SUB_STEPS, type LessonId, type Phase, type Subject, type SubStep, RETURN_AFTER as FOUND_RETURN, type Subject as FoundSubject } from './flow'
+// M-FREE (W5): free build's species picker and its Fill for me (section M-FREE at the end of this file)
+import { inCoreScope as freeScope, levelsOf as freeLevels } from '../../chem/mo'
 
 // ---------------------------------------------------------------------------------------------
 // what is asked, and what the student answers
@@ -2255,6 +2257,81 @@ export function openFound(s: State, lesson: LessonId, set?: string, rand: () => 
   const pools = setLadder(base).pools
   return ph ? openFoundEntry(base, firstOf(base, pools[ph], null, rand), rand) : base
 }
+
+// ---------------------------------------------------------------------------------------------
+// M-FREE (W5): free build's species and its Fill for me (board-and-sim.md §10.1 to §10.3). Which species are open
+// and what the panel says are free/model.ts's; these write the store. Each returns the same state object when it
+// changes nothing.
+
+/** The order electrons go on a diagram, one per place: a σ orbital twice, a π level's two orbitals one each before
+ *  pairing (the engine's fill: up y, up z, down y, down z). */
+function freeSequence(order: MoOrder): OrbitalKey[] {
+  return freeLevels(order).flatMap((l) => (l.orbitals.length === 1 ? [l.orbitals[0]!, l.orbitals[0]!] : [...l.orbitals, ...l.orbitals]))
+}
+
+/** Take `n` electrons off a board from the top, the reverse of filling (§10.2: "removing electrons takes them from
+ *  the highest occupied levels first"): the highest level holding any, in it the orbital holding more (the later one
+ *  on a tie). */
+function freeTakeTop(b: Board, order: MoOrder, n: number): Board {
+  let placed: Partial<Record<OrbitalKey, readonly Spin[]>> = { ...b.placed }
+  let owner: Partial<Record<OrbitalKey, readonly Who[]>> = { ...b.owner }
+  for (let i = 0; i < n; i++) {
+    const level = [...freeLevels(order)].reverse().find((l) => l.orbitals.some((k) => (placed[k]?.length ?? 0) > 0))
+    if (!level) break
+    const k = [...level.orbitals].reverse().reduce((best, x) => ((placed[x]?.length ?? 0) > (placed[best]?.length ?? 0) ? x : best))
+    const left = (placed[k]?.length ?? 0) - 1
+    placed = { ...placed, [k]: respin(left) }
+    owner = { ...owner, [k]: (owner[k] ?? []).slice(0, left) }
+  }
+  return { ...b, placed, owner, marks: [], selected: null }
+}
+
+/** Pick a species in free build (its moKey), or null for the picker with no species. A charge change within one
+ *  element keeps the electrons where they still fit and takes the extra ones off from the top; an added electron
+ *  goes to the bank (§10.2). Another element starts an empty diagram with every electron in the bank. A species
+ *  outside the engine's core scope changes nothing (M-0012). Undo starts again, as on any species change. */
+export function pickFree(s: State, key: string | null): State {
+  if (s.mode !== 'build') return s
+  if (key === null) return s.species === null ? s : { ...s, ...STEP_FRESH, species: null, entry: null, board: EMPTY_BOARD }
+  const p = parseMoKey(key)
+  if (!p.ok || !freeScope(p.s) || key === s.species) return s
+  const total = engineFill(p.s).electrons
+  const was = s.species ? parseMoKey(s.species) : null
+  let board: Board = { ...EMPTY_BOARD, bank: total }
+  if (was?.ok && was.s.atoms[0] === p.s.atoms[0]) {
+    const on = placedCount(s.board.placed)
+    const kept = on > total ? freeTakeTop(s.board, orderFor(p.s), on - total) : { ...s.board, marks: [] }
+    board = { ...kept, bank: total - Math.min(on, total) }
+  }
+  return { ...s, ...STEP_FRESH, species: key, entry: key, board }
+}
+
+/** Fill for me (§10.3, DS §4.8), in the order the board shows (`shown`, the what-if order; the species' own when left
+ *  out): the boards the film shows, first the diagram emptied, then one electron more each
+ *  frame in filling order (lowest first, one per π orbital before pairing), the last the ground state with the bank
+ *  empty. Every frame keeps one undo step, back to the board before the press. The electrons are the student's, so
+ *  the board stays theirs to change after it. Empty outside free build or with no species. */
+export function freeFillSteps(s: State, shown?: MoOrder): State[] {
+  if (s.mode !== 'build' || !s.species) return []
+  const p = parseMoKey(s.species)
+  if (!p.ok) return []
+  // the order the board shows: the species' own, or the other period 2 order while the what-if switch is on (lead
+  // fix round ruling 2: Fill for me follows the swapped order)
+  const own = orderFor(p.s)
+  const order = shown && shown !== '1s' && own !== '1s' ? shown : own
+  const total = engineFill(p.s).electrons
+  const history = remember(s)
+  let b: Board = { placed: {}, owner: {}, marks: [], selected: null, bank: total }
+  const out: State[] = [{ ...s, history, board: b }]
+  for (const k of freeSequence(order).slice(0, total)) {
+    const op = engineAdd(b.placed, order, k)
+    if (!op.ok) break
+    b = { ...b, placed: op.fill, owner: { ...b.owner, [k]: [...(b.owner[k] ?? []), 'student'] }, bank: b.bank - 1 }
+    out.push({ ...s, history, board: b })
+  }
+  return out
+}
+// ---- end M-FREE
 
 // =============================================================================================
 // M-EXTRAS: the two extra lessons after the core (ladder MO-X1, MO-X2; plan final/SOURCES-2026-11-30.md §Q57 and the

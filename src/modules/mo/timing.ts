@@ -210,6 +210,15 @@ export const TIMING = {
   practiceHop: t(200, 'practice.md §6.5 step 2: the diagram-finished hop starts at +200 ms'),
   practiceCard: t(160, 'DS §4.6: the coach card arrives at +160 ms'),
   // ---- end M-PRACTICE
+  // M-FREE (W5, lead fix round 1, ruling 5): the diagram-finished hop after Fill for me's last electron (levels 40 ms
+  // apart, board-and-sim.md §4 "Diagram finished") and an added electron's arc from the charge into the bank (§10.2:
+  // "240 ms arcs on move, 60 ms apart"; the 60 is st.item)
+  freeHopGap: t(40, 'board-and-sim.md §4 "Diagram finished": levels 40 ms apart'),
+  freeAddArc: t(240, 'board-and-sim.md §10.2: an added electron drops from the charge badge into the bank, 240 ms on move'),
+  // M-FREE (gate r2 NM2, code r3 M1 and M2, PM-2026-12-05-mfree items 2 to 4): the panel scrolls once after a press, so
+  // no row is left cut under the pinned head, and never against the student's own scroll
+  freeUserScroll: t(800, 'PM-2026-12-05-mfree.md §C item 4: after a wheel turn or a key the student is taken to be scrolling the panel for this long, and the settle waits'),
+  freeSettleLate: t(900, 'PM-2026-12-05-mfree.md §C item 3: one settle after the films that change the layout have ended: H3 apart short (800 ms, ui/shots.ts), the pair view\'s move (t.move 600) and the finishing hop (5 x freeHopGap + t.pop = 560); longer than freeUserScroll, so a key press still gets its settle'),
 } as const satisfies Record<string, Timing>
 
 export type TimingName = keyof typeof TIMING

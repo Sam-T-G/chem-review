@@ -63,6 +63,8 @@ describe('the five parts (plug.ts, ui/parts.ts)', () => {
       ['map', null],
       // M-PRACTICE (W5): the Practice tab, last, so on the tab its paint lands after the others stand down
       ['practice', null],
+      // M-FREE (W5): the Free build tab, last, so on the tab its paint lands after the others stand down
+      ['free', null],
     ])
   })
   it('each reader has one owner package', () => {
@@ -71,8 +73,8 @@ describe('the five parts (plug.ts, ui/parts.ts)', () => {
     expect(owners).toEqual({ diagram: ['diagram'], shape: ['shape3d'], checks: ['guided'], showTerm: ['terms'], termPicture: ['terms'] })
     // cue and cueFrame: the foundations screen first, then the guided panel (foundations.md §6, board-and-sim.md §6)
     // M-MAP (W5): then the map, which answers only on the map and the done screen
-    // M-PRACTICE (W5): then practice, which answers only on the Practice tab
-    expect(PARTS.filter((p) => p.cue).map((p) => p.id)).toEqual(['found', 'guided', 'map', 'practice'])
+    // M-PRACTICE then M-FREE (W5): the tab parts, each answering only on its own tab
+    expect(PARTS.filter((p) => p.cue).map((p) => p.id)).toEqual(['found', 'guided', 'map', 'practice', 'free'])
   })
   it('definePart keeps the object', () => {
     const p: Part = { id: 'diagram', host: 'board', mount: () => undefined }

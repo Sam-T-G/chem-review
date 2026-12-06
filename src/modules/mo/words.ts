@@ -99,6 +99,53 @@ export const OWN_WORDS = {
   'w.map.phases.done': 'All 3 phases done',
   // M-PLAYFIX (M-0039): G5.1's how-to line after a wrong Check
   'w.g5-1.howto.fix': 'Change your marks: tap an electron to mark it or unmark it. Then tap "{btn}" again.',
+  // M-FREE (W5): free build's own rows (first wording, for learning). The magnetism pieces fill w.free.mag's sentence
+  // slot.
+  'w.free.broken.one': 'This diagram has 1 electron in {orb} while {orb2} has room.',
+  'w.free.mag.sigma': '{orb} holds 1 electron',
+  'w.free.mag.pi1': 'One {lvl} orbital holds 1 electron',
+  'w.free.mag.pi2': 'The two {lvl} orbitals hold 1 electron each',
+  'w.free.mag.one': '{sentence}, so {S} has 1 unpaired electron and is paramagnetic.',
+  'w.free.mag.sr': 'Magnetism: {paramagnetic / diamagnetic}, with {unpaired electrons} on the diagram',
+  'w.free.howto.pick': 'Tap an element to build the MO diagram of a molecule made of two of its atoms.',
+  'w.free.howto.charge': 'Tap + beside Charge to take an electron away, or − to add one.',
+  'w.free.charge': 'Charge',
+  'w.free.aria.minus': 'Lower the charge by 1',
+  'w.free.aria.plus': 'Raise the charge by 1',
+  'w.free.aria.picker': 'Elements',
+  'w.free.aria.locked': '{Xc}, opens after Lesson {L}',
+  'w.free.config': 'MO configuration: {config}',
+  'w.free.back': 'Lesson map',
+  // M-FREE fix round 1 (reviews w5-mfree-design and w5-mfree-code; lead rulings 1 to 9): the lock lines in the comma
+  // form (§10.1 R3X-11) for any element or species; the count with its noun (code minor 4); the order line once, with
+  // its range (code minor 6) and on the what-if order; the tally with a singular for one σ orbital (code minor 5); the
+  // spoken Bond order chip with its nouns (code minor 3); the what-if magnetism; the phone picker's Change element.
+  'w.free.locked.el': '{Xc} opens in free build after Lesson {L}, {title}.',
+  'w.free.locked.sp': '{S} opens in free build after Lesson {L}, {title}.',
+  'w.free.total': 'Each {X} atom brings {v} valence electrons, so {S} has {v} + {v} = {total}.',
+  'w.free.total.ion': 'Each {X} atom brings {v} valence electrons, and the {q} charge {adds / takes away} {k}, so {S} has {total}.',
+  'w.free.order.mixed': '{S} uses the diagram with π2p below σ2p, the one for Li2 through N2 and their ions.',
+  'w.free.order.o': '{S} uses the diagram with σ2p below π2p, the one for O2 through Ne2 and their ions.',
+  'w.free.order.whatif': 'With σ2p and π2p swapped, this diagram puts {shown}. {S} really uses the one with {real}.',
+  'w.free.bo.part': 'the {kind} orbitals {list} hold {electrons}',
+  'w.free.bo.part.one': 'the {kind} orbital {orb} holds {electrons}',
+  'w.free.bo.sum': '{bonding part} and {antibonding part}. Bond order = ½ × ({B} − {A}) = {BO}.',
+  'w.free.bo.sum.none-anti': '{bonding part}, and no electrons are in antibonding orbitals. Bond order = ½ × ({B} − 0) = {BO}.',
+  'w.free.bo.sr': 'Bond order {BO}: {bonding electrons} in bonding orbitals, {antibonding electrons} in antibonding orbitals',
+  // M-FREE fix round 2: one name for the switch ("Swap σ2p and π2p"), so the swapped board's lines say "swapped" (code
+  // r2 n7), and every reading of a swapped board is marked as what the species would have there (gate r2 NM1)
+  'w.free.mag.swapped': 'On the swapped diagram, {S} would have {unpaired electrons} and would be {paramagnetic / diamagnetic}.',
+  'w.free.swapped': 'On the swapped diagram, {sentence}',
+  'w.free.config.swapped': 'On the swapped diagram, the MO configuration would be {config}.',
+  'w.free.tile.swapped': 'Swapped: {order}',
+  // the desktop count tile on H2+ and Li2+ (code r2 n5; w.g1b.ledger reads "1 valence electrons")
+  'w.free.tile.count.one': '1 valence electron',
+  // the line under the list in the lock lines' comma form (gate r2 m1; w.nav.build.more reads "Lesson 10: Oxygen: ...")
+  'w.free.more': 'More molecules and ions open after Lesson {N}, {title}.',
+  'w.free.change': 'Change element',
+  // the draft's count rows read "brings 1 valence electrons" on hydrogen and lithium
+  'w.free.count.v1': 'Each {X} atom brings 1 valence electron, so {S} has 1 + 1 = 2 valence electrons.',
+  'w.free.count.ion.v1': 'Each {X} atom brings 1 valence electron, and the {q} charge {adds / takes away} {k}, so {S} has {total}.',
 } as const
 /** The rows learning still has to review (all of OWN_WORDS). */
 export const NEEDS_REVIEW: readonly (keyof typeof OWN_WORDS)[] = Object.keys(OWN_WORDS) as (keyof typeof OWN_WORDS)[]

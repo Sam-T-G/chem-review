@@ -2,6 +2,67 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-06 (mo) M-FREE landing fixes: Still settles after Fill for me; the shots swap block opens free build as a student has it
+
+On `mo/free` from 6c44a1f, for the lead's landing run. (1) `check-mo shots` block `swap` set free build on O2 with nothing finished, so free build stayed closed and the switch (open after L9, ruling 2) was absent; the block now sets L0 to L10 finished. Guided has no what-if switch; free build's gate is unchanged. (2) In Still, Fill for me ends inside the press and `done()` compared the student's last scroll with the last Full film's start, so no settle ran; the fill's start time is now set before the Still branch. Red on 6c44a1f in the lead's `free-land/shots.log` and `free-land/free.log`; green in the M-FREE scratch `r5-*.log`.
+
+## 2026-12-05 (mo) M-FREE item 2 retry: the two paths the re-check found
+
+On `mo/free` from 12080d6, for `plan/reviews/w5-mfree-recheck-r3.md` item 2 only. (i) B1: a lock or refusal note waits to leave while the student scrolls (a finger or pointer down, or a scroll within `freeUserScroll`), and `holdRow` makes no further move then. (ii) A drag during Fill for me's film (it can start on Fill for me, which does not stop the film) counts as the student's scroll: `done()` starts no settle after it. Two `check-mo free` rows, red on the 12080d6 build first (`red-r4b.log`), green after. Next: the lead merges the tip.
+
+## 2026-12-05 (mo) M-FREE final round F-R3: the nine fix-now items of PM-2026-12-05-mfree
+
+On `mo/free` from a1926b0, exactly section C of `plan/final/PM-2026-12-05-mfree.md`. Every new row red on a1926b0 first (M-FREE scratch: `red-r3-vitest.log`, `red-r3-free.log`).
+- Item 1 (lead ruling M3): `stepCharge` carries `film`; a step past an L12 ion before L12 lands with no ghost and no leave flight.
+- Items 2 to 4 (code r3 M1, n2, n3; gate r3 n-new-3): one settle after a press, at `freeSettleLate` (900 ms: after H3 apart short, the pair view's move and the finishing hop), cancelled by any press that reaches the root (the film-stop press included) and by a scroll this part did not write; rows read from layout offsets. `freeUserScroll` (800 ms) is a timing row; `freeTouchEnd` and `touching` are gone. The `mo-motion` scan now catches a raw window against `performance.now()` and a raw ms added to a token.
+- Item 5 (code r3 M2): a paint that adds or removes the note row keeps the first whole row under the pin in place; an arriving note above the view comes down to the pin.
+- Item 6 (gate r3 NM-new-1): on a phone the chip beside Placed reads `w.free.tile.swapped` while the switch is on.
+- Item 7 (code r3 n1): free build paints again two frames after a resize, so the switch is in one place.
+- Item 8: the line under the list hides while a lock note shows.
+- Item 9: a C2 2+ to C2 4+ row (2 ghosts) after L12; `tests/AGENTS.md` and `docs/verified.md` name the L12 and L13 rows.
+- No `board.ts` or `mo.css` change. Checked: see the F-R3 return.
+- Next: the narrow re-check (PM §F.2), then the lead's landing run.
+
+## 2026-12-05 (mo) M-FREE fix round 2: what-if boards say "swapped", N2's ions and the pair distance wait for their lessons, the head cuts no row
+
+On `mo/free` from 1fd7694, for the lead's round 2 rulings on `plan/reviews/w5-mfree-design-r2.md` and `w5-mfree-code-r2.md` (BUILD-LOG 2026-11-30). Tests first; red logs in the M-FREE scratch folder (`red-all-r2.log`: 13 vitest rows red on 1fd7694; `old-free.log`, `old-free-2.log`: the new browser rows red on the 1fd7694 build).
+- `free/model.ts`: `READS.length` = L13, so the pair view stays at the middle distance with no "Not to scale" before L13 (R2-M1; the memo still moves). An ion opens after L12 unless a pool before L12 uses it (plan gap: N2 2+, N2 2−, H2 2−, He2 2+, C2 4+ and the rest wait; H2+, H2−, He2+, Li2+, Be2+, B2+, C2 2+, C2− and F2 2+ stay). A swapped board shows the Placed chip only, its tile reads "Swapped: σ2p below π2p", and its bond order, magnetism and configuration lines start "On the swapped diagram," (NM1, n7). The count tile reads "1 valence electron" (n5); an ion's diagram is said once (n10); the line under the list takes the comma form (`moreLine`, m1).
+- `free/part.ts`: after Fill for me, the switch, a charge press or a scroll the student did not make (the browser's scroll anchoring), the panel never stops with a row cut by the pinned head (or by the scroll's top held sideways); the student's own touch, wheel and key scrolling is left alone (NM2); the switch clears the order numbers (n1); leaving free build takes its `--mo-sticky-h` off unless the guided panel or practice set their own (n2); the switch's place comes from the board's own rule (`boardSwapInPanel`, n3); a + that takes an electron from the bank flies it to the charge (n4); each order number takes the first of five places by its level that touches no dashed line, order box edge, name, line, arrow or the check strip (design n2; §7's place beside the left end is the last of the five); the desktop hand points at H from the left, off the title (m3).
+- `diagram/board.ts` (guided changes too, logged for the lead): on a phone the refusal line moves off the orbital it names (design n3); the phone selection ring starts past the level's name (m5); `swapInPanel` is the dock's narrow test, shared with free build. The species-change clear from round 1 is unchanged.
+- `mo.css` M-FREE: the swap icon is 20 px and stroked in the button's color (NB1); the pair-view symbol sizes reach a head's pair view only, so G7's cards and the foundations pictures keep the kit's (n8); an ion's name wraps in its column (design n1).
+- Words (OWN_WORDS, M-FREE): `w.free.swapped`, `w.free.mag.swapped` (replaces `.mag.whatif`), `w.free.config.swapped`, `w.free.tile.swapped`, `w.free.tile.count.one`, `w.free.more`; five dead rows removed (n6). Mistake M-0045 in docs/mistakes.md (the leak test read the pair view with no memory).
+- Checked: `CI=true pnpm verify` exit 0; `check-mo free` 204/0 at 1360x840 and 390x664 (Full, Still) and 101/0 at 320x568 and 844x340 (Full); `check-mo guided` 246/0 and 144/0 at the same sizes (board.ts). Red first on the 1fd7694 build: `old-free.log` 38 failed, `old-free-2.log` 20 failed (the hand, ring, numbers and name rows). Other MO modes that mo.css touches were not run this round (lead's scope: free, plus guided for board.ts).
+- Asks (lead): a number for the mistake; `w.nav.build.more` (plan words, colon form) is no longer used by free build, practice's `w.sheet.set.more` has the same double colon on L10.
+- Next: the PM agent.
+
+## 2026-11-30 (mo) M-FREE after the lead's merge: the pinned head no longer covers + on a small phone
+
+On `mo/free` after the lead's merge 28b8d13 (581b1ef, verify 2899/0). batch5 (MB_LOCK_SLOTS=2, free at 1360x840, 390x664, 320x568 and 844x340 in Full and Still, then every check:changed mode) found 3 things in free build, fixed here:
+- 6b507a1: a new species resets the phone panel's scroll after the paint (the painter kept the old scroll).
+- ae1d520: `check-mo motion`'s free build dock row still expected the what-if switch on desktop only with no lesson finished; it now finishes L0 to L10 first and expects the switch in the dock wherever the dock has room (ruling 2). 1360x840 and 390x664 went from 8 failed to the 6 known ones.
+- c666244: free build sets `--mo-sticky-h` from its own pinned head, so the panel's scroll-padding lands a scrolled-in control below the head (M-0044). At 320x568, + after N2's fill landed on the pair view's sticks.
+- Checked: `CI=true pnpm verify` exit 0, 2899 passed. Every other mode's failures in batch5 match the counts known on 99bdcc5 (motion idle and H-BOND, lite H-BOND, land item 9, 3d, and the last round's 320x568 and 844x340 extras, predict, land, found and found-items).
+- Next: the gate rerun on the evidence in the M-FREE scratch folder.
+
+## 2026-11-30 (mo) M-FREE fix round 1: no answer of an unfinished lesson, the what-if order, readings on the ground state
+
+On `mo/free` from 01ec2ae, for the lead's rulings 1 to 9 on `plan/reviews/w5-mfree-design.md` and `w5-mfree-code.md`. Tests first: `tests/mo-free-leak.test.ts` (7 red on 01ec2ae) and `tests/mo-css-owners.test.ts` (red on e068439, the three foundations classes named).
+- `free/model.ts` `READS`: bond order, its tally, sticks and bond order 0 after L4; magnetism, the unpaired count and the magnet after L5; the order line, tile and the what-if switch after L9; the configuration after L11. O2 and F2 2+ open after L10; the 11 ions of L12's pool after L12; the stepper passes over a locked charge and says why. A board that is not the ground state shows its placed count and the rule lines only; bond order 0 has no magnetism chip or line.
+- What-if (Q52): after L9 on desktop and phone (`board.ts` swap condition; the panel row at 320 wide and held sideways); readings, lines and Fill for me follow the order shown (`freeRead`, `freeFillSteps` take it; `diagram/part.ts` `boardWhatIf`, `boardToggleWhatIf`, `boardClearToast`; `board.ts` M-FREE seams).
+- Films: Fill for me's order numbers (§7 number-fill) and the finishing hop; a charge change sends removed electrons to the charge with ghost outlines, added ones into the bank. Phone: the refusal line under the strip (`board.ts` showToast, guided G3 gets it too), the picker folds to Change element after a pick, a new species starts the panel at its top, the pair view fits its slot and its symbols scale with the ball (WF1: the guided head's clip at 844x340 had the same cause). Desktop: the name under the formula; how-to rows behind More.
+- Words (OWN_WORDS, M-FREE fix round block): comma lock lines, counts with their noun, the singular tally, the spoken bond order, the order line once, the what-if lines, Change element. M-0043 in docs/mistakes.md.
+- Asks (lead): mo-fe is used by foundations and practice (the clash test will flag it once practice lands); the PartId and parts.ts seams from round 0; the selection ring over the π2p label on phones (design m5) is M-DIAG's ring, not changed here.
+
+## 2026-11-30 (mo) M-FREE: the Free build tab (W5)
+
+On `mo/free` from lead/mo-hooks 99bdcc5. Plan: `B-guided/board-and-sim.md` §10, §9.1, §9.2, §5.1, §6; `C-practice/terms-and-nav.md` §9.4; lead brief 2026-11-30 and the Q36/Q37 rulings.
+- `src/modules/mo/free/model.ts` (pure): what opens after which lesson, the charge stepper's stops and refusals (H2 2+, Li2 2+, He2 1−, Ne2 1− with their lines; carbon's 2+ to 4+; before L10 the stepper passes over O2 to its ions with O2's line), the live reading of the board (the engine's `readFill`), the panel's lines, the chips, the pair view's state and distance, the cue. `free/part.ts`: the part (picker, stepper, Fill for me film, lines, configuration, live chips, desktop tiles, pair view head with the magnet, the empty 1s picture, the way back to the map).
+- `actions.ts` section M-FREE: `pickFree` (a charge change keeps the electrons that fit and takes extra ones off from the top) and `freeFillSteps`. Nothing is judged right or wrong; the board's own refusals (a third electron, an electron past the count) are the only refused moves.
+- Seams for the lead (as M-MAP and M-PRACTICE did): `'free'` in `PartId` (plug.ts), `freePart` last in `ui/parts.ts`, one stand-down in `ui/panel.ts` paint (it sits where M-PRACTICE's seam sits, so the two merge by hand), `tests/mo-plug.test.ts` and `tests/mo-imports.test.ts` rows, the parts row in `check-mo.mjs` desktop/phone, `check-table.json` rows for `free/` and mode `free`.
+- Tests: `tests/mo-free.test.ts` (45 species in scope, 37 rows worked by hand with their source, 200 random moves on each species, refusals, charge changes, lines, chips, distance); `tests/mo-play.test.ts` free build section (reached from the map after L3, every species reached by picker and stepper and filled with no dead end, the O2 ions before L10, the locked lines lead to their lessons). `check-mo.mjs free`: real input at 1360x840 and 390x664.
+- Checked: `CI=true pnpm verify` exit 0; `check-mo.mjs free` 118/0 at 1360x840 and 390x664 in Full and Still, 58/0 at 320x568 and 844x340 Full (red on the old build first: 0 passed, 3 failed, free build was blank). Every MO mode `pnpm check:changed` lists ran at its sizes; each failing row fails the same way on lead/mo-hooks 99bdcc5 (motion, lite, land item 9, 3d, extras m6, predict, found and found-items at 320x568 and 844x340, a found-motion timing row). One combined code-and-words review (9 findings, all fixed). Logs and evidence: the M-FREE scratch folder.
+- Asks (lead): the PartId and parts.ts seams; learning to review the new OWN_WORDS rows marked M-FREE.
+- Next: design gate on the evidence folder (M-FREE return), then the PM fix round.
 ## 2026-12-05 (platform) P-SHOTS: the shot guard, the aria sweep, planted faults per sweep, and the lock runner's time limit
 
 On `platform/shot-guards` from 2c82a2f (CHECK-AUDIT-2026-11-30 §5 items 2, 3, 6 and 7, and the tooling items from P-QUEUE's landing). Resumed after Sam's pause on 2026-11-30; the earlier builder's uncommitted work kept and finished.

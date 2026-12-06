@@ -70,6 +70,10 @@ function allowed(file: string, to: string): boolean {
   if (file === 'plug') return false
   // lead ruling R2-B1: foundations/ may import diagram/
   if (file.startsWith('foundations/') && to.startsWith('diagram/')) return true
+  // ---- M-FREE (W5): free/ draws the pair view and the empty 1s picture (diagram/), names the elements and formulas
+  // (coach.ts), links its key terms (terms.ts) and reads its words (words.ts), as practice/ does
+  if (file.startsWith('free/')) return to.startsWith('free/') || to.startsWith('diagram/') || ['flow', 'contract', 'coach', 'words', 'terms'].includes(to)
+  // ---- end M-FREE
   if (/^(diagram|foundations|map|orbital3d)\//.test(file)) return to === 'flow' || to.split('/')[0] === file.split('/')[0]
   // ---- M-PRACTICE (W5): practice/ draws the board's still pictures (diagram/), shows the catalog's coach cards (coach.ts)
   // and the key-term cards (terms.ts), and reads the saved-id prefixes and lesson titles (contract.ts, no imports)
@@ -99,7 +103,8 @@ describe('src/modules/mo/ dependency direction', () => {
     // colors, both pure (MD1 allows src/chem and src/theme), so the rule here is the module boundary of MD1
     const bad: string[] = []
     for (const [file, edges] of graph) {
-      if (!/^(diagram|foundations|map)\//.test(file)) continue
+      // M-FREE (W5): free/ keeps the same boundary
+      if (!/^(diagram|foundations|map|free)\//.test(file)) continue
       for (const e of edges) if (!isModuleFile(e.to) && !['engine', 'kit', 'theme'].includes(e.to)) bad.push(`${file} -> ${e.to}`)
     }
     expect(bad).toEqual([])
