@@ -15,6 +15,11 @@
 // MB_LOCK_HELD, so a script inside it that takes the lock itself (snap-dom.mjs, evidence.mjs) does not
 // wait on its parent. Exit code: the command's.
 //
+// Run time limit (P-SHOTS, lock.mjs `runLimit`): the runner stops its command after 45 min (MB_LOCK_RUN_MS sets another
+// limit; lock.mjs `LONG_RUNS` gives a known long command more), so a run that stalls cannot hold its slots for hours.
+// It says so in one line, sends SIGTERM to the command and everything it started, SIGKILL to what is left 10 s later,
+// gives back every slot and exits 124.
+//
 // Slots (P-SLOTS, lock.mjs): up to 4 runs hold the browser at once, each in its own slot (MB_LOCK_SLOTS lowers it; 1 is
 // the old single lock). A run that measures time (lock.mjs `SOLO_RUNS`: check-mo motion, found-motion, map, 3d, land;
 // evidence; ghost and snapshot takes) goes solo on its own: it waits until no other run holds a slot, then holds them
@@ -22,7 +27,7 @@
 // served (P-QUEUE, lock.mjs).
 //
 //   node scripts/lib/browser.mjs --locked [--solo] <command> [args ...]
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { constants, loadavg } from 'node:os'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -30,7 +35,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
 import { countTrace, installCensus, summarizeRaf, summarizeWebgl } from './census.mjs'
-import { HELD_ENV, HELD_SOLO_ENV, heldSlot, LOCK, LOCK_TIMES, lockSlots, MAX_SLOTS, ownsLock, releaseAll, releaseLockAt, slotPath, soloReason, STOP_SIGNALS, takeLock, withLock } from './lock.mjs'
+import { HELD_ENV, HELD_SOLO_ENV, heldSlot, LOCK, LOCK_TIMES, lockSlots, MAX_SLOTS, ownsLock, releaseAll, releaseLockAt, runLimit, slotPath, soloReason, STOP_SIGNALS, takeLock, withLock } from './lock.mjs'
 
 export { countTrace, installCensus, summarizeRaf, summarizeWebgl }
 export { HELD_ENV, HELD_SOLO_ENV, heldSlot, LOCK, LOCK_TIMES, lockSlots, MAX_SLOTS, ownsLock, releaseLockAt, slotPath, soloReason, STOP_SIGNALS, takeLock, withLock }
@@ -264,17 +269,31 @@ export class Session {
     }, { ...p, sel })
   }
 
-  /** Waits (up to `tries` × 80 ms) until a press at the middle of `sel` lands in it: a piece that is still arriving takes no taps. */
+  /** Whether an element that matches `sel` is in the page: one cheap read, no Playwright wait. */
+  present(sel) { return this.eval((sel) => !!document.querySelector(sel), sel) }
+
+  /** Waits (up to `tries` × 80 ms) until a press at the middle of `sel` lands in it: a piece that is still arriving takes no taps.
+   *  A target that is not in the page fails fast (P-SHOTS): first a cheap look every 80 ms for the same window, and inside
+   *  the loop a look before each box read, since `centerOf` on a missing element waits out two 3 s timeouts per try. */
   async aim(sel, tries = 40) {
+    let there = false
+    for (let i = 0; i < tries && !(there = await this.present(sel)); i++) await this.wait(80)
+    if (!there) throw new PressError(`a press on ${sel} found nothing to press: the control is missing (no element matches it after ${(tries * 80) / 1000} s)`)
     let p = null
     let hit = { ok: false, at: 'no box' }
+    let gone = false
     for (let i = 0; i < tries; i++) {
-      p = await this.centerOf(sel)
-      if (p) hit = await this.hitTest(p, sel)
-      if (hit.ok) return p
+      // the first try follows the look above; later ones look again first, so a control that left skips the box read
+      gone = i > 0 && !(await this.present(sel))
+      if (!gone) {
+        p = await this.centerOf(sel)
+        if (p) hit = await this.hitTest(p, sel)
+        if (hit.ok) return p
+      }
       await this.wait(80)
     }
-    throw new PressError(`a press on ${sel} would land on ${hit.at}: the control is covered, still arriving or missing`)
+    if (gone) throw new PressError(`a press on ${sel} found nothing to press: the control is missing (it left the page during the aim)`)
+    throw new PressError(`a press on ${sel} would land on ${hit.at}: the control is covered or still arriving`)
   }
 
   // ---- the raw input, through the DevTools protocol
@@ -419,11 +438,27 @@ export class PressError extends Error {}
 /** The load average, to record beside any timing (M-0007). */
 export const loadAverage = () => loadavg().map((n) => Math.round(n * 10) / 10)
 
+/** `pid` (or each pid of a list) and every process under it, from one `ps` listing (the pids alone when `ps` fails). */
+function processTree(pid) {
+  let rows = []
+  try {
+    rows = execFileSync('ps', ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8' }).trim().split('\n').map((l) => l.trim().split(/\s+/).map(Number))
+  } catch { /* no ps: the command alone */ }
+  const tree = [pid].flat()
+  for (let i = 0; i < tree.length; i++) for (const [p, pp] of rows) if (pp === tree[i] && !tree.includes(p)) tree.push(p)
+  return tree
+}
+const signalAll = (pids, sig) => { for (const p of pids) try { process.kill(p, sig) } catch { /* gone */ } }
+const anyAlive = (pids) => pids.some((p) => { try { process.kill(p, 0); return true } catch (e) { return e.code === 'EPERM' } })
+const timeSays = (ms) => (ms >= 60_000 ? `${Math.round(ms / 6000) / 10} min` : ms >= 1000 ? `${Math.round(ms / 100) / 10} s` : `${ms} ms`)
+
 /** The lock runner: `node scripts/lib/browser.mjs --locked [--solo] <command> [args ...]`. MB_LOCK_SLOTS sets the slots
- *  (4 when unset), MB_LOCK_SOLO=1 is `--solo`. MB_LOCK_GAP_MS, MB_LOCK_EVERY_MS (how often a waiting run looks at the
- *  line) and MB_LOCK_MAX_MS (how long the line may stand still before the run gives up) change the waits (the tests). */
+ *  (4 when unset), MB_LOCK_SOLO=1 is `--solo`. MB_LOCK_RUN_MS sets the command's run time limit (lock.mjs `runLimit`).
+ *  MB_LOCK_GAP_MS, MB_LOCK_EVERY_MS (how often a waiting run looks at the line), MB_LOCK_MAX_MS (how long the line may
+ *  stand still before the run gives up) and MB_LOCK_KILL_MS (SIGTERM to SIGKILL after the limit) change the waits (the tests). */
 async function runLocked(argv) {
   const gap = Number(process.env.MB_LOCK_GAP_MS ?? LOCK_TIMES.gap)
+  const grace = Number(process.env.MB_LOCK_KILL_MS ?? 10_000)
   const every = Number(process.env.MB_LOCK_EVERY_MS ?? LOCK_TIMES.every)
   const max = Number(process.env.MB_LOCK_MAX_MS ?? LOCK_TIMES.max)
   let asked = process.env.MB_LOCK_SOLO === '1'
@@ -457,14 +492,37 @@ async function runLocked(argv) {
     else delete env[HELD_SOLO_ENV]
     // the lock goes back on the command's 'exit', never 'close': a grandchild that inherited stdout (a server, a
     // browser helper) can keep the pipes open long after the command is gone, and the runner does not wait for it
+    const limit = runLimit(argv)
+    let timer = null
     try {
       code = await new Promise((done) => {
         child = spawn(argv[0], argv.slice(1), { stdio: 'inherit', env })
         running = true
+        // the time limit: SIGTERM to the command and everything under it (a check under sh -c, its Chromium), SIGKILL to
+        // whatever is left after the grace; the slots go back only once all of it is gone or killed
+        let stopping = null
+        timer = setTimeout(() => {
+          if (!running) return
+          const tree = processTree(child.pid)
+          console.log(`lock runner: ${argv.join(' ')} ran past its time limit of ${timeSays(limit.ms)} (${limit.why}; MB_LOCK_RUN_MS sets another); stopping it now (SIGTERM, SIGKILL after ${timeSays(grace)}) and giving back every slot (exit code 124)`)
+          signalAll(tree, 'SIGTERM')
+          stopping = (async () => {
+            const until = Date.now() + grace
+            while (anyAlive(tree) && Date.now() < until) await new Promise((r) => setTimeout(r, 100))
+            // a second listing: what the survivors started during the grace gets the SIGKILL too
+            signalAll(processTree(tree.filter((p) => anyAlive([p]))), 'SIGKILL')
+          })()
+        }, limit.ms)
         child.on('error', (e) => { running = false; console.log(`lock runner: could not start ${argv[0]}: ${e.message}`); done(127) })
-        child.on('exit', (c, sig) => { running = false; done(c ?? 128 + (constants.signals[sig] ?? 0)) })
+        child.on('exit', (c, sig) => {
+          running = false
+          clearTimeout(timer)
+          if (stopping) stopping.then(() => done(124))
+          else done(c ?? 128 + (constants.signals[sig] ?? 0))
+        })
       })
     } finally {
+      clearTimeout(timer)
       free()
     }
   } catch (e) {

@@ -303,3 +303,17 @@ What went wrong, what it cost, and the rule or check that catches it next time. 
 - What happened: the same mistake as M-0034 in a new part. Held sideways the board moves its dock into the panel, and practice's paint rewrote the panel region's HTML, so the bank, undo and clear left the page for the whole fill. M-0034's fix lived in `ui/panel.ts` only, and practice's own runs had used 1360 x 840 and 390 x 664 until its last round.
 - Cost: the fill could not be undone held sideways; two reruns.
 - Prevention: practice's paint notes whether the dock sits in the panel and puts it back after painting (`practice/part.ts` paint, as `ui/panel.ts` does). `check-mo practice` at 844 x 340 presses the dock's undo in part 3. [TBD: the panel region could keep the dock outside the painted node so no part can drop it; the lead decides with M-DIAG.]
+
+## M-0047 The shot check's map path opened the next page before H9.again and H9.chips played
+
+- Date: 2026-12-05. Team: platform (P-SHOTS). Found by `check-mo shots`' own played-rows check (missing: H9.again H9.chips) at 1360x840 Full.
+- What happened: the map block reused M-MAP's evidence path, whose film step waits for the beat times. The shot check passed a film step that only ran the store write, so the path's next page open came before the gate's shot started, and those two shots never played or got judged.
+- Cost: two rows unguarded on the first runs; one debug run.
+- Prevention: the map block's film step waits for a new shot to start and end (`shotAfter` in `scripts/check-mo-shots.mjs`); each block fails any row it names and did not play, and a chain still playing when the path moves on is a failing record.
+
+## M-0048 The shot guard judged lineup names, questions and choices as early answers
+
+- Date: 2026-12-05. Team: platform (P-SHOTS). Found by the first `check-mo shots` run on the current build: 18 failures, most of them labels that arrive with a shot's action (H10's lineup names in its B, the next question after a worked move).
+- What happened: the guard treated every new text piece in the end frame as the shot's payoff, while DESIGN-SPEC P2 only times chips and words of the answer.
+- Cost: a full round of false failures to sort by hand.
+- Prevention: only answer pieces count (`PAYOFF` in `scripts/lib/shot-guard.mjs`: feedback lines, reveals, verdict marks, the done line and buttons, chips); after an S1 step words are judged against S1 + 120 ms (lead ruling 2026-12-05, `AFTER_S1`, `earlyOf`, tested in `tests/shot-guard.test.ts`).

@@ -16,6 +16,7 @@ import { beatsOf, SHOT_ROWS, shotVersion, type ShotPick, type ShotResult } from 
 // M-MAP (W5)
 import { lessonLine, changedSince, doneTable, endLine, firstVisit, gateEvent, gatePick, glowTarget, GROUPS, LINEUP, lineupLayout, MAP_IDS, mapRows, molsOf, needsOf, notation, nudgeAct, placementLink, probeStop, rowLabel, tabOpen, testOutMissed, upNext, type Progress } from '../src/modules/mo/map/model'
 import { mapPicture } from '../src/modules/mo/map/picture'
+import { PLANTED as PLANTED_PICTURES } from './fixtures/planted-map-picture'
 import { abandon, afterProbe, entryEnded, PROBES, probeLesson, probeStepName, probeTests, verdict } from '../src/modules/mo/map/probes'
 import { MO_LESSONS } from '../src/modules/mo/contract'
 import { testOut } from '../src/modules/mo/actions'
@@ -1404,6 +1405,42 @@ describe('M-MAP: the placement probes (ladder.md §5)', () => {
   })
 })
 
+/** What a map picture draws of its lesson's first answer (§9.14 T-LEAK; code review L1's one rule per lesson). Every rule
+ *  the two describes below pin by hand, as one detector, so the planted faults in tests/fixtures/planted-map-picture.ts
+ *  run through the same rules. L10 (code review round 2: a ring and a bar beside the card passed): only the Lewis
+ *  drawing and the closed card, so no bar, no electron and no circle but the Lewis dots. */
+function pictureLeaks(id: LessonId, h: string): string[] {
+  const count = (cls: string) => (h.match(new RegExp(`class="${cls}[ "]`, 'g')) ?? []).length
+  const texts = [...h.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]!)
+  const arrowsY = [...h.matchAll(/class="mo-mp-shaft" d="M[\d.]+ ([\d.]+)V([\d.]+)"/g)].map((m) => (Number(m[1]) + Number(m[2])) / 2)
+  const shaftY = [...h.matchAll(/class="mo-mp-shaft" d="M[\d.]+ ([\d.]+)V([\d.]+)"/g)].map((m) => Math.max(Number(m[1]), Number(m[2])))
+  const barsY = [...h.matchAll(/class="mo-mp-bar[^"]*"[^>]*? d="M[\d.]+ ([\d.]+)h/g)].map((m) => Number(m[1]))
+  const out: string[] = []
+  const bad = (what: string) => out.push(`${id}: ${what}`)
+  if (!h.includes('<svg')) bad('no picture')
+  const named = /σ|π|sigma|pi2p|\d\s*unpaired|paramagnetic|diamagnetic/i.exec(h)
+  if (named) bad(`names "${named[0]}"`)
+  for (const t of texts) if (!['O', '?'].includes(t)) bad(`text "${t}"`)
+  if (id === 'L1' && count('mo-mp-wave') !== 2) bad(`${count('mo-mp-wave')} waves`)
+  if (id === 'L2' && count('mo-mp-bar') !== 2) bad(`${count('mo-mp-bar')} bars`)
+  if (id === 'L3') {
+    if (count('mo-mp-bar') !== 4) bad(`${count('mo-mp-bar')} bars`)
+    if (arrowsY.length !== 2 || arrowsY.some((y) => y <= 110)) bad(`electrons at ${arrowsY.join(', ')}, not both in the bank`)
+  }
+  if ((['L5', 'L6', 'L7', 'L10', 'L11'] as LessonId[]).includes(id) && count('mo-mp-e')) bad(`${count('mo-mp-e')} electrons`)
+  if (id === 'L6' && count('mo-mp-bar')) bad(`${count('mo-mp-bar')} bars`)
+  if (id === 'L8' && (arrowsY.length !== 1 || arrowsY[0]! >= 60)) bad(`electrons at ${arrowsY.join(', ')}, not one held above`)
+  if (id === 'L9' && /is-picked|mo-mp-pick/.test(h)) bad('a picked mark')
+  if (id === 'L10') {
+    if (count('mo-mp-bar')) bad(`${count('mo-mp-bar')} bars`)
+    const rings = [...h.matchAll(/<(circle|ellipse)\b[^>]*>/g)].filter((m) => !/class="mo-mp-dot"/.test(m[0]))
+    if (rings.length) bad(`${rings.length} circles that are not Lewis dots`)
+  }
+  if (id === 'L12' && (shaftY.length !== 2 || shaftY.some((y) => !barsY.includes(y)))) bad(`electrons at ${shaftY.join(', ')}, not both on the π* pair`)
+  if (id === 'L13' && !texts.every((t) => t === '?')) bad('a well that is not "?"')
+  return out
+}
+
 describe('M-MAP: the map picture asks the Up next lesson\'s question, never its answer (§9.5, §9.14 T-LEAK)', () => {
   const count = (h: string, cls: string) => (h.match(new RegExp(`class="${cls}[ "]`, 'g')) ?? []).length
   const arrowsY = (h: string) => [...h.matchAll(/class="mo-mp-shaft" d="M[\d.]+ ([\d.]+)V([\d.]+)"/g)].map((m) => (Number(m[1]) + Number(m[2])) / 2)
@@ -1571,6 +1608,23 @@ describe('M-MAP fix round 1: the map pictures hold no answer (code L1, 11 plante
   })
 })
 
+
+describe('planted faults (tests/fixtures/planted-map-picture.ts): the sweep catches each', () => {
+  it('pictureLeaks finds nothing on any lesson\'s picture, as drawn at first and with every lesson finished', () => {
+    for (const id of MAP_IDS) expect([...pictureLeaks(id, mapPicture(id)), ...pictureLeaks(id, mapPicture(id, ALL14))], id).toEqual([])
+  })
+  for (const f of PLANTED_PICTURES) {
+    it(`${f.kind}${f.missed ? ' (known miss, pinned)' : ''}`, () => {
+      const real = mapPicture(f.lesson)
+      const at = real.indexOf('</svg>')
+      const planted = f.insert ? real.slice(0, at) + f.insert + real.slice(at) : real.replace(new RegExp(f.find!, 'g'), f.replace!)
+      expect(planted, 'the plant changed nothing').not.toBe(real)
+      // a known miss stays pinned as passing, so a detector that learns the kind flips this test
+      if (f.missed) expect(pictureLeaks(f.lesson, planted), f.missed).toEqual([])
+      else expect(pictureLeaks(f.lesson, planted).length, f.source).toBeGreaterThan(0)
+    })
+  }
+})
 describe('M-MAP must-fix round (lead 2026-11-29)', () => {
   it('MF6: no line the map announces is a held stub', () => {
     for (const id of ['w.map.aria.afterlesson', 'w.map.aria.afterprobe', 'w.map.aria.afterready', 'w.map.aria.again', 'w.nav.unlock.aria', 'w.nav.module.end'] as const) {

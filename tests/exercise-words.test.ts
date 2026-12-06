@@ -14,6 +14,7 @@ import { COME_BACK } from '../src/modules/lewis/exercise/state'
 import * as W from '../src/modules/lewis/exercise/words'
 import { ALL } from './exercise-pool'
 import { star, voiceProblems } from './helpers'
+import { PLANTED } from './fixtures/planted-exercise-words'
 
 const NONE: W.Known = new Set()
 /** The structure answered, the geometries and everything after still open (M-0026). */
@@ -175,29 +176,69 @@ describe('the words of the exercises', () => {
   })
 })
 
-describe('what a card gives away', () => {
-  /** What each part's answer looks like in a sentence, for this molecule. */
-  function tokens(sh: Sheet): Record<PartId, RegExp[]> {
-    const p = sh.p
-    const name = p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const c = lower(p.center)
-    const lp = sh.info.lonePairs
-    const pairs = lp === 0 ? 'no lone pairs' : `${lp} lone pairs?`
-    return {
-      valence: [new RegExp(`\\b${sh.total} (valence )?electrons?\\b(?! group)`), new RegExp(`has ${sh.total}\\b`), new RegExp(`make ${sh.total}\\b`)],
-      structure: sh.diatomic ? [] : [new RegExp(`${c} has (\\d+ bonded atoms? and )?${pairs}`, 'i')],
-      resonance: [/equally good Lewis structure|the best Lewis structure/],
-      eg: [new RegExp(`\\b${sh.info.geometry}\\b`, 'i')],
-      mg: [new RegExp(`\\b${sh.info.shape}\\b`, 'i')],
-      angle: sh.angle === NO_ANGLE ? [/no bond angle/i] : [new RegExp(sh.angle.replace(/\./g, '\\.'), 'i')],
-      bonds: sh.bonds.flatMap((k) => [new RegExp(`= ${k.pol.delta}\\b`), new RegExp(`ΔEN (for ${k.a}–${k.b} )?is ${k.pol.delta}`)]),
-      net: [
-        new RegExp(`${name} is (polar|nonpolar)`, 'i'),
-        new RegExp(`dipoles in ${name} (do not )?cancel`, 'i'),
-        ...(sh.directions ? [new RegExp(`points ${W.directionLabel(sh, sh.directions.choices.find((d) => d.id === sh.directions!.right)!)}`)] : []),
-      ],
+/** What each part's answer looks like in a sentence, for this molecule. */
+function tokens(sh: Sheet): Record<PartId, RegExp[]> {
+  const p = sh.p
+  const name = p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const c = lower(p.center)
+  const lp = sh.info.lonePairs
+  const pairs = lp === 0 ? 'no lone pairs' : `${lp} lone pairs?`
+  return {
+    valence: [new RegExp(`\\b${sh.total} (valence )?electrons?\\b(?! group)`), new RegExp(`has ${sh.total}\\b`), new RegExp(`make ${sh.total}\\b`)],
+    structure: sh.diatomic ? [] : [new RegExp(`${c} has (\\d+ (bonded atoms?|bonds?) and )?${pairs}`, 'i')],
+    resonance: [/equally good Lewis structure|the best Lewis structure/],
+    eg: [new RegExp(`\\b${sh.info.geometry}\\b`, 'i')],
+    mg: [new RegExp(`\\b${sh.info.shape}\\b`, 'i')],
+    angle: sh.angle === NO_ANGLE ? [/no bond angle/i] : [new RegExp(sh.angle.replace(/\./g, '\\.'), 'i')],
+    bonds: sh.bonds.flatMap((k) => [new RegExp(`= ${k.pol.delta}\\b`), new RegExp(`ΔEN (for ${k.a}–${k.b} )?is ${k.pol.delta}`)]),
+    net: [
+      new RegExp(`${name} is (polar|nonpolar)`, 'i'),
+      new RegExp(`dipoles in ${name} (do not )?cancel`, 'i'),
+      ...(sh.directions ? [new RegExp(`points ${W.directionLabel(sh, sh.directions.choices.find((d) => d.id === sh.directions!.right)!)}`)] : []),
+    ],
+  }
+}
+
+/** A part's own answer on a card before its third try (L3): the student's own pick and a two-atom angle excepted. */
+function ownLeaks(c: Card): string[] {
+  if (c.tries >= 3) return []
+  const sh = sheetOf(c.p)
+  const out: string[] = []
+  for (const re of tokens(sh)[c.part]) {
+    const pick = c.pick ?? ''
+    // the student's own pick may be named, and with two atoms "no bond angle" is how a wrong pick is explained
+    if (pick && re.test(pick)) continue
+    if (c.part === 'angle' && sh.diatomic) continue
+    if (re.test(c.text)) out.push(`${c.p.id} ${c.part} try ${c.tries}: ${c.text}`)
+  }
+  return out
+}
+/** The answer of another part still open on a card (M-0026), even when it is the student's own pick. */
+function openLeaks(c: Card): string[] {
+  const sh = sheetOf(c.p)
+  const t = tokens(sh)
+  const found: string[] = []
+  for (const part of Object.keys(t) as PartId[]) {
+    if (part === c.part || c.known.has(part)) continue
+    for (const re of t[part]) {
+      // a part's own answer on its last try names that part's word, which can be another part's answer too (tetrahedral and tetrahedral)
+      if (c.tries >= 3 && t[c.part].some((own) => own.source === re.source)) continue
+      if (c.tries >= 3 && ((c.part === 'mg' && part === 'eg' && sh.info.geometry === sh.info.shape) || (c.part === 'eg' && part === 'mg' && sh.info.geometry === sh.info.shape))) continue
+      if (re.test(c.text)) found.push(`${c.p.id} ${c.part} "${c.pick}" try ${c.tries} [${[...c.known].join(' ')}] shows ${part}: ${c.text}`)
     }
   }
+  return found
+}
+/** The molecule's electron group count, or the pick's count matched to it, while the electron geometry is open (M-0026 H1). */
+function groupLeaks(c: Card): string[] {
+  const sh = sheetOf(c.p)
+  if (sh.diatomic) return []
+  const groups = new RegExp(`\\b${sh.info.groups} electron groups\\b|same number of (places|corners|electron groups)|every place|every corner`)
+  if (c.known.has('eg') || (c.part === 'eg' && c.tries >= 3)) return []
+  return groups.test(c.text) ? [`${c.p.id} ${c.part} "${c.pick}" try ${c.tries} [${[...c.known].join(' ')}]: ${c.text}`] : []
+}
+
+describe('what a card gives away', () => {
   const cards = ALL.flatMap((p) => cardsFor(sheetOf(p)))
 
   it('checks a few thousand cards', () => {
@@ -207,35 +248,13 @@ describe('what a card gives away', () => {
     // the patterns find answers: on the third try every part but the structure states its own
     const third = cards.filter((c) => c.tries >= 3 && c.part !== 'structure')
     for (const c of third) expect(tokens(sheetOf(c.p))[c.part].some((re) => re.test(c.text)), `${c.p.id} ${c.part}: ${c.text}`).toBe(true)
-    for (const c of cards) {
-      if (c.tries >= 3) continue
-      const sh = sheetOf(c.p)
-      for (const re of tokens(sh)[c.part]) {
-        const pick = c.pick ?? ''
-        // the student's own pick may be named, and with two atoms "no bond angle" is how a wrong pick is explained
-        if (pick && re.test(pick)) continue
-        if (c.part === 'angle' && sh.diatomic) continue
-        expect(c.text, `${c.p.id} ${c.part} try ${c.tries}: ${c.text}`).not.toMatch(re)
-      }
-    }
+    // the student's own pick may be named, and with two atoms "no bond angle" is how a wrong pick is explained (ownLeaks)
+    for (const c of cards) expect(ownLeaks(c)).toEqual([])
   })
   it('never states the answer of another part that is still open, even when it is the student\'s own pick (M-0026)', () => {
     // the student's pick is let through only for its own part (the test above): a pick that is wrong
     // there can be another open part's answer (tetrahedral for water's molecular geometry is its electron geometry)
-    const found: string[] = []
-    for (const c of cards) {
-      const sh = sheetOf(c.p)
-      const t = tokens(sh)
-      for (const part of Object.keys(t) as PartId[]) {
-        if (part === c.part || c.known.has(part)) continue
-        for (const re of t[part]) {
-          // a part's own answer on its last try names that part's word, which can be another part's answer too (tetrahedral and tetrahedral)
-          if (c.tries >= 3 && t[c.part].some((own) => own.source === re.source)) continue
-          if (c.tries >= 3 && ((c.part === 'mg' && part === 'eg' && sh.info.geometry === sh.info.shape) || (c.part === 'eg' && part === 'mg' && sh.info.geometry === sh.info.shape))) continue
-          if (re.test(c.text)) found.push(`${c.p.id} ${c.part} "${c.pick}" try ${c.tries} [${[...c.known].join(' ')}] shows ${part}: ${c.text}`)
-        }
-      }
-    }
+    const found = cards.flatMap(openLeaks)
     // every card listed at once, so a failure gives the full count
     expect(found).toEqual([])
   })
@@ -499,16 +518,7 @@ describe('a molecular geometry pick that is the open electron geometry (M-0026, 
     }
   })
   it('no card states the molecule\'s electron group count or matches the pick\'s count to it while the electron geometry part is open', () => {
-    const found: string[] = []
-    for (const p of ALL) {
-      const sh = sheetOf(p)
-      if (sh.diatomic) continue
-      const groups = new RegExp(`\\b${sh.info.groups} electron groups\\b|same number of (places|corners|electron groups)|every place|every corner`)
-      for (const c of cardsFor(sh)) {
-        if (c.known.has('eg') || (c.part === 'eg' && c.tries >= 3)) continue
-        if (groups.test(c.text)) found.push(`${p.id} ${c.part} "${c.pick}" try ${c.tries} [${[...c.known].join(' ')}]: ${c.text}`)
-      }
-    }
+    const found = ALL.flatMap((p) => cardsFor(sheetOf(p)).flatMap(groupLeaks))
     expect(found).toEqual([])
   })
 })
@@ -521,4 +531,20 @@ describe('the square planar card on a tetrahedral molecule (M-0026, learning rev
       for (const known of [NONE, BUILT]) expect(W.shapeCoach(sh, 'square planar', 1, known).why, id).toBe(`In 3D, the 4 bonds on ${atom} spread as far apart as they can, which is further than 90°.`)
     }
   })
+})
+
+describe('planted faults (tests/fixtures/planted-exercise-words.ts): the sweep catches each', () => {
+  const KNOWN = { none: NONE, built: BUILT, every: EVERY } as const
+  const BY = { own: ownLeaks, open: openLeaks, groups: groupLeaks } as const
+  for (const f of PLANTED) {
+    it(`${f.kind}${f.missed ? ' (known miss, pinned)' : ''}`, () => {
+      const p = ALL.find((x) => x.id === f.molecule)!
+      const real = cardsFor(sheetOf(p)).find((c) => c.part === f.part && c.pick === f.pick && c.tries === f.tries && c.known === KNOWN[f.known])
+      expect(real, `no card ${f.molecule} ${f.part} ${f.pick} try ${f.tries} ${f.known}`).toBeDefined()
+      const card = { ...real!, text: f.text }
+      // a known miss stays pinned as passing on every detector, so a detector that learns the kind flips this test
+      if (f.missed) expect([...ownLeaks(card), ...openLeaks(card), ...groupLeaks(card)], f.missed).toEqual([])
+      else expect(BY[f.by](card).length, `${f.source}: ${f.text}`).toBeGreaterThan(0)
+    })
+  }
 })

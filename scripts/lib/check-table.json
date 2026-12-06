@@ -93,6 +93,9 @@
     "map": {
       "timing": true
     },
+    "shots": {
+      "why": "P-SHOTS: every shot row with the shot guard (end frame against a redraw, no payoff before C); reads beat order, never durations, so it shares the browser"
+    },
     "terms": {
       "sizes": [
         "1360x840",
@@ -164,7 +167,8 @@
       "modes": [
         "guided",
         "motion",
-        "found"
+        "found",
+        "shots"
       ]
     },
     {
@@ -180,12 +184,17 @@
         "predict",
         "still",
         "land",
-        "motion"
+        "motion",
+        "shots"
       ],
       "release": [
         "lite"
       ],
-      "demo": true
+      "demo": true,
+      "vitest": [
+        "mo-aria",
+        "mo-shot-leak"
+      ]
     },
     {
       "id": "foundations",
@@ -196,9 +205,14 @@
       "modes": [
         "found",
         "found-motion",
-        "found-items"
+        "found-items",
+        "shots"
       ],
-      "demo": true
+      "demo": true,
+      "vitest": [
+        "mo-aria",
+        "mo-shot-leak"
+      ]
     },
     {
       "id": "map",
@@ -207,7 +221,8 @@
         "src/modules/mo/map/"
       ],
       "modes": [
-        "map"
+        "map",
+        "shots"
       ],
       "extra": [
         {
@@ -243,7 +258,8 @@
       ],
       "vitest": [
         "mo-words",
-        "mo-termcards"
+        "mo-termcards",
+        "mo-aria"
       ]
     },
     {
@@ -381,15 +397,19 @@
     },
     {
       "id": "check-mo",
-      "label": "`scripts/check-mo.mjs`, `scripts/check-mo-guided.mjs`, `scripts/lib/mo-terms-path.mjs`",
+      "label": "`scripts/check-mo.mjs`, `scripts/check-mo-guided.mjs`, `scripts/lib/mo-terms-path.mjs`, `scripts/check-mo-shots.mjs`, `scripts/lib/shot-guard.mjs`, `scripts/lib/mo-found-path.mjs`, `scripts/lib/mo-map-path.mjs`",
       "paths": [
         "scripts/check-mo.mjs",
         "scripts/check-mo-guided.mjs",
-        "scripts/lib/mo-terms-path.mjs"
+        "scripts/lib/mo-terms-path.mjs",
+        "scripts/check-mo-shots.mjs",
+        "scripts/lib/shot-guard.mjs",
+        "scripts/lib/mo-found-path.mjs",
+        "scripts/lib/mo-map-path.mjs"
       ],
       "modes": [],
       "script": true,
-      "modesText": "for check-mo.mjs, the modes of the sections its changed lines fall in (every mode for a change above the first section); for the other two, the modes they run"
+      "modesText": "for check-mo.mjs, the modes of the sections its changed lines fall in (every mode for a change above the first section); for the others, the modes they run"
     },
     {
       "id": "check-demo",
@@ -448,6 +468,18 @@
     ],
     "scripts/lib/mo-terms-path.mjs": [
       "terms"
+    ],
+    "scripts/check-mo-shots.mjs": [
+      "shots"
+    ],
+    "scripts/lib/shot-guard.mjs": [
+      "shots"
+    ],
+    "scripts/lib/mo-found-path.mjs": [
+      "shots"
+    ],
+    "scripts/lib/mo-map-path.mjs": [
+      "shots"
     ],
     "scripts/check-mo-extras.mjs": [
       "extras-x"
@@ -516,6 +548,12 @@
         "from": "^// M-MAP \\(W5\\): `map`",
         "modes": [
           "map"
+        ]
+      },
+      {
+        "from": "^// ---- P-SHOTS: `shots`",
+        "modes": [
+          "shots"
         ]
       },
       {

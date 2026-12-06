@@ -85,11 +85,14 @@ export const SOLO_RUNS = {
 }
 const SOLO_ALIASES = { 'check:mo': 'check-mo.mjs', evidence: 'evidence.mjs', 'check:ghost': 'check-ghost.mjs', 'snap:dom': 'snap-dom.mjs' }
 
+/** The words of a command line: quotes go; shell punctuation splits words, so `map;` and `motion>run.log` read as map
+ *  and motion, and the words inside one argument (`sh -c "node scripts/check-mo.mjs map"`) count. */
+const commandWords = (argv) => argv.flatMap((a) => String(a).replace(/['"]/g, '').split(/[\s;&|<>()]+/)).filter(Boolean)
+
 /** Why the command `argv` must run solo (`<script> <mode>: <reason>`), or null when it can share. Words inside one
  *  argument count too, so `sh -c "node scripts/check-mo.mjs map"` is found. */
 export function soloReason(argv) {
-  // quotes go; shell punctuation splits words, so `map;` and `motion>run.log` read as map and motion
-  const words = argv.flatMap((a) => String(a).replace(/['"]/g, '').split(/[\s;&|<>()]+/)).filter(Boolean)
+  const words = commandWords(argv)
   for (let i = 0; i < words.length; i++) {
     const script = SOLO_ALIASES[words[i]] ?? basename(words[i])
     const modes = SOLO_RUNS[script]
@@ -99,6 +102,32 @@ export function soloReason(argv) {
     if (mode && Object.hasOwn(modes, mode)) return `${script} ${mode}: ${modes[mode]}`
   }
   return null
+}
+
+/** The lock runner's limit on its own command's run time (P-SHOTS): a run that stalls while it holds slots keeps every
+ *  other run waiting (a land run sat 60+ min at 0.2% CPU holding all four, BUILD-LOG 2026-11-30). MB_LOCK_RUN_MS sets
+ *  another limit for one run. */
+export const RUN_LIMIT_MS = 45 * 60_000
+
+/** Commands that are known to run longer than RUN_LIMIT_MS, by script, with their own limit and why. */
+export const LONG_RUNS = {
+  // the demo pass plays all 15 lessons by real input: about 40 min per size and tier at 390x664 Full (lead, P-SHOTS
+  // brief 2026-11-30), and it runs three by default (1360x840 and 390x664 Full, 1360x840 Still), so 120 min plus room
+  'check-mo-demo.mjs': { ms: 180 * 60_000, why: 'the MO demo pass runs three sizes and tiers of about 40 min each by default' },
+}
+
+/** The run time limit for the command `argv`: `{ ms, why }`. MB_LOCK_RUN_MS in `env` when it is a positive number, else
+ *  the LONG_RUNS entry of a script in the command (also inside `sh -c "..."`), else RUN_LIMIT_MS.
+ *  @param {string[]} argv @param {Record<string, string | undefined>} [env] */
+export function runLimit(argv, env = process.env) {
+  const set = Number(env.MB_LOCK_RUN_MS)
+  // setTimeout takes at most 2^31 - 1 ms (about 24.8 days); more would fire at once
+  if (env.MB_LOCK_RUN_MS && Number.isFinite(set) && set > 0) return { ms: Math.min(set, 2 ** 31 - 1), why: 'set by MB_LOCK_RUN_MS' }
+  for (const w of commandWords(argv)) {
+    const script = basename(w)
+    if (Object.hasOwn(LONG_RUNS, script)) return { ms: LONG_RUNS[script].ms, why: `${script}: ${LONG_RUNS[script].why}` }
+  }
+  return { ms: RUN_LIMIT_MS, why: 'the default' }
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))

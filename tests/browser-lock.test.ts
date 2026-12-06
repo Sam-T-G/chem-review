@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { heldSlot, lockSlots, MAX_SLOTS, ownsLock, queuePath, readLine, releaseLockAt, slotPath, soloReason, takeLock, withLock } from '../scripts/lib/lock.mjs'
+import { heldSlot, lockSlots, MAX_SLOTS, ownsLock, queuePath, readLine, releaseLockAt, RUN_LIMIT_MS, runLimit, slotPath, soloReason, takeLock, withLock } from '../scripts/lib/lock.mjs'
 
 const BROWSER = fileURLToPath(new URL('../scripts/lib/browser.mjs', import.meta.url))
 const quiet = () => {}
@@ -109,7 +109,7 @@ describe('takeLock and withLock', () => {
 function runner(args: string[], env: Record<string, string> = {}) {
   // the slot settings of the shell that runs the tests never reach the runners here; each test sets its own
   const base: NodeJS.ProcessEnv = { ...process.env }
-  for (const k of ['MB_LOCK_SLOTS', 'MB_LOCK_SOLO', 'MB_LOCK_HELD', 'MB_LOCK_HELD_SOLO']) delete base[k]
+  for (const k of ['MB_LOCK_SLOTS', 'MB_LOCK_SOLO', 'MB_LOCK_HELD', 'MB_LOCK_HELD_SOLO', 'MB_LOCK_RUN_MS', 'MB_LOCK_KILL_MS']) delete base[k]
   const child = spawn(process.execPath, [BROWSER, '--locked', ...args], {
     env: { ...base, MB_LOCK_PATH: lock, MB_LOCK_GAP_MS: '300', MB_LOCK_EVERY_MS: '50', MB_LOCK_MAX_MS: '3000', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -834,5 +834,83 @@ fs.writeFileSync(${JSON.stringify(log)},JSON.stringify(out))})()`
     expect(release.slot).toBe(lock)
     expect(queueFiles()).toEqual([])
     release()
+  }, 15000)
+})
+
+// ---------------------------------------------------------------------------------------------
+// P-SHOTS: the lock runner's own limit on its command's run time (45 min, MB_LOCK_RUN_MS, LONG_RUNS in lock.mjs). A
+// land run that stalled for 60+ min while it held every slot kept every other run waiting (BUILD-LOG 2026-11-30).
+
+const aliveNow = (pid: number) => { try { process.kill(pid, 0); return true } catch { return false } }
+
+describe('the run time limit', () => {
+  it('45 min by default, 180 min for the MO demo pass (also through sh -c and with a path), MB_LOCK_RUN_MS over both', () => {
+    expect(RUN_LIMIT_MS).toBe(45 * 60_000)
+    expect(runLimit(['node', 'scripts/check-mo.mjs', 'land'], {}).ms).toBe(45 * 60_000)
+    expect(runLimit(['node', 'scripts/check-mo-demo.mjs'], {}).ms).toBe(180 * 60_000)
+    expect(runLimit(['sh', '-c', 'node /x/scripts/check-mo-demo.mjs 390x664 full; echo done'], {}).ms).toBe(180 * 60_000)
+    expect(runLimit(['node', 'scripts/check-mo-demo.mjs'], { MB_LOCK_RUN_MS: '5000' }).ms).toBe(5000)
+    expect(runLimit(['node', 'scripts/check-mo.mjs', 'land'], { MB_LOCK_RUN_MS: '90000' }).ms).toBe(90000)
+    // a setting that is not a positive number leaves the default
+    expect(runLimit(['node', 'a.mjs'], { MB_LOCK_RUN_MS: 'soon' }).ms).toBe(45 * 60_000)
+    expect(runLimit(['node', 'a.mjs'], { MB_LOCK_RUN_MS: '0' }).ms).toBe(45 * 60_000)
+    // a number past setTimeout's 2^31 - 1 ms would fire at once: it is held to the most setTimeout takes
+    expect(runLimit(['node', 'a.mjs'], { MB_LOCK_RUN_MS: '1e10' }).ms).toBe(2 ** 31 - 1)
+  })
+
+  it('stops a command past MB_LOCK_RUN_MS with one line that names it, the limit and the setting; exit 124; its slot is free', async () => {
+    const { done } = runner([process.execPath, '-e', 'setTimeout(() => {}, 20000)'], { MB_LOCK_RUN_MS: '400' })
+    const r = await done
+    expect(r.code).toBe(124)
+    const lines = r.out.split('\n').filter((l) => /time limit/.test(l))
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain('setTimeout(() => {}, 20000)')
+    expect(lines[0]).toContain('400 ms')
+    expect(lines[0]).toContain('MB_LOCK_RUN_MS')
+    expect(lines[0]).toMatch(/stopping it/)
+    expect(slotDirs()).toEqual([])
+    // 0.4 s of run, then the 0.3 s gap: nowhere near the 20 s the command wanted
+    expect(r.ms).toBeLessThan(5000)
+  }, 15000)
+
+  it('a command that ignores SIGTERM gets SIGKILL after the grace (MB_LOCK_KILL_MS), and the slot is still freed', async () => {
+    const pidFile = join(dir, 'stubborn.pid')
+    const cmd = `require('fs').writeFileSync(${JSON.stringify(pidFile)},String(process.pid));process.on('SIGTERM',()=>{});setTimeout(()=>{},20000)`
+    const { done } = runner([process.execPath, '-e', cmd], { MB_LOCK_RUN_MS: '400', MB_LOCK_KILL_MS: '300' })
+    const r = await done
+    expect(r.code).toBe(124)
+    expect(aliveNow(Number(readFileSync(pidFile, 'utf8')))).toBe(false)
+    expect(slotDirs()).toEqual([])
+    expect(r.ms).toBeLessThan(5000)
+  }, 15000)
+
+  it('a solo run past its limit gives back every slot', async () => {
+    const { done } = runner(['--solo', process.execPath, '-e', 'setTimeout(() => {}, 20000)'], { MB_LOCK_RUN_MS: '400' })
+    const r = await done
+    expect(r.code).toBe(124)
+    expect(r.out).toMatch(/time limit/)
+    expect(slotDirs()).toEqual([])
+  }, 15000)
+
+  it('stops the command\'s own children too (a check under sh -c), before the slots go back', async () => {
+    const pidFile = join(dir, 'grandchild.pid')
+    const inner = `require('fs').writeFileSync(${JSON.stringify(pidFile)},String(process.pid));setTimeout(()=>{},20000)`
+    const { done } = runner(['sh', '-c', `${JSON.stringify(process.execPath)} -e ${JSON.stringify(inner)}; echo after`], { MB_LOCK_RUN_MS: '600' })
+    const r = await done
+    const pid = Number(readFileSync(pidFile, 'utf8'))
+    try {
+      expect(r.code).toBe(124)
+      expect(aliveNow(pid)).toBe(false)
+      expect(slotDirs()).toEqual([])
+    } finally {
+      try { process.kill(pid, 'SIGKILL') } catch { /* gone */ }
+    }
+  }, 15000)
+
+  it('a command that ends inside its limit is not touched: its own exit code, no limit line', async () => {
+    const { done } = runner([process.execPath, '-e', 'setTimeout(() => process.exit(5), 100)'], { MB_LOCK_RUN_MS: '3000' })
+    const r = await done
+    expect(r.code).toBe(5)
+    expect(r.out).not.toMatch(/time limit/)
   }, 15000)
 })

@@ -116,6 +116,8 @@ import { assessFill, checkLevelCount, checkAtomCount, checkBondOrder, checkChang
 import { answerTry, coachShown, formula, type CoachCase, type Face } from '../src/modules/mo/coach'
 import { g72Parts } from '../src/modules/mo/actions'
 import { LESSONS, CORE_RUN_SPECIES } from '../src/modules/mo/flow'
+// the give-away detectors, shared with the aria sweep (tests/mo-giveaway.ts; moved from here, P-SHOTS, then widened to catch a capital at the start of a sentence)
+import { boOf, CONFIRMS, FOUND, fLeaks, fNum, KIND, leaksOf, maskOwn, OPEN, type FOpen, type FSeen, type Open, type Shown } from './mo-giveaway'
 
 const CORE = [...new Set([...CORE_RUN_SPECIES, 'he2-p1', 'h2-p1', 'h2-m1', 'li2-p1', 'be2-p1', 'b2-p1', 'c2-p2', 'c2-m1', 'f2-p2', 'n2-p1'])]
 const sp = (k: string): MoSpecies => {
@@ -123,54 +125,6 @@ const sp = (k: string): MoSpecies => {
   if (!p.ok) throw new Error(k)
   return p.s
 }
-const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-/** A number as it stands alone in a line (not part of 12, 1½, σ2s or ^2). */
-const numRe = (x: string | number) => `(?<![\\dA-Za-z½^.σπ*/])${esc(String(x))}(?![\\d½])`
-
-/** One answer still open, and what would hand it over. `own`: the open part the card answers (its own answer token
- *  may be named there). `tries`: only these tries (G6 writes the board's counts in prose on try 2, as the draft says). */
-type Open = { what: string; re: RegExp; test?: (text: string) => boolean; own?: boolean; tries?: number[] }
-const WORDS_FOR = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen']
-/** A number as a digit or a word (learning review M7: number words). */
-const numAlt = (n: number | string) => (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 16 ? `(?:${numRe(n)}|\\b${WORDS_FOR[n]}\\b)` : numRe(n))
-const ANY_NUM = `(?:\\d+½?|½|\\b(?:${WORDS_FOR.join('|')})\\b)`
-type Shown = { where: string; face: Face; text: string; lines: string[]; own: string | null; open: Open[]; gives: boolean }
-
-/** What would give each answer away, by the part it answers. */
-const OPEN = {
-  count: (n: number): Open => ({ what: `count ${n}`, re: new RegExp(`(\\b(brings?|has|have|holds?|is|are|makes?|gives?|of)\\s+${numAlt(n)}(?! of)(?!\\d)|${numAlt(n)}\\s+(valence\\s+)?electrons?\\b(?! (in|on) (one|each)))`) }),
-  total: (n: number, S: string): Open => ({ what: `total ${n}`, re: new RegExp(`${esc(S)} has ${numRe(n)}\\b(?! \\w+ atoms| electrons? (fewer|more|extra))|\\bmakes? ${numRe(n)}\\b|${numRe(n)} electrons to place|= ${numRe(n)}\\b|${numRe(n)} valence electrons (in all|in total|to place)|total (is|of) ${numRe(n)}`) }),
-  order: (order: string): Open => ({ what: `order ${order}`, re: order === 'mixed' ? /π2p (sits )?below σ2p|σ2p (sits )?above π2p|σ2p up above/ : order === 'unmixed' ? /σ2p (sits )?below π2p|π2p (sits )?above σ2p/ : /uses the 1s diagram/ }),
-  bo: (bo: string): Open => ({ what: `bond order ${bo}`, re: new RegExp(`bond order (of |is |= )?${numRe(bo)}(?! ×)|= ${numRe(bo)}(?!\\s*(electron|×))|${numRe(bo)} bonds?\\b|(single|double|triple) bond`) }),
-  unpaired: (u: number): Open => ({ what: `unpaired ${u}`, re: new RegExp(`${numAlt(u)} unpaired|\\b(but|except) ${numAlt(u)}\\b`) }),
-  magnetism: (): Open => ({ what: 'magnetism', re: /\b(paramagnetic|diamagnetic)\b/i }),
-  ba: (B: number, A: number): Open => ({ what: `counts ${B}/${A}`, re: new RegExp(`${numRe(B)} (electrons )?(are )?in bonding|${numRe(A)} (electrons )?(are )?in antibonding|${numRe(B)} bonding electrons|${numRe(A)} antibonding electrons?`) }),
-  kind: (level: LevelId): Open => ({ what: `${levelText(level)}'s kind`, re: new RegExp(`${esc(levelText(level))}('s)? (is )?(an? )?${level.endsWith('-star') ? 'antibonding' : 'bonding'}`) }),
-  levelCount: (level: LevelId, k: number): Open => ({ what: `${levelText(level)} holds ${k}`, re: new RegExp(`${esc(levelText(level))} (has |holds |gets |takes )?${numRe(k)}(?! (more|fewer|of|and))\\b`) }),
-  term: (level: LevelId, k: number): Open => ({ what: `term (${levelText(level)})^${k}`, re: new RegExp(`\\(${esc(levelText(level))}\\)\\^${k}`) }),
-  config: (terms: readonly { level: LevelId; count: number }[]): Open => ({ what: 'configuration', re: new RegExp(terms.map((x) => `\\(${esc(levelText(x.level))}\\)\\^${x.count}`).join('')) }),
-  level: (level: LevelId, verbs: string): Open => ({ what: `level ${levelText(level)}`, re: new RegExp(`(${verbs}) ${esc(levelText(level))}`) }),
-  dir: (dir: string): Open => ({ what: `direction ${dir}`, re: dir === 'up' ? /\bgoes up\b|\bstronger\b|\brises\b/ : dir === 'down' ? /\bgoes down\b|\bweaker\b|\bfalls\b/ : /\bstays the same\b/ }),
-  best: (name: string, word: RegExp): Open => ({ what: `pick ${name}`, re: new RegExp(`${esc(name)}[^.]{0,40}${word.source}`) }),
-  /** The answer among a short list of candidates: "either 6 or 8", "2 or 2½". */
-  candidates: (n: number | string): Open => ({ what: `candidates holding ${n}`, re: new RegExp(`(either )?${numAlt(n)} or ${ANY_NUM}|${ANY_NUM} or ${numAlt(n)}(?![\\d½])`) }),
-  /** An arithmetic hint that adds up to the answer: "add 6 and 6", "6 + 6", "6 plus 6". */
-  sum: (n: number): Open => ({
-    what: `a sum to ${n}`,
-    re: /$^/,
-    test: (text) => [...text.matchAll(/\badd (\d+) and (\d+)|\b(\d+) (?:\+|plus) (\d+)/gi)].some((m) => Number(m[1] ?? m[3]) + Number(m[2] ?? m[4]) === n),
-  }),
-  /** The diagram given by the range of molecules that use it ("O2 is one of the molecules from O2 to Ne2"). */
-  range: (order: string, S: string): Open => ({ what: `range of ${order}`, re: new RegExp(`${esc(S)}[^.]{0,40}\\b${order === 'unmixed' ? '(O2|F2) (to|through) Ne2' : order === 'mixed' ? '(Li2|B2) (to|through) N2' : 'H2 and He2'}`) }),
-  /** A configuration written in prose: two right terms as "{orbital} with {k}" (G6 try 1). */
-  prose: (terms: readonly { level: LevelId; count: number }[]): Open => ({
-    what: 'configuration in prose',
-    re: terms.length < 2 ? /$^/ : new RegExp(`${esc(levelText(terms[0]!.level))}\\)? (with|has|holds) ${terms[0]!.count}\\b[^.]*${esc(levelText(terms[1]!.level))}\\)? (with|has|holds) ${terms[1]!.count}\\b`),
-    tries: [1],
-  }),
-}
-/** "Confirms a count": a try before the answer must not call the student's answer right or fitting. */
-const CONFIRMS = /\b(is|are|was) (right|correct)\b|\bthat's (right|correct)\b|\bmatches\b|\bfits\b|\bis the count\b(?! for (two|2) neutral)|\bright idea\b|\bclose\b|\bgood\b/
 
 function later(x: MoSpecies, from: 'G2' | 'G3' | 'G4' | 'G5' | 'G6'): Open[] {
   const f = moFill(x)
@@ -180,7 +134,6 @@ function later(x: MoSpecies, from: 'G2' | 'G3' | 'G4' | 'G5' | 'G6'): Open[] {
   if (from <= 'G6') out.push(OPEN.config(f.config))
   return out
 }
-const boOf = (b: number) => (b % 1 === 0 ? String(b) : `${Math.floor(b) || ''}½`)
 
 /** Every card shown for one case, at each try up to the one that gives the answer. */
 function sweep(c: CoachCase, where: string, own: Open[], after: Open[], choices = 3): Shown[] {
@@ -367,22 +320,6 @@ function cases(): Shown[] {
   return out
 }
 
-/** The card text with the student's own answer taken out as a token (a standalone number, or a word), and only for the
- *  part it was picked for (learning review M7: "O2^2+" and "σ2s" keep their 2s). */
-function maskOwn(c: Shown): string {
-  if (!c.own) return c.text
-  const tok = /^\d+(\.\d+)?$/.test(c.own) ? new RegExp(numRe(c.own.replace('.5', '½').replace(/^0½$/, '½')), 'g') : new RegExp(`\\b${esc(c.own)}\\b`, 'g')
-  return c.text.replace(tok, ' ')
-}
-/** Every open answer a shown card names. */
-function leaksOf(c: Shown): string[] {
-  return c.open
-    .filter((o) => {
-      const text = o.own ? maskOwn(c) : c.text
-      return o.re.test(text) || !!o.test?.(text)
-    })
-    .map((o) => `${c.where} names the open ${o.what}: ${c.text}`)
-}
 const planted = (text: string, open: Open[], own: string | null = null): Shown => ({ where: 'planted', face: 'G1a', text, lines: [text], own, open, gives: false })
 
 describe('M-GUIDED coach cards: the sweep (wrong-ideas.md §1.3, §1.4; M-0026)', () => {
@@ -494,30 +431,73 @@ function openOnPanel(s: A.State): Open[] {
   return out
 }
 
+/** One lesson run with right answers; at every state the panel's text (with `plant` applied to its HTML, for the planted
+ *  faults) against the answers still open. A worked example's lines are the app's own moves (ladder §2.2), so they may say
+ *  what they show. */
+function panelLeaks(lesson: LessonId, plant?: (html: string, s: A.State) => string): string[] {
+  let s = A.openLesson(initialState('lessons'), lesson)
+  const found: string[] = []
+  for (let i = 0; i < 600 && !s.solved.includes(lesson) && s.entry; i++) {
+    const drawn = panelHtml(s)
+    const text = orbBack(plant ? plant(drawn, s) : drawn).replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/\s+/g, ' ')
+    if (!A.worked(s)) for (const o of openOnPanel(s)) if (o.re.test(text)) found.push(`${lesson} ${s.entry} ${s.step} names the open ${o.what}: ${text.slice(0, 160)}`)
+    const before = s
+    const w = A.worked(s)
+    if (A.openPrediction(s)) s = A.commitHook(s, A.openPrediction(s)!.choices[0]!.value)
+    else if (w && s.move < w.lines.length) s = A.next(s)
+    else if (w && w.predict && !s.predictions.worked?.committed) s = A.predictWorked(s, w.predict.right)
+    else if (w || !s.step || A.groupDone(s)) s = A.next(s)
+    else if (s.step === 'G4.1') {
+      const t = moFill(A.speciesOf(s)!).tally.find((y) => y.n > 0 && !s.answers['G4.1']?.parts?.[y.level])!
+      s = A.sortLevel(s, t.level, t.bonding ? 'bonding' : 'antibonding')
+    } else s = A.answer(s, { step: s.step }, rightFor(s)!)
+    if (s === before) break
+  }
+  return found
+}
+
 describe('M-GUIDED panel rows: no open answer on the panel (learning review M7)', () => {
   for (const lesson of ['L3', 'L4', 'L5', 'L8', 'L9', 'L11', 'L12', 'L13'] as const) {
     it(`${lesson}: every state of a run`, () => {
-      let s = A.openLesson(initialState('lessons'), lesson)
-      const found: string[] = []
-      for (let i = 0; i < 600 && !s.solved.includes(lesson) && s.entry; i++) {
-        const text = orbBack(panelHtml(s)).replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/\s+/g, ' ')
-        // a worked example's lines are the app's own moves (ladder §2.2), so they may say what they show
-        if (!A.worked(s)) for (const o of openOnPanel(s)) if (o.re.test(text)) found.push(`${lesson} ${s.entry} ${s.step} names the open ${o.what}: ${text.slice(0, 160)}`)
-        const before = s
-        const w = A.worked(s)
-        if (A.openPrediction(s)) s = A.commitHook(s, A.openPrediction(s)!.choices[0]!.value)
-        else if (w && s.move < w.lines.length) s = A.next(s)
-        else if (w && w.predict && !s.predictions.worked?.committed) s = A.predictWorked(s, w.predict.right)
-        else if (w || !s.step || A.groupDone(s)) s = A.next(s)
-        else if (s.step === 'G4.1') {
-          const t = moFill(A.speciesOf(s)!).tally.find((y) => y.n > 0 && !s.answers['G4.1']?.parts?.[y.level])!
-          s = A.sortLevel(s, t.level, t.bonding ? 'bonding' : 'antibonding')
-        } else s = A.answer(s, { step: s.step }, rightFor(s)!)
-        if (s === before) break
-      }
+      const found = panelLeaks(lesson)
       expect([...new Set(found)].slice(0, 20)).toEqual([])
     })
   }
+})
+
+// Planted faults (tests/fixtures/planted-mo-guided.ts; CHECK-AUDIT-2026-11-30 §5 item 7): each kind the learning review
+// planted by hand, through the sweep's own detector and the open answers of a real swept card or panel state.
+import { PLANTED_COACH, PLANTED_PANEL } from './fixtures/planted-mo-guided'
+import { fillSlots } from './mo-giveaway'
+import { MO_WORKED } from './mo-pool'
+import type { LessonId } from '../src/modules/mo/flow'
+const HAND = Object.fromEntries(MO_WORKED.map((r) => [r.key, r]))
+
+describe('planted faults (tests/fixtures/planted-mo-guided.ts): the M-GUIDED sweeps catch each', () => {
+  const byWhere = new Map(cases().map((c) => [c.where, c]))
+  for (const f of PLANTED_COACH)
+    it(`coach card: ${f.kind}${f.missed ? ' (known miss)' : ''}`, () => {
+      const c = byWhere.get(f.where)
+      expect(c, `no swept card "${f.where}"`).toBeDefined()
+      const x: Shown = { ...c!, text: f.text, lines: [f.text] }
+      const caught = f.check === 'confirms' ? !x.gives && CONFIRMS.test(x.text) : leaksOf(x).length > 0
+      // a missed kind is pinned: the test expects no catch, so a detector that learns it flips the row
+      expect(caught, f.missed ? `pinned known miss: ${f.missed}` : `${f.kind}: "${f.text}" on ${f.where}`).toBe(!f.missed)
+    })
+  for (const f of PLANTED_PANEL)
+    it(`panel row: ${f.kind}${f.missed ? ' (known miss)' : ''}`, () => {
+      let landed = 0
+      const found = panelLeaks(f.lesson as LessonId, (html, s) => {
+        const x = A.speciesOf(s)
+        const r = x ? HAND[moKey(x)] : undefined
+        if (!x || !r) return html
+        landed++
+        return fillSlots(f.html, formula(x), r) + html
+      })
+      expect(landed, 'the plant reached the panel').toBeGreaterThan(0)
+      if (f.missed) expect(found, `pinned known miss: ${f.missed}`).toEqual([])
+      else expect(found.length, f.kind).toBeGreaterThan(0)
+    })
 })
 
 describe('M-GUIDED fix round 1: what the panel shows', () => {
@@ -803,23 +783,6 @@ import { atomBoxes as fAtomBoxes, fill as fFill, MO_ATOMS as F_ATOMS, parseMoKey
 import { answerTryOf, FOUND_JUDGES, initialState as fInit, P_PAIRS, pFive, type Answer as FAnswer, type Ask as FAsk, type PPair } from '../src/modules/mo/actions'
 import { cardText, foundCoach, type FoundCase } from '../src/modules/mo/foundations/coach'
 
-type FOpen = { what: string; re: RegExp }
-const WORDS_N = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
-/** A number standing alone, as a digit or a word (and "a pair" for 2). */
-const fNum = (n: number) => `(?:(?<![\\dA-Za-z½^.σπ*/])${n}(?![\\d½A-Za-z])|\\b${WORDS_N[n] ?? 'NONE'}\\b${n === 2 ? '|\\ba pair of\\b' : ''})`
-type FSeen = { where: string; text: string; open: FOpen[]; final: boolean; answerTry: number; gives: boolean }
-
-/** The open answers that never change on a screen, by kind (review §4's planted kinds). */
-const KIND = {
-  /** kind 3: the candidates listed as axis letters */
-  axes: { what: 'axis letters', re: /\b(x|y|z)\b|\bx, y,? (or|and) z\b|\bpicture [ABC]\b/ },
-  /** kind 4: the right pick named with "make" (the setup's orbital) */
-  makes: (name: string): FOpen => ({ what: `makes ${name}`, re: new RegExp(`\\b(makes?|gives?|forms?|is) (an? )?${name.replace('*', '\\*')}(?!\\*)`) }),
-  /** kind 8: the out-equals-in rule beside the prompt's own number */
-  rule: { what: 'one out for each in', re: /one (molecular orbital )?(out )?for each|gives one molecular orbital|each atomic orbital that combines gives one|out equals in/ },
-  /** kind 2: a count confirmed through its parts (each atom brings n, and there are two atoms) */
-  parts: (per: number): FOpen => ({ what: `each brings ${per}`, re: new RegExp(`each (one |atom |hydrogen atom |helium atom )?brings (its |only )?${fNum(per)}`) }),
-}
 
 /** Renders one case at every try up to the answer try. */
 function fSweep(c: Omit<FoundCase, 'ideas'>, ask: FAsk, value: FAnswer, open: FOpen[], setup = '', later: FOpen[] = []): FSeen[] {
@@ -852,7 +815,7 @@ function foundCases(): FSeen[] {
   const out: FSeen[] = []
   for (const el of Object.keys(F_ATOMS) as FAtom[]) {
     const v = F_ATOMS[el].valence
-    const open = [{ what: `${el} has ${v}`, re: new RegExp(`(has|have|is|are) (only )?${fNum(v)}( valence)?\\b(?! (is|are) in)|${fNum(v)} valence|${fNum(v)} electrons? in (its |the )?(outer|1s|2s)|both in`) }]
+    const open = [FOUND.valence(el, v)]
     for (let a = 0; a <= 10; a++) {
       if (el === 'O') out.push(...fSweep({ screen: 'F0-2', part: '', given: a, atom: el }, { item: 'valence-O' }, { kind: 'number', value: a }, open))
       out.push(...fSweep({ screen: 'F0-4', part: '', given: a, atom: el }, { item: `valence-${el}` }, { kind: 'number', value: a }, open))
@@ -861,7 +824,7 @@ function foundCases(): FSeen[] {
   for (const el of ['B', 'C', 'N', 'O', 'F', 'Ne'] as FAtom[]) {
     const z = F_ATOMS[el].z
     const put = (counts: number[]): FFill => Object.fromEntries((['1s', '2s', '2p-x', '2p-y', '2p-z'] as FBox[]).map((b, i) => [b, counts[i] === 0 ? [] : counts[i] === 1 ? ['up'] : ['up', 'down']]))
-    const open = [{ what: `${el}'s boxes`, re: /one 2p box gets a pair and the other|one in each 2p box|each 2p box gets one|2 in 1s, 2 in 2s/ }]
+    const open = [FOUND.boxes(el)]
     for (let a = 0; a <= 2; a++) for (let b = 0; b <= 2; b++) for (let x = 0; x <= 2; x++) for (let y = 0; y <= x; y++) for (let w = 0; w <= y; w++) {
       if (a + b + x + y + w !== z) continue
       const f = put([a, b, x, y, w])
@@ -874,19 +837,19 @@ function foundCases(): FSeen[] {
   for (const p of ['s', 'two-s']) out.push(...fSweep({ screen: 'F0-3', part: 'q1', given: p }, { item: 'shapes-F0-3', part: 'q1' }, { kind: 'choice', value: p }, [KIND.axes]))
   for (const t of [['y'], ['z']]) out.push(...fSweep({ screen: 'F0-3i', part: '', given: t }, { item: 'shapes-F0-3i' }, { kind: 'taps', targets: t }, [KIND.axes], 'along:p,s,two-s:+'))
   for (const t of [['x', 'y'], ['x', 'z']]) out.push(...fSweep({ screen: 'F0-3i', part: '', given: t }, { item: 'shapes-F0-3i' }, { kind: 'taps', targets: t }, [KIND.axes], 'across:p,s,two-s:+'))
-  for (const h of ['above', 'at']) out.push(...fSweep({ screen: 'F2-1', part: 's', given: h }, { screen: 'F2-1', part: 's' }, { kind: 'choice', value: h }, [{ what: 'σ1s goes below', re: /σ1s (goes |sits |is )?(below|lower)|below the 1s/ }]))
-  for (const t of ['sigma1s', '1s-left']) out.push(...fSweep({ screen: 'F2-2', part: 'q1', given: t }, { screen: 'F2-2', part: 'q1' }, { kind: 'choice', value: t }, [{ what: 'σ*1s has the node', re: /σ\*1s (is the orbital with|has) (a|the) node/ }]))
-  for (const t of ['sigma1s', 'sigma1s-star']) out.push(...fSweep({ screen: 'F2-2', part: 'q2', given: t }, { screen: 'F2-2', part: 'q2' }, { kind: 'choice', value: t }, [{ what: 'its own 1s', re: /own 1s orbital|tap (a|either) 1s/i }]))
+  for (const h of ['above', 'at']) out.push(...fSweep({ screen: 'F2-1', part: 's', given: h }, { screen: 'F2-1', part: 's' }, { kind: 'choice', value: h }, [FOUND.sigmaBelow()]))
+  for (const t of ['sigma1s', '1s-left']) out.push(...fSweep({ screen: 'F2-2', part: 'q1', given: t }, { screen: 'F2-2', part: 'q1' }, { kind: 'choice', value: t }, [FOUND.node()]))
+  for (const t of ['sigma1s', 'sigma1s-star']) out.push(...fSweep({ screen: 'F2-2', part: 'q2', given: t }, { screen: 'F2-2', part: 'q2' }, { kind: 'choice', value: t }, [FOUND.ownOneS()]))
   // F1-I Q1 on an opposite-sign item: its card must not say where the node is (Q2 is open after it, review B7)
-  for (const setup of ['anti-l', 'anti-r']) out.push(...fSweep({ screen: 'F1-I', part: 'q1', given: 'bonding' }, { item: 'F1-I', part: 'q1' }, { kind: 'choice', value: 'bonding' }, [], setup, [{ what: 'the node is halfway', re: /halfway|between the (two )?nuclei|in the middle|midpoint|middle of the line/ }]))
+  for (const setup of ['anti-l', 'anti-r']) out.push(...fSweep({ screen: 'F1-I', part: 'q1', given: 'bonding' }, { item: 'F1-I', part: 'q1' }, { kind: 'choice', value: 'bonding' }, [], setup, [FOUND.halfway()]))
   // F1-6's count card, swept against the label sort still to come (code review 5)
-  out.push(...fSweep({ screen: 'F1-6', part: 'count', given: '1' }, { screen: 'F1-6', part: 'count' }, { kind: 'choice', value: '1' }, [], '', [{ what: 'where the node or density label goes', re: /\b(node|density|bonding|antibonding)( label)? (goes|belongs|sits|is|lands) (on|with|in|under)\b|\b(added|flipped|in-phase|out-of-phase) (picture|orbital|one) (is|gets|has|takes)\b|\b(added|flipped|in-phase|out-of-phase)[^.]*\b(bonding|antibonding|node)\b/i }]))
+  out.push(...fSweep({ screen: 'F1-6', part: 'count', given: '1' }, { screen: 'F1-6', part: 'count' }, { kind: 'choice', value: '1' }, [], '', [FOUND.f16Labels()]))
   // F2-L's label cards, each swept against the other label still open (code review 5)
-  out.push(...fSweep({ screen: 'F2-L', part: 'labels', given: { s: 'high' } as never, label: 's' }, { screen: 'F2-L', part: 'labels' }, { kind: 'labels', map: { s: 'high' } }, [], '', [{ what: 'σ*1s goes on the higher line', re: /σ\*1s (goes|sits|is) (on |at )?(the )?(higher|upper|top)/ }]))
-  out.push(...fSweep({ screen: 'F2-L', part: 'labels', given: { ss: 'low' } as never, label: 'ss' }, { screen: 'F2-L', part: 'labels' }, { kind: 'labels', map: { ss: 'low' } }, [], '', [{ what: 'σ1s goes on the lower line', re: /σ1s (goes|sits|is) (on |at )?(the )?(lower|bottom)/ }]))
+  out.push(...fSweep({ screen: 'F2-L', part: 'labels', given: { s: 'high' } as never, label: 's' }, { screen: 'F2-L', part: 'labels' }, { kind: 'labels', map: { s: 'high' } }, [], '', [FOUND.starHigher()]))
+  out.push(...fSweep({ screen: 'F2-L', part: 'labels', given: { ss: 'low' } as never, label: 'ss' }, { screen: 'F2-L', part: 'labels' }, { kind: 'labels', map: { ss: 'low' } }, [], '', [FOUND.sLower()]))
   for (let n = 0; n <= 8; n++) {
-    out.push(...fSweep({ screen: 'F2-3', part: 'count', given: n, species: 'h2' }, { screen: 'F2-3', part: 'count' }, { kind: 'number', value: n }, [{ what: 'H2 has 2', re: new RegExp(`H2 has ${fNum(2)}(?! \\w+ atoms)|so H2 has|${fNum(2)} electrons in all`) }, KIND.parts(1)]))
-    out.push(...fSweep({ screen: 'F2-L', part: 'count', given: n, species: 'he2' }, { screen: 'F2-L', part: 'count' }, { kind: 'number', value: n }, [{ what: 'He2 has 4', re: new RegExp(`He2 has ${fNum(4)}(?! \\w+ atoms)|so He2 has|${fNum(4)} electrons in all`) }, KIND.parts(2)]))
+    out.push(...fSweep({ screen: 'F2-3', part: 'count', given: n, species: 'h2' }, { screen: 'F2-3', part: 'count' }, { kind: 'number', value: n }, [FOUND.hasCount('H2', 2), KIND.parts(1)]))
+    out.push(...fSweep({ screen: 'F2-L', part: 'count', given: n, species: 'he2' }, { screen: 'F2-L', part: 'count' }, { kind: 'number', value: n }, [FOUND.hasCount('He2', 4), KIND.parts(2)]))
     // F2-6: the four counts in order; each answer try is swept against the parts still open after it (review B8)
     const order = ['h2-b', 'h2-a', 'he2-b', 'he2-a']
     const want = (part: string) => {
@@ -895,34 +858,28 @@ function foundCases(): FSeen[] {
       const f = fFill(p.s)
       return part.endsWith('b') ? f.bonding : f.antibonding
     }
-    const countOpen = (part: string): FOpen => ({ what: `${part} is ${want(part)}`, re: new RegExp(`\\b${part.startsWith('he2') ? 'He2' : 'H2'} (has|holds) [^.]*?${fNum(want(part))} (electrons? )?in ${part.endsWith('b') ? 'bonding' : 'antibonding'}`) })
+    const countOpen = (part: string): FOpen => FOUND.count(part, want(part))
     for (const [i, part] of order.entries()) out.push(...fSweep({ screen: 'F2-6', part, given: n, species: part.split('-')[0] }, { item: 'F2-6', part }, { kind: 'number', value: n }, [countOpen(part)], '', order.slice(i + 1).map(countOpen)))
   }
-  for (const t of ['sigma1s-star', '1s-left']) out.push(...fSweep({ screen: 'F2-I', part: 'tap-bonding', given: t }, { item: 'tap-bonding' }, { kind: 'choice', value: t }, [{ what: 'σ1s holds them', re: /σ1s('s electrons)? (is the bonding|hold)|tap σ1s/ }]))
-  out.push(...fSweep({ screen: 'F2-I', part: 'mo-count', given: '1' }, { item: 'mo-count' }, { kind: 'choice', value: '1' }, [{ what: '2 molecular orbitals', re: new RegExp(`${fNum(2)} molecular orbitals`) }]))
-  for (const r of ['any', 'none']) out.push(...fSweep({ screen: 'F2-6', part: 'rule', given: r }, { item: 'F2-6', part: 'rule' }, { kind: 'choice', value: r }, [{ what: 'more bonding than antibonding', re: /more bonding (electrons )?than antibonding/ }]))
+  for (const t of ['sigma1s-star', '1s-left']) out.push(...fSweep({ screen: 'F2-I', part: 'tap-bonding', given: t }, { item: 'tap-bonding' }, { kind: 'choice', value: t }, [FOUND.tapBonding()]))
+  out.push(...fSweep({ screen: 'F2-I', part: 'mo-count', given: '1' }, { item: 'mo-count' }, { kind: 'choice', value: '1' }, [FOUND.twoMos()]))
+  for (const r of ['any', 'none']) out.push(...fSweep({ screen: 'F2-6', part: 'rule', given: r }, { item: 'F2-6', part: 'rule' }, { kind: 'choice', value: r }, [FOUND.rule()]))
   for (const pair of Object.keys(P_PAIRS) as PPair[]) {
     const right = pFive(pair)
     const name = pairName[right]
     for (const pick of ['sigma', 'sigma-star', 'pi', 'pi-star', 'none']) {
       if (pick === right) continue
-      const opens: FOpen[] = name ? [KIND.makes(name), { what: `names ${name}`, re: new RegExp(`${name.replace('*', '\\*')}(?!\\*)`) }] : [{ what: 'they do not combine', re: /no (molecular )?orbital(?! fits)|don't combine/i }]
+      const opens: FOpen[] = name ? [KIND.makes(name), FOUND.names(name)] : [FOUND.noCombine()]
       out.push(...fSweep({ screen: 'L6-pair', part: 'p-pair', given: pick }, { item: 'p-pair' }, { kind: 'choice', value: pick }, opens.filter((o) => !(name && new RegExp(name.replace('*', '\\*')).test(pairName[pick] ?? ''))), pair))
     }
   }
   for (let n = 0; n <= 10; n++) {
-    out.push(...fSweep({ screen: 'L6-count-atom', part: 'p-count-atom', given: n }, { item: 'p-count-atom' }, { kind: 'number', value: n }, [{ what: '3 per atom', re: new RegExp(`${fNum(3)} (2p )?orbitals|x, y and z`) }, KIND.axes]))
-    out.push(...fSweep({ screen: 'L6-count-six', part: 'mo-count-six', given: n }, { item: 'mo-count-six' }, { kind: 'number', value: n }, [{ what: '6 come out', re: new RegExp(`${fNum(6)} molecular orbitals`, 'i') }, KIND.rule]))
+    out.push(...fSweep({ screen: 'L6-count-atom', part: 'p-count-atom', given: n }, { item: 'p-count-atom' }, { kind: 'number', value: n }, [FOUND.threePerAtom(), KIND.axes]))
+    out.push(...fSweep({ screen: 'L6-count-six', part: 'mo-count-six', given: n }, { item: 'mo-count-six' }, { kind: 'number', value: n }, [FOUND.six(), KIND.rule]))
   }
   return out
 }
 
-/** The leaks in one rendered try: an open answer named, or a final card on an item with more than one try. */
-function fLeaks(x: FSeen): string[] {
-  const out = x.open.filter((o) => o.re.test(x.text)).map((o) => `${x.where} names "${o.what}": ${x.text}`)
-  if (x.final && x.answerTry > 1) out.push(`${x.where}: a final card on an item with ${x.answerTry} tries: ${x.text}`)
-  return out
-}
 
 describe('M-FOUND: the foundations cards never give away the answer still open (learning-apps)', () => {
   const all = foundCases()
@@ -981,6 +938,21 @@ describe('M-FOUND: the sweep catches each planted kind (review §4)', () => {
     ['10 box pattern', seen('Move the electrons so each 2p box gets one first.', [{ what: 'boxes', re: /each 2p box gets one/ }])],
   ]
   for (const [name, x] of planted) it(`kind ${name}`, () => expect(fLeaks(x).length, x.text).toBeGreaterThan(0))
+})
+
+// Planted faults (tests/fixtures/planted-mo-found.ts; CHECK-AUDIT-2026-11-30 §5 item 7): the same kinds through a real
+// swept card's open answers, so a kind is caught by what the sweep checks on that screen, not by a pattern written here.
+import { PLANTED_FOUND } from './fixtures/planted-mo-found'
+describe('planted faults (tests/fixtures/planted-mo-found.ts): the M-FOUND sweep catches each', () => {
+  const byWhere = new Map(foundCases().map((x) => [x.where, x]))
+  for (const f of PLANTED_FOUND)
+    it(`${f.kind}${f.missed ? ' (known miss)' : ''}`, () => {
+      const x = byWhere.get(f.where)
+      expect(x, `no swept card "${f.where}"`).toBeDefined()
+      const seen: FSeen = { ...x!, text: f.text, final: f.final ?? x!.final, answerTry: f.answerTry ?? x!.answerTry, gives: f.gives ?? x!.gives }
+      const caught = fLeaks(seen).length > 0
+      expect(caught, f.missed ? `pinned known miss: ${f.missed}` : `${f.kind}: "${f.text}" on ${f.where}`).toBe(!f.missed)
+    })
 })
 
 describe('M-FOUND fix round 2: the card pictures and the singular rows (learning round 2: R2-B1, R2-M1, R2-m2, m1)', async () => {

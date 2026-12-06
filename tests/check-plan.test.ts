@@ -71,6 +71,7 @@ describe('tier defaults: full and still, Lite only by name', () => {
     [['found-motion'], ['full', 'still']],
     [['found-items'], ['full', 'still']],
     [['map'], ['full', 'still']],
+    [['shots'], ['full', 'still']],
     [['3d', 'desktop'], ['full', 'still']],
     [['3d', 'phone'], ['full', 'still']],
     [['terms', 'desktop'], ['full', 'still']],
@@ -86,6 +87,8 @@ describe('tier defaults: full and still, Lite only by name', () => {
   it('the default sizes stay as they were', () => {
     expect(dry('desktop').sessions).toEqual(['1360x840 full', '1360x840 still'])
     expect(dry('phone').sessions.filter((x) => x.endsWith('full')).map((x) => x.split(' ')[0])).toEqual(['390x664', '390x763', '390x844', '375x667', '375x548', '320x568', '844x340'])
+    // P-SHOTS: the shot guard at the two builder sizes
+    expect(dry('shots').sessions).toEqual(['1360x840 full', '1360x840 still', '390x664 full', '390x664 still'])
     const map = dry('map').sessions
     expect(map).toHaveLength(16)
     // the board's guided: full and still at the two builder sizes, full elsewhere; then the panel's guided in full
@@ -220,17 +223,19 @@ describe('pnpm check:changed: round end', () => {
   it('a words-only change: the sweeps and terms at 390x664', () => {
     const p = planChanged({ paths: ['src/modules/mo/words.ts'] })
     expect(cmds(p)).toEqual([mo('terms', '390x664 full,still')])
-    expect(p.vitest).toEqual(['pnpm exec vitest run mo-words mo-termcards'])
+    // P-SHOTS: the aria sweep reads the words on every screen too
+    expect(p.vitest).toEqual(['pnpm exec vitest run mo-words mo-termcards mo-aria'])
     // terms leaves out 844x340: its phone rows read the portrait sheet (TABLE.modes.terms)
     expect(p.last).toEqual([mo('terms', '320x568 full')])
     expect(p.checks).toEqual([])
     expect(p.verify).toEqual(['CI=true pnpm verify'])
   })
 
-  it('a foundations change: found, found-motion, found-items at both sizes in full,still', () => {
+  // P-SHOTS: the parts that play shots (diagram, panel, foundations, map) also run the shot guard
+  it('a foundations change: found, found-motion, found-items and shots at both sizes in full,still', () => {
     const p = planChanged({ paths: ['src/modules/mo/foundations/l0.ts'] })
-    expect(cmds(p)).toEqual([mo('found', `${B} full,still`), mo('found-motion', `${B} full,still`), mo('found-items', `${B} full,still`)])
-    expect(p.last).toEqual([mo('found', '320x568,844x340 full'), mo('found-motion', '320x568,844x340 full'), mo('found-items', '320x568,844x340 full')])
+    expect(cmds(p)).toEqual([mo('found', `${B} full,still`), mo('found-motion', `${B} full,still`), mo('found-items', `${B} full,still`), mo('shots', `${B} full,still`)])
+    expect(p.last).toEqual([mo('found', '320x568,844x340 full'), mo('found-motion', '320x568,844x340 full'), mo('found-items', '320x568,844x340 full'), mo('shots', '320x568,844x340 full')])
   })
 
   it('a kit change: every MO mode at both sizes, the Lewis suites, ghost and the snapshot diff', () => {
@@ -256,9 +261,9 @@ describe('pnpm check:changed: round end', () => {
     expect(cmds(p)).not.toContain(mo('terms', '390x664 full,still'))
   })
 
-  it('a map change: map at both sizes and guided at 390x664 Full', () => {
+  it('a map change: map and shots at both sizes and guided at 390x664 Full', () => {
     const p = planChanged({ paths: ['src/modules/mo/map/model.ts'] })
-    expect(cmds(p)).toEqual([mo('map', `${B} full,still`), mo('guided', '390x664 full')])
+    expect(cmds(p)).toEqual([mo('map', `${B} full,still`), mo('shots', `${B} full,still`), mo('guided', '390x664 full')])
   })
 
   it('a shared file: every MO mode at 390x664 Full, plus desktop and phone', () => {

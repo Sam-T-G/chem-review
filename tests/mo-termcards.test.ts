@@ -795,63 +795,38 @@ describe('holds (terms-and-nav.md §3; terms-draft.md hold-table additions; BUIL
   })
 })
 
-describe('give-aways: every card that can open on every screen, read against what that screen asks (§2.3, §8.2)', { timeout: 120_000 }, () => {
-  const each = (check: (c: Ctx, id: MoTermId, card: Card, text: string) => string | null) => {
-    const bad: string[] = []
-    for (const c of ALL)
-      for (const id of IDS) {
-        const card = cardFor(id, c.state)
-        if (!card) continue
-        const why = check(c, id, card, worked(card))
-        if (why) bad.push(`${c.name} / ${id}: ${why}`)
-      }
-    return bad
-  }
-  // M-FOUND (lead 2026-11-28; learning round 3, R3-M2): a card that can open while a screen's earlier part is open is
-  // read against the screen's later parts too, whose question is still to come (the words sweep does the same for F2-6)
-  const LATER_PARTS: { at: string; later: string; re: RegExp }[] = [
-    // F2-1 part 2 places σ*1s: above the 1s levels
-    { at: 'screen:F2-1:1', later: 'σ*1s sits above the 1s levels', re: /higher in energy than the (atomic|1s) orbitals|above the (atomic|1s) (orbitals|levels)/i },
-  ]
-  it('M-FOUND (lead 2026-11-28): no card that opens on an earlier part answers a later part still to come', () => {
-    const bad: string[] = []
-    for (const c of ALL)
-      for (const lp of LATER_PARTS) {
-        if (!isOpen(c, lp.at)) continue
-        for (const id of IDS) {
-          const card = cardFor(id, c.state)
-          if (card && lp.re.test(words(card))) bad.push(`${c.name} / ${id}: says "${lp.later}"`)
-        }
-      }
-    expectNone(bad)
-  })
-  it('no card says the open answer in other words (answer phrases per open kind, review M2)', () => {
-    expectNone(each((c, _id, card) => answerHit(c, visible(card))))
-  })
-  it('MT1: no card works a molecule or ion on screen, in words or in its picture', () => {
-    expectNone(each((c, _id, _card, t) => speciesIn(t).find((k) => c.species.includes(k)) ?? null))
-  })
-  it('MT2: no card names a molecule or ion with a screen electron count, or states one (same count, same answers)', () => {
-    const bad = each((c, _id, card, t) => {
+// ---------------------------------------------------------------------------------------------
+// the give-away checks on one card on one screen (P-SHOTS: lifted unchanged out of the tests below, so the planted
+// faults of tests/fixtures/planted-mo-termcards.ts run through the same checks)
+
+type CardCheck = (c: Ctx, id: MoTermId, card: Card, text: string) => string | null
+// M-FOUND (lead 2026-11-28; learning round 3, R3-M2): a card that can open while a screen's earlier part is open is
+// read against the screen's later parts too, whose question is still to come (the words sweep does the same for F2-6)
+const LATER_PARTS: { at: string; later: string; re: RegExp }[] = [
+  // F2-1 part 2 places σ*1s: above the 1s levels
+  { at: 'screen:F2-1:1', later: 'σ*1s sits above the 1s levels', re: /higher in energy than the (atomic|1s) orbitals|above the (atomic|1s) (orbitals|levels)/i },
+]
+const CARD_CHECKS = {
+  laterParts: (c, _id, card) => {
+    for (const lp of LATER_PARTS) if (isOpen(c, lp.at) && lp.re.test(words(card))) return `says "${lp.later}"`
+    return null
+  },
+  phrases: (c, _id, card) => answerHit(c, visible(card)),
+  MT1: (c, _id, _card, t) => speciesIn(t).find((k) => c.species.includes(k)) ?? null,
+  MT2: (c, _id, card, t) => {
       const counts = c.species.map((k) => fact(k).electrons)
       const same = speciesIn(t).find((k) => KEY[k] && counts.includes(fact(k).electrons))
       if (same) return `names ${same} (${fact(same).electrons})`
       const stated = card.example.split(/(?<=\.) /).filter((x) => speciesIn(x).length || /molecule|between them/.test(x)).flatMap(countsIn).find((n) => counts.includes(n))
       return stated !== undefined && c.species.length ? `states ${stated}` : null
-    })
-    expectNone(bad)
-  })
-  it('MT3: while an atom\'s count is asked, no card names an atom with the same valence count', () => {
-    const bad = each((c, _id, _card, t) => {
+    },
+  MT3: (c, _id, _card, t) => {
       if (!isOpen(c, 'G1a', 'screen:F0-2', 'screen:F0-4')) return null
       const asked = c.atoms.map((el) => VALENCE_OF_EL[el])
       const hit = atomsIn(t).find((el) => asked.includes(VALENCE_OF_EL[el]))
       return hit ? `names ${hit}` : null
-    })
-    expectNone(bad)
-  })
-  it('MT4: while a bond order or an unpaired count is asked (or follows), no card states the screen value', () => {
-    const bad = each((c, _id, card, t) => {
+    },
+  MT4: (c, _id, card, t) => {
       const sp = c.species.filter((k) => KEY[k])
       if (boAsked(c)) {
         const bos = sp.map((k) => fact(k).bondOrder)
@@ -864,11 +839,8 @@ describe('give-aways: every card that can open on every screen, read against wha
         if (hit !== undefined) return `${hit} unpaired`
       }
       return null
-    })
-    expectNone(bad)
-  })
-  it('MT5: while a fill or a configuration is asked from L7 on, no card fills or writes the screen diagram', () => {
-    const bad = each((c, _id, card, t) => {
+    },
+  MT5: (c, _id, card, t) => {
       if (!isOpen(c, 'G3', 'G6') || L(c) < lessonIndex('L7')) return null
       const orders = c.species.map((k) => fact(k).order)
       const written = speciesIn(t).find((k) => KEY[k] && orders.includes(fact(k).order) && (configTermsIn(t).length > 0 || /fill/.test(card.example)))
@@ -876,29 +848,20 @@ describe('give-aways: every card that can open on every screen, read against wha
       const pic = JSON.stringify(card.picture)
       const drawn = [...pic.matchAll(/"species":"([a-z0-9-]+)"/g)].map((m) => m[1]!).find((k) => KEY[k] && orders.includes(fact(k).order) && /"filled":true/.test(pic))
       return drawn ? `draws ${drawn} filled` : null
-    })
-    expectNone(bad)
-  })
-  it('MT6: while G2 is open no card names an order or draws a period 2 diagram', () => {
-    const bad = each((_c, _id, card, t) => {
+    },
+  MT6: (_c, _id, card, t) => {
       if (!isOpen(_c, 'G2')) return null
       if (/(σ2p|π2p)[^.]*below[^.]*(σ2p|π2p)/.test(t)) return 'names an order'
       if (/"diagram":"(mixed|unmixed)"/.test(JSON.stringify(card.picture))) return 'draws a period 2 diagram'
       return null
-    })
-    expectNone(bad)
-  })
-  it('MT6/MT5: while G6 is open the keep-in-mind writes no term of the screen configuration', () => {
-    const bad = each((c, _id, card) => {
+    },
+  MT6G6: (c, _id, card) => {
       if (!isOpen(c, 'G6')) return null
       const answer = c.species.flatMap((k) => configTermsIn(configOf(k)))
       const hit = configTermsIn(card.note ?? '').find((x) => answer.includes(x))
       return hit ? `note writes ${hit}` : null
-    })
-    expectNone(bad)
-  })
-  it('MT8: no example uses a lesson the student has not reached (π electrons before L8 is known, O2 before L10)', () => {
-    const bad = each((c, _id, _card, t) => {
+    },
+  MT8: (c, _id, _card, t) => {
       for (const k of speciesIn(t)) {
         if (!KEY[k]) continue
         // a π electron shown: the molecule filled in the picture, or a sentence that names it with a level, a fill or an unpaired count
@@ -910,29 +873,99 @@ describe('give-aways: every card that can open on every screen, read against wha
       }
       if (configTermsIn(t).length && !upTo(c, 'L11')) return 'a configuration before L11'
       return null
-    })
-    expectNone(bad)
-  })
-  it('MT10: no card tells the O2 story', () => {
-    expect(each((_c, _id, _card, t) => (/Lewis/.test(t) && speciesIn(t).includes('o2') ? 'Lewis and O2' : null))).toEqual([])
-  })
-  it('MT11: bond length, bond energy and stability compare two of one element (stability\'s bond order 0 contrast excepted)', () => {
-    const bad = each((_c, id, card) => {
+    },
+  MT10: (_c, _id, _card, t) => (/Lewis/.test(t) && speciesIn(t).includes('o2') ? 'Lewis and O2' : null),
+  MT11: (_c, id, card) => {
       if (id !== 'bond-length' && id !== 'bond-energy') return null
       const els = new Set(speciesIn(card.example).map(elementOf))
       return els.size > 1 ? `compares ${[...els].join(', ')}` : null
-    })
-    expectNone(bad)
-  })
-  it('MT12: in a lesson no card names a molecule, ion or atom from that lesson\'s pool', () => {
-    const bad = each((c, _id, _card, t) => {
+    },
+  MT12: (c, _id, _card, t) => {
       if (!c.lesson || c.state.mode !== 'lessons') return null
       const pool = POOLS[c.lesson]
       const sp = speciesIn(t).find((k) => pool.species.has(k))
       if (sp) return `names ${sp}`
       const at = atomsIn(t).find((el) => pool.atoms.has(el))
       return at ? `names atom ${at}` : null
-    })
+    },
+  table: (c, _id, card) => {
+      if (card.picture.kind !== 'table') return null
+      const why = tableCounts(termPicture(card.picture, card.pictureLabel), c.atoms)
+      return why
+    },
+  sort: (c, _id, card) => (isOpen(c, 'G4.1', 'item:QT2') ? sortHit(card) : null),
+  // learning round 3 (R3-B1): while the sort is open, no banded diagram, counts line, hatch or bonding words in a picture
+  bands: (c, _id, card) => {
+    if (!isOpen(c, 'G4.1', 'item:QT2')) return null
+    const json = JSON.stringify(card.picture)
+    const svg = termPicture(card.picture, card.pictureLabel)
+    const drawn = svg.replace(/<[^>]+>/g, ' ')
+    if (/"bands":true/.test(json)) return 'bands in the picture data'
+    if (/"counts":true/.test(json)) return 'counts in the picture data'
+    if (/mo-tp-hatch/.test(svg)) return 'hatch drawn'
+    if (/\b(anti-?)?bonding\b/i.test(drawn)) return '"bonding" drawn'
+    return null
+  },
+} satisfies Record<string, CardCheck>
+
+describe('give-aways: every card that can open on every screen, read against what that screen asks (§2.3, §8.2)', { timeout: 120_000 }, () => {
+  const each = (check: (c: Ctx, id: MoTermId, card: Card, text: string) => string | null) => {
+    const bad: string[] = []
+    for (const c of ALL)
+      for (const id of IDS) {
+        const card = cardFor(id, c.state)
+        if (!card) continue
+        const why = check(c, id, card, worked(card))
+        if (why) bad.push(`${c.name} / ${id}: ${why}`)
+      }
+    return bad
+  }
+  it('M-FOUND (lead 2026-11-28): no card that opens on an earlier part answers a later part still to come', () => {
+    expectNone(each((c, id, card) => CARD_CHECKS.laterParts(c, id, card)))
+  })
+  it('no card says the open answer in other words (answer phrases per open kind, review M2)', () => {
+    expectNone(each(CARD_CHECKS.phrases))
+  })
+  it('MT1: no card works a molecule or ion on screen, in words or in its picture', () => {
+    expectNone(each(CARD_CHECKS.MT1))
+  })
+  it('MT2: no card names a molecule or ion with a screen electron count, or states one (same count, same answers)', () => {
+    const bad = each(CARD_CHECKS.MT2)
+    expectNone(bad)
+  })
+  it('MT3: while an atom\'s count is asked, no card names an atom with the same valence count', () => {
+    const bad = each(CARD_CHECKS.MT3)
+    expectNone(bad)
+  })
+  it('MT4: while a bond order or an unpaired count is asked (or follows), no card states the screen value', () => {
+    const bad = each(CARD_CHECKS.MT4)
+    expectNone(bad)
+  })
+  it('MT5: while a fill or a configuration is asked from L7 on, no card fills or writes the screen diagram', () => {
+    const bad = each(CARD_CHECKS.MT5)
+    expectNone(bad)
+  })
+  it('MT6: while G2 is open no card names an order or draws a period 2 diagram', () => {
+    const bad = each(CARD_CHECKS.MT6)
+    expectNone(bad)
+  })
+  it('MT6/MT5: while G6 is open the keep-in-mind writes no term of the screen configuration', () => {
+    const bad = each(CARD_CHECKS.MT6G6)
+    expectNone(bad)
+  })
+  it('MT8: no example uses a lesson the student has not reached (π electrons before L8 is known, O2 before L10)', () => {
+    const bad = each(CARD_CHECKS.MT8)
+    expectNone(bad)
+  })
+  it('MT10: no card tells the O2 story', () => {
+    expect(each(CARD_CHECKS.MT10)).toEqual([])
+  })
+  it('MT11: bond length, bond energy and stability compare two of one element (stability\'s bond order 0 contrast excepted)', () => {
+    const bad = each(CARD_CHECKS.MT11)
+    expectNone(bad)
+  })
+  it('MT12: in a lesson no card names a molecule, ion or atom from that lesson\'s pool', () => {
+    const bad = each(CARD_CHECKS.MT12)
     expectNone(bad)
   })
   it('the numbers in every card sentence match the hand key (§8.3)', () => {
@@ -954,6 +987,26 @@ describe('give-aways: every card that can open on every screen, read against wha
       }
     expectNone([...bad])
   })
+})
+
+// Planted faults (tests/fixtures/planted-mo-termcards.ts; CHECK-AUDIT-2026-11-30 §5 item 7): each reviewer plant, put on a
+// real card as it opens on a real screen, is named by at least one give-away check
+import { PLANTED_TERMCARDS } from './fixtures/planted-mo-termcards'
+describe('planted faults (tests/fixtures/planted-mo-termcards.ts): the card checks catch each', () => {
+  const screenFor = (f: (typeof PLANTED_TERMCARDS)[number]) =>
+    ALL.find((c) => (!f.ctx.step || c.state.step === f.ctx.step) && (!f.ctx.screen || c.state.screen === f.ctx.screen) && (!f.ctx.species || c.species.includes(f.ctx.species)) && (!f.ctx.open || isOpen(c, f.ctx.open)) && (!f.ctx.lesson || c.lesson === f.ctx.lesson) && !!cardFor(f.term as MoTermId, c.state))
+  for (const f of PLANTED_TERMCARDS)
+    it(`${f.kind}${f.missed ? ' (known miss)' : ''}`, () => {
+      const c = screenFor(f)
+      expect(c, `no screen where the ${f.term} card opens for ${JSON.stringify(f.ctx)}`).toBeDefined()
+      const card = { ...cardFor(f.term as MoTermId, c!.state)!, ...f.patch } as Card
+      const found = Object.entries(CARD_CHECKS).flatMap(([name, check]) => {
+        const why = (check as CardCheck)(c!, f.term as MoTermId, card, worked(card))
+        return why ? [`${name}: ${why}`] : []
+      })
+      if (f.missed) expect(found, `pinned known miss: ${f.missed}`).toEqual([])
+      else expect(found.length, `${f.kind} on ${c!.name}`).toBeGreaterThan(0)
+    })
 })
 
 describe('named give-aways from the drafts (terms-draft.md "Riskiest give-aways")', () => {
@@ -1122,15 +1175,11 @@ describe('fix round 1 (design r1 and learning review)', () => {
     expectNone(bad)
   })
   it('a table picture writes no valence count for an atom on screen or asked (learning B2, R2-M1: reads every drawn number)', () => {
-    const bad = each((c, _id, card) => {
-      if (card.picture.kind !== 'table') return null
-      const why = tableCounts(termPicture(card.picture, card.pictureLabel), c.atoms)
-      return why
-    })
+    const bad = each(CARD_CHECKS.table)
     expectNone(bad)
   })
   it('while the sort is open no card puts an orbital name and bonding or antibonding together anywhere on it (review R2-M2)', () => {
-    const bad = each((c, _id, card) => (isOpen(c, 'G4.1', 'item:QT2') ? sortHit(card) : null))
+    const bad = each(CARD_CHECKS.sort)
     expectNone(bad)
   })
   it('no "(S17)"-style source and no [TBD in any card field, and no line is held back from the scan', () => {
@@ -1317,13 +1366,8 @@ describe('learning round 3 (R3-B1): no banded diagram, counts line or bonding wo
       for (const id of IDS) {
         const card = cardFor(id, c.state)
         if (!card) continue
-        const json = JSON.stringify(card.picture)
-        const svg = termPicture(card.picture, card.pictureLabel)
-        const drawn = svg.replace(/<[^>]+>/g, ' ')
-        if (/"bands":true/.test(json)) bad.push(`${c.name} / ${id}: bands in the picture data`)
-        else if (/"counts":true/.test(json)) bad.push(`${c.name} / ${id}: counts in the picture data`)
-        else if (/mo-tp-hatch/.test(svg)) bad.push(`${c.name} / ${id}: hatch drawn`)
-        else if (/\b(anti-?)?bonding\b/i.test(drawn)) bad.push(`${c.name} / ${id}: "bonding" drawn`)
+        const why = CARD_CHECKS.bands(c, id, card)
+        if (why) bad.push(`${c.name} / ${id}: ${why}`)
       }
     }
     expectNone(bad)

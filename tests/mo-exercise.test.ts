@@ -9,6 +9,7 @@ import { knownOf, SHEET_KEYS, sp, type Known, type PartNo } from '../src/modules
 import * as X from '../src/modules/mo/practice/sheet'
 import { fillCard } from '../src/modules/mo/practice/cards'
 import { CORE, MO_WORKED, PRACTICE_CHANGE_KEY } from './mo-pool'
+import { PLANTED } from './fixtures/planted-mo-exercise'
 
 const key = (k: string) => MO_WORKED.find((r) => r.key === k)!
 const upTo = (n: number): Known => knownOf(Array.from({ length: n + 1 }, (_, i) => `L${i}`))
@@ -242,24 +243,35 @@ describe('the next sheet (§6.5, §11.2; D-0035 COME_BACK)', () => {
   })
 })
 
+/** What would give each part's answer away (the patterns name the answer as a card would say it). */
+function giveaways(k: string): Partial<Record<PartNo, RegExp[]>> {
+  const r = key(k)
+  const s = sp(k)
+  const out: Partial<Record<PartNo, RegExp[]>> = {}
+  out[1] = [new RegExp(`has ${r.electrons} (valence )?electrons\\b(?! in)`), new RegExp(`\\b${r.electrons} valence electrons`)]
+  if (r.order !== '1s') out[2] = [/π2p (sits )?below σ2p|σ2p (sits )?below π2p|From (Li2|O2) to (N2|Ne2)/, /π2p[^.]{0,40}(?<![*\w])σ2p/, /uses the diagram with/]
+  out[4] = [new RegExp(`bond order (is |of )?${boText(r.bondOrder).replace('.', '\\.')}(?![\\d½]|\\.\\d)`), new RegExp(`bond order ${r.bondOrder === 0.5 ? '½' : Number.isInteger(r.bondOrder) ? r.bondOrder : `${Math.floor(r.bondOrder)}½`}(?![\\d½])`)]
+  out[5] = [new RegExp(`has ${r.unpaired} unpaired`), /\bis (paramagnetic|diamagnetic)\b/]
+  out[6] = [new RegExp(cfg(k).replace(/[()^*]/g, (m) => `\\${m}`))]
+  const m = PRACTICE_CHANGE_KEY[k]
+  if (m) out[7] = [/bond order (goes|went|go|will go) (up|down)|bond order (rises|rose|falls|fell|drops|dropped)\b/]
+  // the fill (code review r1): a level's count, or the orbitals that hold electrons listed in brackets
+  out[3] = [/(?<![(\w])[σπ]\*?[12][sp] (has )?\d/, /\([^)]*[σπ]\*?[12][sp][^)]*\)(?!\^)/]
+  void s
+  return out
+}
+/** The open parts a line states: for each part that can still be open, the first give-away pattern it matches. */
+function lineLeaks(g: Partial<Record<PartNo, RegExp[]>>, open: readonly PartNo[], line: string): PartNo[] {
+  const out: PartNo[] = []
+  for (const q of open) for (const re of g[q] ?? []) if (re.test(line)) out.push(q)
+  return out
+}
+/** The numbers a format line holds (P-01): its examples, read as values, so the sheet's bond order can be found among them. */
+function formatNumbers(line: string): number[] {
+  return [...line.matchAll(/\d+ 1\/2|1\/2|\d+\.5|\d+/g)].map((m) => (m[0] === '1/2' ? 0.5 : m[0].endsWith(' 1/2') ? Number(m[0].slice(0, -4)) + 0.5 : Number(m[0])))
+}
+
 describe("no card for one part states the answer of a part still open (M-0010, the give-away sweep)", () => {
-  /** What would give each part's answer away (the patterns name the answer as a card would say it). */
-  function giveaways(k: string): Partial<Record<PartNo, RegExp[]>> {
-    const r = key(k)
-    const s = sp(k)
-    const out: Partial<Record<PartNo, RegExp[]>> = {}
-    out[1] = [new RegExp(`has ${r.electrons} (valence )?electrons\\b(?! in)`), new RegExp(`\\b${r.electrons} valence electrons`)]
-    if (r.order !== '1s') out[2] = [/π2p (sits )?below σ2p|σ2p (sits )?below π2p|From (Li2|O2) to (N2|Ne2)/, /π2p[^.]{0,40}(?<![*\w])σ2p/, /uses the diagram with/]
-    out[4] = [new RegExp(`bond order (is |of )?${boText(r.bondOrder).replace('.', '\\.')}(?![\\d½.])`), new RegExp(`bond order ${r.bondOrder === 0.5 ? '½' : Number.isInteger(r.bondOrder) ? r.bondOrder : `${Math.floor(r.bondOrder)}½`}(?![\\d½])`)]
-    out[5] = [new RegExp(`has ${r.unpaired} unpaired`), /\bis (paramagnetic|diamagnetic)\b/]
-    out[6] = [new RegExp(cfg(k).replace(/[()^*]/g, (m) => `\\${m}`))]
-    const m = PRACTICE_CHANGE_KEY[k]
-    if (m) out[7] = [/bond order (goes|went) (up|down)/]
-    // the fill (code review r1): a level's count, or the orbitals that hold electrons listed in brackets
-    out[3] = [/(?<![(\w])[σπ]\*?[12][sp] (has )?\d/, /\([^)]*[σπ]\*?[12][sp][^)]*\)(?!\^)/]
-    void s
-    return out
-  }
   it('for every sheet species, every part, every wrong answer and try, against every part that can still be open', () => {
     const bad: string[] = []
     for (const known of [ALL, upTo(8)])
@@ -272,7 +284,7 @@ describe("no card for one part states the answer of a part still open (M-0010, t
         if (!X.asked(s, p)) continue
         for (const rec of X.recordsOf(s, p)) {
           const line = X.rightLine(s, p, rec.ask.kind)
-          for (const q of X.couldBeOpen(s, p)) for (const re of g[q] ?? []) if (re.test(line)) bad.push(`${k} part ${p} why-line states part ${q}: ${line.slice(0, 140)}`)
+          for (const q of lineLeaks(g, X.couldBeOpen(s, p), line)) bad.push(`${k} part ${p} why-line states part ${q}: ${line.slice(0, 140)}`)
         }
       }
       for (const p of [1, 2, 4, 5, 6, 7] as PartNo[]) {
@@ -286,7 +298,7 @@ describe("no card for one part states the answer of a part still open (M-0010, t
               const card = X.cardOn(s, p, rec, v, n, open)
               if (!card) continue
               const text = card.lines.join(' ')
-              for (const q of open) for (const re of g[q] ?? []) if (re.test(text)) bad.push(`${k} part ${p} ${v} t${n} states part ${q}: ${text.slice(0, 140)}`)
+              for (const q of lineLeaks(g, open, text)) bad.push(`${k} part ${p} ${v} t${n} states part ${q}: ${text.slice(0, 140)}`)
             }
           }
         }
@@ -299,7 +311,7 @@ describe("no card for one part states the answer of a part still open (M-0010, t
       if (!SHEET_KEYS.includes(r.key)) continue
       for (const why of ['format', 'not-half'] as const) {
         const line = X.formatLine(X.openSheet(r.key, ALL), why)
-        const nums = [...line.matchAll(/\d+ 1\/2|1\/2|\d+\.5|\d+/g)].map((m) => (m[0] === '1/2' ? 0.5 : m[0].endsWith(' 1/2') ? Number(m[0].slice(0, -4)) + 0.5 : Number(m[0])))
+        const nums = formatNumbers(line)
         expect(nums, `${r.key} ${line}`).not.toContain(r.bondOrder)
       }
     }
@@ -365,4 +377,16 @@ describe('series sheets (§6.6)', () => {
     expect(R.move(s, k, 1).order[2]).toBe(k)
     expect(R.move(s, s.order[0]!, -1).order).toEqual(s.order)
   })
+})
+
+describe('planted faults (tests/fixtures/planted-mo-exercise.ts): the sweep catches each', () => {
+  for (const f of PLANTED) {
+    it(`${f.kind}${f.missed ? ' (known miss, pinned)' : ''}`, () => {
+      const s = X.openSheet(f.species, f.known === 'all' ? ALL : upTo(8))
+      expect(X.asked(s, f.part), `${f.species} part ${f.part}`).toBe(true)
+      const caught = f.by === 'format' ? formatNumbers(f.text).includes(key(f.species).bondOrder) : lineLeaks(giveaways(f.species), X.couldBeOpen(s, f.part), f.text).length > 0
+      // a known miss stays pinned as passing, so a detector that learns the kind flips this test
+      expect(caught, `${f.source}: ${f.text}`).toBe(!f.missed)
+    })
+  }
 })

@@ -14,6 +14,7 @@ import * as EW from '../src/modules/lewis/exercise/words'
 import { KINDS, ROW_KEYS, TRIES, choicesFor, rowOf, type Ask, type Kind, type RowKey } from '../src/modules/lewis/shapes/deck'
 import { feedbackFor, heldBack } from '../src/modules/lewis/shapes/words'
 import { ALL } from './exercise-pool'
+import { PLANTED } from './fixtures/planted-shapes-leak'
 
 // bonded,lonePairs: electron geometry, molecular geometry, bond angle (as in scripts/check-shapes.mjs)
 const TABLE: Record<RowKey, [string, string, string]> = {
@@ -125,7 +126,8 @@ describe('the shapes quiz: no card names an open answer (M-0026)', () => {
 const KNOWNS: EW.Known[] = [new Set(), new Set<PartId>(['valence', 'structure', 'resonance']), new Set<PartId>(['valence', 'structure', 'resonance', 'mg', 'angle', 'bonds', 'net'])]
 const GEOMETRIES: Geometry[] = ['linear', 'trigonal planar', 'tetrahedral', 'trigonal bipyramidal', 'octahedral']
 
-describe('the exercises: no electron geometry card names an open answer (M-0026)', () => {
+/** Every electron geometry card of the exercises, with each molecule's answers (molecule, wrong pick, try, known). */
+function exerciseCards(): { cards: Shown[]; answers: Map<string, Record<Ask, string | null>> } {
   const cards: Shown[] = []
   const answers = new Map<string, Record<Ask, string | null>>()
   for (const p of ALL) {
@@ -141,6 +143,11 @@ describe('the exercises: no electron geometry card names an open answer (M-0026)
       }
     }
   }
+  return { cards, answers }
+}
+
+describe('the exercises: no electron geometry card names an open answer (M-0026)', () => {
+  const { cards, answers } = exerciseCards()
   it('sweeps every molecule, wrong pick and try', () => {
     expect(cards.length).toBeGreaterThan(300)
     expect(cards.some((c) => c.id === 'ICl2-')).toBe(true)
@@ -149,4 +156,21 @@ describe('the exercises: no electron geometry card names an open answer (M-0026)
     const found = cards.flatMap((c) => leaks([c], (ask) => answers.get(c.id)![ask]))
     expect(found).toEqual([])
   })
+})
+
+describe('planted faults (tests/fixtures/planted-shapes-leak.ts): the sweep catches each', () => {
+  const quiz = quizCards()
+  const ex = exerciseCards()
+  for (const f of PLANTED) {
+    it(`${f.kind}${f.missed ? ' (known miss, pinned)' : ''}`, () => {
+      const pool = f.sweep === 'quiz' ? quiz : ex.cards
+      const real = pool.find((c) => c.where === f.where)
+      expect(real, `no swept card at ${f.where}`).toBeDefined()
+      const answer = (ask: Ask) => (f.sweep === 'quiz' ? answerOf(ask, real!.id as RowKey) : ex.answers.get(real!.id)![ask])
+      const found = leaks([{ ...real!, text: f.text }], answer)
+      // a known miss stays pinned as passing, so a detector that learns the kind flips this test
+      if (f.missed) expect(found, f.missed).toEqual([])
+      else expect(found.length, `${f.source}: ${f.text}`).toBeGreaterThan(0)
+    })
+  }
 })

@@ -285,7 +285,7 @@ export function startPlacement(w0: World): World {
 // what is drawn at rest
 
 /** The foundations panel's reveal state once every film and timer is over (foundations/part.ts `ui`). */
-function envOf(w: World, phone = true): Env {
+export function envOf(w: World, phone = true): Env {
   const s = w.s
   const shown = new Set<string>()
   const cards = new Set<string>()

@@ -27,8 +27,8 @@ const mode = process.argv[2] ?? 'desktop'
 // `land` alone takes --every-tier (every row in every tier; otherwise layout rows run in Still, film rows in Full).
 const ARGS = process.argv.slice(3).filter((a) => !a.startsWith('--'))
 ARGS.flags = process.argv.slice(3).filter((a) => a.startsWith('--'))
-const USAGE = 'usage: node scripts/check-mo.mjs desktop|phone|guided|motion|extras|predict|still|lite|land|3d|found|found-motion|found-items|map|practice|extras-x|terms [sizes] [tiers] (3d: desktop|phone [tiers]; land: [--every-tier])'
-if (ARGS.flags.some((f) => !(mode === 'land' && f === '--every-tier'))) {
+const USAGE = 'usage: node scripts/check-mo.mjs desktop|phone|guided|motion|extras|predict|still|lite|land|3d|found|found-motion|found-items|map|practice|shots|extras-x|terms [sizes] [tiers] (3d: desktop|phone [tiers]; land: [--every-tier]; shots: [--only=<block>,...])'
+if (ARGS.flags.some((f) => !(mode === 'land' && f === '--every-tier') && !(mode === 'shots' && f.startsWith('--only=')))) {
   console.log(`check-mo ${mode} takes no ${ARGS.flags.join(' ')}\n${USAGE}`)
   process.exit(2)
 }
@@ -36,7 +36,7 @@ if (ARGS.flags.some((f) => !(mode === 'land' && f === '--every-tier'))) {
 if (mode === 'terms') process.exit(await termsCheck(ARGS[0] ?? 'desktop', ARGS[1]))
 /** Subcommands each W4b package adds in its own section at the end of this file (MO11): name -> async (args) => sessions. */
 const SUBCOMMANDS = {}
-if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion', 'extras', 'predict', 'still', 'lite', 'land', '3d', 'found', 'found-motion', 'found-items', 'map', 'practice', 'extras-x'].includes(mode)) {
+if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion', 'extras', 'predict', 'still', 'lite', 'land', '3d', 'found', 'found-motion', 'found-items', 'map', 'practice', 'shots', 'extras-x'].includes(mode)) {
   console.log(USAGE)
   process.exit(2)
 }
@@ -2781,6 +2781,15 @@ SUBCOMMANDS.practice = async function* (args) {
   yield* practiceSessions(args)
 }
 // ---- end M-PRACTICE
+
+// ---- P-SHOTS: `shots`, every shot row played by real input with the shot guard riding along (scripts/check-mo-shots.mjs):
+// each end frame against a forced redraw, and no payoff piece before C, at 1360x840 and 390x664 in Full and Still by default.
+//   MB_URL=http://localhost:5247 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs shots [sizes] [tiers] [--only=<block>,...]
+SUBCOMMANDS.shots = async function* (args) {
+  const { shotsSessions } = await import('./check-mo-shots.mjs')
+  yield* shotsSessions(args)
+}
+// ---- end P-SHOTS
 
 // M-EXTRAS: `extras-x`, the extra lessons X1 and X2 with real input (scripts/check-mo-extras.mjs): CN⁻'s worked moves and
 // its questions, a molecule's HOMO and LUMO, ozone's pictures, count, fill, type, where and O–O bond order, one wrong

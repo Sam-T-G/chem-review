@@ -6,6 +6,7 @@
 // What they do in a real browser is checked by running the scripts (docs/platform/verify.md).
 import { describe, expect, it } from 'vitest'
 
+import { PressError, Session } from '../scripts/lib/browser.mjs'
 import { countTrace, installCensus, summarizeRaf, summarizeWebgl } from '../scripts/lib/census.mjs'
 import { capture, diffSnaps } from '../scripts/lib/snap.mjs'
 
@@ -382,5 +383,97 @@ describe('snapshot capture', () => {
     expect(renamed).toContainEqual(expect.objectContaining({ kind: 'style', prop: 'animation-name (motion on)', was: 'mb-halo', now: 'kit-halo' }))
     expect(renamed).toContainEqual(expect.objectContaining({ kind: 'removed', path: '@keyframes mb-halo' }))
     expect(diffSnaps(s, snapOf(board(), { rules: rules('mb-halo', '50% { opacity: 0.5; }') }))).toContainEqual(expect.objectContaining({ path: '@keyframes mb-halo' }))
+  })
+})
+
+// Session.aim on a made-up page (P-SHOTS item 5b). The page's own functions run against a made-up `document`, and
+// Playwright's waits move a made-up clock: a box read on an element that is not there costs the 3 s timeout
+// `centerOf` gives it, as it does in Chromium, without the test waiting for it.
+describe('Session.aim', () => {
+  type El = { tagName: string; id: string; classList: string[]; contains: (n: unknown) => boolean }
+  const el = (cls: string): El => ({ tagName: 'BUTTON', id: '', classList: [cls], contains(n) { return n === this } })
+  /** `present(ms)`: whether the target is in the page at that page time. `cover`: an element on top of it. */
+  function fakePage({ present = (_ms: number): boolean => true, cover = null as El | null } = {}) {
+    const target = el('target')
+    let clock = 0
+    const calls = { evaluate: 0, scroll: 0, box: 0 }
+    const here = () => present(clock)
+    const doc = {
+      querySelector: () => (here() ? target : null),
+      elementFromPoint: () => cover ?? (here() ? target : null),
+    }
+    const page = {
+      on() {},
+      evaluate: async (fn: (arg: unknown) => unknown, arg: unknown) => {
+        calls.evaluate++
+        const g = globalThis as { document?: unknown }
+        const before = g.document
+        g.document = doc
+        try { return await fn(arg) } finally { g.document = before }
+      },
+      waitForTimeout: async (ms: number) => { clock += ms },
+      locator: () => ({
+        first: () => ({
+          scrollIntoViewIfNeeded: async ({ timeout }: { timeout: number }) => {
+            calls.scroll++
+            if (!here()) { clock += timeout; throw new Error('Timeout') }
+          },
+          boundingBox: async ({ timeout }: { timeout: number }) => {
+            calls.box++
+            if (!here()) { clock += timeout; throw new Error('Timeout') }
+            return { x: 10, y: 20, width: 40, height: 30 }
+          },
+        }),
+      }),
+    }
+    const s = new Session({ browser: null, ctx: null, page, cdp: null, size: { name: '390x664', width: 390, height: 664, touch: true }, reducedMotion: false } as never)
+    return { s, calls, clock: () => clock }
+  }
+
+  it('a present target that the hit test reaches is aimed at its middle with one box read and one hit test', async () => {
+    const { s, calls, clock } = fakePage()
+    await expect(s.aim('.target')).resolves.toEqual({ x: 30, y: 35 })
+    expect(calls.scroll).toBe(1)
+    expect(calls.box).toBe(1)
+    expect(clock()).toBe(0)
+  })
+
+  it('a missing target fails within 5 s of page time, says "missing", and never reads its box', async () => {
+    const { s, calls, clock } = fakePage({ present: () => false })
+    const err = await s.aim('.target').catch((e: Error) => e)
+    expect(err).toBeInstanceOf(PressError)
+    expect(String(err)).toMatch(/missing/)
+    expect(String(err)).not.toMatch(/covered/)
+    expect(clock()).toBeLessThanOrEqual(5000)
+    expect(calls.box).toBe(0)
+    expect(calls.scroll).toBe(0)
+  })
+
+  it('a target that arrives within the aim window (tries x 80 ms) is still found and aimed at', async () => {
+    // not in the page for the first 1.6 s, then there
+    const { s, clock } = fakePage({ present: (ms) => ms >= 1600 })
+    await expect(s.aim('.target')).resolves.toEqual({ x: 30, y: 35 })
+    expect(clock()).toBeGreaterThanOrEqual(1600)
+    expect(clock()).toBeLessThan(3200)
+  })
+
+  it('a covered target fails as covered, naming what is on top, and does not say "missing"', async () => {
+    const { s, calls } = fakePage({ cover: el('sheet') })
+    const err = await s.aim('.target').catch((e: Error) => e)
+    expect(err).toBeInstanceOf(PressError)
+    expect(String(err)).toMatch(/covered/)
+    expect(String(err)).toContain('button.sheet')
+    expect(String(err)).not.toMatch(/missing/)
+    // a present target keeps today's loop: a box read and a hit test on each of the 40 tries
+    expect(calls.box).toBe(40)
+  })
+
+  it('a target that leaves the page during the aim fails as missing without waiting out a box read per try', async () => {
+    // there for the first try (behind a cover, so it misses), gone after that
+    const { s, calls, clock } = fakePage({ present: (ms) => ms < 80, cover: el('sheet') })
+    const err = await s.aim('.target').catch((e: Error) => e)
+    expect(String(err)).toMatch(/missing/)
+    expect(calls.box).toBeLessThanOrEqual(2)
+    expect(clock()).toBeLessThanOrEqual(10_000)
   })
 })

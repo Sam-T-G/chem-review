@@ -872,63 +872,122 @@ const guidedGone = (s) =>
     const onOurs = halos.filter((h) => ours.some((o) => o.width && h.left <= o.left + 6 && h.right >= o.right - 6 && h.top <= o.top + 6 && h.bottom >= o.bottom - 6)).length
     return { steps: panel?.querySelectorAll('.mo-step').length ?? -1, head: !!panel?.querySelector('.mo-head'), fpanel: !!panel?.querySelector('.mo-fpanel'), film: !!panel?.dataset.moFilm, pvAnims, onOurs }
   })
-async function handoff(s, tag, tier) {
-  // W3: from each foundation lesson's start a real press reaches its first screen; W2: the guided panel stands down there
-  for (const [lesson, screen] of [['L0', 'F0-0'], ['L1', 'F1-1'], ['L2', 'F2-1'], ['L6', 'F1-P1']]) {
-    s.ok(await open(s, tier), `${tag}: /mo opens`)
+/** What is on screen when a hand-off step stops: the path, the store's place and the panel's first words. A page that
+ *  does not answer within 3 s says so instead (a read must not hang the report of a hang). */
+function onScreen(s) {
+  const read = s
+    .eval(() => {
+      const x = window.__mo?.store.getState()
+      const panel = document.querySelector('.mo [data-region="panel"]')
+      const words = (panel?.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 100)
+      const place = x ? `lesson ${x.lesson}, entry ${x.entry}, step ${x.step}, screen ${x.screen}` : 'no MO module'
+      return `${location.pathname}${location.search}: ${place}; panel "${words}"`
+    })
+    .catch((e) => `the page could not be read (${String(e).split('\n')[0]})`)
+  return Promise.race([read, new Promise((r) => setTimeout(() => r('the page did not answer within 3 s'), 3000).unref())])
+}
+
+/** One step of the hand-off row (P-SHOTS). A step that throws, or runs past `ms`, stops the row with the step's name, the
+ *  reason and what was on screen; a missing control fails its press in about 3 s (Session.aim). The later steps need
+ *  this one, so nothing after it runs. */
+async function handoffStep(s, name, fn, ms = 30_000) {
+  let timer = null
+  const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error(`the step did not finish within ${ms / 1000} s`)), ms) })
+  try {
+    return await Promise.race([fn(), late])
+  } catch (e) {
+    throw new Error(`handoff stopped at ${name}: ${String(e?.message ?? e).split('\n')[0]} (on screen: ${await onScreen(s)})`)
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Opens /mo for the hand-off row and waits until the map rests on no lesson; a page that does not open stops the row. */
+async function handoffOpen(s, tag, tier, name) {
+  await handoffStep(s, `${name}: /mo opens`, async () => {
+    const opened = await open(s, tier)
+    s.ok(opened, `${tag}: /mo opens`)
+    if (!opened) throw new Error('/mo did not show the lesson map within 15 s')
     // the saved place is read after load; the press comes once the list is at rest on no lesson
     await s.page.waitForFunction(() => window.__mo.store.getState().lesson === null, null, { timeout: 4000 }).catch(() => undefined)
     await s.wait(800)
-    await s.press(`.mo .mo-rowcard[data-v="${lesson}"]`, { after: 1200 })
-    const x = await st(s)
-    const g = await guidedGone(s)
-    s.ok(x.lesson === lesson && x.screen === screen && x.step === null, `${tag}: W3: Start on ${lesson} opens ${screen} (${x.lesson} ${x.screen} ${x.step})`)
-    s.ok(g.steps === 0 && !g.head && g.fpanel && !g.film && g.pvAnims === 0 && g.onOurs === 0, `${tag}: W2: on ${screen} the guided panel stands down: no step section, head, glow or film (${JSON.stringify(g)})`)
+  }, 60_000)
+}
+
+export async function handoff(s, tag, tier) {
+  // W3: from each foundation lesson's start a real press reaches its first screen; W2: the guided panel stands down there
+  for (const [lesson, screen] of [['L0', 'F0-0'], ['L1', 'F1-1'], ['L2', 'F2-1'], ['L6', 'F1-P1']]) {
+    await handoffOpen(s, tag, tier, `W3 ${lesson}`)
+    await handoffStep(s, `W3: Start on ${lesson}`, async () => {
+      await s.press(`.mo .mo-rowcard[data-v="${lesson}"]`, { after: 1200 })
+      const x = await st(s)
+      const g = await guidedGone(s)
+      s.ok(x.lesson === lesson && x.screen === screen && x.step === null, `${tag}: W3: Start on ${lesson} opens ${screen} (${x.lesson} ${x.screen} ${x.step})`)
+      s.ok(g.steps === 0 && !g.head && g.fpanel && !g.film && g.pvAnims === 0 && g.onOurs === 0, `${tag}: W2: on ${screen} the guided panel stands down: no step section, head, glow or film (${JSON.stringify(g)})`)
+    })
   }
   // W4: after F2-6's last right answer, a real press on its Next opens L4's worked H2 on its first step
-  s.ok(await open(s, tier), `${tag}: /mo opens`)
-  await s.page.waitForFunction(() => window.__mo.store.getState().lesson === null, null, { timeout: 4000 }).catch(() => undefined)
-  await s.wait(800)
-  await s.press('.mo .mo-rowcard[data-v="L4"]', { after: 1200 })
+  await handoffOpen(s, tag, tier, 'W4')
+  await handoffStep(s, 'W4: Start on L4 opens F2-6', async () => {
+    await s.press('.mo .mo-rowcard[data-v="L4"]', { after: 1200 })
+    const x = await st(s)
+    // the counters below are F2-6's: on any other screen every press would miss
+    if (x.screen !== 'F2-6') throw new Error(`Start on L4 opened ${x.lesson} ${x.entry} ${x.step} ${x.screen}, not F2-6`)
+  })
   // F2-6 answered by real presses: the four counters, then the rule (as check-mo found does)
-  for (const n of [2, 0, 2, 2]) {
-    for (let i = 0; i < n; i++) await s.press('.mo [data-fact="plus"]', { after: 50 })
-    await s.press('.mo [data-fact="check"]', { after: 700 })
+  // each count is judged before the next counter takes presses: under load the next counter can be drawn late, and a
+  // press on it too soon was judged with the last count's value (1360x840 Full, 2026-12-05: H2 antibonding read 2, then 4)
+  for (const [k, [part, n]] of [['h2-b', 2], ['h2-a', 0], ['he2-b', 2], ['he2-a', 2]].entries()) {
+    await handoffStep(s, `W4: F2-6 counter ${k + 1} (${n} plus, then Check)`, async () => {
+      await s.page.waitForFunction((p) => { const d = window.__mo.store.getState().draft[`item:F2-6:${p}`]; return !d || d.value === 0 }, part, { timeout: 4000 }).catch(() => undefined)
+      for (let i = 0; i < n; i++) await s.press('.mo [data-fact="plus"]', { after: 50 })
+      await s.press('.mo [data-fact="check"]', { after: 300 })
+      const right = await s.page.waitForFunction((p) => window.__mo.store.getState().answers[`item:F2-6:${p}`]?.right === true, part, { timeout: 4000 }).then(() => true, () => false)
+      if (!right) throw new Error(`F2-6's ${part} count was not judged right: ${JSON.stringify(await s.eval((p) => window.__mo.store.getState().answers[`item:F2-6:${p}`] ?? null, part))}`)
+      await s.wait(400)
+    })
   }
-  await s.press('.mo [data-region="panel"] [data-fact="choice"][data-value="more"]', { after: 300 })
-  await s.page.waitForFunction(() => !!document.querySelector('.mo [data-region="panel"] [data-fact="next"]'), null, { timeout: 6000 }).catch(() => undefined)
-  await s.wait(400)
-  const f26 = await st(s)
-  await s.press('.mo [data-region="panel"] [data-fact="next"]', { after: 1200 })
-  const l4 = await st(s)
-  const g4 = await s.eval(() => document.querySelectorAll('.mo [data-region="panel"] .mo-step').length)
+  const { f26, l4, g4 } = await handoffStep(s, "W4: F2-6's rule and Next", async () => {
+    await s.press('.mo [data-region="panel"] [data-fact="choice"][data-value="more"]', { after: 300 })
+    await s.page.waitForFunction(() => !!document.querySelector('.mo [data-region="panel"] [data-fact="next"]'), null, { timeout: 6000 }).catch(() => undefined)
+    await s.wait(400)
+    const f26 = await st(s)
+    await s.press('.mo [data-region="panel"] [data-fact="next"]', { after: 1200 })
+    return { f26, l4: await st(s), g4: await s.eval(() => document.querySelectorAll('.mo [data-region="panel"] .mo-step').length) }
+  })
   s.ok(f26.screen === 'F2-6' && l4.entry === 'h2' && l4.screen === null && l4.step === 'G1a' && g4 > 0, `${tag}: W4: F2-6's Next opens L4's worked H2 at G1a with the guided panel (${f26.screen} -> ${l4.entry} ${l4.step} ${l4.screen}, ${g4} step sections)`)
   // W5: the head after a found screen closes: one pair view, nothing given away, no animation
-  await afterFilm(s)
-  const h = await headRead(s)
-  s.ok(headAgrees(h), `${tag}: W5: after F2-6 closes the head agrees with the strip and no animation is left (${JSON.stringify(h)})`)
+  await handoffStep(s, 'W5: the head after F2-6', async () => {
+    await afterFilm(s)
+    const h = await headRead(s)
+    s.ok(headAgrees(h), `${tag}: W5: after F2-6 closes the head agrees with the strip and no animation is left (${JSON.stringify(h)})`)
+  })
   // W6: F2-5's fill is M-FOUND's panel: no guided piece renders
-  // F2-5's fill as foundNext leaves it: the app's two σ1s electrons placed, 2 in the bank (actions.ts foundNext)
-  await setUp(s, { lesson: 'L3', phase: 'faded', entry: 'he2', step: 'G3', settled: ['G1a', 'G1b', 'G2'], fill: { sigma1s: ['up', 'down'] }, bank: 2, predictions: { 'He2-forms': { pick: 'yes', committed: true } } })
-  // F2-5's pick answered and the screen closed onto the fill in one write, as foundNext leaves it (a screen with a part
-  // still open would open again first)
-  await s.eval(() => { const st = window.__mo.store.getState(); window.__mo.store.set({ ...st, screen: null, step: 'G3', answers: { ...st.answers, 'screen:F2-5:1': { tries: 1, right: false, answer: { kind: 'choice', value: 'yes' }, given: true } }, board: { placed: { sigma1s: ['up', 'down'] }, owner: { sigma1s: ['app', 'app'] }, marks: [], selected: null, bank: 2 } }) })
-  await s.wait(700)
-  const g6 = await guidedGone(s)
-  const f25 = await s.eval(() => !!document.querySelector('.mo [data-region="panel"] [data-screen="F2-5"], .mo [data-region="panel"] .mo-fpanel'))
-  s.ok(f25 && g6.steps === 0 && !g6.head && g6.onOurs === 0 && !(await s.eval(() => document.querySelectorAll('.mo [data-region="checks"] .mo-chip').length)), `${tag}: W6: F2-5's fill shows M-FOUND's panel and no guided piece (${JSON.stringify(g6)})`)
+  await handoffStep(s, "W6: F2-5's fill", async () => {
+    // F2-5's fill as foundNext leaves it: the app's two σ1s electrons placed, 2 in the bank (actions.ts foundNext)
+    await setUp(s, { lesson: 'L3', phase: 'faded', entry: 'he2', step: 'G3', settled: ['G1a', 'G1b', 'G2'], fill: { sigma1s: ['up', 'down'] }, bank: 2, predictions: { 'He2-forms': { pick: 'yes', committed: true } } })
+    // F2-5's pick answered and the screen closed onto the fill in one write, as foundNext leaves it (a screen with a part
+    // still open would open again first)
+    await s.eval(() => { const st = window.__mo.store.getState(); window.__mo.store.set({ ...st, screen: null, step: 'G3', answers: { ...st.answers, 'screen:F2-5:1': { tries: 1, right: false, answer: { kind: 'choice', value: 'yes' }, given: true } }, board: { placed: { sigma1s: ['up', 'down'] }, owner: { sigma1s: ['app', 'app'] }, marks: [], selected: null, bank: 2 } }) })
+    await s.wait(700)
+    const g6 = await guidedGone(s)
+    const f25 = await s.eval(() => !!document.querySelector('.mo [data-region="panel"] [data-screen="F2-5"], .mo [data-region="panel"] .mo-fpanel'))
+    s.ok(f25 && g6.steps === 0 && !g6.head && g6.onOurs === 0 && !(await s.eval(() => document.querySelectorAll('.mo [data-region="checks"] .mo-chip').length)), `${tag}: W6: F2-5's fill shows M-FOUND's panel and no guided piece (${JSON.stringify(g6)})`)
+  })
   // land check B1: the student's two electrons by real taps, H3.apart, then a real press on the Next that follows
   // opens L3's independent H2+ with no screen
-  for (let i = 0; i < 2; i++) await tapOrbital(s, 'sigma1s-star')
-  const filled = await s.page.waitForFunction(() => window.__mo.store.getState().answers.G3?.right === true, null, { timeout: 4000 }).then(() => true, () => false)
-  await afterFilm(s)
-  const nextUp = await s.page.waitForFunction(() => !!document.querySelector('.mo [data-region="panel"] .mo-foot'), null, { timeout: 5000 }).then(() => true, () => false)
-  s.ok(filled && nextUp, `${tag}: B1: after the right He2 fill and H3.apart a Next is there (filled ${filled}, next ${nextUp})`)
-  if (nextUp) {
-    await s.press('.mo [data-region="panel"] .mo-foot', { after: 900 })
-    const after = await st(s)
-    s.ok(after.entry === 'h2-p1' && after.screen === null, `${tag}: B1: Next after F2-5 opens L3's independent H2+ with no screen (${after.entry} ${after.screen})`)
-  }
+  await handoffStep(s, "B1: He2's fill and the Next after it", async () => {
+    for (let i = 0; i < 2; i++) await tapOrbital(s, 'sigma1s-star')
+    const filled = await s.page.waitForFunction(() => window.__mo.store.getState().answers.G3?.right === true, null, { timeout: 4000 }).then(() => true, () => false)
+    await afterFilm(s)
+    const nextUp = await s.page.waitForFunction(() => !!document.querySelector('.mo [data-region="panel"] .mo-foot'), null, { timeout: 5000 }).then(() => true, () => false)
+    s.ok(filled && nextUp, `${tag}: B1: after the right He2 fill and H3.apart a Next is there (filled ${filled}, next ${nextUp})`)
+    if (nextUp) {
+      await s.press('.mo [data-region="panel"] .mo-foot', { after: 900 })
+      const after = await st(s)
+      s.ok(after.entry === 'h2-p1' && after.screen === null, `${tag}: B1: Next after F2-5 opens L3's independent H2+ with no screen (${after.entry} ${after.screen})`)
+    }
+  })
 }
 
 /** Review pm-code m6: the head's fixed pair-view slot (194 px desktop, 132 px phone) leaves the formula, the magnet, the
