@@ -4,7 +4,7 @@
 // two kinds), order alternation, the new kind's short block, the contrast pairs and the review of known rows on a
 // return visit. Pure: every function returns a new deck, the only randomness the seeded source, so a test (and the
 // store-level playthrough, P-PLAY) can drive a whole quiz.
-import { electronChange, fill, orderFor, type MoAtom } from '../../../chem/mo'
+import { electronChange, fill, MEASURED_AGAINST_RULE, orderFor, type MoAtom } from '../../../chem/mo'
 import {
   boAsk, chargeAsk, chargeItems, configChoiceAsk, dirAsk, judge, magnetismAsk, mistakeAsk, moveAsk, orderAsk, orderUseful, pairAsk, pairedAsk, pairPicAsk, plantsFor,
   ruleAsk, stackAsk, strongerAsk, talliesAsk, unpairedAsk, type Ask,
@@ -118,14 +118,17 @@ export function speciesFor(row: RowId, kind: Kind, k: Known): string[] {
 }
 const keyOf = (s: { atoms: readonly [MoAtom, MoAtom] | MoAtom[]; charge: number }) => `${s.atoms[0]!.toLowerCase()}2${s.charge > 0 ? `-p${s.charge}` : s.charge < 0 ? `-m${-s.charge}` : ''}`
 
-/** The same-element compare pairs a row can ask (two species, one stronger bond), and the cross-element items. */
-function compareItems(row: RowId, k: Known): string[][] {
+/** M-SRC: a pair whose measured bond energies run against the rule (MEASURED_AGAINST_RULE.strength), by moKey. */
+const strengthGuarded = (x: string, y: string): boolean => MEASURED_AGAINST_RULE.strength.some(([a, b]) => (x === a && y === b) || (x === b && y === a))
+/** The same-element compare pairs a row can ask (two species, one stronger bond), and the cross-element items.
+ *  Exported for M-SRC's sweep (tests/mo-src.test.ts); a pair measured against the rule is left out (SOURCES §Q37). */
+export function compareItems(row: RowId, k: Known): string[][] {
   const out: string[][] = []
   const list = speciesFor(row, 'compare', k).filter((x) => TIERS[x] !== 'G')
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
     const a = fill(sp(list[i]!)).bondOrder
     const b = fill(sp(list[j]!)).bondOrder
-    if (a !== b) out.push([list[i]!, list[j]!])
+    if (a !== b && !strengthGuarded(list[i]!, list[j]!)) out.push([list[i]!, list[j]!])
   }
   const el = elementOfRow(row)
   for (const c of CROSS_SERIES) if (c.some((x) => sp(x).atoms[0] === el) && c.every((x) => openRows(k).includes(`${sp(x).atoms[0].toLowerCase()}2`))) out.push([...c])

@@ -55,8 +55,9 @@ function trim(e: Expect, still: boolean): Expect {
 }
 
 describe('shotVersion against tests/mo-shot-places.json', () => {
-  it('has the PM-settled 128 entries', () => {
-    expect(fixture.entries.length).toBe(128)
+  // 128 PM-settled entries, plus M-SRC's three bond order 0 magnet places (lead ruling 2026-11-30, notes S-MAG-BO0)
+  it('has the PM-settled 128 entries plus the 3 bond order 0 magnet places', () => {
+    expect(fixture.entries.length).toBe(131)
   })
   for (const e of fixture.entries)
     for (const tier of ['full', 'lite', 'still'] as const)
@@ -2584,5 +2585,81 @@ describe('M-PLAYFIX: G5.1 after a wrong Check (M-0039, steps-g4-g7.md §5.1)', (
     s = A.answer(s, { step: 'G5.1' }, { kind: 'marks', marks: s.board.marks })
     expect(plain(s)).toContain(fix)
     expect(plain(s)).not.toContain(text('w.g5-1.howto'))
+  })
+})
+
+// M-SRC (2026-12-05): the G5.2 right lines and the magnet beat after the sourced research (plan/final/SOURCES-2026-11-30.md
+// §Q36; lead rulings BUILD-LOG 2026-11-30). Expected lines are typed from SOURCES' recommendation, which rests on OS 8.4:
+// paramagnetic "attracted to magnetic fields"; diamagnetic materials "weakly repel a magnetic field" (liquid N2 passes a
+// magnet "with no visible interactions", OS 8 intro); He2, Be2 and Ne2 have bond order 0 (OS 8.4: Be2 and Ne2
+// "do not exist"; helium "exists as discrete atoms").
+import { headMag as headMagSrc } from '../src/modules/mo/ui/panel'
+describe('M-SRC: G5.2 right lines and the magnet on the panel head (SOURCES §Q36)', () => {
+  const plainSrc = (x: State) => panelHtml(x).replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  const g52 = (lesson: LessonId, entry: string, phase: Phase = 'independent') => {
+    const s = toStep(at(lesson, entry, phase), 'G5.2')
+    return A.answer(s, { step: 'G5.2' }, pick(moFill(A.speciesOf(s)!).magnetism))
+  }
+  it('paramagnetic, 2 unpaired (B2): a magnet pulls it in, and even 1 unpaired electron is enough', () => {
+    expect(plainSrc(g52('L9', 'b2'))).toContain('B2 is paramagnetic because it has 2 unpaired electrons, so a magnet pulls it in. Even 1 unpaired electron makes a molecule or ion paramagnetic.')
+  })
+  it('paramagnetic, 1 unpaired (H2+): a magnet pulls it in', () => {
+    expect(plainSrc(g52('L5', 'h2-p1'))).toContain('H2+ is paramagnetic because it has 1 unpaired electron, so a magnet pulls it in.')
+  })
+  it('diamagnetic with a bond (N2): a magnet pushes it away, too weakly to see', () => {
+    expect(plainSrc(g52('L9', 'n2'))).toContain('N2 is diamagnetic: every electron is paired. A magnet pushes it away, but too weakly to see.')
+  })
+  it('bond order 0 (He2 in L5, Be2 in L7, Ne2 in L9): the right line says nothing about a magnet', () => {
+    for (const [lesson, entry, S, phase] of [['L5', 'he2', 'He2', 'independent'], ['L7', 'be2', 'Be2', 'faded'], ['L9', 'ne2', 'Ne2', 'faded']] as const) {
+      const t = plainSrc(g52(lesson, entry, phase))
+      expect(t, entry).toContain(`${S} is diamagnetic: every electron is paired.`)
+      expect(t, entry).not.toMatch(/magnet (pulls|pushes)/)
+    }
+  })
+  it('O2 in L10 keeps its merged Lewis line (unchanged by SOURCES)', () => {
+    const s = g52('L10', 'o2', 'faded')
+    expect(plainSrc(s)).toContain("O2 is paramagnetic because it has 2 unpaired electrons. Its Lewis structure pairs every electron, so it can't show this.")
+  })
+  // fix round 1 (design MS-2): the head's HTML carries the magnet, but its stamp (data-kv) does not, so the painter keeps
+  // the drawn head when the magnet arrives and syncStage sets it in place (headMag); check-mo guided reads the DOM
+  it('the magnet sits on the head after G5.2 on a species with a bond, and never on bond order 0', () => {
+    const at52 = (lesson: LessonId, entry: string, phase: Phase) => { const s = g52(lesson, entry, phase); return headMagSrc(s, A.speciesOf(s)!) }
+    expect(at52('L9', 'b2', 'independent')).toBe('paramagnetic')
+    expect(at52('L9', 'n2', 'independent')).toBe('diamagnetic')
+    for (const [lesson, entry, phase] of [['L5', 'he2', 'independent'], ['L7', 'be2', 'faded'], ['L9', 'ne2', 'faded']] as const) expect(at52(lesson, entry, phase), entry).toBe('')
+    expect(panelHtml(g52('L9', 'b2'))).toMatch(/data-mag="paramagnetic"[^>]*>.*class="mo-magnet"/s)
+    for (const [lesson, entry, phase] of [['L5', 'he2', 'independent'], ['L7', 'be2', 'faded'], ['L9', 'ne2', 'faded']] as const) expect(panelHtml(g52(lesson, entry, phase)), entry).not.toMatch(/data-mag=|class="mo-magnet"/)
+    // before G5.2 is answered there is no magnet; the head's stamp is the same before and after, so the painter keeps it
+    const open = toStep(at('L9', 'b2'), 'G5.2')
+    expect(headMagSrc(open, A.speciesOf(open)!)).toBe('')
+    const kvOf = (h: string) => /class="mo-head[^"]*"[^>]*data-kv="([^"]*)"/.exec(h)?.[1]
+    expect(kvOf(panelHtml(open))).toBeTruthy()
+    expect(kvOf(panelHtml(g52('L9', 'b2')))).toBe(kvOf(panelHtml(open)))
+  })
+  // fix round 2 (code R2-M1, lead ruling): the room comes at the Next into G5, and the head's stamp stays the same from
+  // G5.1's opening through G5.2's answer, so the painter never redraws the head inside G5
+  it('the head keeps the magnet\'s room from the Next into G5 on a species that will show one (data-magroom), never on bond order 0', () => {
+    expect(panelHtml(toStep(at('L9', 'b2'), 'G1b'))).not.toMatch(/data-magroom/)
+    expect(panelHtml(toStep(at('L9', 'b2'), 'G4.3'))).not.toMatch(/data-magroom/)
+    expect(panelHtml(toStep(at('L9', 'b2'), 'G5.1'))).toMatch(/data-magroom="streak"/)
+    expect(panelHtml(toStep(at('L9', 'b2'), 'G5.2'))).toMatch(/data-magroom="streak"/)
+    const kvOf = (h: string) => /class="mo-head[^"]*"[^>]*data-kv="([^"]*)"/.exec(h)?.[1]
+    const g51 = kvOf(panelHtml(toStep(at('L9', 'b2'), 'G5.1')))
+    expect(g51).toBeTruthy()
+    expect(kvOf(panelHtml(toStep(at('L9', 'b2'), 'G5.2')))).toBe(g51)
+    expect(kvOf(panelHtml(g52('L9', 'b2')))).toBe(g51)
+    expect(panelHtml(g52('L9', 'b2'))).toMatch(/data-magroom="streak"/)
+    expect(panelHtml(toStep(at('L5', 'he2'), 'G5.2'))).not.toMatch(/data-magroom/)
+    // L4 runs no G5.2, so no room is kept there
+    expect(panelHtml(toStep(at('L4', 'h2-m1'), 'G1b'))).not.toMatch(/data-magroom/)
+  })
+  it('the magnet beat is skipped on bond order 0 in every place G5.2 runs (shotVersion)', () => {
+    const ask = { shot: 'H7' as ShotId, part: 'magnet' }
+    for (const [lesson, phase, context, species] of [['L5', 'independent', 'step', 'He2'], ['L5', 'independent', 'spiral', 'He2'], ['L7', 'faded', 'step', 'Be2'], ['L9', 'faded', 'step', 'Ne2'], ['L13', 'worked', 'step', 'C2 4+'], ['L14', 'independent', 'step', 'Ne2'], ['L14', 'independent', 'step', 'Be2']] as const) {
+      for (const tier of ['full', 'lite', 'still'] as const) expect(shotVersion(ask, { lesson, phase, context, species, step: 'G5.2' }, tier), `${lesson} ${species} ${tier}`).toEqual({ play: null })
+    }
+    // a species with a bond still gets its magnet (L5 independent H2+: short; L14 N2: short)
+    expect(shotVersion(ask, { lesson: 'L5', phase: 'independent', context: 'step', species: 'H2+', step: 'G5.2' }, 'full')).toMatchObject({ play: 'H7', part: 'magnet', version: 'short' })
+    expect(shotVersion(ask, { lesson: 'L14', phase: 'independent', context: 'step', species: 'N2', step: 'G5.2' }, 'full')).toMatchObject({ play: 'H7', part: 'magnet', version: 'short' })
   })
 })

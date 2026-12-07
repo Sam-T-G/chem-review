@@ -157,6 +157,101 @@ async function guided(s, tag, tier) {
   await s.page.waitForFunction(() => !!document.querySelector('.mo [data-region="panel"] .mo-foot'), null, { timeout: 4000 }).catch(() => undefined)
   s.ok(await s.eval(() => !!document.querySelector('.mo [data-region="panel"] .mo-foot')), `${tag}: M1: after H3.forms the guided Next is there`)
   s.ok(await noSideScroll(s), `${tag}: no sideways scroll`)
+  // M-SRC fix round 1 (design w5-msrc MS-1, MS-2)
+  await magnetHold(s, tag, tier)
+}
+
+// ---- M-SRC fix rounds 1 and 2 (design gate w5-msrc MS-1, MS-2, MS-r2-1; code R2-M1, R2-m2): the magnet takes no room
+// in the head's row when it arrives. Its arrival must not resize the name, the rail or the streak marks, and the pair
+// view's atoms may move only by the 6 px lean on a paramagnetic species and not at all on a diamagnetic one (Q36: no
+// push; board-and-sim.md §9.2). Sampled every 100 ms, relative to the head.
+const B2 = { sigma2s: ['up', 'down'], 'sigma2s-star': ['up', 'down'], 'pi2p-y': ['up'], 'pi2p-z': ['up'] }
+async function magnetHold(s, tag, tier) {
+  // fix round 2 (code R2-M1, lead ruling): sampled from G5.1's answer, through G5.2's opening and pick, to past the
+  // magnet's end. The head must never be redrawn (no is-new inflate), keep every piece's place and size, keep
+  // every streak mark whole inside its own box (the head clips, so overflow reads 0; design MS-r2-1), and carry the
+  // magnet with data-mag from syncStage at the end (R2-m2). The room comes at the Next into G5, so G5.1 already has it.
+  const read = () => s.eval(() => {
+    const h = document.querySelector('.mo .mo-head')
+    if (!h) return null
+    const hb = h.getBoundingClientRect()
+    const box = (sel) => {
+      const e = h.querySelector(sel)
+      if (!e || getComputedStyle(e).display === 'none') return null
+      const r = e.getBoundingClientRect()
+      // text cut (an ellipsis) is read on the name only: the slot holds the pair view and the magnet as visible overflow
+      return [Math.round((r.left - hb.left) * 2) / 2, Math.round(r.width * 2) / 2, ...(sel === '.mo-hname' ? [e.scrollWidth > e.clientWidth + 1 ? 'cut' : 'whole'] : [])]
+    }
+    const marks = [...h.querySelectorAll('.mo-streak i')].map((e) => { const r = e.getBoundingClientRect(); return [Math.round((r.left - hb.left) * 2) / 2, Math.round(r.width * 2) / 2, Math.round(r.height * 2) / 2] })
+    const atoms = [...h.querySelectorAll('.mo-pv-atom')].map((e) => e.getBoundingClientRect().left - hb.left)
+    // against the head's content box: the phone head's 16 px side padding is where the panel clips what spills (r2: B2's
+    // third mark at 378 to 390 of a 390 px head showed nothing past 374)
+    const cs = getComputedStyle(h)
+    const inL = parseFloat(cs.paddingLeft) || 0
+    const inR = hb.width - (parseFloat(cs.paddingRight) || 0)
+    const cut = marks.filter((m) => m[0] < inL - 0.5 || m[0] + m[1] > inR + 0.5 || m[1] < m[2] - 0.5).length
+    // the painter rebuilds the region's HTML on every paint (kit/painter.ts): a head whose stamp is unchanged comes back
+    // is-same and still; a redrawn head comes back is-new and inflates (its own animation), which carries the pair view
+    return { same: !h.classList.contains('is-new') && h.getAnimations().length === 0, room: h.dataset.magroom ?? '', mag: h.dataset.mag ?? '', w: Math.round(inR), name: box('.mo-hname'), formula: box('.mo-formula'), slot: box('.mo-pv-slot'), rail: box('.mo-rail'), streak: box('.mo-streak'), marks, cut, atoms, magnet: !!h.querySelector('.mo-magnet') }
+  })
+  const tag0 = async () => {}
+  for (const c of [{ entry: 'b2', fill: B2, pick: 'paramagnetic', lean: 6, marks: ['pi2p-y', 'pi2p-z'] }, { entry: 'n2', fill: N2, pick: 'diamagnetic', lean: 0, marks: [] }]) {
+    await setUp(s, { lesson: 'L9', phase: 'independent', entry: c.entry, step: 'G5.1', settled: UPTO('G4.3'), fill: c.fill })
+    await s.wait(900)
+    await tag0()
+    const before = await read()
+    const samples = []
+    const sample = async (n) => { for (let i = 0; i < n; i++) { await s.wait(100); samples.push(await read()) } }
+    for (const k of c.marks) await tapOrbital(s, k)
+    await s.press('.mo [data-k="g51-btn"] [data-act="check"]', { after: 0 })
+    await sample(14)
+    const g51 = await s.eval(() => window.__mo.store.getState().answers['G5.1']?.right === true)
+    await s.page.waitForFunction(() => document.querySelectorAll('.mo [data-act="pick"]').length === 2, null, { timeout: 4000 }).catch(() => undefined)
+    await s.press(`.mo [data-act="pick"][data-v="${c.pick}"]`, { after: 0 })
+    await sample(24)
+    const after = samples[samples.length - 1]
+    s.ok(!!before && before.room !== '' && g51, `${tag}: R2-M1: on ${c.entry} G5.1 opens with the magnet's room already kept and is answered right (room '${before?.room}', G5.1 right ${g51})`)
+    s.ok(samples.length > 30 && samples.every((x) => x?.same), `${tag}: R2-M1: on ${c.entry} the head is never redrawn from G5.1's answer through the magnet (no is-new inflate; ${samples.filter((x) => !x?.same).length} of ${samples.length} samples on a redrawn head)`)
+    const keys = ['name', 'formula', 'slot', 'rail', 'streak', 'marks']
+    const moved = keys.filter((k) => samples.some((x) => JSON.stringify(x?.[k]) !== JSON.stringify(before?.[k])))
+    s.ok(!!after && after.magnet && !moved.length, `${tag}: MS-1: on ${c.entry} from G5.1's answer through the magnet the head's name, formula, slot, rail and streak marks keep their place and size (changed: ${moved.map((k) => `${k} ${JSON.stringify(before?.[k])} → ${JSON.stringify(samples.find((x) => JSON.stringify(x?.[k]) !== JSON.stringify(before?.[k]))?.[k])}`).join('; ') || 'none'})`)
+    const x0 = before?.atoms?.[0] ?? NaN
+    const dx = samples.filter((x) => x?.atoms?.length).map((x) => Math.round((x.atoms[0] - x0) * 10) / 10)
+    const lo = Math.min(...dx)
+    const hi = Math.max(...dx)
+    s.ok(dx.length > 30 && lo >= -1 && hi <= c.lean + 1, `${tag}: MS-2: on ${c.entry} the pair view's atoms move only ${c.lean ? 'toward the magnet by the 6 px lean' : 'not at all'} from G5.1's answer through the magnet (dx ${lo} to ${hi} px over ${dx.length} samples)`)
+    s.ok(after?.mag === c.pick, `${tag}: R2-m2: on ${c.entry} syncStage sets data-mag="${c.pick}" on the kept head (${after?.mag || 'none'})`)
+    s.ok(!!before && before.cut === 0 && after?.cut === 0 && after.marks.length > 0, `${tag}: MS-r2-1: on ${c.entry} every streak mark sits whole and round inside the head's box with the room kept (${after?.marks.length} marks in ${after?.w} px; cut ${before?.cut} before, ${after?.cut} after: ${JSON.stringify(after?.marks)})`)
+    // n-1 (design w5-msrc; final re-check of ruling 6): on a phone, after B2's and N2's right lines, Next's glow ring is read
+    // at its painted edge (the kit halo's rect plus its largest box-shadow spread and blur) and must sit in view and at
+    // least 2 px clear of the right line box's border above it
+    if (s.touch) {
+      const f = await s.eval(() => {
+        const b = document.querySelector('.mo .mo-footrow [data-act]')?.getBoundingClientRect()
+        const p = document.querySelector('.mo [data-k="right-G5.2"]')
+        const fb = p && (p.classList.contains('mb-fb') ? p : p.querySelector('.mb-fb') ?? p)
+        const r = fb?.getBoundingClientRect()
+        if (!b || !r) return null
+        const ring = [...document.querySelectorAll('.mb-halo.is-on')].map((e) => {
+          const q = e.getBoundingClientRect()
+          const ext = Math.max(0, ...[...getComputedStyle(e).boxShadow.matchAll(/(-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px/g)].map((m) => Math.abs(parseFloat(m[4])) + Math.abs(parseFloat(m[3]))))
+          return { top: q.top - ext, bottom: q.bottom + ext, left: q.left - ext, right: q.right + ext, ext }
+        }).find((q) => q.left <= b.left + 1 && q.right >= b.right - 1 && q.top <= b.top + 1 && q.bottom >= b.bottom - 1)
+        return ring ? { ringTop: Math.round(ring.top * 2) / 2, ringBottom: Math.round(ring.bottom * 2) / 2, ext: ring.ext, button: [Math.round(b.top), Math.round(b.bottom)], lineBottom: Math.round(r.bottom * 2) / 2, h: window.innerHeight } : { ring: false, button: [Math.round(b.top), Math.round(b.bottom)] }
+      })
+      s.ok(!!f?.ringBottom && f.ringBottom <= f.h, `${tag}: n-1: after ${c.entry}'s right line, Next's glow ring is whole in view below (${JSON.stringify(f)})`)
+      s.ok(!!f?.ringTop && f.ringTop >= f.lineBottom + 2, `${tag}: n-1: Next's glow ring clears the right line box's border above it by at least 2 px (${JSON.stringify(f)})`)
+    }
+  }
+  // He2 (bond order 0, lead ruling 2): no room, the name kept on a desktop, every streak mark whole, no magnet after G5.2
+  await setUp(s, { lesson: 'L5', phase: 'independent', entry: 'he2', step: 'G5.2', settled: UPTO('G5.1'), fill: FILL.he2 })
+  await s.wait(900)
+  await tag0()
+  const he = await read()
+  await s.press('.mo [data-act="pick"][data-v="diamagnetic"]', { after: tier === 'still' ? 600 : 2400 })
+  const he2 = await read()
+  s.ok(!!he && he.room === '' && (s.touch || (!!he.name && he.name[2] === 'whole')), `${tag}: ruling 2: He2 keeps no magnet room${s.touch ? '' : ' and its whole name'} (room '${he?.room}', name ${JSON.stringify(he?.name)})`)
+  s.ok(!!he && he.cut === 0 && he2?.cut === 0 && !he2.magnet && he2.mag === '', `${tag}: MS-r2-1: He2's streak marks sit whole inside the head before and after G5.2, with no magnet (cut ${he?.cut}/${he2?.cut}, magnet ${he2?.magnet}, data-mag '${he2?.mag}': ${JSON.stringify(he2?.marks)})`)
 }
 
 async function extras(s, tag, tier) {
@@ -515,6 +610,36 @@ async function waitQuiet(s, tier, ms) {
 
 /** `on(id)`: whether this session runs row `id` (P-CHECKS: layout rows in Still, film and flow rows in Full,
  *  scripts/lib/check-plan.mjs LAND_ROWS). Setup and presses that a later row reads run either way. */
+/** Whether the head at this case's G5.1 is a narrow one (content box under 330 px; D-0049). */
+async function narrowHead(s, c) {
+  await setUp(s, { lesson: c.lesson, phase: c.phase, entry: c.entry, step: 'G5.1', settled: UPTO('G4.4'), fill: c.fill, predictions: c.predictions })
+  await s.wait(500)
+  return s.eval(() => { const h = document.querySelector('.mo .mo-head'); if (!h) return false; const cs = getComputedStyle(h); return h.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) < 330 })
+}
+/** Item 1 in a narrow phone head (D-0049): d sampled from G5.1's opening through the magnet's film never changes, d >= 21,
+ *  and after the film the head holds one pair view with its sticks and no '?'. */
+async function item1Narrow(s, tag, c) {
+  await setUp(s, { lesson: c.lesson, phase: c.phase, entry: c.entry, step: 'G5.1', settled: UPTO('G4.4'), fill: c.fill, predictions: c.predictions })
+  await s.wait(900)
+  const d0 = (await headRead(s)).d
+  const ds = [d0]
+  const sample = async (n) => { for (let i = 0; i < n; i++) { await s.wait(100); ds.push((await headRead(s)).d) } }
+  for (const k of c.lone) await tapOrbital(s, k)
+  await s.press('.mo [data-k="g51-btn"] [data-act="check"]', { after: 0 })
+  await sample(14)
+  if ((await openG52(s, 0)) === 'neither') {
+    s.ok(false, `${tag}: item 1 (D-0049): on ${c.entry} neither G5.2's two choices nor the Next after H7 is drawn, so there is no magnet to play`)
+    return
+  }
+  await sample(10)
+  await s.press(`.mo [data-act="pick"][data-v="${c.pick}"]`, { after: 0 })
+  await sample(24)
+  await afterFilm(s)
+  const h = await headRead(s)
+  ds.push(h.d)
+  const moved = ds.filter((d) => Math.abs(d - d0) > 0.5)
+  s.ok(h.pvs === 1 && !h.qSeen && h.bo === c.bo && h.chipBo === c.bo && d0 >= 21 && !moved.length, `${tag}: item 1 (D-0049, a head under 330 px): from the Next into G5 through the magnet on ${c.entry} the pair view keeps d ${d0} (at least 21; ${moved.length} of ${ds.length} samples off: ${JSON.stringify([...new Set(ds)])}), one view, no '?', bond order ${c.bo} as the strip says (${JSON.stringify(h)})`)
+}
 async function land(s, tag, tier, on) {
   const phone = !!s.touch
   s.ok(await open(s, tier), `${tag}: /mo opens`)
@@ -622,9 +747,18 @@ async function land(s, tag, tier, on) {
     })
     s.ok(!!marks && marks.length === 6 && marks.every((x) => x.near >= 6 && !x.parallel), `${tag}: item 5: no pair mark lies within 6 px of a bond line or runs beside one within 10 px (${JSON.stringify(marks)})`)
   }
-  // item 1: after the magnet's film the head holds one pair view with its sticks, at d 44 / 30 (O2 in L10, N2 in L5)
+  // item 1: after the magnet's film the head holds one pair view with its sticks, at d 44 / 30 (O2 in L10, N2 in L5).
+  // D-0049 (lead ruling 2026-12-06, M-SRC): in a phone head under 330 px wide (320 x 568, 844 x 340) the pair view's slot
+  // is set at the Next into G5, so d may be under 30 there (at least 21); the row then samples d from G5.1's opening
+  // (the head as the Next into G5 lays it) through G5.1's answer, G5.2's opening and pick and the magnet's film, and d
+  // must not change (PM item 1's intent: the view never shrinks while the magnet arrives). 330 px and wider: d 30 as before.
   if (on('item1')) {
-    for (const c of [{ lesson: 'L10', phase: 'faded', entry: 'o2', fill: FILL.o2, pick: 'paramagnetic', bo: 2, predictions: PRED }, { lesson: 'L5', phase: 'independent', entry: 'n2', fill: N2, pick: 'diamagnetic', bo: 3 }]) {
+    for (const c of [{ lesson: 'L10', phase: 'faded', entry: 'o2', fill: FILL.o2, pick: 'paramagnetic', bo: 2, predictions: PRED, lone: ['pi2p-star-y', 'pi2p-star-z'] }, { lesson: 'L5', phase: 'independent', entry: 'n2', fill: N2, pick: 'diamagnetic', bo: 3, lone: [] }]) {
+      const narrowHere = phone && (await narrowHead(s, c))
+      if (narrowHere) {
+        await item1Narrow(s, tag, c)
+        continue
+      }
       await setUp(s, { lesson: c.lesson, phase: c.phase, entry: c.entry, step: 'G5.2', settled: UPTO('G5.1'), fill: c.fill, predictions: c.predictions })
       // the row needs G5.2's choices: on a phone O2 shows them, or the Next after H7 that opens them
       if (phone && c.lesson === 'L10' && (await openG52(s, 600)) === 'neither') {

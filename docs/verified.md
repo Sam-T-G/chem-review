@@ -2,6 +2,45 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-07: M-SRC landing fix, the finger snap after a lift (builder session, team mo)
+
+On `mo/sources` at a9531d8; `CI=true pnpm verify` exit 0 (3217 tests). Red first on ff5474d's build: `check-mo land 390x664 still` 55 passed, 2 failed (the +45 px finger-scroll row, O2's line at 433 under a 446 edge, and the -70 px row, GD11). Cause, found with a probe in the M-SRC scratch (`probe/`): the browser fires pointercancel on a touch pointer when it takes the touch over for scrolling, and the panel's end-of-touch listener took that as the lift, so a finger scroll never counted as moved and no snap ran after it (on e86e337 the +45 row passed only because the panel started at 0). Fixed in `src/modules/mo/ui/panel.ts`: a touch ends at touchend or touchcancel.
+- Browser on a9531d8 (build served on 5264): land 390x664 Still 57/0; land at 1360x840, 390x664, 375x548, 320x568, 844x340 Full and Still 268 passed, 2 failed (the -70 px row at 375x548 Still, GD11, and the hand-off row at 1360x840 Full, which passed on a rerun: land 1360x840 Full 37/0); still at the five sizes 221/0; guided 278/0 at 1360x840 and 390x664 Full and Still, 270/0 at 375x548, 320x568, 844x340 Full.
+
+## 2026-12-06: M-SRC landing fix, G5.2's right line at S1 + 120 ms (builder session, team mo)
+
+On `mo/sources` at 18a5f35; `CI=true pnpm verify` exit 0 (3217 tests). Red first on c107678's build: `check-mo shots 1360x840 full --only=magnet` 5 passed, 1 failed (N2's right line 76 ms before S1 + 120; the lead's landing run had O2's too, 90 ms). Cause: the line inflated after the painter's `--wait`, which is 0.14 s only while a piece leaves; once the head was kept on the answer, nothing left on a desktop. Fixed in `src/modules/mo/mo.css` with `rightLineAfter` in `src/modules/mo/timing.ts`: the G5.2 right line waits at least 120 ms (`steps-g4-g7.md` §5.2).
+- Browser on 18a5f35 (build served on 5264): `check-mo shots` at 1360x840, 390x664, 375x548, 320x568, 844x340 Full and Still 569 passed, 29 failed, the same 29 rows as the lead's landing run on c107678 (567/31), whose other two were the magnet rows; guided 1360x840 Full and Still 141/0.
+
+## 2026-12-06: M-SRC landing fix, Next's ring in Still at 375x548 (builder session, team mo)
+
+On `mo/sources` at 46c0250 (on the merged tip e86e337); `CI=true pnpm verify` exit 0 (3217 tests). Red first on e86e337's build: `check-mo still 375x548` 44 passed, 1 failed (N2's Next at 488 to 540 of 548, ring to 550.5). Cause: the snap that runs a frame after a paint on a scrolled phone panel counted the foot in view with no room for its ring and took Next back to 8 px from the bottom. Fixed in `src/modules/mo/ui/panel.ts`: `revealFoot` and that snap keep 11 px under the foot's lowest edge (`FOOT_ROOM_PX`, `footBottom`).
+- Browser on 46c0250 (build served on 5264): still 45/0 at 375x548 and 176/0 at 1360x840, 390x664, 320x568, 844x340; guided 278/0 at 1360x840 and 390x664 Full and Still, 270/0 at 375x548, 320x568, 844x340 Full.
+
+## 2026-12-06: M-SRC, D-0049's item 1 row and ruling 6's ring (builder session, team mo)
+
+On `mo/sources` at b8e424c; `CI=true pnpm verify` exit 0 (2911 tests). Red first: land item 1's narrow-head row (D-0049) on 5981b73's build at 844x340 and 320x568 (4 rows: the sampled d ran 12 to 31 as the head re-inflated mid-G5); the n-1 ring rows (Next's ring read at the halo's painted edge, at least 2 px clear of the right line's border and inside the view) on 23e1d2b's build at 390x664, 375x548, 320x568, 844x340 (9 failed: the ring 2 to 3.5 px over the border, and past the bottom at 390x664).
+- Browser on b8e424c (build served on 5264): guided 360/0 at 390x664, 375x548, 320x568, 844x340 Full; guided 278/0 at 1360x840 and 390x664 Full and Still; land 112/4 at 844x340 and 320x568 Full (the four are item 9 GD11 cuts; item 1 passes); land 96/1 at 1360x840 and 390x664 (item 9 at 390x664 Still, GD11).
+
+## 2026-12-06: M-SRC fix round 2 (builder session, team mo)
+
+On `mo/sources` at 8dbe5a6; `CI=true pnpm verify` exit 0 (2911 tests). New asserts red first on 5981b73's build (`check-mo guided` at 1360x840, 390x664, 375x548, 320x568, 844x340: 57 failed): the room at G5.1's opening, the head never redrawn from G5.1's answer through the magnet, the head's pieces and the pair view held still over that span, data-mag on the kept head, every streak mark whole in the head's content box, He2 with no room and its name, Next's ring clear above (4 px on 5981b73). `tests/mo-flow.test.ts`: the head's stamp the same from G5.1 to G5.2's answer, red with the room only from G5.2.
+- Browser on 1f4af38/8dbe5a6 (build served on 5264): guided 264/0 at 375x548, 844x340, 320x568; still 84/0; extras 78/0; predict 27/0; terms 390x664 56/0; phone 217/0; desktop 33/0; land 96/1 at 1360x840 and 390x664 (item 9 at 390x664 Still, the GD11 debt); land 108/8 at 844x340 and 320x568 (five item 9 cuts as on 15696f8, and three item 1 rows: the pair view at d 21 to 28, not 30, where the head is under 330 px; see the M-SRC return); extras 69/5 at the small sizes (the base's five; the m6 head rows now fail only on the slot's 132 px, every piece whole); predict 844x340 1 failed (PR-O2-LEWIS, as on 15696f8). On 8dbe5a6: guided 276/0 at 1360x840 and 390x664 (the corrected R2-M1 assert red on 5981b73: 14 of 38 samples on a re-inflating head). Evidence `scripts/evidence.mjs M-SRC --plan mo-src` at 1360x840, 390x664, 375x548, 320x568 and 844x340 (M-SRC scratch `evidence-r3/`).
+- Not run: motion, found-motion, lite, 3d.
+
+## 2026-12-06: M-SRC fix round 1 (builder session, team mo)
+
+On `mo/sources` at 5993622; `CI=true pnpm verify` exit 0 (2911 tests). New asserts seen red first: `check-mo guided` MS-1 and MS-2 (the head's name, slot, rail and streak marks keep their place and size when the magnet arrives; the pair view's atoms move only by the 6 px lean on B2 and not at all on N2) red on the 15696f8 build, 8 failed at 1360x840 and 390x664 (name cut to 18 px, marks squashed to 4.5 px, atoms moved 20 to 80 px); n-1 (Next whole with its glow ring at 390x664) red on 741c9ff, bottom 658 of 664; `tests/mo-termcards.test.ts` M-SRC (no magnet beside a bond order 0 species on a card) red before `terms.ts`'s change.
+- Browser on 5993622 (build served on 5264): guided 255/0 (1360x840 and 390x664) and 154/0 (844x340, 320x568); still 63/0; predict 27/0; extras 78/0; terms 390x664 56/0; phone 217/0; land 91/2 at 1360x840 and 390x664 (item 9 at 390x664 Still, the GD11 debt; the hand-off row at 1360x840 Full missed once and passed on a rerun, land 1360x840 Full 37/0); land 111/5 at 844x340 and 320x568, the same five item 9 cuts as the 15696f8 build; extras 69/5 at the small sizes (the WF1 head-fit rows and WF2's G3 term button, the base's five); predict at 844x340 1 failed (Next under the pinned Lewis drawing on PR-O2-LEWIS; the 15696f8 build fails the same). On 890a73f: found 130/0, found-items 49/0, practice 62/0, extras-x 65/0, desktop 33/0, terms 320x568 28/0; map 72/2 (the 17-row base debt).
+- Evidence: `scripts/evidence.mjs M-SRC --plan mo-src` at 1360x840 and 390x664, in the M-SRC scratch folder `evidence-r2/`.
+- Not run: motion, found-motion, lite, 3d.
+
+## 2026-12-05: M-SRC, the sourced research's changes (builder session, team mo)
+
+On `mo/sources` from lead/mo-hooks d1d75ba; `CI=true pnpm verify` exit 0 (2908 tests). New tests seen red first (scratch `red-run.log`: 20 failed): `tests/mo-src.test.ts` (G5.2 lines and the bond order 0 rule, `againstMeasured` from the measured values, the guard sweep over every guided and practice strength and length item with a planted case, the L2 and L3 lines) and the M-SRC section of `tests/mo-flow.test.ts` (the G5.2 line and the magnet on the panel head, `shotVersion` on bond order 0).
+- Browser (build of 3f530ea served on 5264, shared line, 4 slots): guided 246/0, found 509/0, found-items 197/0, still 54/0, practice 248/0 (1360x840 and 390x664, Full and Still); extras 78/0, predict 27/0 (both sizes); terms 390x664 56/0; desktop 33/0; phone 217/0; extras-x 390x664 Full 65/0; land 96/1 (item 9 at 390x664 Still, the GD11 debt P-CHECKS recorded, on O2's unchanged L10 line); map 390x664 Full 72/2 (the map now has 17 rows with X1 and X2 from M-EXTRAS at the base d1d75ba; the check still expects 15; untouched here). Not run: motion and found-motion (timing rows, the lead's solo runs), lite, 3d, and the 844x340 and 320x568 round (the line took about an hour per run).
+- No new browser assert; the `mo-src` evidence plan throws if He2's head shows a magnet.
+
 ## 2026-12-05: M-FREE give-away rows for L12's ions and L13's distance (builder session, team mo)
 
 On `mo/free` (round 2, ae1e499, and the final round F-R3 on top of a1926b0); `CI=true pnpm verify` exit 0 each time.

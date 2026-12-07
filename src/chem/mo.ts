@@ -806,6 +806,21 @@ export function rank(list: readonly MoSpecies[], key: RankKey): Ranking {
   return { key, groups, noBond, mixedElements }
 }
 
+/** Pairs whose measured values run against the bond order rule (plan SOURCES-2026-11-30 §Q37; docs/chemistry/sources.md;
+ *  lead ruling 2026-11-30): Li2⁺'s bond is stronger than Li2's (CRC, Luo, D°298 137.3 vs 105.0 kJ/mol) and C2⁻'s bond
+ *  is longer than C2's (NIST WebBook re 1.26821 vs 1.24253 Å). No item asks the rule on such a pair. moKey text. */
+export const MEASURED_AGAINST_RULE: Readonly<Record<'strength' | 'length', readonly (readonly [string, string])[]>> = {
+  strength: [['li2', 'li2-p1']],
+  length: [['c2', 'c2-m1']],
+}
+/** Whether ranking `list` by `key` would put a pair of MEASURED_AGAINST_RULE in a question of its kind. Stability is
+ *  read with strength (both follow the bond energy); a bond order ranking is the course model and never guarded. */
+export function againstMeasured(list: readonly MoSpecies[], key: RankKey): boolean {
+  if (key === 'bond-order') return false
+  const keys = new Set(list.map(moKey))
+  return MEASURED_AGAINST_RULE[key === 'bond-length' ? 'length' : 'strength'].some(([a, b]) => keys.has(a) && keys.has(b))
+}
+
 // ---- one atom's boxes
 
 const ATOM_GROUPS: readonly (readonly AtomBox[])[] = [['1s'], ['2s'], ['2p-x', '2p-y', '2p-z']]

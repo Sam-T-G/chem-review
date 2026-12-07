@@ -74,6 +74,15 @@ export const para = (s: MoSpecies): boolean => fill(s).unpaired > 0
 export const dia = (s: MoSpecies): boolean => fill(s).unpaired === 0
 export const onOrder = (s: MoSpecies, o: MoOrder): boolean => orderFor(s) === o
 export const element = (s: MoSpecies, el: MoAtom): boolean => s.atoms[0] === el && s.atoms[1] === el
+/** G5.2's right line by the species (steps-g4-g7.md §5.2; M-SRC: SOURCES-2026-11-30 §Q36's lines from OS 8.4): para
+ *  says a magnet pulls it in, dia that a magnet pushes it away too weakly to see; bond order 0 keeps the line with no
+ *  magnet (OS 8.4: Be2 and Ne2 "do not exist" and helium "exists as discrete atoms"; every bond order 0 species of the pool has 0 unpaired). O2 in L10
+ *  has its own line (ui/panel.ts). Word ids of words-steps.ts. */
+export function g52RightId(s: MoSpecies): 'w.g5-2.right.para' | 'w.g5-2.right.para-one' | 'w.g5-2.right.dia' | 'w.g5-2.right.dia-nobond' {
+  const f = fill(s)
+  if (f.unpaired === 0) return f.bondOrder === 0 ? 'w.g5-2.right.dia-nobond' : 'w.g5-2.right.dia'
+  return f.unpaired === 1 ? 'w.g5-2.right.para-one' : 'w.g5-2.right.para'
+}
 /** Filling the other period 2 order gives a different unpaired count. */
 export function orderChangesMagnetism(s: MoSpecies): boolean {
   const other = otherOrder(orderFor(s))
@@ -163,11 +172,16 @@ const PERIOD1_G2: ShotRule = { shot: 'H5', part: 'pick', contexts: STEP_SPIRAL, 
 /** S-15: a filled-in G2 (L7, L8, and period 1 before L9) plays nothing; the draw-in (DS §4.8) is the film. In the
  *  lists of L2 to L8 (where G2 is P), so a filled-in G2 from L9 on falls to R5's end frame. */
 const FILLED_IN_G2: ShotRule = { shot: 'H5', contexts: ['filled-in'], play: 'none' }
+/** M-SRC (SOURCES-2026-11-30 §Q36, lead ruling 2026-11-30): no magnet beat on a bond order 0 species. OS 8.4 says Be2
+ *  and Ne2 "do not exist" and helium "exists as discrete atoms", so the app never shows a magnet acting on one. Typed by hand: He2, Be2, Ne2 (OS 8.4), C2 4+
+ *  (S29) and the pool's 4 and 16 electron ions (derived); every context, first in each list that names `H7.magnet`. */
+export const BOND_ORDER_0_MAGNET: ShotRule = { shot: 'H7', part: 'magnet', species: ['He2', 'Be2', 'Ne2', 'C2 4+', 'H2 2-', 'Li2 2-', 'B2 2+', 'F2 2-'], play: 'none' }
 /** Every lesson gate closes with H9 (ladder §2.3); L14 has its own gate rule. */
 const GATE_H9: ShotRule = { shot: 'H9', part: 'main', contexts: ['gate'], play: 'full' }
 
 /** The module-wide rules, read after the lesson's own list (platform.md §6.1 exceptions table). */
 export const MODULE_SHOTS: readonly ShotRule[] = [
+  BOND_ORDER_0_MAGNET,
   SHORT_FORM_G2,
   PERIOD1_G2,
   // H9's other places (ladder §2.3; DS §5.2 H9 "Other places"; RULINGS X-M2)
@@ -404,6 +418,7 @@ export const LESSONS: Readonly<Record<LessonId, Lesson>> = {
     shots: [FILLED_IN_G2, 
       { shot: 'H-BOND', contexts: STEP_SPIRAL, step: 'G4.3', play: 'short' },
       { shot: 'H3', part: 'apart', contexts: STEP_SPIRAL, species: 'He2', step: 'G4.4', play: 'short' },
+      BOND_ORDER_0_MAGNET,
       // S-3: the magnet, full where magnetism is taught (worked, faded), short in the independent phase
       { shot: 'H7', part: 'magnet', phases: ['worked', 'faded'], contexts: STEP, step: 'G5.2', play: 'full' },
       { shot: 'H7', part: 'magnet', contexts: STEP_SPIRAL, step: 'G5.2', play: 'short' },
@@ -503,6 +518,7 @@ export const LESSONS: Readonly<Record<LessonId, Lesson>> = {
       { shot: 'H5', part: 'pick', contexts: STEP_SPIRAL, step: 'G2', play: 'short' },
       { shot: 'H-BOND', contexts: STEP_SPIRAL, play: 'short' },
       { shot: 'H7', part: 'main', contexts: STEP, species: 'O2', step: 'G5.1', play: 'full' },
+      BOND_ORDER_0_MAGNET,
       // S-4: the magnet on O2 is full here (steps-g4-g7.md §5.2)
       { shot: 'H7', part: 'magnet', contexts: STEP, species: 'O2', step: 'G5.2', play: 'full' },
       GATE_H9,
@@ -614,6 +630,7 @@ export const LESSONS: Readonly<Record<LessonId, Lesson>> = {
       { shot: 'H3', part: 'apart', contexts: STEP, play: 'short' },
       { shot: 'H5', part: 'pick', contexts: STEP, play: 'short' },
       { shot: 'H6', part: 'order', contexts: STEP, play: 'short' },
+      BOND_ORDER_0_MAGNET,
       { shot: 'H7', part: 'magnet', contexts: STEP, play: 'short' },
       { shot: 'H8', contexts: STEP, play: 'short' },
       { shot: 'H-BOND', contexts: STEP, play: 'short' },

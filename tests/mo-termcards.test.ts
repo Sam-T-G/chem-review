@@ -1484,3 +1484,31 @@ function sheetScreens(): Ctx[] {
 }
 ALL.push(...sheetScreens())
 // ---- end M-PRACTICE
+
+// ---- M-SRC fix round 1 (review w5-msrc-code M1): no card draws a magnet beside a bond order 0 species. OS 8.4: Be2 and
+// Ne2 "do not exist" and helium "exists as discrete atoms" (plan SOURCES-2026-11-30 §Q36); the lead ruled the magnet off
+// every bond order 0 species (BUILD-LOG 2026-11-30), and flow.ts BOND_ORDER_0_MAGNET keeps it off the head.
+describe('M-SRC: no magnet beside a bond order 0 species on a key-term card', () => {
+  type Lv = { kind: 'levels'; species: string | null; magnet?: 'para' | 'dia' }
+  const levelsOf = (p: unknown): Lv[] => {
+    const x = p as { kind?: string; a?: unknown; b?: unknown }
+    if (!x || typeof x !== 'object') return []
+    if (x.kind === 'levels') return [x as Lv]
+    if (x.kind === 'two') return [...levelsOf(x.a), ...levelsOf(x.b)]
+    return []
+  }
+  // typed from the sources: He2 (OS 8.4: bond order "would be zero"), Be2 and Ne2 (OS 8.4: "a bond order of 0"), C2 4+ (S29)
+  const BO0 = new Set(['he2', 'be2', 'ne2', 'c2-p4', 'h2-m2', 'li2-m2', 'b2-p2', 'f2-m2'])
+  it('the sweep sees the magnetism cards with a magnet drawn (so a clean sweep means something)', () => {
+    let drawn = 0
+    for (const c of ALL) for (const id of ['paramagnetic', 'diamagnetic'] as const) drawn += levelsOf(cardFor(id, c.state)?.picture).filter((l) => l.magnet).length
+    expect(drawn).toBeGreaterThan(10)
+  })
+  it('every screen: the paramagnetic and diamagnetic cards draw no magnet beside He2, Be2, Ne2 or another bond order 0 species', () => {
+    const bad = new Set<string>()
+    for (const c of ALL) for (const id of ['paramagnetic', 'diamagnetic'] as const) {
+      for (const l of levelsOf(cardFor(id, c.state)?.picture)) if (l.magnet && l.species && BO0.has(l.species)) bad.add(`${id}: ${l.species} with a ${l.magnet} magnet (first on ${c.name})`)
+    }
+    expect([...bad]).toEqual([])
+  })
+})

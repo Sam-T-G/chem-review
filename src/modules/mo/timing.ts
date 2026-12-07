@@ -126,6 +126,9 @@ export const TIMING = {
   h4Pop: t(320, 'foundations.md §4.7 H4 table (RULINGS X-M7)'),
   /** A right count settles, then its reveal line inflates (DS §4.10 S1: the line 120 ms after the pop). */
   countLine: t(120, 'DS §4.10 S1'),
+  /** G5.2's right line inflates this long after the pick's commit (S1), before the magnet starts at the payoff + 440
+   *  (M-SRC: once the head stopped being redrawn on the answer, nothing left on a desktop and the line came at once). */
+  rightLineAfter: t(120, 'steps-g4-g7.md §5.2 (the line 120 ms after the payoff); DS §4.10 S1'),
   /** An L0 arrow grows from the box floor in Lite (Full: `grow`). */
   landLite: t(200, 'DS §4.2 step 4 (Lite)'),
   /** The hand's hold on each target of a tap round (DS §4.12). */

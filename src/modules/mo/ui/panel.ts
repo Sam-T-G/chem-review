@@ -17,7 +17,7 @@ import * as A from '../actions'
 import type { Answer, State } from '../actions'
 import { coachShown, formula, slots as slotsOf, type CoachCase, type Face } from '../coach'
 import { cueName, cueSelector, type CueView } from '../cue'
-import { LESSON_IDS, LESSONS, placeSpecies, type ShotContext, type SubStep } from '../flow'
+import { g52RightId, LESSON_IDS, LESSONS, placeSpecies, type ShotContext, type SubStep } from '../flow'
 import type { CheckReport, PartCtx } from '../plug'
 import { decorateHtml, makeRich } from '../terms'
 // M-EXTRAS
@@ -225,13 +225,27 @@ function head(s: State, sp: MoSpecies, inner = ''): string {
   const lad = A.here(s)
   const need = s.lesson && lad.phase === 'independent' ? LESSONS[s.lesson].streak * (s.lesson === 'L14' ? A.L14_RUN : 1) : 0
   const marks = need && need <= 15 ? `<span class="mo-streak" data-k="streak" aria-label="${lad.streak.count} / ${need}">${Array.from({ length: need }, (_, i) => `<i data-on="${i < lad.streak.count ? 1 : 0}"></i>`).join('')}</span>` : ''
-  // the pair view (diagram/pairview.ts) is mounted into its slot after each paint; the magnet sits at its right once
-  // G5.2 is settled on a paramagnetic species (H7's second payoff, DS §3 Magnet)
-  const mag = s.step && A.settled(s.answers['G5.2']) ? fill(sp).magnetism : ''
+  // the pair view (diagram/pairview.ts) is mounted into its slot after each paint. The magnet (headMag) is drawn in the
+  // same slot, but left out of the head's stamp (kv), so its arrival never makes the painter redraw the head (a redrawn
+  // head inflates and carries the pair view with it: design w5-msrc MS-2); syncStage sets it on the kept head instead
+  const mag = headMag(s, sp)
+  // M-SRC fix rounds 1 and 2 (design MS-1, MS-2; code R2-M1, lead ruling): the magnet's room is kept from the Next
+  // into G5 on, on a species that will show one (it runs G5.2 and has a bond), so the head is laid out once at that step
+  // change and nothing in it moves when G5.1 turns right, G5.2 opens or the magnet arrives (the room is in the head's
+  // stamp, which stays the same through G5). 'streak' lets the name give way on a desktop when the streak marks share
+  // the row (steps-g4-g7.md §2.2 rule 6); a phone drops the step pill's name instead (mo.css)
+  const room = s.step && MAG_STEPS.includes(s.step) && A.stepsFor(s).includes('G5.2') && fill(sp).bondOrder > 0 ? (marks ? 'streak' : '1') : ''
   // data-kv: the painter keys a piece by its text unless told; the pair view mounted in the slot adds text of its own,
   // so the head is keyed by what this function writes (a head redrawn every paint loses its pair view's film)
-  const kv = `${moKey(sp)}|${mag}|${lad.streak.count}/${need}|${inner.replace(/<[^>]+>/g, '').length}|${(inner.match(/data-state="\w+"/g) ?? []).join()}`
-  return `<header class="mo-head mo-piece" data-k="head-${moKey(sp)}" data-kv="${kv}"${mag ? ` data-mag="${mag}"` : ''}${inner ? ' data-rail="1"' : ''}><span class="mo-formula">${markup(z.S)}</span><span class="mo-hname">${name}</span><span class="mo-pv-slot" data-pv="head" aria-hidden="true"></span>${mag ? MAGNET : ''}${inner}${marks}</header>`
+  const kv = `${moKey(sp)}|${room}|${lad.streak.count}/${need}|${inner.replace(/<[^>]+>/g, '').length}|${(inner.match(/data-state="\w+"/g) ?? []).join()}`
+  return `<header class="mo-head mo-piece" data-k="head-${moKey(sp)}" data-kv="${kv}"${mag ? ` data-mag="${mag}"` : ''}${room ? ` data-magroom="${room}"` : ''}${inner ? ' data-rail="1"' : ''}><span class="mo-formula">${markup(z.S)}</span><span class="mo-hname">${name}</span><span class="mo-pv-slot" data-pv="head" aria-hidden="true">${mag ? MAGNET : ''}</span>${inner}${marks}</header>`
+}
+/** The head's magnet: once G5.2 is settled (H7's second payoff, DS §3 Magnet), never on a bond order 0 species (M-SRC,
+ *  SOURCES-2026-11-30 §Q36, lead ruling; OS 8.4: Be2 and Ne2 "do not exist", helium "exists as discrete atoms"). */
+/** G5 and the steps after it, where the head keeps the magnet's room (M-SRC fix round 2: from the Next into G5). */
+const MAG_STEPS: readonly string[] = ['G5.1', 'G5.2', 'G6', 'G7.1', 'G7.2']
+export function headMag(s: State, sp: MoSpecies): '' | 'paramagnetic' | 'diamagnetic' {
+  return s.step && A.settled(s.answers['G5.2']) && fill(sp).bondOrder > 0 ? fill(sp).magnetism : ''
 }
 /** The magnet beside the pair view (DS §3 Magnet): a grape horseshoe with a grapeLip edge and paper tips outlined in ink,
  *  its open side toward the atoms, 30 × 32 desktop and 24 × 26 phone (mo.css), and three dashed ink2 field arcs at 0.6
@@ -372,8 +386,8 @@ function rightLine(s: State, step: SubStep, sp: MoSpecies): string {
     }
     case 'G5.2':
       if (s.lesson === 'L10' && sp.atoms[0] === 'O' && sp.charge === 0) return t('w.g5-2.right.o2-l10')
-      if (f.unpaired === 0) return t('w.g5-2.right.dia', sl)
-      return f.unpaired === 1 ? t('w.g5-2.right.para-one', sl) : t('w.g5-2.right.para', { S: z.S, u: f.unpaired })
+      // M-SRC: the row by unpaired count and bond order (flow.ts g52RightId; SOURCES-2026-11-30 §Q36)
+      return t(g52RightId(sp), { ...sl, u: f.unpaired })
     case 'G6':
       return t(z.period === 1 ? 'w.g6.right.p1' : 'w.g6.right', { config: f.config.map((x) => `(${levelText(x.level)})^${x.count}`).join(''), S: z.S, n: z.n })
     case 'G7.1': {
@@ -1379,8 +1393,10 @@ export const guidedPart = definePart({
           const sc = panel.querySelector<HTMLElement>('.mo-scroll')
           if (!sc || sc.scrollTop <= 0 || touching) return
           snapOwn = true
-          // a foot (Next) stays in view: then the cut piece goes under the pinned pieces instead
-          snapScroll(sc, !!sc.querySelector('.mo-footrow'), [...sc.querySelectorAll<HTMLElement>('[data-k="pr-lewis-reveal"], [data-k="pr-lewis-settle"]')])
+          // a foot (Next) stays in view, with room for its glow ring (M-SRC landing run: this snap, a frame after
+          // revealFoot, took N2's Next at 375 x 548 back to 8 px from the bottom); then the cut piece goes under the
+          // pinned pieces instead
+          snapScroll(sc, !!sc.querySelector('.mo-footrow'), [...sc.querySelectorAll<HTMLElement>('[data-k="pr-lewis-reveal"], [data-k="pr-lewis-settle"]')], FOOT_ROOM_PX)
           requestAnimationFrame(() => requestAnimationFrame(() => (snapOwn = false)))
         })
       // the head and rail stay pinned at the panel's top on a phone; what sticks under them starts below them
@@ -1513,7 +1529,11 @@ export const guidedPart = definePart({
     for (const type of ['touchend', 'touchcancel', 'pointerup', 'pointercancel'] as const)
       window.addEventListener(
         type,
-        () => {
+        (e) => {
+          // a finger's touch ends at touchend or touchcancel: the browser fires pointercancel on a touch pointer as soon
+          // as it takes the touch over for scrolling, which ended "touching" before the scroll, so no finger scroll
+          // counted as moved and none was snapped after the lift (M-SRC landing, land item 9; probe in the M-SRC scratch)
+          if (e instanceof PointerEvent && e.pointerType === 'touch') return
           if (!touching) return
           touching = false
           if (!moved) return
@@ -2302,6 +2322,17 @@ function syncStage(s: State) {
       st.head.state = wk
     }
   }
+  // M-SRC fix round 1 (MS-2): the magnet and the head's data-mag set in place after the paint (headMag), so its arrival
+  // never changes the head's stamp; the magnet sits in the pair view's slot (mo.css data-magroom keeps its room)
+  const headEl = panel.querySelector<HTMLElement>('.mo-head')
+  if (headEl && slot) {
+    const mag = sp ? headMag(s, sp) : ''
+    if (mag) headEl.dataset.mag = mag
+    else delete headEl.dataset.mag
+    const m = slot.querySelector('.mo-magnet')
+    if (mag && !m) slot.insertAdjacentHTML('afterbegin', MAGNET)
+    if (!mag && m) m.remove()
+  }
   // H7's pair marks stay on the Lewis drawing once its film has shown them (the painter may redraw the box)
   const lbox = panel.querySelector<HTMLElement>('.mo-lewis[data-where="g5"]')
   if (lbox && h7Done(s) && !h7Hold) lbox.dataset.h7 = '1'
@@ -2529,7 +2560,7 @@ function stickyEdge(sc: HTMLElement): number {
  *  below the pinned pieces plus the fade or fully under them, trying each piece's top just under the fade and each
  *  piece's bottom just under the pinned pieces; a foot in view stays in view. `down` prefers a position further down
  *  (the way the student was scrolling). At the top (scroll 0) no fade is drawn, so nothing there is cut. */
-function snapScroll(sc: HTMLElement, down: boolean, keep: readonly HTMLElement[] = []) {
+function snapScroll(sc: HTMLElement, down: boolean, keep: readonly HTMLElement[] = [], footRoom = 0) {
   const edge = stickyEdge(sc)
   const t0 = sc.scrollTop
   const max = Math.max(0, sc.scrollHeight - sc.clientHeight)
@@ -2550,8 +2581,11 @@ function snapScroll(sc: HTMLElement, down: boolean, keep: readonly HTMLElement[]
   }
   const footEl = sc.querySelector<HTMLElement>('.mo-footrow')
   const view = Math.min(window.innerHeight, sc.getBoundingClientRect().bottom)
-  const foot = footEl ? footEl.getBoundingClientRect().bottom + t0 : null
-  const footIn = (t: number) => foot === null || foot - t <= view + 0.5
+  // the app's own reveals (footRoom > 0) measure the foot's lowest edge, its button included, for the ring; every other
+  // snap (a finger's lift) reads the row's box, as it did before the ring room was added
+  const foot = footEl ? (footRoom > 0 ? footBottom(footEl) : footEl.getBoundingClientRect().bottom) + t0 : null
+  // footRoom: room kept under the foot when the app brings it into view (revealFoot: Next's glow ring, M-SRC)
+  const footIn = (t: number) => foot === null || foot - t <= view - footRoom + 0.5
   // a subscript can hang up to 6 px below its piece's box, so a piece ending just above the edge counts as cut
   const lineCut = (t: number) => t > 0.5 && lines.some((l) => l.bottom - t > edge + 0.5 && l.top - t < edge + PIN_EDGE_PX - 0.5)
   const cut = (t: number) => lineCut(t) || (t > 0.5 && blocks.some((b) => b.bottom - t + 6 > edge + 0.5 && b.top - t < edge + PIN_EDGE_PX - 0.5))
@@ -2568,18 +2602,28 @@ function snapScroll(sc: HTMLElement, down: boolean, keep: readonly HTMLElement[]
   if (Math.abs(best - t0) > 0.5) sc.scrollTop = best
 }
 const PIN_EDGE_PX = 12
+/** The foot's lowest painted edge: the row or the button in it, whichever ends lower (the button sits a few px below
+ *  its row's box, so measuring the row alone left Next's ring past the bottom on a phone; M-SRC landing run). */
+function footBottom(foot: HTMLElement): number {
+  const b = foot.querySelector<HTMLElement>('[data-act]')
+  return Math.max(foot.getBoundingClientRect().bottom, b ? b.getBoundingClientRect().bottom : -Infinity)
+}
+/** Room kept under the foot when the app brings it into view: Next's glow ring, 10.5 px past the button (M-SRC). */
+const FOOT_ROOM_PX = 11
 /** A phone: scrolls the panel so its foot (or the newest right line) sits fully in the viewport (design r2). */
 function revealFoot(panel: HTMLElement) {
   const sc = panel.querySelector<HTMLElement>('.mo-scroll')
   const foot = panel.querySelector<HTMLElement>('.mo-footrow') ?? [...panel.querySelectorAll<HTMLElement>('[data-k^="right-"]')].pop()
   if (!sc || !foot) return
-  const bottom = Math.min(window.innerHeight, sc.getBoundingClientRect().bottom) - 8
-  const over = foot.getBoundingClientRect().bottom - bottom
+  // M-SRC (ruling 6, landing run): room for Next's whole glow ring under it (the kit halo's 5.5 px shadow around a box
+  // 5 px outside the button: 10.5 px); 8 px left the ring 2.5 px past the bottom on N2 at 375 x 548 in Still
+  const bottom = Math.min(window.innerHeight, sc.getBoundingClientRect().bottom) - FOOT_ROOM_PX
+  const over = footBottom(foot) - bottom
   if (over > 0) {
     sc.scrollTop += over
     // the app's own scroll ends on a piece boundary too, the foot kept in view (PM item 9); it prefers the nearest
     // position above, so what the student just read stays in view (PM item 3)
-    snapScroll(sc, false, [...panel.querySelectorAll<HTMLElement>('[data-k="pr-lewis-reveal"], [data-k="pr-lewis-settle"], [data-k^="right-"]')])
+    snapScroll(sc, false, [...panel.querySelectorAll<HTMLElement>('[data-k="pr-lewis-reveal"], [data-k="pr-lewis-settle"], [data-k^="right-"]')], FOOT_ROOM_PX)
   }
 }
 /** The foot button waits for the shot's end, so the next control arrives when the shot is over (DS §5.1). */

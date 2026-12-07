@@ -751,8 +751,7 @@
      "version": "end"
     }
    },
-   "src": "S-MAG",
-   "waits": "Q36: the magnet's look and lines wait on the OS 8.4 source; placement and version are settled (PM-2026-11-27-shots S-3). If Sam drops the magnet, every H7.magnet entry turns to play null."
+   "src": "S-MAG"
   },
   {
    "id": "L5-faded-H2plus-G5.2",
@@ -785,8 +784,7 @@
      "version": "end"
     }
    },
-   "src": "S-MAG",
-   "waits": "Q36: the magnet's look and lines wait on the OS 8.4 source; placement and version are settled (PM-2026-11-27-shots S-3). If Sam drops the magnet, every H7.magnet entry turns to play null."
+   "src": "S-MAG"
   },
   {
    "id": "L5-indep-He2plus-G5.2",
@@ -819,8 +817,7 @@
      "version": "end"
     }
    },
-   "src": "S-MAG",
-   "waits": "Q36: the magnet's look and lines wait on the OS 8.4 source; placement and version are settled (PM-2026-11-27-shots S-3). If Sam drops the magnet, every H7.magnet entry turns to play null."
+   "src": "S-MAG"
   },
   {
    "id": "L5-indep-He2plus-G5.2-wrong",
@@ -853,8 +850,32 @@
      "version": "end"
     }
    },
-   "src": "S-MAG",
-   "waits": "Q36: the magnet's look and lines wait on the OS 8.4 source; placement and version are settled (PM-2026-11-27-shots S-3). If Sam drops the magnet, every H7.magnet entry turns to play null."
+   "src": "S-MAG"
+  },
+  {
+   "id": "L5-indep-He2-G5.2",
+   "lesson": "L5",
+   "phase": "independent",
+   "context": "step",
+   "species": "He2",
+   "step": "G5.2",
+   "event": "right (bond order 0: no magnet)",
+   "ask": {
+    "shot": "H7",
+    "part": "magnet"
+   },
+   "expect": {
+    "full": {
+     "play": null
+    },
+    "lite": {
+     "play": null
+    },
+    "still": {
+     "play": null
+    }
+   },
+   "src": "S-MAG-BO0"
   },
   {
    "id": "L5-gate",
@@ -1482,32 +1503,23 @@
    "context": "step",
    "species": "Be2",
    "step": "G5.2",
-   "event": "right",
+   "event": "right (bond order 0: no magnet)",
    "ask": {
     "shot": "H7",
     "part": "magnet"
    },
    "expect": {
     "full": {
-     "play": "H7",
-     "part": "magnet",
-     "version": "short",
-     "cuts": "none"
+     "play": null
     },
     "lite": {
-     "play": "H7",
-     "part": "magnet",
-     "version": "short",
-     "cuts": "lite"
+     "play": null
     },
     "still": {
-     "play": "H7",
-     "part": "magnet",
-     "version": "end"
+     "play": null
     }
    },
-   "src": "S-MAG",
-   "waits": "Q36: the magnet's look and lines wait on the OS 8.4 source; placement and version are settled (PM-2026-11-27-shots S-3). If Sam drops the magnet, every H7.magnet entry turns to play null."
+   "src": "S-MAG-BO0"
   },
   {
    "id": "L7-gate",
@@ -2143,8 +2155,7 @@
      "version": "end"
     }
    },
-   "src": "S-MAG10",
-   "waits": "Q36: the magnet's look and lines wait on the OS 8.4 source; placement and version are settled (PM-2026-11-27-shots S-3). If Sam drops the magnet, every H7.magnet entry turns to play null."
+   "src": "S-MAG10"
   },
   {
    "id": "L10-indep-F2-2plus-G2",
@@ -3226,8 +3237,7 @@
      "version": "end"
     }
    },
-   "src": "S-L14",
-   "waits": "Q36: the magnet's look and lines wait on the OS 8.4 source; placement and version are settled (PM-2026-11-27-shots S-3). If Sam drops the magnet, every H7.magnet entry turns to play null."
+   "src": "S-L14"
   },
   {
    "id": "L14-N2-G5.2-wrong",
@@ -3260,8 +3270,32 @@
      "version": "end"
     }
    },
-   "src": "S-L14",
-   "waits": "Q36: the magnet's look and lines wait on the OS 8.4 source; placement and version are settled (PM-2026-11-27-shots S-3). If Sam drops the magnet, every H7.magnet entry turns to play null."
+   "src": "S-L14"
+  },
+  {
+   "id": "L14-Ne2-G5.2",
+   "lesson": "L14",
+   "phase": "independent",
+   "context": "step",
+   "species": "Ne2",
+   "step": "G5.2",
+   "event": "right (bond order 0: no magnet)",
+   "ask": {
+    "shot": "H7",
+    "part": "magnet"
+   },
+   "expect": {
+    "full": {
+     "play": null
+    },
+    "lite": {
+     "play": null
+    },
+    "still": {
+     "play": null
+    }
+   },
+   "src": "S-MAG-BO0"
   },
   {
    "id": "L14-series-G7.1",
@@ -4162,8 +4196,32 @@
      "version": "end"
     }
    },
-   "src": "S-ONCE",
-   "waits": "Q36: the magnet's look and lines wait on the OS 8.4 source; placement and version are settled (PM-2026-11-27-shots S-3). If Sam drops the magnet, every H7.magnet entry turns to play null."
+   "src": "S-ONCE"
+  },
+  {
+   "id": "L13-worked-C2-4plus-G5.2",
+   "lesson": "L13",
+   "phase": "worked",
+   "context": "step",
+   "species": "C2 4+",
+   "step": "G5.2",
+   "event": "right (bond order 0: no magnet)",
+   "ask": {
+    "shot": "H7",
+    "part": "magnet"
+   },
+   "expect": {
+    "full": {
+     "play": null
+    },
+    "lite": {
+     "play": null
+    },
+    "still": {
+     "play": null
+    }
+   },
+   "src": "S-MAG-BO0"
   }
  ]
 }

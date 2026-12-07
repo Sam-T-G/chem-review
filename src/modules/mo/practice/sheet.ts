@@ -5,6 +5,7 @@
 // test can drive a whole sheet (P-PLAY). The board itself is the module store's (M-DIAG); the fill comes in as a Fill.
 import { electronChange, fill, levelText, type Fill, type LevelId } from '../../../chem/mo'
 import { formula } from '../coach'
+import { g52RightId } from '../flow'
 import { text, type WordId } from '../words'
 import { cardFor, fillCard, type Shown } from './cards'
 import {
@@ -388,7 +389,8 @@ export function rightLine(sh: Sheet, p: PartNo, kind: string): string {
       return w.text('w.g5-1.right.pair', { S, orb: single ? levelText(single.level) : '' })
     }
     case 'magnetism':
-      return f.unpaired === 0 ? w.text('w.g5-2.right.dia', { S }) : f.unpaired === 1 ? w.text('w.g5-2.right.para-one', { S }) : w.text('w.g5-2.right.para', { S, u: f.unpaired })
+      // M-SRC: the guided G5.2 row by unpaired count and bond order (flow.ts g52RightId; SOURCES-2026-11-30 §Q36)
+      return w.text(g52RightId(s), { S, u: f.unpaired })
     case 'config':
       return w.text(f.order === '1s' ? 'w.g6.right.p1' : 'w.g6.right', { config: recordsOf(sh, 6)[0]!.ask.right, S, n: f.electrons })
     case 'move': {

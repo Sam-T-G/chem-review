@@ -991,7 +991,9 @@ function paraDia(p: TermPlace, side: 'para' | 'dia'): Built | null {
   const g5mixed68 = isOpen(p, 'G5.1', 'G5.2') && p.species.some((k) => orderOfKey(k) === 'mixed' && [6, 8].includes(countOf(k)))
   const l10early = p.lesson === 'L10' && isOpen(p, 'pred:PR-O2-LEWIS', 'item:PR-O2-LEWIS', 'G5.1', 'G5.2')
   type PD = { para: string; dia: string; about: About; pic: MoTermPicture; label: string; when?: (x: TermPlace) => boolean }
-  const mol = (a: string, b: string, d: MoOrder): MoTermPicture => ({ kind: 'two', a: lv(d, a, { rings: true, magnet: 'para' }), b: lv(d, b, { magnet: 'dia' }) })
+  // M-SRC (review w5-msrc-code M1): no magnet beside a bond order 0 species (He2 here), as on the head (flow.ts BOND_ORDER_0_MAGNET)
+  const noBond = (k: string) => { const p = parseMoKey(k); return p.ok && fill(p.s).bondOrder === 0 }
+  const mol = (a: string, b: string, d: MoOrder): MoTermPicture => ({ kind: 'two', a: lv(d, a, { rings: true, magnet: 'para' }), b: lv(d, b, noBond(b) ? {} : { magnet: 'dia' }) })
   const atoms = (a: AtomBoxes, b: AtomBoxes): MoTermPicture => ({ kind: 'atoms', a, b })
   const box3 = (el: string, name: string, e3p: number[], magnetSide: 'para' | 'dia'): AtomBoxes => ({ el, name, groups: [{ label: '3s', e: [2] }, { label: '3p', e: e3p }], magnet: magnetSide })
   const pairs: PD[] = [

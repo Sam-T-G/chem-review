@@ -4,7 +4,7 @@
 // (src/chem/mo-assess.ts) and returns the ideas it names; this file decides only what is asked and how the answer is
 // read (MO2). Pure; imports the engine and the pool. The words for each ask are in words.ts and cards.ts.
 import {
-  boText, chargesForBondOrder, combine, electronChange, fill, fillCount, levelsOf, moKey, orderFor, otherOrder, parseHalf, unpairedCount,
+  againstMeasured, boText, chargesForBondOrder, combine, electronChange, fill, fillCount, levelsOf, moKey, orderFor, otherOrder, parseHalf, unpairedCount,
   valenceElectrons, type AoPick, type Combination, type ConfigChipTerm, type ConfigTerm, type Fill, type LevelId, type MoAtom, type MoOrder, type MoSpecies,
 } from '../../../chem/mo'
 import {
@@ -298,9 +298,16 @@ export function chargeAsk(el: MoAtom, bo: number): Ask {
   return { kind: 'charge', key: null, el, bo, choices: CHARGES.filter((q) => !!TIERS[keyFor(el, q)]).map((q) => ({ value: String(q), label: String(q) })), right: String(qs[0]), last: QUIZ_TRIES }
 }
 
+/** M-SRC (SOURCES-2026-11-30 §Q37, lead ruling): a strength or length pick never holds a pair whose measured values
+ *  run against the rule (Li2 and Li2+ for strength, C2 and C2- for length; MEASURED_AGAINST_RULE). */
+function measuredGuard(keys: readonly string[], key: 'bond-strength' | 'bond-length'): void {
+  if (againstMeasured(keys.map(sp), key)) throw new Error(`practice: ${keys.join(',')} runs against measured data for ${key}`)
+}
+
 /** QT13's species pick: two of one element ("Which has the stronger bond?"), or a cross-element series ("Which has the
  *  highest bond order?", §3.4). One species holds the highest bond order. */
 export function strongerAsk(keys: readonly string[]): Ask {
+  measuredGuard(keys, 'bond-strength')
   const bos = keys.map((k) => fill(sp(k)).bondOrder)
   const top = Math.max(...bos)
   if (bos.filter((b) => b === top).length !== 1) throw new Error(`practice: a tie at the top of ${keys.join(',')}`)
@@ -320,6 +327,7 @@ export function stableAsk(keys: readonly string[]): Ask {
 /** The longest bond: the lowest bond order above 0, unique (§3.4). On a set with a bond order 0 member the prompt is the
  *  "Of the ones that form a bond" form and the bond order 0 card stays a choice. */
 export function longestAsk(keys: readonly string[]): Ask {
+  measuredGuard(keys, 'bond-length')
   const bos = keys.map((k) => fill(sp(k)).bondOrder)
   const bonded = bos.filter((b) => b > 0)
   const low = Math.min(...bonded)

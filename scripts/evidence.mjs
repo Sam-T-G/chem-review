@@ -27,6 +27,8 @@ import { FILL, placeFill, setUp } from './check-mo-guided.mjs'
 import { FOUND_MOMENTS, foundPath } from './lib/mo-found-path.mjs'
 import { termsEvidence } from './lib/mo-terms-path.mjs'
 import { PRACTICE_MOMENTS, practiceEvidence } from './lib/mo-practice-path.mjs'
+// M-SRC: the moments the sourced research changed
+import { SRC_MOMENTS, srcEvidence } from './lib/mo-src-path.mjs'
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -212,6 +214,8 @@ const PLANS = {
   },
   // M-PRACTICE (W5): the Practice tab, an O2 sheet part by part, the quiz and a series sheet
   'mo-practice': { drive: (b, at) => practiceEvidence(b, at), moments: PRACTICE_MOMENTS, ignore: ['.mb-fx'], census: ['practice-home', 'sheet-finished'] },
+  // M-SRC (2026-12-05): G5.2's magnet lines (B2, N2) and He2 with no magnet, F2-1's and F2-5's lines (SOURCES-2026-11-30)
+  'mo-src': { drive: (b, at) => srcEvidence(b, at), moments: SRC_MOMENTS, ignore: ['.mb-fx'], census: [] },
 }
 
 const planName = flag('--plan', 'lewis-methane')

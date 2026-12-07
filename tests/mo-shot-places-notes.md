@@ -34,6 +34,7 @@ All paths are under `plan/`. Line numbers are as of 2026-11-27.
 | S-FREE | platform §6.1 free build row; DS §5.2 H5 ("free build swap") |
 | S-R5 | DS §5.1 R5 bullet / ladder 177 (no lesson row names the place; R5 gives the answer) |
 | S-MAG10 | `B-guided/steps-g4-g7.md` §5.2 magnet beat ("full in L5's worked and faded phases and on O2 in L10"); ladder L10 magnet bullet ("1400 ms full here") |
+| S-MAG-BO0 | M-SRC, 2026-12-05: lead ruling 2026-11-30 (`final/BUILD-LOG.md`, "skip the magnet beat on bond order 0 species") on `final/SOURCES-2026-11-30.md` §Q36 (OS 8.4: He2, Be2 and Ne2 "do not exist"). Nothing plays in any tier. Changes `L7-faded-Be2-G5.2` (was S-MAG short) and adds `L5-indep-He2-G5.2`, `L14-Ne2-G5.2`, `L13-worked-C2-4plus-G5.2`. Typed from the ruling, not from `flow.ts` |
 | S-G2FORM | `B-guided/steps-g1-g3.md` §4.7 rows for L7, L8 (filled in, draw-in) and "After MO-L9, a period 2 species with 4 or fewer valence electrons" (two-way form, "no H5 shot: both orders give these species the same fill") |
 | PM-SHOTS | `final/PM-2026-11-27-shots.md` (a product decision where no source names the place; the decision's id is in that file) |
 
@@ -48,7 +49,7 @@ All paths are under `plan/`. Line numbers are as of 2026-11-27.
 
 ## TBDs: settled 2026-11-27 (`final/PM-2026-11-27-shots.md`)
 
-No entry carries `tbd`. Nine magnet entries carry `waits` (Q36): their placement and version are settled and only the magnet's look and lines wait on the source. Decision ids (S-n) are the PM file's.
+No entry carries `tbd`. The nine magnet entries that carried `waits` (Q36) lost it on 2026-12-05 (M-SRC): SOURCES-2026-11-30 §Q36 settled the look and lines, and the lead's ruling took bond order 0 species out (S-MAG-BO0). `plan/words/gen_shot_places.py` is retired (it stops with a message): it had drifted from this JSON before M-SRC, and rerunning it would undo the hand edits. Decision ids (S-n) are the PM file's.
 
 - **S-1 Part names.** H1 `add` (F1-1), `cancel` (F1-2). H2 `bloom` (bonding: F1-4, a bonding F1-I item, same-sign F1-P reveals, F1-P3 (a), same-sign Waves combine, σ2p/π2p p-pair pictures), `node` (antibonding: F1-5, an antibonding F1-I item after Q2, flipped F1-P reveals, F1-P3 (c), opposite-sign Waves combine, σ*2p/π*2p pictures), `zero` (F1-P3 (b) and "they don't combine" pictures), `combine3d` (unchanged). H8 `rank` (G7.1), `length` (G7.2 a or d). H1, H2 and H8 have no `main` part. Added siblings so each part has an entry: `L1-indep-F1-I-node`, `L6-worked-F1-P1-flip-reveal`, `L6-faded-F1-P3c-reveal`, `MW-waves-H2-node`.
 - **S-2 F1-P3 (b)** is part `H2.zero`, a row of the H2 registry entry with one 700 ms version (`foundations.md` §4.7 F1-P3 row owns its beats); Lite short, Still end.

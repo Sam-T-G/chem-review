@@ -22,7 +22,7 @@
       "name": "MO module",
       "does": "The molecular orbital module: the energy diagram, the guided steps, free build, practice and its state.",
       "docs": ["docs/learning/mo-steps.md", "docs/learning/wrong-answers.md", "docs/design/look-and-motion.md"],
-      "check": "pnpm exec vitest run mo-diagram mo-flow mo-play mo-motion mo-color mo-words mo-plug mo-imports mo-items mo-deck mo-exercise mo-extras mo-ext"
+      "check": "pnpm exec vitest run mo-diagram mo-flow mo-play mo-motion mo-color mo-words mo-plug mo-imports mo-items mo-deck mo-exercise mo-extras mo-ext mo-src"
     },
     "shell": {
       "name": "App shell",
@@ -107,6 +107,7 @@
     { "path": "tests/mo-play.test.ts", "team": "mo", "review": ["platform"] },
     { "path": "tests/mo-play-dead-ends.test.ts", "team": "mo", "review": ["platform"] },
     { "path": "tests/mo-extras.test.ts", "team": "mo", "review": ["learning"] },
+    { "path": "tests/mo-src.test.ts", "team": "mo", "review": ["learning", "chem"] },
     { "path": "tests/mo-shot-places.json", "team": "mo", "review": ["design", "learning"] },
     { "path": "tests/mo-shot-places-notes.md", "team": "mo", "review": ["design", "learning"] },
     { "path": "tests/mo-motion.test.ts", "team": "mo", "review": ["design"] },

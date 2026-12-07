@@ -2,6 +2,41 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-06 (mo) M-SRC: the lead's ruling on land item 1 in a narrow phone head (D-0049)
+
+On `mo/sources` (to b8e424c). Also ruling 6's final re-check: Next's glow ring is read at the halo's painted edge (5.5 px shadow around a box 5 px outside Next, 10.5 px in all) and clears the G5.2 right line's border by at least 2 px inside the view; on the phone screen the line box moves up 6 px, gives 6 px of bottom padding and keeps 17 px under it. The lead ruled on the conflict M-SRC's fix round 2 reported (ruling 3's whole streak marks against land item 1's d = 30): `docs/decisions/0049-mo-narrow-head-pair-view.md`. In a phone head under 330 px wide (320 x 568, 844 x 340) land item 1 now samples the pair view's d from G5.1's opening through the magnet's film and asserts it never changes, with d at least 21 (`item1Narrow` in `scripts/check-mo-guided.mjs`); at 330 px and wider it keeps d = 30. Runs: see the M-SRC return and `docs/verified.md`.
+
+## 2026-12-06 (mo) M-SRC fix round 2: the head holds still through G5, every streak mark whole on a phone
+
+On `mo/sources` (1f4af38), from `plan/reviews/w5-msrc-design-r2.md`, the Round 2 section of `w5-msrc-code.md` and the lead's rulings.
+- R2-M1: the magnet's room comes at the Next into G5 (`MAG_STEPS` from G5.1), so the head's stamp is the same from G5.1's opening through G5.2's answer and the painter never redraws it inside G5. `check-mo guided` now samples from G5.1's answer through the magnet: one head element, every piece's place and size, the pair view only by the lean.
+- MS-r2-1: on a phone the streak never shrinks or clips; with the room kept the step pill shows its number only; in a head under 330 px (a container query: 320 x 568, 844 x 340) the pill keeps its number, the rail keeps every dot and the pair view's band gives up width first (to 64 px), with dots and marks 2 px smaller. Measured first with a probe (M-SRC scratch `probe/`). Asserted against the head's content box.
+- He2 and other bond order 0 species keep no room and keep their name (ruling 2); R2-m2: the check reads `data-mag` on the kept head; n-1: the foot row takes 3 px, not 6, so Next's ring clears the right line too.
+- Plan: `B-guided/steps-g4-g7.md` §2.2 rule 6 and `design/DESIGN-SPEC.md` §6.1 rule 6 carry the head rule.
+
+## 2026-12-06 (mo) M-SRC fix round 1: the magnet takes no room in the head, no magnet on a bond order 0 term card, the review's minors
+
+On `mo/sources` (e1d6bf7, 741c9ff, a4f778a, 890a73f, 5993622), from the design gate `plan/reviews/w5-msrc-design.md` and the code review `w5-msrc-code.md`.
+- MS-1 and MS-2: the magnet sits in the pair view's slot, placed on its own 13 px past it (§9.2's 0.9 d right of the right ball); the head keeps its room from G5.2's opening on (`data-magroom`, with the name giving way on a desktop when the streak marks share the row; before G5.2 the phone rail keeps every dot, land item 8), and the magnet is left out of the head's stamp, so the painter keeps the head when it arrives and `syncStage` sets it in place. Before, the settle redrew and re-inflated the head, which moved the pair view 20 to 80 px.
+- M1: the paramagnetic and diamagnetic cards draw no magnet beside He2 (`terms.ts` `mol()`), with a termcards sweep. Card words unchanged.
+- n-1: on a phone, under G5.2's right line only, the foot row sits 6 px closer to the line, so B2's 4-line line leaves Next and its glow whole. A scroll could not do it (any scroll cut the prompt under the pinned head), and the 6 px everywhere put Next under the pinned Lewis drawing on PR-O2-LEWIS at 844 x 340.
+- MS-3: the evidence plan films N2 (`magnet-dia`) and He2 (`magnet-bo0`) apart.
+- Minors: G7.2 part a swept as a length question; the bond order 0 names compared by name; "do not exist" quoted for Be2 and Ne2 only, with helium's "exists as discrete atoms"; test comments cite the hand key; `plan/words/gen_shot_places.py` retired (stops with a message).
+- Asks: the lead reviews the desktop name giving way when the streak marks and the magnet share the head (a design call); M-RIGHT meets this in `ui/panel.ts` (the `../flow` import line; `head()` and `syncStage` carry the magnet changes).
+
+## 2026-12-05 (mo) M-SRC: the changes from the sourced research (G5.2 magnet lines, bond order 0 skip, Q37 guards, L2 and L3 lines)
+
+On `mo/sources` from lead/mo-hooks d1d75ba (team mo, with chem for `src/chem/mo.ts`). Plan `final/SOURCES-2026-11-30.md` and the lead's rulings (BUILD-LOG 2026-11-30). Tests first (red log in the M-SRC scratch folder, `red-run.log`).
+- Q36: G5.2's right lines say a magnet pulls a paramagnetic species in and pushes a diamagnetic one away "too weakly to see" (OS 8.4); a bond order 0 species (He2, Be2, Ne2, C2 4+, H2 2-, Li2 2-, B2 2+, F2 2-) gets the old line, no magnet on the head and no `H7.magnet` (`flow.ts` `BOND_ORDER_0_MAGNET`, `g52RightId`; `ui/panel.ts` head and right line; practice sheet part 5 uses the same picker). Magnet look unchanged (it already matched the ruling). `tests/mo-shot-places.json` (and the plan copy): L7 faded Be2 now plays nothing, three bond order 0 places added (131 entries), the Q36 `waits` removed.
+- Q37: `src/chem/mo.ts` `MEASURED_AGAINST_RULE` and `againstMeasured`; practice's stronger, stable and longest asks refuse a guarded pair and the quiz's compare pairs leave one out; `tests/mo-src.test.ts` sweeps every guided G7.2 part and every practice strength and length item, with a planted case.
+- Q41: F2-1's σ1s line and the W-MO-69 card say "attracted by both nuclei at once" (OS 8.4); F2-5's He2 line from SOURCES without its "so the bond order is 0" clause (L4 teaches bond order and asks He2's).
+- `docs/chemistry/sources.md`: the OS 8.4 magnet and σ1s lines, OS 7.5 for C20, the two measured pairs. `scripts/lib/mo-src-path.mjs`: evidence plan `mo-src`.
+- Checked: `CI=true pnpm verify` exit 0 (2908 tests). Browser (build of 3f530ea served on 5264, shared line, 4 slots): guided 246/0, found 509/0, found-items 197/0, still 54/0, practice 248/0 (1360x840 and 390x664, Full and Still); extras 78/0, predict 27/0 (both sizes); terms 390x664 56/0; desktop 33/0; phone 217/0; extras-x 390x664 Full 65/0; land 96/1 (item 9 at 390x664 Still, the GD11 debt P-CHECKS recorded, on O2's unchanged L10 line); map 390x664 Full 72/2 (the map now has 17 rows with X1 and X2 from M-EXTRAS at the base d1d75ba; the check still expects 15; untouched here). Not run: motion and found-motion (timing rows, the lead's solo runs), lite, 3d, and the 844x340 and 320x568 round (the line took about an hour per run).
+- Asks: learning reviews the changed rows; the lead rules on the F2-5 clause; M-RIGHT's panel.ts merge touches the G5.2 right line.
+- Evidence (`scripts/evidence.mjs M-SRC --plan mo-src`, 1360x840 and 390x664, motion and reduced): F2-1's and F2-5's lines, B2 and N2 after G5.2 with the magnet, He2 with no magnet (the plan throws if a magnet shows); in the M-SRC scratch folder.
+- Map row-count debt: `check-mo.mjs map` expects 15 rows; X1 and X2 make 17 (owner M-MAP or the lead).
+- Next: landing.
+
 ## 2026-12-06 (mo) M-FREE landing fixes: Still settles after Fill for me; the shots swap block opens free build as a student has it
 
 On `mo/free` from 6c44a1f, for the lead's landing run. (1) `check-mo shots` block `swap` set free build on O2 with nothing finished, so free build stayed closed and the switch (open after L9, ruling 2) was absent; the block now sets L0 to L10 finished. Guided has no what-if switch; free build's gate is unchanged. (2) In Still, Fill for me ends inside the press and `done()` compared the student's last scroll with the last Full film's start, so no settle ran; the fill's start time is now set before the Still branch. Red on 6c44a1f in the lead's `free-land/shots.log` and `free-land/free.log`; green in the M-FREE scratch `r5-*.log`.

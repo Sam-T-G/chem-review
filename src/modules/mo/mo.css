@@ -4639,3 +4639,53 @@
 .mo .mo-xen-chip { white-space: nowrap; }
 @media (max-width: 360px) { .mo .mo-xen { gap: 6px; } .mo .mo-xen-chip { padding: 3px 7px; } .mo .mo-xen-cap { font-size: 12px; } }
 /* ---- end M-EXTRAS ---- */
+
+/* M-SRC fix round 1 (design gate w5-msrc MS-1, MS-2): the magnet sits in the pair view's slot, placed on its own 0.9 d
+   right of the right ball (13 px past the slot, which ends 0.6 d past the ball at the middle distance; board-and-sim.md
+   §9.2), so it takes no room in the head's row. The head keeps that room for the whole entry once the species will show
+   a magnet (data-magroom), so the name, the rail, the streak marks and the pair view stay put when it arrives; with the
+   streak marks in the row on a desktop the element name gives way (the formula still names the species). */
+.mo .mo-head .mo-pv-slot > .mo-magnet { position: absolute; left: calc(100% + 13px); top: 0; bottom: 0; margin: auto 0; }
+.mo .mo-head[data-magroom] .mo-pv-slot { margin-right: 33px; }
+.mo .mo-head[data-magroom='streak'] .mo-hname { display: none; }
+.mo .mo-streak i { flex: none; }
+@media (max-width: 880px) {
+  .mo .mo-head .mo-pv-slot > .mo-magnet { left: calc(100% + 9px); margin: auto 0; }
+  .mo .mo-head[data-magroom] .mo-pv-slot { margin-right: 27px; }
+}
+/* M-SRC fix round 1 (design w5-msrc n-1): on a phone, under G5.2's right line, the spacing below is set so B2's 4-line
+   line at 390 x 664 leaves Next whole with its glow ring in view and no scroll, which would cut the prompt under the
+   pinned head. Only there: elsewhere (PR-O2-LEWIS at
+   844 x 340) the 6 px put Next under a pinned piece. Fix round 2 (n-1 remainder): 3 px, so the ring (5.5 px past the
+   button) clears the right line's box above it too */
+@media (max-width: 880px) {
+  /* final re-check (ruling 6): Next's ring is the halo's 5.5 px shadow around a box 5 px outside the button, so it reaches
+     10.5 px past Next (measured on 23e1d2b: 2 px over the line's border, 1.5 px past the bottom at 390 x 664). On G5.2's
+     phone screen the line box moves up 6 px (from the collapsed gap under the prompt), gives 6 px of its bottom padding
+     (11 to 5 px) and keeps 17 px under it (the foot row's margin collapses into that), so the ring sits at least 2 px
+     clear of the border and inside the bottom edge (measured on 57fb784 and 7461e93: a 13 px gap clears it; 390 x 664
+     needed 1 px more lift at the bottom) */
+  .mo .mo-panel .mo-scroll:not(.mo-practice) [data-k="right-G5.2"].mb-fb, .mo .mo-panel .mo-scroll:not(.mo-practice) [data-k="right-G5.2"] .mb-fb { margin-top: -6px; margin-bottom: 17px; padding-bottom: 5px; }
+}
+/* M-SRC fix round 2 (design MS-r2-1, lead ruling 3): every streak mark stays whole inside the phone head. The streak
+   never shrinks or clips; while the head keeps the magnet's room the step pill shows its number only; and in a narrow
+   head (under 330 px: 320 x 568, 844 x 340) the pill keeps its number only, the rail keeps every dot (land item 8), the
+   pair view's slot gives up width first (to 64 px) and the dots and marks are 2 px smaller. The slot's width is set at
+   the Next into G5 (the room is kept from there), so nothing in the head moves inside G5. */
+@media (max-width: 880px) {
+  .mo .mo-head { container: mohead / inline-size; }
+  .mo .mo-head .mo-streak { flex: none; overflow: visible; }
+  .mo .mo-head[data-magroom] .mo-rail .mo-rail-dot[data-state='now'] em { display: none; }
+  @container mohead (max-width: 330px) {
+    .mo .mo-head .mo-rail { flex: none; }
+    .mo .mo-head .mo-rail .mo-rail-dot[data-state='now'] em { display: none; }
+    .mo .mo-head .mo-rail .mo-rail-dot:not([data-state='now']) span { width: 8px; height: 8px; }
+    .mo .mo-head .mo-pv-slot { flex: 0 1 132px; width: auto; min-width: 64px; }
+    .mo .mo-head .mo-streak { gap: 3px; }
+    .mo .mo-head .mo-streak i { width: 10px; height: 10px; }
+  }
+}
+/* M-SRC (landing run, check-mo shots): G5.2's right line inflates at the payoff + 120 ms (steps-g4-g7.md §5.2), never
+   sooner. The painter's --wait gave it 0.14 s only while some piece was leaving; once the head was kept on the answer
+   (MS-2), nothing left on a desktop and the line's words came 90 ms before S1 + 120. Still has no animation. */
+.mo .mo-panel [data-k="right-G5.2"].mb-fb { animation-delay: max(var(--wait, var(--mo-right-line-after)), var(--mo-right-line-after)); }

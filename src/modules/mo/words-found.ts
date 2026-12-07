@@ -113,7 +113,8 @@ export const FOUNDATION_WORDS = {
   'w.f2-1.prompt1': 'Drag σ1s to its height on the MO diagram. Lower on the diagram means lower energy.',
   'w.f2-1.howto.drag': 'Press on σ1s, drag it up or down the middle column and let go.',
   'w.f2-1.howto.keys': 'Up and down arrows move σ1s between the three heights; Enter places it.',
-  'w.f2-1.right1': 'σ1s is lower in energy than either 1s orbital. In phase, the two waves add and put more electron density between the nuclei.',
+  // M-SRC (SOURCES-2026-11-30 §Q41): OS 8.4's reason, "attracted by both nuclei at the same time"
+  'w.f2-1.right1': 'In phase, the two waves add and put more electron density between the nuclei. Electrons there are attracted by both nuclei at once, so σ1s is lower in energy than either 1s orbital.',
   'w.f2-1.prompt2': 'Now drag σ*1s to its height.',
   'w.f2-1.right2': 'σ*1s is higher in energy than either 1s orbital.',
   'w.f2-2.q1': 'Tap the orbital with a node between the nuclei.',
@@ -160,7 +161,9 @@ export const FOUNDATION_WORDS = {
   'w.f2-5.toast.given': 'This step puts the first 2 electrons in σ1s for you.',
   'w.f2-5.prompt2': 'Place He2\'s last 2 electrons to check your prediction.',
   'w.f2-5.check': 'Electrons placed: {k} of 4',
-  'w.f2-5.reveal': '2 electrons went down into σ1s and 2 went up into σ*1s. The 2 electrons in σ*1s cancel the 2 electrons in σ1s, so two helium atoms don\'t stay together as He2.',
+  // M-SRC (SOURCES-2026-11-30 §Q41): OS 8.4's He2, the bonding pair "offset" by the antibonding pair; SOURCES' "so the
+  // bond order is 0" clause left out, since L3 comes before L4 teaches bond order and asks He2's (plan conflict, M-SRC return)
+  'w.f2-5.reveal': 'He2 would have 2 electrons in σ1s and 2 in σ*1s. The 2 in σ*1s cancel the 2 in σ1s, so two helium atoms don\'t form a bond.',
   'w.f2-5.card.yes': 'You predicted He2 forms. He2 has 4 electrons. Two fill σ1s, and the other 2 have to go up into σ*1s.',
   'w.l4.title': 'Bond order',
   'w.f2-6.prompt1.h2': 'How many of H2\'s electrons are in bonding orbitals, and how many in antibonding orbitals?',
@@ -438,7 +441,8 @@ export const FOUNDATION_COACH = {
   'w.fc.f2-1.sigma-above-atoms.ask': 'Does extra electron density between the nuclei give σ1s\'s electrons more energy or less than they had in the 1s orbitals?',
   'w.fc.f2-1.sigma-above-atoms.answer': 'σ1s goes below the 1s levels. A bond takes energy to break, so the bonded atoms are lower in energy than the two atoms apart.',
   'w.fc.f2-1.sigma-level-with-atoms.what': 'Level would mean the added orbital is no different from a 1s orbital.',
-  'w.fc.f2-1.sigma-level-with-atoms.why': 'In phase, the two waves add, and σ1s has more electron density between the nuclei than either 1s orbital.',
+  // M-SRC (SOURCES-2026-11-30 §Q41): OS 8.4 gives the reason, so the card ships with it (its fallback row is unused)
+  'w.fc.f2-1.sigma-level-with-atoms.why': 'In σ1s, more electron density sits between the nuclei, and electrons there are attracted by both nuclei at once.',
   'w.fc.f2-1.sigma-level-with-atoms.why.fallback': 'In phase, the two waves add, and σ1s has more electron density between the nuclei than either 1s orbital.',
   'w.fc.f2-1.sigma-level-with-atoms.ask': 'Pick a height above or below.',
   'w.fc.f2-1.antibonding-below.what': 'That puts σ*1s level with the 1s levels.',
