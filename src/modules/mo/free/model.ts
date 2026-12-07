@@ -312,8 +312,8 @@ function magLine(r: FreeRead, w: Words): string {
 // ---------------------------------------------------------------------------------------------
 // the chips (board-and-sim.md §5.1 "Free build"; rulings 1, 3, 4): Placed always, green once every electron is on the
 // diagram; on the ground state only, Bond order (after L4), Unpaired electrons on desktop and Magnetism (after L5,
-// never at bond order 0). No right-or-wrong marks. A swapped board shows Placed only: its readings are what the species
-// would have on that diagram, and the lines say so (gate r2 NM1).
+// never at bond order 0). No right-or-wrong marks. A swapped board shows Placed and the swapped label only: its readings
+// are what the species would have on that diagram, and the lines say so (gate r2 NM1).
 
 export type FreeChip = { key: 'placed' | 'swap' | 'bo' | 'unpaired' | 'mag'; state: 'wait' | 'right' | 'live'; name: string; value: string; text: string }
 
@@ -322,9 +322,9 @@ export function freeChips(r: FreeRead, w: Words, phone: boolean, solved: readonl
   const kn = { k: r.placed, n: r.total }
   const [pn, pv] = w.text('w.check.placed-phone', kn).split(' / ')
   const out: FreeChip[] = [{ key: 'placed', state: r.complete ? 'right' : 'wait', name: phone ? pn! : w.text('w.check.placed', kn).replace(/ \d+ of \d+$/, ''), value: phone ? pv! : `${r.placed} of ${r.total}`, text: w.text('w.check.placed', kn) }]
-  // a phone shows no desktop tile, so the chip beside Placed says the board is swapped while the switch is on (gate r3
-  // NM-new-1, PM-2026-12-05-mfree item 6; the tile's own row)
-  if (phone && r.whatIf && r.order !== '1s') {
+  // the chip beside Placed says the board is swapped while the switch is on, on every size (gate r3 NM-new-1,
+  // PM-2026-12-05-mfree item 6 on phones; Sam 2026-12-07: on desktop too, beside the tile; the tile's own row)
+  if (r.whatIf && r.order !== '1s') {
     const text = w.text('w.free.tile.swapped', { order: w.text(r.order === 'mixed' ? 'w.g2.tile.mixed' : 'w.g2.tile.o') })
     const [name, value] = text.split(': ')
     out.push({ key: 'swap', state: 'live', name: name!, value: value ?? '', text })

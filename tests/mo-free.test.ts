@@ -322,8 +322,8 @@ describe('the lines and chips read the board (board-and-sim.md §10.4, §5.1; fi
     const b2 = A.pickFree(build(), 'b2')
     const r = freeRead(A.speciesOfKey('b2')!, last(A.freeFillSteps(b2, 'unmixed')).board, 'unmixed')
     // the chips: Placed only; the swapped reading is in the lines, each one marked
-    // desktop: Placed only (the tile says swapped); a phone, with no tile, adds the swapped label beside it (PM item 6)
-    expect(freeChips(r, W, false, ALL).map((c) => c.key)).toEqual(['placed'])
+    // every size adds the swapped label beside Placed (PM item 6 on phones; Sam 2026-12-07: on desktop too, beside the tile)
+    expect(freeChips(r, W, false, ALL).map((c) => [c.key, c.text])).toEqual([['placed', 'Electrons placed 6 of 6'], ['swap', 'Swapped: σ2p below π2p']])
     expect(freeChips(r, W, true, ALL).map((c) => [c.key, c.text])).toEqual([['placed', 'Electrons placed 6 of 6'], ['swap', 'Swapped: σ2p below π2p']])
     expect(freeTiles(r, W, ALL)).toEqual(['6 valence electrons', 'Swapped: σ2p below π2p'])
     const lines = freeLines(r, W, ALL)
@@ -331,12 +331,13 @@ describe('the lines and chips read the board (board-and-sim.md §10.4, §5.1; fi
     expect(lines.map((l) => l.k)).toEqual(['order', 'count', 'bo', 'mag', 'config'])
     expect(lines.find((l) => l.k === 'config')!.text).toBe('On the swapped diagram, the MO configuration would be (σ2s)^2(σ*2s)^2(σ2p)^2.')
     expect(lines.find((l) => l.k === 'bo')!.text).toBe('On the swapped diagram, the bonding orbitals σ2s and σ2p hold 4 electrons and the antibonding orbital σ*2s holds 2 electrons. Bond order = ½ × (4 − 2) = 1.')
-    // every period 2 species on the swapped order, after every lesson: no chip past Placed, the tile marked
+    // every period 2 species on the swapped order, after every lesson: Placed and the swapped label only, the tile marked
     for (const x of freeScope().filter((y) => orderFor(y) !== '1s')) {
       const other = orderFor(x) === 'mixed' ? 'unmixed' : 'mixed'
       const s = last(A.freeFillSteps(A.pickFree(build(), moKey(x)), other))
       const rr = freeRead(x, s.board, other)
-      expect(freeChips(rr, W, false, ALL).map((c) => c.key), moKey(x)).toEqual(['placed'])
+      expect(freeChips(rr, W, false, ALL).map((c) => c.key), moKey(x)).toEqual(['placed', 'swap'])
+      expect(freeChips(rr, W, true, ALL).map((c) => c.key), moKey(x)).toEqual(['placed', 'swap'])
       expect(freeTiles(rr, W, ALL)[1], moKey(x)).toMatch(/^Swapped: /)
     }
   })

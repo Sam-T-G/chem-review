@@ -3157,11 +3157,11 @@ async function freeCase(s, size, tier) {
   }, swapSel)
   if (!desk) s.ok(!!icon && icon.w >= 20 && icon.h >= 20 && icon.fill === 'none' && icon.stroke === icon.color, `${tag}: the swap switch's icon is 20 px and stroked in the button's color (${JSON.stringify(icon)}) (gate r2 NB1)`)
   await s.press(swapSel, { after: tier === 'still' ? 300 : 1100 })
-  // PM item 6 (gate r3 NM-new-1): while the switch is on, a label says the board is swapped: the desktop tile, and on
-  // every other size a chip beside Placed; in view, pressable at its middle, over no electron, line or level name
+  // PM item 6 (gate r3 NM-new-1): while the switch is on, a label says the board is swapped: a chip beside Placed on
+  // every size (Sam 2026-12-07: desktop too, with its tile); in view, pressable at its middle, over no electron, line or
+  // level name
   const swapLabel = () => s.eval(() => {
-    const wide = matchMedia('(min-width: 881px)').matches
-    const el = wide ? [...document.querySelectorAll('.mo [data-region="ledger"] .mo-tile')].find((t) => /^Swapped/.test(t.textContent)) : document.querySelector('.mo [data-region="checks"] [data-chip="swap"]')
+    const el = document.querySelector('.mo [data-region="checks"] [data-chip="swap"]')
     if (!el) return { there: false }
     const r = el.getBoundingClientRect()
     const inView = r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
@@ -3184,7 +3184,7 @@ async function freeCase(s, size, tier) {
   // swapped (gate r2 NM1)
   const pressed = await s.eval((sel) => document.querySelector(sel)?.getAttribute('aria-pressed'), swapSel)
   const facts = [...f.lines.filter((l) => /bond order|unpaired|magnetic|configuration/i.test(l) && !/^Bond order 0/.test(l)), ...f.tiles.filter((t) => /below/.test(t))]
-  s.ok(pressed === 'true' && Object.keys(f.chips).filter((k) => k !== 'swap').join() === 'placed' && facts.length > 0 && facts.every((l) => /^(On the swapped diagram, |Swapped: |With σ2p and π2p swapped)/.test(l)) && (!desk || f.tiles.some((t) => /^Swapped: /.test(t))), `${tag}: swapped, the chips show Placed only and every reading says swapped (${Object.keys(f.chips)}; ${facts.map((l) => l.slice(0, 28)).join(' | ')})`)
+  s.ok(pressed === 'true' && Object.keys(f.chips).join() === 'placed,swap' && facts.length > 0 && facts.every((l) => /^(On the swapped diagram, |Swapped: |With σ2p and π2p swapped)/.test(l)) && (!desk || f.tiles.some((t) => /^Swapped: /.test(t))), `${tag}: swapped, the chips show Placed and the swapped label only and every reading says swapped (${Object.keys(f.chips)}; ${facts.map((l) => l.slice(0, 28)).join(' | ')})`)
   s.ok(f.cut.length === 0, `${tag}: after the switch and Fill for me the pinned head cuts no row (${f.cut.join(', ')}) (gate r2 NM2)`)
   s.ok(f.lines.some((l) => /^With .* swapped, this diagram puts .* really uses the one with/.test(l)) && f.lines.some((l) => /would have 0 unpaired electrons and would be diamagnetic/.test(l)) && !f.chips.mag, `${tag}: B2 on the swapped order fills and reads diamagnetic, as a what-if (${f.lines[0]?.slice(0, 50)})`)
   await snap('whatif')

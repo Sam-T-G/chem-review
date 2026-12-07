@@ -2,6 +2,12 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-07: the swapped chip on desktop too (lead, team mo; Sam's ask)
+
+On `mo/swap-desktop` off lead/mo-hooks 38e6daa. `freeChips` adds the "Swapped: σ2p below π2p" chip beside Placed on every size while the swap switch is on (it was phones only, PM-2026-12-05-mfree item 6); the desktop tile stays.
+- Red first: `tests/mo-free.test.ts` "a swapped board states nothing as fact" failed on the old model.ts; `check-mo free 1360x840 full` on a build of the old model.ts: 58 passed, 3 failed (no chip at 1360).
+- Green: vitest mo-free 115/115; `check-mo free` at 1360x840, 390x664, 375x548, 320x568, 844x340 in Full and Still: 627 passed, 0 failed. Desktop end frame checked by eye: the chip sits beside Placed, clear of the board.
+
 ## 2026-12-07: M-SRC landing fix, the finger snap after a lift (builder session, team mo)
 
 On `mo/sources` at a9531d8; `CI=true pnpm verify` exit 0 (3217 tests). Red first on ff5474d's build: `check-mo land 390x664 still` 55 passed, 2 failed (the +45 px finger-scroll row, O2's line at 433 under a 446 edge, and the -70 px row, GD11). Cause, found with a probe in the M-SRC scratch (`probe/`): the browser fires pointercancel on a touch pointer when it takes the touch over for scrolling, and the panel's end-of-touch listener took that as the lift, so a finger scroll never counted as moved and no snap ran after it (on e86e337 the +45 row passed only because the panel started at 0). Fixed in `src/modules/mo/ui/panel.ts`: a touch ends at touchend or touchcancel.
