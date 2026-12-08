@@ -2,6 +2,13 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-07: the desktop swapped tile removed (lead, team mo; Sam's ask)
+
+On `mo/swap-tile` off lead/mo-hooks 329b012. `freeTiles` draws no order tile while the swap switch is on, so the swap chip beside Placed says it once on every size.
+- Red on 329b012: `vitest tests/mo-free.test.ts` 1 failed (the swapped board's tiles); `check-mo free 1360x840 full` 61 passed, 1 failed (the ledger still drew "Swapped: σ2p below π2p").
+- Green: `vitest` mo-free and mo-free-leak 126 passed; `check-mo free` at 1360x840, 390x664, 375x548, 320x568 and 844x340 in Full and Still 637 passed, 0 failed; `CI=true pnpm verify` 3217 passed. The 1360x840 Full whatif frame shows the ledger with the count tile only and the chip beside Placed.
+- Not covered: Lite, a real phone (phones never drew the tile).
+
 ## 2026-12-07: the swapped chip on desktop too (lead, team mo; Sam's ask)
 
 On `mo/swap-desktop` off lead/mo-hooks 38e6daa. `freeChips` adds the "Swapped: σ2p below π2p" chip beside Placed on every size while the swap switch is on (it was phones only, PM-2026-12-05-mfree item 6); the desktop tile stays.

@@ -323,7 +323,7 @@ export function freeChips(r: FreeRead, w: Words, phone: boolean, solved: readonl
   const [pn, pv] = w.text('w.check.placed-phone', kn).split(' / ')
   const out: FreeChip[] = [{ key: 'placed', state: r.complete ? 'right' : 'wait', name: phone ? pn! : w.text('w.check.placed', kn).replace(/ \d+ of \d+$/, ''), value: phone ? pv! : `${r.placed} of ${r.total}`, text: w.text('w.check.placed', kn) }]
   // the chip beside Placed says the board is swapped while the switch is on, on every size (gate r3 NM-new-1,
-  // PM-2026-12-05-mfree item 6 on phones; Sam 2026-12-07: on desktop too, beside the tile; the tile's own row)
+  // PM-2026-12-05-mfree item 6 on phones; Sam 2026-12-07: on desktop too, and the desktop tile went, so the chip says it once)
   if (r.whatIf && r.order !== '1s') {
     const text = w.text('w.free.tile.swapped', { order: w.text(r.order === 'mixed' ? 'w.g2.tile.mixed' : 'w.g2.tile.o') })
     const [name, value] = text.split(': ')
@@ -343,15 +343,13 @@ export function freeChips(r: FreeRead, w: Words, phone: boolean, solved: readonl
   return out
 }
 
-/** The desktop ledger's tiles: the count, and the order once L9 is finished (a period 1 board says 1s at once); a
- *  swapped order's tile says it is swapped (gate r2 NM1). */
+/** The desktop ledger's tiles: the count, and the order once L9 is finished (a period 1 board says 1s at once). A
+ *  swapped board draws no order tile: the swap chip beside Placed says it, once (Sam 2026-12-07; was gate r2 NM1's
+ *  marked tile). */
 export function freeTiles(r: FreeRead, w: Words, solved: readonly string[]): string[] {
   const out = [r.total === 1 ? w.text('w.free.tile.count.one') : w.text('w.g1b.ledger', { n: r.total })]
   if (r.order === '1s') out.push(w.text('w.g2.tile.p1'))
-  else if (gatesOf(solved).order) {
-    const order = w.text(r.order === 'mixed' ? 'w.g2.tile.mixed' : 'w.g2.tile.o')
-    out.push(r.whatIf ? w.text('w.free.tile.swapped', { order }) : order)
-  }
+  else if (gatesOf(solved).order && !r.whatIf) out.push(w.text(r.order === 'mixed' ? 'w.g2.tile.mixed' : 'w.g2.tile.o'))
   return out
 }
 

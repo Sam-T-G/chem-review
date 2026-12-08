@@ -3180,11 +3180,12 @@ async function freeCase(s, size, tier) {
   label = await swapLabel()
   s.ok(labelOk(label), `${tag}: swapped, after Fill for me the label still shows (${JSON.stringify(label)}) (PM item 6)`)
   f = await freeState(s)
-  // a swapped board states nothing as fact about B2: Placed is the only chip, the tile and every reading line say
-  // swapped (gate r2 NM1)
+  // a swapped board states nothing as fact about B2: Placed and the swapped chip only, and every reading line says
+  // swapped (gate r2 NM1); the ledger draws no order tile while swapped, so the swap is said once, by the chip (Sam 2026-12-07)
   const pressed = await s.eval((sel) => document.querySelector(sel)?.getAttribute('aria-pressed'), swapSel)
-  const facts = [...f.lines.filter((l) => /bond order|unpaired|magnetic|configuration/i.test(l) && !/^Bond order 0/.test(l)), ...f.tiles.filter((t) => /below/.test(t))]
-  s.ok(pressed === 'true' && Object.keys(f.chips).join() === 'placed,swap' && facts.length > 0 && facts.every((l) => /^(On the swapped diagram, |Swapped: |With σ2p and π2p swapped)/.test(l)) && (!desk || f.tiles.some((t) => /^Swapped: /.test(t))), `${tag}: swapped, the chips show Placed and the swapped label only and every reading says swapped (${Object.keys(f.chips)}; ${facts.map((l) => l.slice(0, 28)).join(' | ')})`)
+  const facts = f.lines.filter((l) => /bond order|unpaired|magnetic|configuration/i.test(l) && !/^Bond order 0/.test(l))
+  s.ok(pressed === 'true' && Object.keys(f.chips).join() === 'placed,swap' && facts.length > 0 && facts.every((l) => /^(On the swapped diagram, |With σ2p and π2p swapped)/.test(l)), `${tag}: swapped, the chips show Placed and the swapped label only and every reading says swapped (${Object.keys(f.chips)}; ${facts.map((l) => l.slice(0, 28)).join(' | ')})`)
+  s.ok(!f.tiles.some((t) => /below|Swapped/.test(t)), `${tag}: swapped, the ledger draws no order tile, so the swap shows once (${JSON.stringify(f.tiles)}) (Sam 2026-12-07)`)
   s.ok(f.cut.length === 0, `${tag}: after the switch and Fill for me the pinned head cuts no row (${f.cut.join(', ')}) (gate r2 NM2)`)
   s.ok(f.lines.some((l) => /^With .* swapped, this diagram puts .* really uses the one with/.test(l)) && f.lines.some((l) => /would have 0 unpaired electrons and would be diamagnetic/.test(l)) && !f.chips.mag, `${tag}: B2 on the swapped order fills and reads diamagnetic, as a what-if (${f.lines[0]?.slice(0, 50)})`)
   await snap('whatif')
