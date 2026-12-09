@@ -2688,6 +2688,8 @@
 .mo .mo-card3d.is-live .mo-card3d-canvas {
   opacity: 1;
 }
+.mo .mo-card3d.is-cut .mo-card3d-canvas,
+.mo .mo-card3d.is-cut .mo-card3d-poster,
 .mo.fx-still .mo-card3d-canvas,
 .mo.fx-still .mo-card3d-poster {
   transition: none;
@@ -2713,6 +2715,8 @@
   border-radius: 7px;
   font: 600 13px/17px var(--display);
   text-align: center;
+  /* placed by script on every frame: no transition of its own, also none from a reduced-motion rule elsewhere */
+  transition: none;
 }
 /* the two atoms' orbitals, small, in a row above the model, in every tier (board-and-sim.md §8.5) */
 .mo .mo-card3d-aos {
@@ -2731,14 +2735,8 @@
   height: 44px;
   overflow: visible;
 }
-/* the AO row's marks: ink weight at a fixed screen size (2.5 px over a 1.5 px paper halo each side), and the + between
-   the two atoms in ink (design r2) */
-.mo .mo-lobe-pair .mo-lobe-sign {
-  stroke-width: 2.5px;
-}
-.mo .mo-lobe-pair .mo-lobe-sign-halo {
-  stroke-width: 5.5px;
-}
+/* the AO row's + between the two atoms, in ink. Every glyph's stroke and halo widths are written on its paths in px, the
+   one GLYPH look of shapes.ts that the 3D sprites use too (PM-2026-11-28-m3d D6) */
 .mo .mo-lobe-pair .mo-lobe-sum,
 .mo .mo-lobe-pair .mo-lobe-sum-halo {
   fill: none;
@@ -2747,16 +2745,15 @@
 }
 .mo .mo-lobe-pair .mo-lobe-sum {
   stroke: var(--ink);
-  stroke-width: 2.5px;
 }
 .mo .mo-lobe-pair .mo-lobe-sum-halo {
   stroke: var(--paper);
-  stroke-width: 5.5px;
 }
-/* under 500 px tall the card lies on its side: the canvas on the left, the words on the right (design r2) */
+/* under 500 px tall the card lies on its side over the panel: the canvas on the left (its width from part.ts), the
+   words on the right (design r2, r3) */
 .mo .mo-sheet.is-wide .mo-card3d {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: var(--mo-card3d-wide) minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
 }
 .mo .mo-sheet.is-wide .mo-card3d-stage {
@@ -2768,6 +2765,36 @@
 .mo .mo-sheet.is-wide .mo-card3d-aos,
 .mo .mo-sheet.is-wide .mo-card3d-line {
   grid-column: 2;
+}
+/* the words column is narrow there: the title takes the first line beside the close button, Play again the next */
+.mo .mo-sheet.is-wide .mo-card3d-aos {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 48px;
+  row-gap: 2px;
+}
+.mo .mo-sheet.is-wide .mo-card3d-head {
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.mo .mo-sheet.is-wide .mo-card3d-title {
+  flex: 1 1 calc(100% - 52px);
+}
+.mo .mo-sheet.is-wide .mo-card3d-close {
+  order: 1;
+}
+.mo .mo-sheet.is-wide .mo-card3d-again {
+  order: 2;
+}
+.mo .mo-sheet.is-wide .mo-card3d.is-roomy .mo-card3d-head {
+  flex-wrap: nowrap;
+}
+.mo .mo-sheet.is-wide .mo-card3d.is-roomy .mo-card3d-title {
+  flex: 1 1 auto;
+}
+.mo .mo-sheet.is-wide .mo-card3d.is-roomy .mo-card3d-again,
+.mo .mo-sheet.is-wide .mo-card3d.is-roomy .mo-card3d-close {
+  order: 0;
 }
 /* a line that does not fit: a fade and a More cue at its foot */
 .mo .mo-card3d-more {
@@ -2792,7 +2819,7 @@
   cursor: pointer;
 }
 .mo .mo-sheet.is-wide .mo-card3d.has-more .mo-card3d-more {
-  left: 220px;
+  left: var(--mo-card3d-wide);
 }
 .mo .mo-card3d-aos-name {
   font: 600 14px/1 var(--display);
@@ -2830,14 +2857,12 @@
 .mo .mo-lobe-poster .mo-lobe-sign-halo {
   fill: none;
   stroke: var(--paper);
-  stroke-width: 6px;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
 .mo .mo-lobe-pair .mo-lobe-sign,
 .mo .mo-lobe-poster .mo-lobe-sign {
   fill: none;
-  stroke-width: 3px;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
@@ -2858,6 +2883,19 @@
   stroke-width: 1.25px;
   vector-effect: non-scaling-stroke;
 }
+/* the poster's floor shadow: ink at .16 fading to nothing, the scene's glow texture (shapes.ts FLOOR) */
+.mo .mo-lobe-poster .mo-lobe-floor-0 {
+  stop-color: var(--ink);
+  stop-opacity: 0.16;
+}
+.mo .mo-lobe-poster .mo-lobe-floor-1 {
+  stop-color: var(--ink);
+  stop-opacity: 0.088;
+}
+.mo .mo-lobe-poster .mo-lobe-floor-2 {
+  stop-color: var(--ink);
+  stop-opacity: 0;
+}
 .mo .mo-lobe-poster .mo-lobe-axis {
   stroke: var(--ink-2);
   stroke-width: 1px;
@@ -2868,12 +2906,41 @@
 .mo .mo-lobe-poster .mo-lobe-nucleus {
   fill: var(--ink);
 }
-/* an electron on the poster: butter with an ink rim, so it holds its contrast on both phase colors (design r1) */
+/* M-3D-R (design m3): the poster's lobes take the canvas's lit look, lighter at the middle and their own color at the
+   edge (shapes.ts posterSvg), and its nuclei sit under them as the scene's do */
+.mo .mo-lobe-poster .mo-lobe-plus {
+  fill: url(#mo-lobe-lit-plus);
+}
+.mo .mo-lobe-poster .mo-lobe-minus {
+  fill: url(#mo-lobe-lit-minus);
+}
+.mo .mo-lobe-poster .mo-lobe-lit-plus-0 {
+  stop-color: color-mix(in srgb, var(--phase-plus) 78%, var(--paper));
+}
+.mo .mo-lobe-poster .mo-lobe-lit-plus-1 {
+  stop-color: var(--phase-plus);
+}
+.mo .mo-lobe-poster .mo-lobe-lit-minus-0 {
+  stop-color: color-mix(in srgb, var(--phase-minus) 78%, var(--paper));
+}
+.mo .mo-lobe-poster .mo-lobe-lit-minus-1 {
+  stop-color: var(--phase-minus);
+}
+/* an electron on the poster: butter with an ink rim, so it holds its contrast on both phase colors (design r1); its
+   size and rim width are the scene's sphere, written on the circle */
 .mo .mo-lobe-poster .mo-card3d-dot {
   fill: var(--butter);
   stroke: var(--ink);
-  stroke-width: 1.5px;
   vector-effect: non-scaling-stroke;
+}
+/* M-3D-R (D13): the module's one polite live region (ui/mount.ts), read by screen readers and not drawn */
+.mo .mo-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 /* ---- end M-3D ---- */
 

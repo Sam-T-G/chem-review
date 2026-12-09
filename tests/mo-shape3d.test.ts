@@ -5,8 +5,11 @@ import { describe, expect, it } from 'vitest'
 
 import type { LevelId } from '../src/chem/mo'
 import { initialState, type State } from '../src/modules/mo/actions'
-import { cardBlocked, cardWords, combineBeats, levelCount, SHOW_3D, shownOrbital } from '../src/modules/mo/orbital3d/card'
-import { aoPairFit, aoPairSvg, dotSpot, lobeOutline, markOf, nodePlanes, posterFit, posterSvg, posterTagSpots, project, SHAPES, signAt, signSize, START, TAG_BAND, type Lobe } from '../src/modules/mo/orbital3d/shapes'
+import * as THREE from 'three'
+
+import { cardBlocked, cardWords, combineAt, combineBeats, levelCount, SHOW_3D, shownOrbital } from '../src/modules/mo/orbital3d/card'
+import { aimCamera } from '../src/modules/mo/orbital3d/scene'
+import { aoPairFit, aoPairSvg, cardView, type CardVersion, DOT_Z, dotSpot, FOV, GLYPH, lobeOutline, lobeSurface, MARK_MIN, markOf, marksAt, nodePlanes, nucleiPx, posterSvg, posterTagSpots, projectPx, SHAPES, signAt, signSize, START, startPose, TAG, TAG_BAND, VIEW, type Lobe } from '../src/modules/mo/orbital3d/shapes'
 import { TIMING } from '../src/modules/mo/timing'
 import { shotRow } from '../src/modules/mo/ui/shots'
 import * as words from '../src/modules/mo/words'
@@ -123,7 +126,8 @@ describe('nothing covers a sign glyph (design r1: dots, nuclei)', () => {
         for (let i = 0; i < n; i++)
           for (let k = 0; k < 24; k++) {
             const d = dotSpot(id, i, n, (k / 24) * 2 * Math.PI)
-            for (const l of SHAPES[id].mo) expect(dist(d.at, signAt(l)), `${id} dot ${i} of ${n} at step ${k}`).toBeGreaterThan(signSize(l) / 2 + d.r)
+            // the glyph with its paper halo (GLYPH.pad of it each side), and the dot with its ink rim (1.3 times its radius)
+            for (const l of SHAPES[id].mo) expect(dist(d.at, signAt(l)), `${id} dot ${i} of ${n} at step ${k}`).toBeGreaterThan(signSize(l) * (0.5 + GLYPH.pad) + 1.3 * d.r)
           }
   })
   it('no dot loop runs over a nucleus (design r2: σ*2s)', () => {
@@ -142,7 +146,8 @@ describe('nothing covers a sign glyph (design r1: dots, nuclei)', () => {
           const m = markOf(l, min)
           expect(m.size, id).toBeGreaterThanOrEqual(min)
           if (!m.outside) expect(m.size, `${id} ${where(l)}`).toBeLessThanOrEqual(0.75 * Math.min(l.wid, l.len) + 1e-9)
-          else expect(dist(m.at, [l.x, l.y]), `${id} ${where(l)}`).toBeGreaterThan(l.len)
+          // just outside: past a drop's tip, or (an atom's s orbital) the whole glyph above its circle
+          else expect(dist(m.at, [l.x, l.y]), `${id} ${where(l)}`).toBeGreaterThan(l.kind === 'ball' ? l.wid / 2 + m.size / 2 : l.len)
         }
   })
   it('node planes are sized from the MO lobes, never far past them (design r2)', () => {
@@ -163,7 +168,7 @@ describe('nothing covers a sign glyph (design r1: dots, nuclei)', () => {
 describe('the poster (platform.md §7 "Poster first")', () => {
   it('the start poster shows only the two atoms’ orbitals, apart: no MO lobe, no node (code finding 1, design r1)', () => {
     for (const id of LEVELS) {
-      const svg = posterSvg(id, { variant: 'start', sep: START.full })
+      const svg = posterSvg(id, { variant: 'start', version: 'full' })
       expect(svg, id).not.toMatch(/mo-lobe-node/)
       expect((svg.match(/class="mo-lobe mo-lobe-(plus|minus)"/g) ?? []).length, id).toBe(SHAPES[id].aos.length)
       expect((svg.match(/class="mo-lobe-sign mo-lobe-sign-(plus|minus)"/g) ?? []).length, id).toBe(SHAPES[id].aos.length)
@@ -172,25 +177,28 @@ describe('the poster (platform.md §7 "Poster first")', () => {
       for (const d of end.match(/class="mo-lobe mo-lobe-[a-z]+" d="[^"]+"/g) ?? []) expect(svg.includes(d), id).toBe(false)
     }
   })
-  it('every lobe sits inside the poster’s view box with the tag band free under it, at desktop and phone sizes (code finding 9, design r2)', () => {
-    for (const [w, h] of [[300, 200], [390, 180], [220, 160]] as const)
+  it('every lobe sits inside the poster’s stage with the tag band free under it, at desktop and phone sizes (code finding 9, design r2)', () => {
+    for (const [w, h] of [[300, 200], [390, 180], [220, 160], [130, 230]] as const)
       for (const id of LEVELS)
-        for (const v of [{ variant: 'end' as const, sep: 0 }, { variant: 'start' as const, sep: START.full }, { variant: 'start' as const, sep: START.short }]) {
-          const { box, k } = posterFit(id, v.variant, v.sep, w, h)
-          const lobes = v.variant === 'end' ? SHAPES[id].mo : SHAPES[id].aos.map((l) => ({ ...l, x: l.x + (l.atom === 'left' ? -v.sep : v.sep) }))
-          let lowest = Infinity
-          for (const l of lobes)
-            for (const [x0, y0] of lobeOutline(l, 24)) {
-              const [x, y] = project(x0, y0)
-              lowest = Math.min(lowest, y)
-              expect(x, `${id} ${v.variant}`).toBeGreaterThanOrEqual(box.x)
-              expect(x, `${id} ${v.variant}`).toBeLessThanOrEqual(box.x + box.w)
-              expect(-y, `${id} ${v.variant}`).toBeGreaterThanOrEqual(box.y)
-            }
-          // the tag band: from the lowest lobe point to the box's foot is at least TAG_BAND px
-          expect((box.y + box.h - -lowest) * k, `${id} ${v.variant} ${w}x${h}`).toBeGreaterThanOrEqual(TAG_BAND - 0.5)
-          const tags = posterTagSpots(id, v.variant, v.sep, w, h)
-          expect(tags.y + 22, `${id} tag inside the stage`).toBeLessThanOrEqual(h + 0.5)
+        for (const version of ['short', 'full', 'end'] as CardVersion[]) {
+          const v = cardView(id, version, w, h)
+          const poses = version === 'end' ? [{ lobes: SHAPES[id].mo, cam: v.end }] : [{ lobes: SHAPES[id].aos.map((l) => ({ ...l, x: l.x + (l.atom === 'left' ? -v.start.sep : v.start.sep) })), cam: v.start }, { lobes: SHAPES[id].mo, cam: v.end }]
+          for (const { lobes, cam } of poses) {
+            let lowest = -Infinity
+            for (const l of lobes)
+              for (const p of lobeSurface(l)) {
+                const [x, y] = projectPx(p, cam, w, h).at
+                lowest = Math.max(lowest, y)
+                expect(Math.abs(x - w / 2), `${id} ${version} ${w}x${h}`).toBeLessThanOrEqual((VIEW.fill * w) / 2 + 0.01)
+                expect(y, `${id} ${version} ${w}x${h}`).toBeGreaterThanOrEqual(VIEW.edge * h - 0.01)
+              }
+            // the tag band: the tags sit under the lowest lobe point and inside the stage
+            expect(v.tagY, `${id} ${version} ${w}x${h} tag under the model`).toBeGreaterThanOrEqual(lowest + TAG.gap - 0.01)
+          }
+          expect(v.tagY + TAG.h, `${id} tag inside the stage`).toBeLessThanOrEqual(h + 0.01)
+          expect(h - (v.tagY + TAG.h), `${id} ${version} ${w}x${h} tag band`).toBeGreaterThanOrEqual(-0.01)
+          const tags = posterTagSpots(id, version === 'end' ? 'end' : 'start', version, w, h)
+          expect(tags.y, id).toBe(v.tagY)
         }
   })
   it('the AO pair row draws both atoms’ orbitals small with their marks, for every tier (design r1)', () => {
@@ -326,8 +334,8 @@ describe('the AO row (PM-2026-11-28-m3d land patch 3)', () => {
       for (const stage of [300, 390, 220]) {
         const fit = aoPairFit(id, 44, Math.min(0.45 * stage, 150))
         for (const m of fit.marks) {
-          // the glyph box with its halo (1.5 px each side), in model units
-          const h = m.size / 2 + 1.5 / fit.k
+          // the glyph box with its halo (GLYPH.pad of the glyph each side, 2 px at the floor), in model units
+          const h = m.size / 2 + GLYPH.pad * m.size
           const corners = [[m.at[0] - h, m.at[1] - h], [m.at[0] + h, m.at[1] - h], [m.at[0] + h, m.at[1] + h], [m.at[0] - h, m.at[1] + h]] as const
           if (m.outside) expect(corners.some((c) => inside(c, m.outline)), `${id} outside mark clear of its lobe`).toBe(false)
           else expect(corners.every((c) => inside(c, m.outline)), `${id} ${where(m.lobe)} at ${stage}: mark inside its lobe`).toBe(true)
@@ -335,6 +343,258 @@ describe('the AO row (PM-2026-11-28-m3d land patch 3)', () => {
           // never on its nucleus
           expect(dist(m.at, m.nucleus) > h + 0.04 || m.lobe.kind !== 'ball', `${id} mark off the nucleus`).toBe(true)
         }
+      }
+  })
+})
+
+const SIZES = [[300, 200], [390, 180], [390, 260], [220, 160], [130, 230]] as const
+const VERSIONS: CardVersion[] = ['short', 'full', 'first', 'end']
+
+describe('the poster is the canvas’s frame (PM-2026-11-28-m3d D1)', () => {
+  it('projectPx is the scene’s camera: every point lands where three.js puts it, at both tips and several distances', () => {
+    const camera = new THREE.PerspectiveCamera(FOV, 1.5, 0.1, 50)
+    const model = new THREE.Group()
+    model.rotation.set(0, (VIEW.yaw * Math.PI) / 180, 0)
+    model.updateMatrixWorld(true)
+    const pts: [number, number, number][] = [[0, 0, 0], [0.5, 0, 0], [-1.05, 0, 0], [0.3, 0.6, -0.2], [-0.7, -0.4, 0.35], [0.9, 0.1, 0.45]]
+    for (const [w, h] of SIZES)
+      for (const tip of [VIEW.tip, 30])
+        for (const d of [3.5, 5, 8]) {
+          aimCamera(camera, { d, tip }, w, h)
+          for (const p of pts) {
+            const v = new THREE.Vector3(...p).applyMatrix4(model.matrixWorld).project(camera)
+            const three = [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h]
+            const ours = projectPx(p, { d, tip }, w, h).at
+            expect(Math.abs(ours[0] - three[0]!), `x ${p} ${w}x${h} tip ${tip} d ${d}`).toBeLessThan(0.01)
+            expect(Math.abs(ours[1] - three[1]!), `y ${p} ${w}x${h} tip ${tip} d ${d}`).toBeLessThan(0.01)
+          }
+        }
+  })
+  it('the start poster draws the nuclei where the canvas’s first frame does, for every version (within 0.05 px)', () => {
+    for (const [w, h] of SIZES)
+      for (const id of LEVELS)
+        for (const version of VERSIONS) {
+          const variant = version === 'end' ? 'end' : 'start'
+          const svg = posterSvg(id, { variant, version, w, h })
+          const drawn = [...svg.matchAll(/class="mo-lobe-nucleus" cx="([-\d.]+)" cy="([-\d.]+)"/g)].map((m) => [Number(m[1]), Number(m[2])])
+          const v = cardView(id, version, w, h)
+          const cam = variant === 'end' ? v.end : v.start
+          const nx = 0.5 + (variant === 'start' ? startPose(version).sep : 0)
+          const want = [projectPx([-nx, 0, 0], cam, w, h).at, projectPx([nx, 0, 0], cam, w, h).at]
+          expect(drawn.length, id).toBe(2)
+          drawn.forEach((p, i) => expect(Math.hypot(p[0]! - want[i]![0], p[1]! - want[i]![1]), `${id} ${version} ${w}x${h}`).toBeLessThan(0.05))
+          expect(nucleiPx(id, variant, version, w, h), id).toEqual(want)
+        }
+  })
+  it('the full version and predict mode start tipped 30°, from their own nuclei; the short one at 20° from half the way', () => {
+    expect(startPose('full')).toEqual({ sep: START.full, tip: 30 })
+    expect(startPose('first')).toEqual({ sep: START.full, tip: 30 })
+    expect(startPose('short')).toEqual({ sep: START.short, tip: VIEW.tip })
+    for (const id of LEVELS) for (const version of VERSIONS) expect(cardView(id, version, 300, 200).start.d, id).toBeGreaterThanOrEqual(cardView(id, version, 300, 200).end.d)
+  })
+})
+
+describe('the + and − glyphs (PM-2026-11-28-m3d D3, D6)', () => {
+  it('every glyph is at least 10 px cap to cap with a halo of at least 2 px each side, at the start and the end, at every size', () => {
+    expect(GLYPH.pad * MARK_MIN).toBeGreaterThanOrEqual(2)
+    for (const [w, h] of SIZES)
+      for (const id of LEVELS)
+        for (const version of ['short', 'full'] as CardVersion[]) {
+          const v = cardView(id, version, w, h)
+          const ao = marksAt(SHAPES[id].aos.map((l) => ({ ...l, x: l.x + (l.atom === 'left' ? -v.start.sep : v.start.sep) })), v.start, w, h)
+          for (const m of [...ao, ...marksAt(SHAPES[id].mo, v.end, w, h)]) {
+            expect(m.sizePx, `${id} ${version} ${w}x${h}`).toBeGreaterThanOrEqual(MARK_MIN - 1e-6)
+            expect(GLYPH.pad * m.sizePx, id).toBeGreaterThanOrEqual(2 - 1e-6)
+          }
+        }
+  })
+  it('the poster draws each glyph at the sprite’s size and look: stroke and halo widths are GLYPH shares of its size', () => {
+    for (const id of LEVELS) {
+      const v = cardView(id, 'end', 300, 200)
+      const want = marksAt(SHAPES[id].mo, v.end, 300, 200)
+      const svg = posterSvg(id, { variant: 'end', version: 'end', w: 300, h: 200 })
+      const halos = [...svg.matchAll(/class="mo-lobe-sign-halo" stroke-width="([\d.]+)"/g)].map((m) => Number(m[1]))
+      const strokes = [...svg.matchAll(/class="mo-lobe-sign mo-lobe-sign-(?:plus|minus)" stroke-width="([\d.]+)"/g)].map((m) => Number(m[1]))
+      expect(halos.length, id).toBe(want.length)
+      want.forEach((m, i) => {
+        expect(strokes[i], id).toBeCloseTo(GLYPH.stroke * m.sizePx, 2)
+        // design m4: the halo is 20% of the glyph each side, held to 2 to 3 px
+        expect(halos[i], id).toBeCloseTo(GLYPH.stroke * m.sizePx + 2 * haloPx(m.sizePx), 2)
+      })
+    }
+  })
+})
+
+describe('the combine’s frames (card.ts combineAt; PM-2026-11-28-m3d D4, D5)', () => {
+  const node = { from: TIMING.combineNodeFrom.ms, to: TIMING.combineNodeTo.ms }
+  const at = (t: number, full: boolean, bonding: boolean) => combineAt(t, { b: combineBeats(full ? 'full' : 'short'), full, bonding, node, tipStart: full ? 30 : VIEW.tip })
+  it('in the full version every lobe is still from C on: the dots beat moves only the dots (D4)', () => {
+    const b = combineBeats('full')
+    for (const bonding of [true, false])
+      for (let t = b.C; t <= b.end; t += 20) {
+        const f = at(t, true, bonding)
+        expect(f.grow, `grow at ${t}`).toBeCloseTo(1, 6)
+        expect(f.pull, `pull at ${t}`).toBeCloseTo(1, 6)
+        expect(f.tip, `tip at ${t}`).toBeCloseTo(VIEW.tip, 6)
+      }
+    // an antibonding pair is pulled in during the morph and is back by C; a bonding overlap swells to 1.15 on the way
+    expect(at(900, true, false).pull).toBeLessThan(1)
+    expect(Math.max(...Array.from({ length: 36 }, (_, i) => at(500 + i * 20, true, true).grow))).toBeGreaterThan(1.14)
+  })
+  it('the short version settles in C, as §8.5 says', () => {
+    expect(at(950, false, false).pull).toBeLessThan(1)
+    expect(at(1250, false, false).pull).toBeCloseTo(1, 6)
+  })
+  it('one glyph per lobe in every frame: the atoms’ marks move onto the MO’s and hand over there (D5)', () => {
+    for (const full of [true, false]) {
+      const b = combineBeats(full ? 'full' : 'short')
+      let handed = false
+      for (let t = 0; t <= b.end; t += 5) {
+        const f = at(t, full, true)
+        // the atoms' marks show until the hand-over, then only the MO's: never both, never none
+        if (f.moMarks) {
+          handed = true
+          expect(f.hand, `${t}`).toBeCloseTo(1, 6)
+        } else expect(handed, `${t}: the atoms' marks never come back`).toBe(false)
+      }
+      expect(handed).toBe(true)
+    }
+    expect(combineAt(0, { b: null, full: false, bonding: true, node, tipStart: 20 })).toMatchObject({ grow: 1, pull: 1, moMarks: true, aoIn: 0, sep: 0 })
+  })
+})
+
+describe('the card in practice (PM-2026-11-28-m3d D15, for the W6 give-away review)', () => {
+  // PROVISIONAL (code review m8): this pins today's behavior with its reason for the W6 give-away review, where learning
+  // decides; a ruling there may change it without that counting as loosening a test
+  it('a practice sheet (lesson null, no G4.1 sort) shows the kind word: the sheet never asks which levels are bonding, and the star in the name already says it (provisional, awaits W6)', () => {
+    const s = at({ mode: 'practice', lesson: null, step: 'G4.3', species: 'o2', masked: [] })
+    const w = cardWords(s, 'sigma2s-star', words)
+    expect(w.title).toMatch(/antibonding/)
+    expect(cardBlocked(s)).toBe(false)
+  })
+})
+
+describe('the AO row’s + between the atoms (M-3D-R design: it never reads as a lobe’s sign)', () => {
+  it('keeps at least 8 px clear of every lobe and every mark in the row', () => {
+    for (const id of LEVELS)
+      for (const stage of [300, 390, 130]) {
+        const fit = aoPairFit(id, 44, Math.min(0.45 * stage, 150))
+        const sumHalf = (MARK_MIN / fit.k) * 0.5 + haloPx(MARK_MIN) / fit.k
+        for (const m of fit.marks) {
+          expect((Math.abs(m.at[0]) - m.size * 0.5 - haloPx(m.size * fit.k) / fit.k - sumHalf) * fit.k, `${id} at ${stage}: mark`).toBeGreaterThanOrEqual(8 - 0.05)
+          for (const [x] of m.outline) expect((Math.abs(x) - sumHalf) * fit.k, `${id} at ${stage}: lobe`).toBeGreaterThanOrEqual(8 - 0.05)
+        }
+      }
+  })
+})
+
+/** The glyph's halo in px for a glyph `g` px cap to cap: 20% of it each side, never under 2 px nor over 3 px. */
+const haloPx = (g: number) => Math.min(3, Math.max(2, GLYPH.pad * g))
+const WIDE: [number, number][] = [[130, 200], [130, 253], [130, 230]]
+
+describe('M-3D-R fix round 1: marks never pile up (design B2) and halos stay light (m4)', () => {
+  /** Every pose's marks in stage px, with the projected node planes of the finished MO. */
+  const poses = (id: LevelId, version: CardVersion, w: number, h: number) => {
+    const v = cardView(id, version, w, h)
+    const out = [{ name: 'end', marks: marksAt(SHAPES[id].mo, v.end, w, h), planes: nodePlanes(id).map((p) => p.corners.map((c) => projectPx(c, v.end, w, h).at)) }]
+    if (version !== 'end') out.push({ name: 'start', marks: marksAt(SHAPES[id].aos.map((l) => ({ ...l, x: l.x + (l.atom === 'left' ? -v.start.sep : v.start.sep) })), v.start, w, h), planes: [] })
+    return out
+  }
+  it('no two marks overlap, glyph and halo, in any pose, at every size and the 844x340 canvas', () => {
+    for (const [w, h] of [...SIZES, ...WIDE])
+      for (const id of LEVELS)
+        for (const version of ['short', 'full', 'end'] as CardVersion[])
+          for (const p of poses(id, version, w, h))
+            p.marks.forEach((a, i) =>
+              p.marks.slice(i + 1).forEach((b) => {
+                const ra = a.sizePx / 2 + haloPx(a.sizePx)
+                const rb = b.sizePx / 2 + haloPx(b.sizePx)
+                const apart = Math.abs(a.px[0] - b.px[0]) >= ra + rb || Math.abs(a.px[1] - b.px[1]) >= ra + rb
+                expect(apart, `${id} ${version} ${p.name} ${w}x${h}: marks at ${a.px.map(Math.round)} and ${b.px.map(Math.round)}`).toBe(true)
+              }),
+            )
+  })
+  it('no mark sits on a node plane of the finished MO', () => {
+    for (const [w, h] of [...SIZES, ...WIDE])
+      for (const id of LEVELS)
+        for (const p of poses(id, 'end', w, h))
+          for (const m of p.marks)
+            for (const plane of p.planes) {
+              // a plane seen nearly edge on is a band: the mark's center stays out of it and out of 3 px around it
+              const near = plane.some((c, i) => {
+                const d = plane[(i + 1) % plane.length]!
+                const [x1, y1] = c
+                const [x2, y2] = d
+                const len = Math.hypot(x2 - x1, y2 - y1) || 1
+                const t = Math.max(0, Math.min(1, ((m.px[0] - x1) * (x2 - x1) + (m.px[1] - y1) * (y2 - y1)) / len ** 2))
+                return Math.hypot(m.px[0] - (x1 + t * (x2 - x1)), m.px[1] - (y1 + t * (y2 - y1))) < 3
+              })
+              expect(inside(m.px, plane) || near, `${id} ${w}x${h}: a mark at ${m.px.map(Math.round)} on a node plane`).toBe(false)
+            }
+  })
+  it('the halo is 20% of the glyph each side, at least 2 px and at most 3 px, in the poster', () => {
+    for (const id of LEVELS) {
+      const v = cardView(id, 'end', 390, 260)
+      const want = marksAt(SHAPES[id].mo, v.end, 390, 260)
+      const svg = posterSvg(id, { variant: 'end', version: 'end', w: 390, h: 260 })
+      const halos = [...svg.matchAll(/class="mo-lobe-sign-halo" stroke-width="([\d.]+)"/g)].map((m) => Number(m[1]))
+      want.forEach((m, i) => expect(halos[i], id).toBeCloseTo(GLYPH.stroke * m.sizePx + 2 * haloPx(m.sizePx), 2))
+    }
+  })
+})
+
+describe('M-3D-R fix round 1: the AO row on the 844x340 card (design B1)', () => {
+  it('draws every lobe at least 6 px across and every mark inside the row, at 110 px wide and up', () => {
+    for (const id of LEVELS)
+      for (const maxW of [110, 135, 150]) {
+        const fit = aoPairFit(id, 44, maxW)
+        for (const m of fit.marks) {
+          expect(Math.min(m.lobe.wid, m.lobe.len) * fit.k, `${id} at ${maxW}: lobe across`).toBeGreaterThanOrEqual(6)
+          const r = m.size / 2 + haloPx(m.size * fit.k) / fit.k
+          expect(m.at[0] - r, id).toBeGreaterThanOrEqual(fit.box.x - 1e-6)
+          expect(m.at[0] + r, id).toBeLessThanOrEqual(fit.box.x + fit.box.w + 1e-6)
+          expect(-(m.at[1] + r), id).toBeGreaterThanOrEqual(fit.box.y - 1e-6)
+          expect(-(m.at[1] - r), id).toBeLessThanOrEqual(fit.box.y + fit.box.h + 1e-6)
+        }
+        expect(fit.w, id).toBeLessThanOrEqual(maxW + 0.5)
+      }
+  })
+})
+
+describe('M-3D-R fix round 1: the poster lit as the canvas (design m3) and dots off the marks on screen (m6)', () => {
+  it('the poster draws its nuclei under the lobes and fills each lobe with its lit gradient', () => {
+    for (const id of LEVELS) {
+      const svg = posterSvg(id, { variant: 'end', version: 'end', w: 300, h: 200 })
+      expect(svg.indexOf('mo-lobe-nucleus'), id).toBeLessThan(svg.indexOf('class="mo-lobe mo-lobe-'))
+      expect(svg, id).toMatch(/<radialGradient id="mo-lobe-lit-plus"/)
+      expect(svg, id).toMatch(/<radialGradient id="mo-lobe-lit-minus"/)
+    }
+  })
+  it('no drifting dot, with its ink rim, touches a mark’s halo as drawn in px, at every stage size', () => {
+    for (const [w, h] of SIZES)
+      for (const id of LEVELS) {
+        const v = cardView(id, 'end', w, h)
+        const marks = marksAt(SHAPES[id].mo, v.end, w, h)
+        for (const n of [1, 2])
+          for (let i = 0; i < n; i++)
+            for (let k = 0; k < 48; k++) {
+              const a = (k / 48) * 2 * Math.PI
+              const d = dotSpot(id, i, n, a)
+              const p = projectPx([d.at[0], d.at[1], DOT_Z * Math.sin(2 * a)], v.end, w, h)
+              const rim = 1.3 * d.r * p.s
+              // the glyph as drawn: one bar (−) or two (+), each a round-capped stroke under its paper halo
+              for (const m of marks) {
+                const sw = GLYPH.stroke * m.sizePx
+                const half = (m.sizePx - sw) / 2
+                const dx = Math.abs(p.at[0] - m.px[0])
+                const dy = Math.abs(p.at[1] - m.px[1])
+                const bar = Math.hypot(Math.max(0, dx - half), dy)
+                const off = (m.sign === 1 ? Math.min(bar, Math.hypot(dx, Math.max(0, dy - half))) : bar) - (sw / 2 + haloPx(m.sizePx)) - rim
+                expect(off, `${id} ${w}x${h} dot ${i} of ${n} at step ${k}: px clear of the mark at ${m.px.map(Math.round)}`).toBeGreaterThanOrEqual(1)
+              }
+              // and the dot's center stays in its lobe's body
+              expect(inside(d.at, lobeOutline(d.lobe, 48)), `${id} dot ${i} of ${n} at step ${k} inside its lobe`).toBe(true)
+            }
       }
   })
 })

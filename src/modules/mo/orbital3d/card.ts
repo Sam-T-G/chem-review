@@ -3,12 +3,14 @@
 // The masks follow MO7: a value masked anywhere is left out of the card too. Pure; the words come in as the module's
 // words.ts (a type import here), so tests pass the real table.
 import { levelText, parseMoKey, type Fill, type LevelId, type OrbitalKey } from '../../../chem/mo'
+import { curveOf } from '../../../kit/motion'
 import type { BeatTable } from '../../../kit/shot'
+import { motion } from '../../../theme/tokens'
 import type { State } from '../actions'
 import { LESSONS, SUB_STEPS } from '../flow'
 import { ms } from '../timing'
 import type * as Words from '../words'
-import { SHAPES } from './shapes'
+import { SHAPES, START, VIEW } from './shapes'
 
 /**
  * The 3D switch (PM-2026-11-28-m3d). Off: a level's name, and a coach picture `node`, open the flat poster card (the
@@ -100,4 +102,48 @@ export function combineBeats(version: 'short' | 'full'): BeatTable {
   return version === 'short'
     ? { A: 0, B: ms('combineShortB'), C: ms('combineShortC'), D: ms('combineShort'), end: ms('combineShort') }
     : { A: 0, B: ms('combineFullB'), C: ms('combineFullC'), D: ms('combineFull'), end: ms('combineFull') }
+}
+
+const ease = curveOf(motion.ease.ease)
+const move = curveOf(motion.ease.move)
+const spring = curveOf(motion.ease.spring)
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+
+/** board-and-sim.md §8.5: "a bonding MO's overlap swells to 1.15" (the short version 1.04); "an antibonding MO's facing
+ *  lobes pull back 6%". */
+export const MORPH = { swell: 1.15, swellShort: 1.04, pullBack: 0.06 } as const
+
+/** One frame of the combine: how far apart the atoms' orbitals are (`sep`, added on each side), the atoms' lobes' and
+ *  the MO's opacity shares (`aoIn`, `moIn`), the MO's growth and an antibonding pair's pull (1 at rest), the node plane
+ *  and the dots fading in, the camera's tip and its move from the start framing (`pA`), and the sign glyph hand-over:
+ *  `hand` 0 to 1 moves each atom's mark onto its MO lobe's mark, and `moMarks` says the MO's marks show (D5). */
+export type CombineFrame = { sep: number; pA: number; aoIn: number; moIn: number; grow: number; pull: number; nodeIn: number; dotsIn: number; tip: number; hand: number; moMarks: boolean }
+
+/**
+ * The combine at `t` ms after A starts (pure; scene.ts poses the model from it). `b` null: the finished MO. The short
+ * version: A drifts in, B grows the MO in, C settles it on spring and fades in the node and the dots. The full version
+ * (§8.5 "Play again"): the morph runs 500 to 1200 ms and every lobe is still by C, so the dots beat moves only the dots
+ * (PM-2026-11-28-m3d D4); the tip settles from `tipStart` to 20° over 0 to C.
+ */
+export function combineAt(t: number, o: { b: BeatTable | null; full: boolean; bonding: boolean; node: { from: number; to: number }; tipStart: number }): CombineFrame {
+  const b = o.b
+  const pA = b ? move(clamp01(t / b.B)) : 1
+  const rawB = b ? clamp01((t - b.B) / (b.C - b.B)) : 1
+  const pB = ease(rawB)
+  const pC = b ? clamp01((t - b.C) / (b.D - b.C)) : 1
+  const sep = (o.full ? START.full : START.short) * (1 - pA)
+  const peak = o.bonding ? (o.full ? MORPH.swell : MORPH.swellShort) : 1
+  let grow: number
+  let pull: number
+  if (b && o.full) {
+    const q = rawB
+    grow = q < 0.6 ? 0.8 + (peak - 0.8) * ease(q / 0.6) : peak + (1 - peak) * spring((q - 0.6) / 0.4)
+    pull = o.bonding ? 1 : 1 - MORPH.pullBack * (1 - spring(clamp01((t - o.node.from) / (b.C - o.node.from))))
+  } else {
+    grow = pB < 1 ? 0.8 + (peak - 0.8) * pB : peak + (1 - peak) * spring(pC)
+    pull = o.bonding ? 1 : pB < 1 ? 1 - MORPH.pullBack : 1 - MORPH.pullBack * (1 - spring(pC))
+  }
+  const nodeIn = !b ? 1 : o.full ? clamp01((t - o.node.from) / (o.node.to - o.node.from)) : pC
+  const tip = b && o.full ? o.tipStart + (VIEW.tip - o.tipStart) * move(clamp01(t / b.C)) : VIEW.tip
+  return { sep, pA, aoIn: 1 - pB, moIn: pB, grow, pull, nodeIn: ease(nodeIn), dotsIn: ease(pC), tip, hand: ease(clamp01((rawB - 0.45) / 0.1)), moMarks: rawB >= 0.55 }
 }

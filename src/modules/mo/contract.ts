@@ -113,7 +113,8 @@ export type CueName =
 //  - The word function signatures: `text`, `html`, `markup`, `plural`, `slotsOf`, `lessonTitle`, `stub` in words.ts.
 //  - The data-cue names: `CUE_WORDS`, `CUE_PREFIXES`, `CUE_GROUPS` and `CueName` above (fix round 1, review w4a B6).
 //  - The plug-in API: plug.ts (`definePart`, `Part`, `PartCtx`, `HostName` 'board' | 'screen' | 'sheet', `PartId`,
-//    `DiagramReport` with label boxes and overlay copies, `ShapeReport`, `CheckReport`), the five part files and
+//    `DiagramReport` with label boxes and overlay copies, `ShapeReport`, `CheckReport`, `PartCtx.announce`, the one
+//    polite live region, added by M-3D-R for D13 with the lead's leave), the five part files and
 //    their export names (diagram/part.ts `diagramPart`, foundations/part.ts `foundPart`, orbital3d/part.ts
 //    `shape3dPart`, ui/panel.ts `guidedPart`, terms.ts `termsPart`) and ui/parts.ts's order (fix round 1, B1).
 //  - `ShotRow.feel` and `ShotFeel` (ui/shots.ts; fix round 1, M1); the terms.ts export names (M2).

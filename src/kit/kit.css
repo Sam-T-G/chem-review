@@ -353,7 +353,9 @@
 .kit .mb-pic-tag text { fill: var(--blue-deep); font-size: 13px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .kit *, .kit *::before, .kit *::after { animation: none !important; transition-duration: 0.01ms !important; }
+  /* no transition at all (M-3D-R, lead ruling 5): a 0.01 ms one on every property left a value written by script
+     reading as its old one until a frame drew (the 3D card's tags), and fired transitionrun on every style change */
+  .kit *, .kit *::before, .kit *::after { animation: none !important; transition: none !important; }
   .kit .mb-bub { display: none; }
 }
 

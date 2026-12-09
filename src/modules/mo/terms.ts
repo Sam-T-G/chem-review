@@ -1628,10 +1628,23 @@ function open(c: PartCtx, id: string, from: HTMLElement | null): boolean {
     el.setAttribute('aria-modal', String(el.dataset.side === 'sheet'))
     c.terms.place()
   }
-  // the store write waits a frame, so whatever redraws on it never lands in the card's first frame (design r1)
-  if (s.view.term !== id) requestAnimationFrame(() => c.terms.open()?.id === id && c.store.getState().view.term !== id && c.store.update((x) => c.actions.setView(x, { term: id })))
+  // the store write waits a frame, so whatever redraws on it never lands in the card's first frame (design r1).
+  // M-3D-R (PM-2026-12-07-m3dr C1): a timer of TERM_WRITE_FALLBACK ms backs the frame up; whichever fires first writes
+  // and clears the other. A browser drawing frames gives one in 16 to 33 ms, so the timer wins only where none is drawn
+  // (a page the browser does not draw); it is never the press's own task
+  if (s.view.term !== id) {
+    const write = () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(timer)
+      if (c.terms.open()?.id === id && c.store.getState().view.term !== id) c.store.update((x) => c.actions.setView(x, { term: id }))
+    }
+    const frame = requestAnimationFrame(write)
+    const timer = setTimeout(write, TERM_WRITE_FALLBACK)
+  }
   return true
 }
+/** M-3D-R: the most the view.term write waits for a frame before a timer does it (open's write, above). */
+const TERM_WRITE_FALLBACK = 100
 
 /** The terms part: a press on a highlighted word opens its card (the kit term card places it); a second press on the
  *  same word, the close button, Escape, the dimmed screen or a press anywhere outside the card closes it (Lewis's

@@ -13,11 +13,10 @@ import { glowTexture } from '../../../kit/fx'
 import { curveOf, type Tier } from '../../../kit/motion'
 import type { BeatTable } from '../../../kit/shot'
 import { color, motion } from '../../../theme/tokens'
-import { DOT_REST, dotSpot, lobeProfile, MARK_MIN, markOf, nodePlanes, NUCLEUS_X, SHAPES, START, TAG_BAND, VIEW, type Lobe } from './shapes'
+import { combineAt } from './card'
+import { cardView, type CardVersion, type Cam, DOT_REST, DOT_Z, dotSpot, FLOOR, FOV, GLYPH, haloPx, lobeProfile, MARK_MIN, marksAt, nodePlanes, NUCLEUS_R, NUCLEUS_X, SHAPES, signAt, signSize, startPose, TAG, TAG_BAND, VIEW, type Lobe } from './shapes'
 
 const ease = curveOf(motion.ease.ease)
-const move = curveOf(motion.ease.move)
-const spring = curveOf(motion.ease.spring)
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 const rad = (d: number) => (d * Math.PI) / 180
 
@@ -32,7 +31,7 @@ const LOOK = {
   axisOpacity: 0.4,
   axisPast: 0.15,
   /** "Two nuclei as 0.06-unit ink spheres" */
-  nucleus: 0.06,
+  nucleus: NUCLEUS_R,
   /** "butter spheres (radius 0.08 of a lobe length, emissive butter at 0.35, a static butterSoft sprite halo at 0.5)" */
   dot: 0.08,
   dotEmissive: 0.35,
@@ -41,9 +40,8 @@ const LOOK = {
   drift: 0.15,
   /** a small turn at rest, so a node plane between the nuclei reads as a plane, as S19 draws it (design r1) */
   restYaw: VIEW.yaw,
-  /** "Camera: axis across the screen, tipped 20°"; full version "starts tipped 30°" */
+  /** "Camera: axis across the screen, tipped 20°" (the full version's 30° start is shapes.ts startPose) */
   tip: VIEW.tip,
-  tipFull: 30,
   /** "the model turns about the vertical axis at 12° per second" */
   turn: 12,
   /** "any drag turns the model: 0.5° per px, tilt held to ±60°" */
@@ -55,11 +53,6 @@ const LOOK = {
   /** "pinch or wheel zooms 0.7 to 1.6×" */
   zoomMin: 0.7,
   zoomMax: 1.6,
-  /** "a static soft floor shadow (an ellipse 70% of the canvas width, ink at .16)" */
-  floor: 0.16,
-  /** "a bonding MO's overlap swells to 1.15"; "an antibonding MO's facing lobes pull back 6%" */
-  swell: 1.15,
-  pullBack: 0.06,
   /** "Pixel ratio: min(2, dpr) on desktop as Lewis does; min(1.5, dpr) on phone; 1 with no antialias in Lite" */
   dprDesktop: 2,
   dprPhone: 1.5,
@@ -74,7 +67,24 @@ export type ShowOpts = {
 
 export type OrbitalScene = ReturnType<typeof createOrbitalScene>
 
-type Piece = { mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; lobe: Lobe; sign: THREE.Sprite; signMat: THREE.SpriteMaterial; mark: [number, number] }
+/** A lobe and its + or − sprite. `mark` is the sprite's spot on the unmoved lobe, `size` its glyph in model units at
+ *  rest (the 10 px floor is applied every frame), `to` an atom's lobe's MO lobe of the same sign (D5). */
+type Piece = { mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; lobe: Lobe; sign: THREE.Sprite; signMat: THREE.SpriteMaterial; mark: [number, number]; size: number; to: number; halo: number }
+
+/**
+ * Points the camera at the model as the card's rest view: distance `cam.d` from the origin, tipped `cam.tip` above the
+ * axis, looking at the origin, the origin drawn half the tag band above the canvas's middle. shapes.ts projectPx is
+ * this camera on paper (tests/mo-shape3d.test.ts holds them equal), so the poster is the canvas's frame.
+ */
+export function aimCamera(camera: THREE.PerspectiveCamera, cam: Cam, w: number, h: number) {
+  camera.fov = FOV
+  camera.aspect = w / h
+  camera.position.set(0, cam.d * Math.sin(rad(cam.tip)), cam.d * Math.cos(rad(cam.tip)))
+  camera.lookAt(0, 0, 0)
+  camera.setViewOffset(w, h, 0, TAG_BAND / 2, w, h)
+  camera.updateProjectionMatrix()
+  camera.updateMatrixWorld()
+}
 
 /**
  * Makes the renderer, the environment map and the lights: the warm-up (§8.1, §8.8), never on the tap that opens the
@@ -118,14 +128,28 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
   sun.position.set(-5, 14, 6)
   scene.add(sun)
 
-  const camera = new THREE.PerspectiveCamera(30, 1.5, 0.1, 50)
+  const camera = new THREE.PerspectiveCamera(FOV, 1.5, 0.1, 50)
   const glow = glowTexture()
-  const signTex = { 1: signTexture(1), [-1]: signTexture(-1) } as Record<1 | -1, THREE.Texture>
+  // the + and − textures, drawn near the size they show at (no mipmaps, so the halo never blends into the stroke; D3)
+  const signTex = new Map<string, THREE.Texture>()
+  /** The texture for a sign whose halo is `halo` of its glyph each side, `px` device px square (design m4: the halo is
+   *  2 to 3 px, so its share of the glyph depends on the glyph's size; shares are kept to 0.02 steps). */
+  const texFor = (sign: 1 | -1, px: number, halo: number) => {
+    const size = [32, 64, 128, 256].find((b) => b >= px) ?? 256
+    const share = Math.round(halo * 50) / 50
+    const key = `${sign}:${size}:${share}`
+    let t = signTex.get(key)
+    if (!t) signTex.set(key, (t = signTexture(sign, size, share)))
+    return t
+  }
+  /** The sprite square around a glyph, as a multiple of the glyph: the glyph, its halo each side, 0.05 to spare each side. */
+  const spriteOf = (p: Piece) => 1 + 2 * p.halo + 0.1
+  const pixelRatio = () => renderer.getPixelRatio()
 
   // the floor shadow does not turn with the model
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.8), new THREE.MeshBasicMaterial({ map: glow, color: color.ink, transparent: true, opacity: LOOK.floor, depthWrite: false }))
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR.w, FLOOR.d), new THREE.MeshBasicMaterial({ map: glow, color: color.ink, transparent: true, opacity: FLOOR.opacity, depthWrite: false }))
   floor.rotation.x = -Math.PI / 2
-  floor.position.y = -0.78
+  floor.position.y = FLOOR.y
   scene.add(floor)
 
   const model = new THREE.Group()
@@ -135,6 +159,7 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
   let aos: Piece[] = []
   let mos: Piece[] = []
   let nuclei: THREE.Mesh[] = []
+  let axis: THREE.Line | null = null
   let nodes: { group: THREE.Group; mats: THREE.Material[] }[] = []
   let dots: { group: THREE.Group; mat: THREE.MeshStandardMaterial; rim: THREE.MeshBasicMaterial; halo: THREE.SpriteMaterial; i: number; n: number }[] = []
   let axisMat: THREE.LineBasicMaterial | null = null
@@ -154,6 +179,16 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
   let dragging = false
   let turnSince = 0 // when the slow turn may start
   let tip: number = LOOK.tip
+  /** The tip the running combine starts from (30° for the full version and predict mode, else 20°). */
+  let tipStart: number = LOOK.tip
+  /** The element tags' line for the whole play, in canvas px (shapes.ts cardView; D8). */
+  let tagY = 0
+  /** The play's own line (cardView), and whether a drag, glide or zoom has ended since the line was last taken: the
+   *  line is taken again from the model as drawn once it rests, never above the play's (code m2). */
+  let playTagY = 0
+  let retag = false
+  /** The model's lowest point when the line was last taken again, in canvas px, or null this play (the checks read it). */
+  let tagLow: number | null = null
 
   let frames = 0
   let raf = 0
@@ -161,8 +196,8 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
   let lost = false
   /** False once the card closes: drag, zoom and draw do nothing until the next play (code finding 2). */
   let active = false
-  /** The camera distance that fits the combine's start pose and its finished MO at the rest turn, measured by
-   *  projecting the posed model (design r1: the first frame and the predict frame fit the canvas); A eases between. */
+  /** The camera distances that fit the combine's start pose and its finished MO at the rest turn (shapes.ts cardView,
+   *  the poster's own fit, so the poster is the first frame; D1); A eases between. */
   let distStart = 4
   let distEnd = 4
   let pAnow = 1
@@ -189,6 +224,7 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
     aos = []
     mos = []
     nuclei = []
+    axis = null
     nodes = []
     dots = []
   }
@@ -202,24 +238,37 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
     mesh.position.set(l.x, l.y, 0)
     // a fixed draw order per lobe, so the four π* lobes never flicker as the model turns (§8.4)
     mesh.renderOrder = order
-    const signMat = new THREE.SpriteMaterial({ map: signTex[l.sign], transparent: true, depthWrite: false })
+    const signMat = new THREE.SpriteMaterial({ map: texFor(l.sign, 64, GLYPH.pad), transparent: true, depthWrite: false })
     const sign = new THREE.Sprite(signMat)
-    const m = markOf(l, 0)
-    sign.position.set(m.at[0], m.at[1], 0)
-    sign.scale.set(m.size, m.size, 1)
+    const at = signAt(l)
+    sign.position.set(at[0], at[1], 0)
     sign.renderOrder = 100 + order
     model.add(mesh, sign)
-    return { mesh, mat, lobe: l, sign, signMat, mark: m.at }
+    return { mesh, mat, lobe: l, sign, signMat, mark: at, size: signSize(l), to: -1, halo: GLYPH.pad }
   }
 
   /** Builds the level's model: the AOs, the MO, nuclei, axis, node planes and electron dots. */
+  /** What a level's first frame cost, in ms: building its model (show) and its first render, where the shaders compile
+   *  and the textures upload (design m8: which step owns the one long frame per level; the perf check logs it). */
+  const cost = { show: 0, render: -1 }
   function show(id: LevelId, o: ShowOpts) {
+    const t0 = performance.now()
     clearModel()
     level = id
     shown = o
     const s = SHAPES[id]
     aos = s.aos.map((l, i) => piece(l, i))
     mos = s.mo.map((l, i) => piece(l, 10 + i))
+    // each atom's lobe hands its mark to the nearest MO lobe of the same sign across B (D5)
+    for (const a of aos) {
+      let best = -1
+      let bd = Infinity
+      mos.forEach((m, j) => {
+        const d = Math.hypot(m.mark[0] - a.mark[0], m.mark[1] - a.mark[1])
+        if (m.lobe.sign === a.lobe.sign && d < bd) [best, bd] = [j, d]
+      })
+      a.to = best
+    }
     const nucGeo = new THREE.SphereGeometry(LOOK.nucleus, 20, 14)
     for (const x of [-NUCLEUS_X, NUCLEUS_X]) {
       const m = new THREE.Mesh(nucGeo.clone(), new THREE.MeshStandardMaterial({ color: color.ink, roughness: 0.4 }))
@@ -228,9 +277,11 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
       nuclei.push(m)
     }
     nucGeo.dispose()
-    const reach = NUCLEUS_X * (1 + LOOK.axisPast) + LOOK.axisPast * NUCLEUS_X
+    // the axis runs 15% past each nucleus; pose() stretches it with the nuclei
+    const reach = NUCLEUS_X * (1 + LOOK.axisPast)
     axisMat = new THREE.LineBasicMaterial({ color: color.ink2, transparent: true, opacity: LOOK.axisOpacity })
-    model.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-reach, 0, 0), new THREE.Vector3(reach, 0, 0)]), axisMat))
+    axis = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-reach, 0, 0), new THREE.Vector3(reach, 0, 0)]), axisMat)
+    model.add(axis)
     // node planes sized from the MO lobes (shapes.ts nodePlanes; design r2)
     for (const { kind: n, half } of nodePlanes(id)) {
       const geo = new THREE.PlaneGeometry(2 * half[0], 2 * half[1])
@@ -269,6 +320,8 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
     tilt = 0
     zoom = 1
     glide = 0
+    cost.show = performance.now() - t0
+    cost.render = -1
   }
 
   // ------------------------------------------------------------------ the pose at a time
@@ -277,122 +330,132 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
     if (!level) return
     const s = SHAPES[level]
     const c = combine
-    const b = c?.b
-    // progress of each stage; with no combine, the finished MO
-    const pA = c && b ? move(clamp01(t / b.B)) : 1
-    const rawB = c && b ? clamp01((t - b.B) / (b.C - b.B)) : 1
-    const pB = ease(rawB)
-    const pC = c && b ? clamp01((t - b.C) / (b.D - b.C)) : 1
-    const start = c?.full ? START.full : START.short
-    const sep = start * (1 - pA)
+    // one frame of the combine (card.ts combineAt, pure and tested); with no combine, the finished MO
+    const f = combineAt(t, { b: c?.b ?? null, full: !!c?.full, bonding: s.bonding, node: { from: nodeFrom, to: nodeTo }, tipStart })
     // the camera eases from the start pose's framing to the MO's over A
-    pAnow = c ? pA : 1
-    for (const n of nuclei) n.position.x = Math.sign(n.position.x || 1) * (NUCLEUS_X + sep)
-    // one mark per lobe across B: each atom's mark holds until the MO's mark starts, then the two cross over a short
-    // overlap in the middle of B, so no frame has no mark and none has two (design r2)
-    const aoSign = 1 - clamp01((rawB - 0.45) / 0.1)
-    const moSign = clamp01((rawB - 0.45) / 0.1)
+    pAnow = c ? f.pA : 1
+    for (const n of nuclei) n.position.x = Math.sign(n.position.x || 1) * (NUCLEUS_X + f.sep)
+    axis?.scale.setX((NUCLEUS_X + f.sep) / NUCLEUS_X)
+    for (const p of mos) {
+      p.mesh.scale.setScalar(f.grow)
+      p.mesh.position.set(p.lobe.x * f.pull, p.lobe.y, 0)
+      p.sign.position.set(p.mark[0] * f.pull, p.mark[1], 0)
+      p.sign.userData.size = p.size
+      p.mat.opacity = LOOK.lobeOpacity * f.moIn
+      p.mesh.visible = f.moIn > 0.001
+      // one glyph per lobe at every frame: the MO's marks show once the atoms' marks have reached them (D5)
+      p.sign.visible = f.moMarks
+    }
+    // each atom's mark holds on its lobe, then moves onto its MO lobe's mark over 0.45 to 0.55 of B and hands over
+    // there, so no frame shows two half-faded glyphs (design r3; PM-2026-11-28-m3d D5)
     for (const p of aos) {
       const side = p.lobe.atom === 'left' ? -1 : 1
-      p.mesh.position.x = p.lobe.x + side * sep
-      p.sign.position.set(p.mark[0] + side * sep, p.mark[1], 0)
-      const op = LOOK.lobeOpacity * (1 - pB)
-      p.mat.opacity = op
-      p.signMat.opacity = aoSign
-      p.mesh.visible = op > 0.001
-      p.sign.visible = aoSign > 0.001
-    }
-    const peak = s.bonding ? (c?.full ? LOOK.swell : 1.04) : 1
-    // B: the MO grows in (a bonding overlap swells); C: it settles on spring. An antibonding pair starts pulled in
-    // toward the node and pulls back to its place on spring across C (§8.5)
-    const grow = pB < 1 ? 0.8 + (peak - 0.8) * pB : peak + (1 - peak) * spring(pC)
-    const pull = s.bonding ? 1 : pB < 1 ? 1 - LOOK.pullBack : 1 - LOOK.pullBack * (1 - spring(pC))
-    for (const p of mos) {
-      p.mesh.scale.setScalar(grow)
-      p.mesh.position.set(p.lobe.x * pull, p.lobe.y, 0)
-      p.sign.position.set(p.mark[0] * pull, p.mark[1], 0)
-      p.mat.opacity = LOOK.lobeOpacity * pB
-      p.signMat.opacity = moSign
-      p.mesh.visible = pB > 0.001
-      p.sign.visible = moSign > 0.001
+      p.mesh.position.x = p.lobe.x + side * f.sep
+      const to = mos[p.to]
+      const own: [number, number] = [p.mark[0] + side * f.sep, p.mark[1]]
+      const there: [number, number] = to ? [to.sign.position.x, to.sign.position.y] : own
+      p.sign.position.set(own[0] + (there[0] - own[0]) * f.hand, own[1] + (there[1] - own[1]) * f.hand, 0)
+      p.sign.userData.size = to ? p.size + (to.size - p.size) * f.hand : p.size
+      p.mat.opacity = LOOK.lobeOpacity * f.aoIn
+      p.mesh.visible = f.aoIn > 0.001
+      p.sign.visible = !f.moMarks
     }
     // the node plane: C of the short; 800 to 1100 ms of the full
-    const nodeIn = !c || !b ? 1 : c.full ? clamp01((t - nodeFrom) / (nodeTo - nodeFrom)) : pC
     for (const n of nodes) {
-      ;(n.mats[0] as THREE.MeshBasicMaterial).opacity = LOOK.nodeOpacity * ease(nodeIn)
-      ;(n.mats[1] as THREE.LineBasicMaterial).opacity = LOOK.nodeEdge * ease(nodeIn)
-      n.group.visible = nodeIn > 0.001
+      ;(n.mats[0] as THREE.MeshBasicMaterial).opacity = LOOK.nodeOpacity * f.nodeIn
+      ;(n.mats[1] as THREE.LineBasicMaterial).opacity = LOOK.nodeEdge * f.nodeIn
+      n.group.visible = f.nodeIn > 0.001
     }
     // the dots fade in during C and drift once it ends (not in Lite or Still, never during a prediction)
-    const dotsIn = ease(pC)
     const driftOn = opts.tier === 'full' && !shown.frozen
     for (const d of dots) {
       const rest = dotSpot(level, d.i, d.n, DOT_REST)
       // 0.15 lobe lengths per second along the loop
       const a = driftOn ? DOT_REST + ((now / 1000) * LOOK.drift * rest.lobe.len) / rest.loop.rad : DOT_REST
       const spot = dotSpot(level, d.i, d.n, a)
-      d.group.position.set(spot.at[0] * pull, spot.at[1], 0.06 * Math.sin(a * 2))
-      d.mat.opacity = dotsIn
-      d.rim.opacity = dotsIn
-      d.halo.opacity = LOOK.halo * dotsIn
-      d.group.visible = dotsIn > 0.001
+      d.group.position.set(spot.at[0] * f.pull, spot.at[1], DOT_Z * Math.sin(a * 2))
+      d.mat.opacity = f.dotsIn
+      d.rim.opacity = f.dotsIn
+      d.halo.opacity = LOOK.halo * f.dotsIn
+      d.group.visible = f.dotsIn > 0.001
     }
-    tip = c?.full && b ? LOOK.tipFull + (LOOK.tip - LOOK.tipFull) * move(clamp01(t / b.C)) : LOOK.tip
+    tip = f.tip
   }
   let nodeFrom = 0
   let nodeTo = 0
 
-  /** The distance at which the model as posed now, at the rest view, sits in the canvas the way the poster does
-   *  (shapes.ts posterFit): inside 88% of the width and of the top half, with the tag band free under it (design r2). */
-  function need(): number {
-    const half = Math.tan(rad(camera.fov / 2))
-    let d = Math.max(0.92 / half, 1.15 / (half * camera.aspect))
-    model.rotation.set(0, rad(LOOK.restYaw), 0)
-    const room = { x: VIEW.fill, top: 1 - 2 * VIEW.edge, bottom: 1 - 2 * (VIEW.edge + TAG_BAND / Math.max(1, height)) }
-    for (let k = 0; k < 6; k++) {
-      camera.position.set(0, d * Math.sin(rad(tip)), d * Math.cos(rad(tip)))
-      camera.lookAt(0, 0, 0)
-      camera.updateMatrixWorld()
-      model.updateMatrixWorld(true)
-      const box = boxOfModel()
-      if (box.isEmpty()) break
-      let r = 0
-      for (const x of [box.min.x, box.max.x])
-        for (const y of [box.min.y, box.max.y])
-          for (const z of [box.min.z, box.max.z]) {
-            const v = new THREE.Vector3(x, y, z).project(camera)
-            r = Math.max(r, Math.abs(v.x) / room.x, v.y / room.top, -v.y / Math.max(0.2, room.bottom))
-          }
-      if (Math.abs(r - 1) < 0.01) break
-      d *= r
-    }
-    return d
-  }
-
-  /** The visible lobes and node planes, in world space. */
-  function boxOfModel(): THREE.Box3 {
-    const box = new THREE.Box3()
-    for (const p of [...aos, ...mos]) if (p.mesh.visible) box.expandByObject(p.mesh)
-    for (const n of nodes) if (n.group.visible) box.expandByObject(n.group)
-    return box
-  }
-
-  /** Marks never under 10 px on screen at the finished framing; a lobe too small for that has its mark outside its tip. */
-  function sizeMarks() {
-    const worldPerPx = (2 * distEnd * Math.tan(rad(camera.fov / 2))) / Math.max(1, height)
-    const min = MARK_MIN * worldPerPx
+  /** Every visible + and − at its glyph size for this frame: 40% of its lobe's short axis, never under MARK_MIN px at
+   *  its depth now (the camera moves in over A, and zoom moves it), in the sprite square around the glyph (D3). */
+  const v3 = new THREE.Vector3()
+  function sizeSprites() {
+    const k = height / (2 * Math.tan(rad(FOV / 2)))
     for (const p of [...aos, ...mos]) {
-      const m = markOf(p.lobe, min)
-      p.mark = m.at
-      p.sign.scale.set(m.size, m.size, 1)
+      if (!p.sign.visible) continue
+      const depth = Math.max(1e-3, -p.sign.getWorldPosition(v3).applyMatrix4(camera.matrixWorldInverse).z)
+      const glyph = Math.max(p.sign.userData.size ?? p.size, (MARK_MIN * depth) / k)
+      p.sign.scale.set(glyph * spriteOf(p), glyph * spriteOf(p), 1)
     }
   }
 
   function place() {
-    const d = (distStart + (distEnd - distStart) * pAnow) / zoom
-    camera.position.set(0, d * Math.sin(rad(tip)), d * Math.cos(rad(tip)))
-    camera.lookAt(0, 0, 0)
+    aimCamera(camera, { d: (distStart + (distEnd - distStart) * pAnow) / zoom, tip }, width, height)
     model.rotation.set(rad(tilt), rad(yaw), 0)
+    model.updateMatrixWorld(true)
+    sizeSprites()
+  }
+
+  /** The cameras, the tag line and the marks for a version at the canvas's size: shapes.ts cardView, the poster's own
+   *  fit, so the poster is the first frame (D1). Runs on every play and every resize. */
+  let shownVersion: CardVersion = 'end'
+  /** The model's lowest point on the canvas this frame, in px: every visible lobe's vertices and every visible mark with
+   *  its halo, through the camera as it is now (code m2). */
+  function lowestNow(): number {
+    scene.updateMatrixWorld()
+    const k = height / (2 * Math.tan(rad(FOV / 2)))
+    let y = -Infinity
+    for (const p of [...aos, ...mos]) {
+      if (p.mesh.visible) {
+        const pos = p.mesh.geometry.getAttribute('position')
+        for (let i = 0; i < pos.count; i++) {
+          v3.fromBufferAttribute(pos, i).applyMatrix4(p.mesh.matrixWorld).project(camera)
+          y = Math.max(y, ((1 - v3.y) / 2) * height)
+        }
+      }
+      if (p.sign.visible) {
+        const w = p.sign.getWorldPosition(v3)
+        const depth = Math.max(1e-3, -w.clone().applyMatrix4(camera.matrixWorldInverse).z)
+        const g = ((p.sign.scale.x / spriteOf(p)) * k) / depth
+        y = Math.max(y, ((1 - w.project(camera).y) / 2) * height + g / 2 + haloPx(g))
+      }
+    }
+    return y
+  }
+  function fit(version: CardVersion) {
+    shownVersion = version
+    if (!level) return
+    const v = cardView(level, version, width, height)
+    distStart = v.start.d
+    distEnd = v.end.d
+    tipStart = startPose(version).tip
+    tagY = playTagY = v.tagY
+    retag = false
+    tagLow = null
+    const ao = marksAt(SHAPES[level].aos.map((l) => ({ ...l, x: l.x + (l.atom === 'left' ? -v.start.sep : v.start.sep) })), v.start, width, height)
+    const mo = marksAt(SHAPES[level].mo, v.end, width, height)
+    const set = (p: Piece, m: { sizePx: number; size: number }) => {
+      p.size = m.size
+      p.halo = haloPx(m.sizePx) / m.sizePx
+      p.signMat.map = texFor(p.lobe.sign, m.sizePx * spriteOf(p) * pixelRatio(), p.halo)
+    }
+    aos.forEach((p, i) => {
+      const side = p.lobe.atom === 'left' ? -1 : 1
+      p.mark = [ao[i]!.at[0] - side * v.start.sep, ao[i]!.at[1]]
+      set(p, ao[i]!)
+    })
+    mos.forEach((p, i) => {
+      p.mark = mo[i]!.at
+      set(p, mo[i]!)
+    })
   }
 
   // ------------------------------------------------------------------ the loop
@@ -401,6 +464,7 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
   function moving(): boolean {
     if (dragging || glide !== 0) return true
     if (combine && !combineDone && !held) return true
+    if (gated) return true
     return opts.tier === 'full' && !shown.frozen
   }
 
@@ -414,11 +478,20 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
       // the combine starts once the canvas has faded in over the poster, so beat A is never hidden (design r1)
       // beat A starts on the first frame drawn: at the press for Play again and the predict answer, and with the
       // canvas's fade-in on a cold open (the fade runs in parallel with A, never before it; design r2)
-      if (combine.t0 === Infinity) combine.t0 = now
-      t = held ? 0 : Math.max(0, now - combine.t0)
+      // on an open the canvas fades in over the poster first, between two same frames, then A starts (D1)
+      if (combine.t0 === Infinity) combine.t0 = now + hold
+      // A waits on the canvas as drawn: its fade over the poster ended (startAfter), read each frame, so a fade that the
+      // browser restarts is waited out too
+      if (gated && (!ready || ready())) {
+        gated = false
+        ready = null
+        combine.t0 = now
+      }
+      t = held || gated ? 0 : Math.max(0, now - combine.t0)
       if (!held && t >= combine.b.end && !combineDone) {
         combineDone = true
         turnSince = Math.max(turnSince, now)
+        doneNext = true
       }
     }
     // the glide after a release, and the slow turn after 2.5 s untouched (eased in over t.enter)
@@ -433,18 +506,42 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
     }
     pose(combine ? t : Infinity, now)
     place()
+    // after a drag, its glide or a zoom, with the combine done: the tags move down under the model as it now rests (code
+    // m2: a tilt or a 1.6× zoom could put a lobe over them); they hold that line until the next one
+    if (retag && combineDone && !dragging && glide === 0) {
+      retag = false
+      tagLow = lowestNow()
+      tagY = Math.min(height - TAG.h, Math.max(playTagY, tagLow + TAG.gap))
+    }
+    const r0 = cost.render < 0 ? performance.now() : 0
     renderer.render(scene, camera)
+    if (cost.render < 0) cost.render = performance.now() - r0
+    // the canvas's fade over the poster starts with this frame's first-frame call, after its render (a level's first
+    // render can take 200 ms or more: shaders and textures, design m8), so A waits the whole fade from here, never from
+    // the frame's start: no frame shows the canvas half faded in over a moving model (code m1, D1). Taken before
+    // onFrame, so what the part reports this frame is the start A keeps.
+    if (firstPending && combine && hold > 0 && !combineDone) combine.t0 = performance.now() + hold
     frames++
     onFrame?.()
     if (frames === 1 || firstPending) {
       firstPending = false
       onFirstFrame?.()
     }
+    if (doneNext) {
+      doneNext = false
+      onDone?.()
+    }
     if (moving()) schedule()
     else lastFrame = 0
   }
   ;(frame as unknown as { censusTag: string }).censusTag = 'three'
   let firstPending = false
+  /** The combine holds at its first frame until `ready` says the canvas's fade over the poster has ended (startAfter). */
+  let gated = false
+  let ready: (() => boolean) | null = null
+  let hold = 0
+  let doneNext = false
+  let onDone: (() => void) | null = null
 
   function schedule() {
     if (raf || lost || !active) return
@@ -479,33 +576,29 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
     set onLost(f: (() => void) | null) {
       onLost = f
     },
+    /** Called after the frame that finishes a combine. */
+    set onDone(f: (() => void) | null) {
+      onDone = f
+    },
     show,
     /** Plays the combine (`short` on open, `full` from "Play again"), or shows its first frame frozen (`first`, predict
      *  mode) or its end (`end`, Still). `node` is the full version's node window. Calls `first` after the frame drawn. */
-    play(version: 'short' | 'full' | 'first' | 'end', b: BeatTable, node: { from: number; to: number }, first?: () => void) {
+    play(version: CardVersion, b: BeatTable, node: { from: number; to: number }, first?: () => void, o: { hold?: number } = {}) {
       stop()
       active = true
       nodeFrom = node.from
       nodeTo = node.to
+      hold = o.hold ?? 0
+      gated = false
+      ready = null
       onFirstFrame = first ?? null
       firstPending = !!first
       const now = performance.now()
       lastTouch = 0
       turnSince = now
       held = version === 'first'
-      // the camera distance for the start pose and the finished MO (pose() at t = 0 and at the end)
-      combine = version === 'end' ? null : { t0: now, b, full: version !== 'short' }
-      if (combine) {
-        pose(0, now)
-        distStart = need()
-      }
-      const saved = combine
-      combine = null
-      pose(Infinity, now)
-      distEnd = need()
-      distStart = saved ? Math.max(distStart, distEnd) : distEnd
-      combine = saved
-      sizeMarks()
+      fit(version)
+      tip = version === 'end' ? LOOK.tip : tipStart
       model.rotation.set(rad(tilt), rad(yaw), 0)
       if (version === 'end') {
         combine = null
@@ -543,11 +636,16 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
       renderer.setSize(width, height, false)
       canvas.style.width = `${width}px`
       canvas.style.height = `${height}px`
-      camera.aspect = width / height
-      // the model's center sits half the tag band above the canvas's middle, so the tag band under it costs the model
-      // no size (shapes.ts posterFit puts the poster's origin at the same spot; design r2)
-      camera.setViewOffset(width, height, 0, TAG_BAND / 2, width, height)
-      camera.updateProjectionMatrix()
+      // the model's center sits half the tag band above the canvas's middle (aimCamera), and the fit is for this size
+      fit(shownVersion)
+      place()
+      // setSize empties the canvas: draw the frame again now, so a live card never shows an empty stage for a frame
+      // (design m2: the phone's predict-answer words frame)
+      if (level && active && !lost) renderer.render(scene, camera)
+    },
+    /** Clears the drawing, so a reused canvas never shows the last level's frame (D2). */
+    clear() {
+      renderer.clear()
     },
     /** A drag on the canvas: dx, dy in px. Stops the slow turn at once. */
     drag(dx: number, dy: number, dtMs: number) {
@@ -563,6 +661,7 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
       if (!active) return
       dragging = false
       lastTouch = performance.now()
+      retag = true
       if (still) glide = 0
       schedule()
     },
@@ -571,7 +670,32 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
       if (!active) return
       zoom = Math.max(LOOK.zoomMin, Math.min(LOOK.zoomMax, zoom * k))
       lastTouch = performance.now()
+      retag = true
       schedule()
+    },
+    /** Each + and − on the canvas this frame: its center and its glyph's size cap to cap, in px (the checks read it). */
+    marksOnCanvas(): { x: number; y: number; px: number }[] {
+      const k = height / (2 * Math.tan(rad(FOV / 2)))
+      return [...aos, ...mos]
+        .filter((p) => p.sign.visible)
+        .map((p) => {
+          const w = p.sign.getWorldPosition(new THREE.Vector3())
+          const depth = -w.clone().applyMatrix4(camera.matrixWorldInverse).z
+          const v = w.project(camera)
+          return { x: ((v.x + 1) / 2) * width, y: ((1 - v.y) / 2) * height, px: ((p.sign.scale.x / spriteOf(p)) * k) / depth }
+        })
+    },
+    /** Each electron dot on the canvas this frame: its center and radius in px (the color check reads it). */
+    dotsOnCanvas(): { x: number; y: number; r: number }[] {
+      const k = height / (2 * Math.tan(rad(FOV / 2)))
+      return dots
+        .filter((d) => d.group.visible)
+        .map((d) => {
+          const w = d.group.getWorldPosition(new THREE.Vector3())
+          const depth = -w.clone().applyMatrix4(camera.matrixWorldInverse).z
+          const v = w.project(camera)
+          return { x: ((v.x + 1) / 2) * width, y: ((1 - v.y) / 2) * height, r: (dotSpot(level!, d.i, d.n, 0).r * k) / depth }
+        })
     },
     /** Each nucleus on the canvas in px, for the element tags. */
     nucleiOnCanvas(): { x: number; y: number }[] {
@@ -580,29 +704,38 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
         return { x: ((v.x + 1) / 2) * width, y: ((1 - v.y) / 2) * height }
       })
     },
-    /** The lowest point of the visible model on the canvas, in px: the element tags sit under it (design r1). */
-    belowOnCanvas(): number {
-      const box = boxOfModel()
-      if (box.isEmpty()) return height * 0.7
-      let y = 0
-      for (const x of [box.min.x, box.max.x])
-        for (const yy of [box.min.y, box.max.y])
-          for (const z of [box.min.z, box.max.z]) {
-            const v = new THREE.Vector3(x, yy, z).project(camera)
-            y = Math.max(y, ((1 - v.y) / 2) * height)
-          }
-      return y
+    /** The element tags' line for this play, in canvas px: under the lower of the start pose and the finished MO (D8). */
+    get tagY() {
+      return tagY
+    },
+    /** The level's first-frame cost in ms (show, first render; design m8), render -1 until that frame is drawn. */
+    get cost(): { show: number; render: number } {
+      return { ...cost }
+    },
+    /** The model's lowest point in px when a drag or zoom last ended and the tag line was taken again, else null (code m2). */
+    get tagLow(): number | null {
+      return tagLow
     },
     /** A press during the combine finishes it in this frame (DS §5.1 skip; design r2). True when there was one. */
+    /** Holds the running combine at its first frame until `isReady()` (read every frame) says the canvas's own fade-in
+     *  over the poster has ended, then starts A in that frame. The browser starts that fade on a later frame than the
+     *  one that asked for it, and may restart it, so no clock taken here can stand for it (code m1, D1). */
+    startAfter(isReady: () => boolean) {
+      if (!combine || combineDone || held) return
+      gated = true
+      ready = isReady
+      schedule()
+    },
     skip(): boolean {
       if (!combine || combineDone || held || !active) return false
+      gated = false
       combine.t0 = performance.now() - combine.b.end
       schedule()
       return true
     },
     /** When the running combine's beat A started (page clock), or null: for the evidence strips. */
     get startedAt(): number | null {
-      return combine && Number.isFinite(combine.t0) ? combine.t0 : null
+      return combine && !gated && Number.isFinite(combine.t0) ? combine.t0 : null
     },
     /** Freeze or free the drift and the slow turn (a prediction opens or closes). */
     setFrozen(f: boolean) {
@@ -622,8 +755,8 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
       ;(floor.material as THREE.Material).dispose()
       scene.environment?.dispose()
       glow.dispose()
-      signTex[1].dispose()
-      signTex[-1].dispose()
+      for (const t of signTex.values()) t.dispose()
+      signTex.clear()
       renderer.dispose()
       renderer.forceContextLoss()
       canvas.remove()
@@ -631,34 +764,41 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
   }
 }
 
-/** A + or − mark as a sprite texture, in phasePlusDeep or phaseMinusDeep, drawn as strokes (§8.4: no badge, ring or
- *  circle behind it, so a sign never reads as a charge). */
-function signTexture(sign: 1 | -1): THREE.Texture {
+/** A + or − mark as a sprite texture `px` square, in phasePlusDeep or phaseMinusDeep over a paper halo `halo` of the
+ *  glyph each side, in the GLYPH look (shapes.ts; the poster draws the same), 0.05 of the glyph to spare each side. Strokes only (§8.4:
+ *  no badge, ring or circle behind it, so a sign never reads as a charge). Drawn near the size it shows at, filtered
+ *  linearly with no mipmaps, so the halo stays a clear 2 px at the 10 px floor (PM-2026-11-28-m3d D3). */
+function signTexture(sign: 1 | -1, px: number, halo: number): THREE.Texture {
   const c = document.createElement('canvas')
-  // drawn at 128 px whatever the pixel ratio, with a mark 14/64 of the sprite over a 22/64 paper halo, so the + stays
-  // a clear cross in Lite's pixel ratio 1 too (design r2)
-  c.width = c.height = 128
+  c.width = c.height = px
   const g = c.getContext('2d')!
+  const glyph = px / (1 + 2 * halo + 0.1)
+  const sw = GLYPH.stroke * glyph
+  const h = (glyph - sw) / 2
+  const mid = px / 2
   g.lineCap = 'round'
   const mark = () => {
     g.beginPath()
-    g.moveTo(26, 64)
-    g.lineTo(102, 64)
+    g.moveTo(mid - h, mid)
+    g.lineTo(mid + h, mid)
     if (sign === 1) {
-      g.moveTo(64, 26)
-      g.lineTo(64, 102)
+      g.moveTo(mid, mid - h)
+      g.lineTo(mid, mid + h)
     }
   }
   // a paper halo under the mark keeps it readable on the lobe (phasePlusDeep on phasePlus is 1.20:1 with the D-0048 colors)
   g.strokeStyle = color.paper
-  g.lineWidth = 44
+  g.lineWidth = sw + 2 * halo * glyph
   mark()
   g.stroke()
   g.strokeStyle = sign === 1 ? color.phasePlusDeep : color.phaseMinusDeep
-  g.lineWidth = 28
+  g.lineWidth = sw
   mark()
   g.stroke()
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
+  tex.generateMipmaps = false
+  tex.minFilter = THREE.LinearFilter
+  tex.magFilter = THREE.LinearFilter
   return tex
 }

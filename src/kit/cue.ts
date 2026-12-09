@@ -219,6 +219,13 @@ export function createCue(o: CueOptions): Cue {
   const watch = typeof MutationObserver === 'function'
     ? new MutationObserver((records) => {
         if (records.some((r) => !layer.contains(r.target))) drawSoon()
+        // a box added next to the root is watched for its size, one removed is let go (the cue's own layer left out;
+        // code review r2 N2)
+        const boxes = records.filter((r) => r.type === 'childList' && r.target !== layer && !layer.contains(r.target) && (r.target === root || r.target.parentNode === root))
+        if (boxes.length) {
+          for (const r of boxes) for (const n of r.removedNodes) if (n instanceof Element) sizes?.unobserve(n)
+          near()
+        }
       })
     : null
   const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(() => drawSoon()) : null
@@ -253,6 +260,23 @@ export function createCue(o: CueOptions): Cue {
   }
   watch?.observe(root, { subtree: true, childList: true, attributes: true, characterData: true })
   sizes?.observe(root)
+  // the layout boxes next to the root (its children and theirs, the layer left out) tell the cue when they change size,
+  // since a box that grows or shrinks moves what is inside it. M-3D-R: under reduced motion kit.css now leaves no
+  // transition at all, so no transitionrun reports a layout change any more (a scroller's padding, say)
+  const near = () => {
+    if (!sizes || typeof root.querySelectorAll !== 'function') return
+    for (const el of root.querySelectorAll(':scope > *, :scope > * > *')) if (el !== layer && !layer.contains(el)) sizes?.observe(el)
+  }
+  near()
+  // a style sheet arriving or changing in the head moves the layout with no change under the root (a CSS chunk loaded
+  // later, say). M-3D-R: under reduced motion kit.css leaves no transition, so no transitionrun reports it any more
+  const sheets = typeof MutationObserver === 'function' && typeof document !== 'undefined' && document.head ? new MutationObserver(() => drawSoon()) : null
+  sheets?.observe(document.head, { subtree: true, childList: true, characterData: true, attributes: true })
+  // and a class or style change on the page's html or body (a theme, a mode), which moves layout the same way (code
+  // review r2 N3; a :hover or :focus-visible rule that moves a box is still unseen until the next wake, kit/AGENTS.md)
+  if (sheets && document.documentElement) sheets.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] })
+  if (sheets && document.body) sheets.observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] })
+  document.head?.addEventListener?.('load', drawSoon, { capture: true, signal: off.signal })
   still = isStill()
   if (still) drawSoon()
   else raf = requestAnimationFrame(tick)
@@ -297,6 +321,7 @@ export function createCue(o: CueOptions): Cue {
       watch?.disconnect()
       sizes?.disconnect()
       modeWatch?.disconnect()
+      sheets?.disconnect()
     },
   }
 }

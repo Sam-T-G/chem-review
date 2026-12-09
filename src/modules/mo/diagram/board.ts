@@ -221,7 +221,9 @@ export function createBoard(ctx: PartCtx): BoardApi {
       layer.electrons(s, view)
       if (flipFrom) flip(flipFrom)
       flipFrom = null
-      layer.highlight(s.view.highlight)
+      // M-3D-R (D13): the level the shape card explains is lit like a hovered one; never while a prediction is open,
+      // where the card names no level (MO7)
+      layer.highlight(s.view.highlight ?? (s.view.shape && !s.masked.includes('labels') ? s.view.shape : null))
     }
     names(s)
     paintDock(s)
@@ -263,7 +265,13 @@ export function createBoard(ctx: PartCtx): BoardApi {
       b.toggleAttribute('aria-disabled', !view.fill)
     }
     const g41 = s.step === 'G4.1'
-    for (const b of stage.querySelectorAll<HTMLButtonElement>('.mo-name')) b.disabled = g41
+    for (const b of stage.querySelectorAll<HTMLButtonElement>('.mo-name')) {
+      b.disabled = g41
+      // M-3D-R (D13): the name says whether its shape card is open; a name that opens no card here (G4.1, a prediction
+      // open, MO7) says nothing about one (code r2 N5)
+      if (g41 || s.masked.includes('labels')) b.removeAttribute('aria-expanded')
+      else b.setAttribute('aria-expanded', String(s.view.shape === b.dataset.level))
+    }
   }
   function orbitalName(k: OrbitalKey, n: number): string {
     const spoken = orbSpoken(snapName(k))

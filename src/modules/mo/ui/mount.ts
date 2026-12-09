@@ -97,7 +97,8 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
     <div class="mb-fx" aria-hidden="true"></div>
     <div class="mb-termscrim" hidden></div>
     <div class="mb-termcard" role="dialog" aria-modal="false" tabindex="-1" hidden></div>
-    <div class="mo-safe-probe" aria-hidden="true"></div>`
+    <div class="mo-safe-probe" aria-hidden="true"></div>
+    <div class="mo-live" role="status" aria-live="polite"></div>`
   const q = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!
   const regions: Record<Region, HTMLElement> = { top: q('.mo-top'), ledger: q('.mo-ledger'), checks: q('.mo-checks'), dock: q('.mo-dock'), panel: q('.mo-panel') }
   const hosts: Record<HostName, HTMLElement> = { board: q('[data-host="board"]'), screen: q('[data-host="screen"]'), sheet: q('[data-host="sheet"]') }
@@ -174,6 +175,17 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
   q('.mo-back').addEventListener('click', () => opts.onExit(), on)
   store.subscribe(() => cue.wake())
 
+  // M-3D-R (D13): the one polite live region; emptied first and filled on the next frame, so the same line said twice
+  // is heard twice
+  const live = q('.mo-live')
+  let liveFrame = 0
+  const announce = (text: string) => {
+    cancelAnimationFrame(liveFrame)
+    live.textContent = ''
+    liveFrame = requestAnimationFrame(() => (live.textContent = text))
+  }
+  off.signal.addEventListener('abort', () => cancelAnimationFrame(liveFrame))
+
   const ctxFor = (p: Part): PartCtx => ({
     root,
     host: p.host ? hosts[p.host] : null,
@@ -194,6 +206,7 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
     onExit: opts.onExit,
     place: opts.place,
     signal: off.signal,
+    announce,
   })
   const teardowns = parts.map((p) => p.mount(ctxFor(p)) ?? (() => {}))
 

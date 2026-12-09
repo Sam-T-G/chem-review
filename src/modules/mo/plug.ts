@@ -101,6 +101,10 @@ export type PartCtx = {
   place: unknown
   /** Aborts when the module leaves: pass it to addEventListener. */
   signal: AbortSignal
+  /** M-3D-R (PM-2026-11-28-m3d D13): says one short line to screen readers through the module's one polite live
+   *  region (`role="status"` in ui/mount.ts). A part calls it for a change it makes that a screen reader would not
+   *  otherwise hear, such as the shape card opening; a new line replaces the one before. */
+  announce: (text: string) => void
 }
 
 /**
