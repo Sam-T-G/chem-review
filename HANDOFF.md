@@ -2,6 +2,15 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-09 (mo) F2-6 on a short phone: σ1s and its arrows above the panel again
+
+On `fix/f2-6` from 7f575e8. `check-mo found` F2-6 (H2 and He2 tabs) failed at 375x548 and 320x568, Full and Still, since W6 landed (e26f731 passed).
+- Cause: W6 FD16 added the "Electrons placed" chip to F2-6's strip (`foundations/dia.ts` `placedChip`, in the strip at line 172) and let the strip wrap (`mo.css` "FD16" rule, `.mo-f26strip { flex-wrap: wrap }`). On a phone each of the three chips took its own 40 px row, so the head grew to 167 px (probe at 320x568 Still) and pushed the diagram's σ1s bar, label and arrows 30 to 50 px under the panel's top edge. The diagram's height comes from the fixed `F26.phoneHead`, so nothing shrank to make room.
+- Fix (`mo.css`, after the FD16 rules): on a phone held upright (max-width 880 px, min-height 500 px) the strip's chips join the head's own row flow. The tag shares the first row with "Electrons placed"; each counter's basis is half the row, so the two counters always share the second row. The head is 91 px at 320, 375 and 390 wide; σ1s's label ends 37 px above the panel at 320x568 and 19 px above at 375x548. Held sideways nothing changes (the placed chip stays hidden there).
+- Checked: see `docs/verified.md` (2026-12-09, F2-6 on a short phone). M-0050.
+- Not fixed here: extras m6 at 320x568 Full (G4.1 and G5.2 head slot) fails on e26f731 and 7f575e8 as well.
+- Next: the lead merges `fix/f2-6`.
+
 ## 2026-12-09 (platform) The shell check reads the MO card now that it is open
 
 Live since 8b73d89 (W6 landed, pushed to main, `pnpm pages:deploy`, Sam's go-ahead 2026-12-09). `check-browser.mjs shell` failed 2 rows at both sizes on the live site and on the local build, because the MO card moved into `CARDS` at W6 and two shell blocks still assumed every card is a Lewis board:

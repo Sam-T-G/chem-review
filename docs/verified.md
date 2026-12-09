@@ -2,6 +2,17 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-09: F2-6 on a short phone, fix/f2-6 (fixer session, team mo)
+
+On `fix/f2-6` from 7f575e8, served on 5290 through `scripts/lib/browser.mjs --locked`, shared load. Red on 7f575e8 first: the lead's `check-mo found` log (F2-6 H2 and He2 tabs at 375x548 and 320x568, Full and Still, 8 failures), and a probe of the same build at 320x568 Still (σ1s bar at y 400, panel top at 377).
+- `CI=true pnpm verify` exit 0.
+- `check-mo found 375x548,320x568,390x664 full,still`: 786 passed, 0 failed.
+- `check-mo found-w6` (its default sizes): 230 passed, 0 failed.
+- `check-mo guided 375x548,320x568`: 212 passed, 0 failed.
+- `check-mo extras 320x568`: 43 passed, 2 failed, both m6 head-slot rows at G4.1 and G5.2 in Full, which fail on e26f731 and 7f575e8 too (the lead's logs); the changed rule only matches F2-6's tabs.
+- Looked at: a screenshot of F2-6 at 320x568 Still, σ1s and its two arrows whole above the panel, the tag beside "Electrons placed", the two counters side by side.
+- Not covered: 844x340 and desktop (the rule does not apply there), Lite, the shots mode.
+
 ## 2026-12-09: W6 fix-found (L10 Lewis Next held sideways, demo F0-3i, Waves on a phone) (builder session, team mo)
 
 On `w6/fix-found` from 285add3, served on 5248 through `scripts/lib/browser.mjs --locked`; base 285add3 built into scratch and served on the same port for the comparison runs (logs in the w6/ff scratch folder).

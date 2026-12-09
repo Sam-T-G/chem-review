@@ -344,3 +344,10 @@ What went wrong, what it cost, and the rule or check that catches it next time. 
 - What happened: to let a press on the screen skip a film, mo.css's no-press rule was moved from the moment's hold (`data-mo-right`) to its read pause only (`data-mo-pause`). The pause starts when the why-line shows, so from the answer until then the next part's targets on the screen took presses.
 - Cost: one browser round, and a change that would have let a student answer the next part during the moment.
 - Prevention: the screen takes no press while a moment holds and no film runs, or during the pause (`data-mo-film` from foundations/shot.ts `runFilm`); `tests/mo-words.test.ts` (M-RIGHT) checks the rule and the film mark, and `check-mo right` rows catch the early press.
+
+## M-0050 A chip added to F2-6's strip pushed σ1s under the panel on short phones
+
+- Date: 2026-12-09. Team: mo (W6 FD16). Found by the lead's post-landing `check-mo found` at 375x548 and 320x568, Full and Still (4 rows each), live on the deployed site.
+- What happened: FD16 added "Electrons placed" to F2-6's strip and let the strip wrap. On a phone each chip took its own row, the head grew by 48 px, and the diagram's size, set from a fixed head height, stayed the same, so σ1s, its label and its arrows went under the panel. FD16's own rows ran in `found-w6`, which does not measure the diagram; `found` at the short phones was not run before the landing.
+- Cost: a regression on the live site and one fix round.
+- Prevention: the strip's chips pair up on two rows on an upright phone (`mo.css`, after the FD16 rules). A change to anything above F2-6's diagram runs `check-mo found` at 375x548 and 320x568, where the F2-6 rows measure σ1s against the panel's top edge.

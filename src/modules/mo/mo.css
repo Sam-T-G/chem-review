@@ -4906,6 +4906,14 @@
 /* held sideways the third chip's row would push the diagram under the viewport's foot (check-mo found, 844x340): the
    strip keeps the two count chips there */
 @media (max-height: 499px) { .mo .mo-f26strip [data-chip$='-placed'] { display: none; } }
+/* a phone held upright: three chips on three rows pushed σ1s and its arrows under the panel (check-mo found F2-6,
+   375x548 and 320x568). The tag shares a row with "Electrons placed" and the two counters share the next row: each
+   counter's basis is half the row, so it never fits beside the tag and the counters always pair up */
+@media (max-width: 880px) and (min-height: 500px) {
+  .mo .mo-f26.is-tab .mo-f26head { gap: 8px; }
+  .mo .mo-f26.is-tab .mo-f26strip { display: contents; }
+  .mo .mo-f26.is-tab .mo-f26strip .mo-fchip { flex: 1 1 calc(50% - 4px); justify-content: center; text-align: center; }
+}
 /* FD5: F1-2's flat-line strip as a reference thumbnail at the stage's top left on F1-4 and F1-5 (no row of its own) */
 .mo .mo-fwaves[data-screen='F1-4'], .mo .mo-fwaves[data-screen='F1-5'] { position: relative; }
 .mo .mo-fthumb.is-ref { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
