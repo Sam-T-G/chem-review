@@ -1648,6 +1648,19 @@ async function shell() {
     await goBack(`${c.id} progress`)
     ok(new RegExp(`1 of ${totals[c.id]} ${c.word} finished`).test(await homeCardText(c)), `${c.id}: its card now says 1 of ${totals[c.id]} ${c.word} finished (${await homeCardText(c)})`)
   }
+  // The MO card opened at W6 (2026-12-09), so it is in CARDS and the reload check below reads it too: a finished
+  // lesson is saved the way the map part saves one (a new id in the store's solved list reaches onSolved).
+  const moCard = CARDS.find((c) => c.id === 'mo')
+  if (moCard) {
+    await openCard(moCard)
+    await mb(() => { const st = window.__mo.store; const s = st.getState(); st.set({ ...s, solved: [...s.solved, 'L1'] }) })
+    await wait(300)
+    await goBack('mo progress', '__mo')
+    // the MO card's meter fills over 600 ms and changes its text when it lands (ModuleCard MovingMeter)
+    const want = new RegExp(`1 of ${totals.mo} lessons finished`)
+    for (let k = 0; k < 30 && !want.test(await homeCardText(moCard)); k++) await wait(100)
+    ok(new RegExp(`1 of ${totals.mo} lessons finished`).test(await homeCardText(moCard)), `mo: its card now says 1 of ${totals.mo} lessons finished (${await homeCardText(moCard)})`)
+  }
   ok(new RegExp(`1 of ${totals.lewis} molecules finished`).test(await homeCardText(CARDS[0])), `progress: the Lewis card still says 1 of ${totals.lewis}`)
 
   console.log('shell: reload, reopen')
@@ -1661,6 +1674,13 @@ async function shell() {
   // straight to each screen by its address, then back: with no history, the back button still goes home
   for (const c of CARDS) {
     await page.goto(`${base}${c.route}`, { waitUntil: 'networkidle' })
+    if (c.handle === '__mo') {
+      // the MO module (open since W6) has its own handle and root, and opens on its lesson map
+      await page.waitForFunction(() => !!window.__mo && !!document.querySelector('.mo'), null, { timeout: 15000 })
+      ok((await page.title()) === c.page, `address: ${c.route} opens the module (${await page.title()})`)
+      await goBack(`address ${c.route}`, '__mo')
+      continue
+    }
     await page.waitForFunction(() => !!window.__mb, null, { timeout: 15000 })
     ok((await state()).mode === c.mode, `address: ${c.route} opens the module on ${c.mode}`)
     await goBack(`address ${c.route}`)

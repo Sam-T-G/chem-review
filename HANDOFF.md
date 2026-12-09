@@ -2,6 +2,14 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-09 (platform) The shell check reads the MO card now that it is open
+
+Live since 8b73d89 (W6 landed, pushed to main, `pnpm pages:deploy`, Sam's go-ahead 2026-12-09). `check-browser.mjs shell` failed 2 rows at both sizes on the live site and on the local build, because the MO card moved into `CARDS` at W6 and two shell blocks still assumed every card is a Lewis board:
+- The reload block reads every card for "1 of N finished", but nothing finished an MO lesson. New block: open the MO card, add L1 to the store's solved list (the map part's onSolved path), go back, and wait for the card's moving meter (600 ms fill, then its text) to read "1 of 14 lessons finished".
+- The by-address loop waited for `window.__mb` on `/mo`. MO rows now wait for `window.__mo` and `.mo`, check the page title and go back through `.mo-back`.
+- Checked: `check-browser.mjs phone shell` 176/0 and `desktop shell` 178/0, against the local build and against https://sam-t-g.github.io/chem-review.
+- Next: Sam asked (2026-12-09) for a full design and motion rethink of the MO module to match Lewis and Shapes.
+
 ## 2026-12-09 (mo) W6 fix-practice: Practice no longer blank before L14, part 6 on a phone, the sheet's tray
 
 On `w6/fix-practice` from 285add3, from `plan/reviews/w6-design.md` blockers 1 and 5 and the practice half of major 6.
