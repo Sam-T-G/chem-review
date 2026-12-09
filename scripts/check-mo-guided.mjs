@@ -150,9 +150,13 @@ async function guided(s, tag, tier) {
   await setUp(s, { lesson: 'L3', phase: 'worked', entry: 'h2', step: 'G3', settled: ['G1a', 'G1b', 'G2'], fill: {}, bank: 2 })
   await s.press('.mo [data-act="next"]', { after: 600 })
   await s.press('.mo [data-act="next"]', { after: 600 })
+  // (the tap's time: in Still the H3.forms stamp must be this visit's, not one left from the first F2-4: review code r2 C2)
+  const t0 = await s.eval(() => performance.now())
   await tapOrbital(s, 'sigma1s')
-  const early = await s.eval(() => ({ foot: !!document.querySelector('.mo [data-region="panel"] .mo-foot'), shot: window.__mo.shot()?.name ?? null, right: window.__mo.store.getState().answers.G3?.right ?? false }))
-  s.ok(early.right && !early.foot, `${tag}: M1: on a second F2-4 the right fill shows no guided Next before H3.forms (${JSON.stringify(early)})`)
+  const early = await s.eval(() => ({ foot: !!document.querySelector('.mo [data-region="panel"] .mo-foot'), shot: window.__mo.shot()?.name ?? null, startedAt: window.__mo.shot()?.startedAt ?? -1, right: window.__mo.store.getState().answers.G3?.right ?? false }))
+  // M-RIGHT: in Still H3.forms is its end frame, drawn at once, and the line and Next come at once with it (look-and-motion.md
+  // "A right answer"); the rule M1 holds is that Next never shows before H3.forms has been on screen
+  s.ok(early.right && (!early.foot || (tier === 'still' && early.shot === 'H3.forms' && early.startedAt >= t0)), `${tag}: M1: on a second F2-4 the right fill shows no guided Next before H3.forms (${JSON.stringify(early)})`)
   await afterFilm(s)
   await s.page.waitForFunction(() => !!document.querySelector('.mo [data-region="panel"] .mo-foot'), null, { timeout: 4000 }).catch(() => undefined)
   s.ok(await s.eval(() => !!document.querySelector('.mo [data-region="panel"] .mo-foot')), `${tag}: M1: after H3.forms the guided Next is there`)
@@ -241,6 +245,37 @@ async function magnetHold(s, tag, tier) {
       })
       s.ok(!!f?.ringBottom && f.ringBottom <= f.h, `${tag}: n-1: after ${c.entry}'s right line, Next's glow ring is whole in view below (${JSON.stringify(f)})`)
       s.ok(!!f?.ringTop && f.ringTop >= f.lineBottom + 2, `${tag}: n-1: Next's glow ring clears the right line box's border above it by at least 2 px (${JSON.stringify(f)})`)
+      // M-RIGHT (PM-2026-12-07-mright-b2 C2): the column measured (the head's edge plus its 12 px fade, G5.2's line, the
+      // pinned row, Next and its ring), then: a pinned foot row starts at or below the line box (no paper over the line),
+      // and Next is at least 44 px tall, its middle takes a press, and a real tap on it moves on from G5.2
+      const m = await s.eval(() => {
+        const panel = document.querySelector('.mo [data-region="panel"]')
+        const sc = panel?.querySelector('.mo-scroll')
+        if (!sc) return null
+        const top = sc.getBoundingClientRect().top
+        let edge = top
+        for (const el of sc.querySelectorAll('.mo-head, .mo-scroll > .mo-rail, .mo-countboxes, .mo-lewis')) {
+          if (getComputedStyle(el).position !== 'sticky') continue
+          const r = el.getBoundingClientRect()
+          if (r.height && r.top <= top + 80) edge = Math.max(edge, r.bottom)
+        }
+        const p = document.querySelector('.mo [data-k="right-G5.2"]')
+        const fb = p && (p.classList.contains('mb-fb') ? p : p.querySelector('.mb-fb') ?? p)
+        const l = fb?.getBoundingClientRect()
+        const row = document.querySelector('.mo .mo-footrow')?.getBoundingClientRect()
+        const btn = document.querySelector('.mo .mo-footrow [data-act]')
+        const b = btn?.getBoundingClientRect()
+        const hit = b ? document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) : null
+        const r1 = (x) => Math.round(x * 2) / 2
+        return { pinned: panel.hasAttribute('data-mo-pin'), edge: r1(edge + 12), lineTop: l ? r1(l.top) : null, lineBottom: l ? r1(l.bottom) : null, rowTop: row ? r1(row.top) : null, next: b ? [r1(b.top), r1(b.bottom)] : null, nextH: b ? r1(b.height) : 0, hit: !!hit && !!btn && btn.contains(hit) }
+      })
+      console.log(`  n-1 column ${tag} ${c.entry}: ${JSON.stringify({ ...m, ring: f ? [f.ringTop, f.ringBottom] : null })}`)
+      if (m?.pinned) s.ok(m.rowTop !== null && m.lineBottom !== null && m.rowTop >= m.lineBottom - 0.5, `${tag}: n-1: on ${c.entry} the pinned foot row starts at or below G5.2's line box, no paper over the line (${JSON.stringify(m)})`)
+      const was = await st(s)
+      const okSize = !!m && m.nextH >= 43.5 && m.hit
+      if (okSize) await s.press('.mo .mo-footrow [data-act]', { after: 600 })
+      const now = await st(s)
+      s.ok(okSize && (now.step !== 'G5.2' || now.entry !== was.entry), `${tag}: n-1: on ${c.entry} Next is at least 44 px tall, its middle takes a press and a real tap moves on from G5.2 (${m?.nextH} px, hit ${m?.hit}; ${was.entry} ${was.step} to ${now.entry} ${now.step})`)
     }
   }
   // He2 (bond order 0, lead ruling 2): no room, the name kept on a desktop, every streak mark whole, no magnet after G5.2

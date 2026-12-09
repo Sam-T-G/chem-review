@@ -75,4 +75,5 @@ An accepted record is never rewritten. Only its "Status" and "Superseded by" lin
 | [D-0047](0047-mo-practice-and-terms.md) | MO practice, key terms and the lesson map | proposed | learning proposes, Sam confirms | learning, mo |
 | [D-0048](0048-he-li-ne-and-phase-colors.md) | He, Li and Ne get their own ball colors, and the two signs of a wave or lobe are plum (+) and amber (−) | accepted | Lead, under Sam's delegation of 2026-11-30 (quoted below). Sam handed over the choice; the lead picked candidate 3. | design, mo, lewis, shell |
 | [D-0049](0049-mo-narrow-head-pair-view.md) | In an MO phone head under 330 px wide, the pair view keeps the size set at the Next into G5 | accepted | Lead (the MO build's coordinator), ruling on the conflict M-SRC's fix round 2 reported | mo, design |
+| [D-0050](0050-a-why-line-never-leaves-the-view.md) | After a right answer on a phone, the why-line stays in view and what leads on is pinned or pointed to | provisional | Lead, reading the M-RIGHT design gate round 2 (plan `reviews/w5-mright-design-r2.md`, option c). Sam has not confirmed it. | mo, design |
 <!-- index:end -->

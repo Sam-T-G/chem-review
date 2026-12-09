@@ -22,6 +22,8 @@ L4's worked H2, and the H1 to H4 shots (plan A-ladder/foundations.md §4, ladder
 - `cards.ts`: the cards as word ids (coach-draft Part 1 and the words-draft card rows).
 - `look.ts`: still SVG pictures (spheres, lobes, discs, waves, profiles).
 - `picture.ts`: the coach card pictures (fill order, count picture, shells).
+- `right.ts`: M-RIGHT: a right answer's moment (pop, mint flash, sparks, success haptic, the why-line's read pause) for
+  these screens and the guided panel (ui/ may import foundations/, not the other way).
 
 ## Read first
 - `../AGENTS.md` (the module), `../diagram/part.ts` (what the board offers), `../../../kit/AGENTS.md`.

@@ -26,6 +26,7 @@ import { mapEvidence } from './lib/mo-map-path.mjs'
 import { FILL, placeFill, setUp } from './check-mo-guided.mjs'
 import { FOUND_MOMENTS, foundPath } from './lib/mo-found-path.mjs'
 import { termsEvidence } from './lib/mo-terms-path.mjs'
+import { rightEvidence, watchRight } from './lib/mo-right.mjs'
 import { PRACTICE_MOMENTS, practiceEvidence } from './lib/mo-practice-path.mjs'
 // M-SRC: the moments the sourced research changed
 import { SRC_MOMENTS, srcEvidence } from './lib/mo-src-path.mjs'
@@ -212,6 +213,14 @@ const PLANS = {
     ignore: ['.mb-fx'],
     census: ['map-first', 'map-first-lite', 'h9-end', 'h10-end'],
   },
+  // M-RIGHT: right answers' moments, each filmed from one screencast around the answer and cut at three beats: the
+  // answer (0), the why-line settled, and the control that leads on taking presses (`keep` files the strip)
+  'mo-right': {
+    drive: (b, at, film, more) => rightEvidence(b, at, more),
+    moments: [],
+    ignore: ['.mb-fx'],
+    census: [],
+  },
   // M-PRACTICE (W5): the Practice tab, an O2 sheet part by part, the quiz and a series sheet
   'mo-practice': { drive: (b, at) => practiceEvidence(b, at), moments: PRACTICE_MOMENTS, ignore: ['.mb-fx'], census: ['practice-home', 'sheet-finished'] },
   // M-SRC (2026-12-05): G5.2's magnet lines (B2, N2) and He2 with no magnet, F2-1's and F2-5's lines (SOURCES-2026-11-30)
@@ -308,6 +317,8 @@ try {
       const dir = `${size}/${motion}`
       mkdirSync(join(out, dir), { recursive: true })
       const b = await launch({ size, reducedMotion: motion === 'reduced', census: true, seed: 20261126 })
+      // M-RIGHT: the right-answer reader goes in before the plan's first page
+      if (planName === 'mo-right') await watchRight(b)
       if (motion === 'full') watchMoments(b, size, dir)
       try {
         // M-MAP: `film(id, beats, act)` films an act that is not a press (a gate closing) at the beat times given
@@ -338,7 +349,7 @@ try {
             webgl: await b.webgl(),
             trace: countTrace(events, { rect: panel }),
           })
-        }, film)
+        }, film, { keep: (x) => index.strips.push({ size, motion, ...x }), out, dir })
         if (b.errors.length) index.failures.push(`${dir}: page errors: ${b.errors.join(' | ')}`)
       } catch (e) {
         const why = e instanceof PressError ? e.message : String(e.stack ?? e)

@@ -21,7 +21,7 @@ Node scripts, run by hand or from `package.json`. They import nothing from `src/
 - `lib/lewis-path.mjs`: real-input paths through the Lewis module's screens, shared by `snap-dom.mjs`, `evidence.mjs` and `check-ghost.mjs`.
 - `lib/mo-map-path.mjs`: the MO lesson map's evidence path (the `mo-map` plan): the map, the lock line, H9, H9.again, H9.chips and L14's H10, with each shot filmed at its beats. Team mo.
 - `lib/mo-found-path.mjs`: the MO foundations screens and their H1, H2 and H4 moments for `evidence.mjs` (plans `mo-found`, `mo-found-lite`).
-- `lib/mo-practice-path.mjs`, `lib/mo-src-path.mjs`: the Practice tab's evidence path (the `mo-practice` plan): the tab, an O2 sheet part by part, the quiz and a series sheet; the `mo-src` plan (M-SRC): F2-1's and F2-5's lines, G5.2's magnet lines on B2 and N2, He2's G5.2 with no magnet. Team mo.
+- `lib/mo-practice-path.mjs`, `lib/mo-right.mjs`, `lib/mo-src-path.mjs`: the Practice tab's evidence path (the `mo-practice` plan: the tab, an O2 sheet part by part, the quiz and a series sheet); M-RIGHT's reader of every right answer's moment in the page and `judgeMoment`, the rule it is held to (`check-mo.mjs right`, `check-mo-demo.mjs --audit`, the `mo-right` evidence plan); the `mo-src` plan (M-SRC): F2-1's and F2-5's lines, G5.2's magnet lines on B2 and N2, He2's G5.2 with no magnet. Team mo.
 - `lib/mo-terms-path.mjs`: the MO key-term cases (set-up screens, real sentences of `words.ts` in the panel), shared by `check-mo.mjs terms` and the `mo-terms` evidence plan.
 - `shot.mjs`: a helper that opens the app in headless Chromium and saves screenshots.
 - `deploy-pages.mjs`: builds the web app for GitHub Pages and replaces the `gh-pages` branch with it. A deploy needs Sam's go-ahead.

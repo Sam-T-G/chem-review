@@ -175,12 +175,14 @@ function installShotGuard(win, cfg, earlyOf) {
   }
 
   const handle = () => win.__mo
-  /** At rest: no shot, tween, film or finite animation in the module (the fx layer and endless idle loops aside). */
+  /** At rest: no shot, tween, film or finite animation in the module (the fx layer and endless idle loops aside), and no
+   *  right answer's moment holding what leads on (M-RIGHT `data-mo-right`: the end frame is drawn when it lets go). */
   function restNow() {
     const m = handle()
     const r = root()
     if (!m || !r) return true
     if (m.motion.busy) return false
+    if (r.dataset.moRight !== undefined) return false
     const st = m.shot()
     if (st && !st.done) return false
     if (r.querySelector('[data-mo-film]')) return false

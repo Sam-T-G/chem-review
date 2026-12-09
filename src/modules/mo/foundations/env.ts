@@ -19,6 +19,10 @@ export type Ui = {
   openedAt: number
   /** A label picked by a tap, waiting for the tap on its place (F1-6 part 3 on a phone, where the tray is in the panel). */
   picked: string | null
+  /** M-RIGHT: the answer whose moment is running (foundations/right.ts): what leads on (the next part, Next) waits. */
+  held?: string | null
+  /** M-RIGHT: the newest right label drop of a label sort still open, so its why-line shows until the next drop. */
+  lastLabel?: { key: string; label: string } | null
 }
 
 /** A stage's cue: the elements that glow, and what the hand acts out (never the answer, DS §4.12). */
@@ -51,6 +55,9 @@ export type Stage = {
   sync: (s: State, before: State) => void
   /** After an answer commits on a part (`key`): play the reveal; resolves when its shot ends. */
   committed?: (key: string, s: State, before: State) => Promise<void> | void
+  /** M-RIGHT: the control a right answer on `key` pops in the shared moment, when the stage knows it better than the
+   *  last press (foundations/right.ts). */
+  rightAnchor?: (key: string, s: State) => Element | null
   cue: (s: State) => CueSpec | null
   stop: () => void
 }

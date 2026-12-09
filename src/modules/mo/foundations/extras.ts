@@ -19,14 +19,12 @@ import { cnFill, frontier, heteroLabel, OZONE_COEF, SLOTS, type OzoneLevel, type
 import { bestStructures, solveStar } from '../../../chem/solve'
 import { greekPath } from '../../../kit/greek'
 import { lewisFigure, type LewisDrawing } from '../../../kit/lewis-figure'
-import { createSparks, sparkCount } from '../../../kit/sparks-dom'
 import { color, motion } from '../../../theme/tokens'
 import type { Answer, State } from '../actions'
 import { arrowSvg, tagHtml } from '../diagram/glyphs'
 import { layout, type MoLayout } from '../diagram/layout'
 import { diagramSvg } from '../diagram/svg'
 import { ms } from '../timing'
-import { SHOT } from '../../../kit/shot'
 import { cardOf, cardText, revealOf } from './extras-panel'
 import { roundOf, type CueSpec, type Env, type Stage } from './env'
 import { lobe } from './look'
@@ -182,7 +180,6 @@ export function createExtras(env: Env): Stage {
   const a = ctx.actions
   const w = ctx.words
   let host: HTMLElement | null = null
-  const sparks = createSparks(ctx.fx)
   /** The tray picture picked by a tap, waiting for a tap on a level (the keyboard's path too). */
   let picked: number | null = null
   /** What the last draw showed, so a reveal plays its film once. */
@@ -370,19 +367,20 @@ export function createExtras(env: Env): Stage {
     shown.filled = v.filled
   }
 
-  /** The right answer's moment (M-RIGHT's rule as practice/right.ts plays it, swappable for M-RIGHT's shared helper):
-   *  the answered control pops over t.pop on `spring`, a mint flash, 6 butter sparks (Lite 3, Still none). The
-   *  success haptic is part.ts's (commitFeel). */
-  function rightMoment(el: Element | null) {
-    if (!el || env.tier() === 'still') return
-    const h = el as HTMLElement
-    h.animate([{ scale: '0.9 0.86' }, { scale: '1.07 1.1', offset: 0.55 }, { scale: '1 1' }], { duration: motion.t.pop, easing: motion.ease.spring })
-    h.classList.remove('mo-xflash')
-    void h.offsetWidth
-    h.classList.add('mo-xflash')
-    const r = h.getBoundingClientRect()
-    const box = ctx.fx.getBoundingClientRect()
-    sparks.burst(r.left - box.left + r.width / 2, r.top - box.top + r.height / 2, sparkCount(6, env.tier()))
+  /** M-RIGHT: the control a right answer pops in the shared moment (foundations/right.ts, played by part.ts): the level
+   *  tapped, the picture row, the fill, or the panel's control. */
+  function anchorOf(key: string, s: State): Element | null {
+    const v = s.answers[key]?.answer
+    const part = key.split(':').pop()
+    const el =
+      part === 'homo' || part === 'lumo'
+        ? host?.querySelector(`.mo-xft[data-ft="${part}"]`)
+        : v?.kind === 'choice'
+          ? (host?.querySelector(`[data-xlevel="${v.value}"]`)?.closest('.mo-xrow') ?? ctx.regions.panel.querySelector(`.mo-fpill[data-pill="${part}"]`))
+          : part === 'nodes' || part === 'fill'
+            ? host?.querySelector('.mo-xlevels')
+            : ctx.regions.panel.querySelector('.mo-fcount')
+    return el ?? null
   }
 
   // ---- input
@@ -568,26 +566,14 @@ export function createExtras(env: Env): Stage {
       films(s)
       const r = s.answers[key]
       if (!r) return
-      // the right answer's control: the level tapped, the picture row, the fill, or the panel's control
-      if (r.right) {
-        const v = r.answer
-        const part = key.split(':').pop()
-        const el =
-          part === 'homo' || part === 'lumo'
-            ? host?.querySelector(`.mo-xft[data-ft="${part}"]`)
-            : v?.kind === 'choice'
-              ? (host?.querySelector(`[data-xlevel="${v.value}"]`)?.closest('.mo-xrow') ?? ctx.regions.panel.querySelector(`.mo-fpill[data-pill="${part}"]`))
-              : part === 'nodes' || part === 'fill'
-                ? host?.querySelector('.mo-xlevels')
-                : ctx.regions.panel.querySelector('.mo-fcount')
-        rightMoment(el ?? null)
-      }
-      // M-RIGHT's rule: the next question waits for the why-line (or a handed-over answer's card) to inflate, plus a read
-      // pause of 600 ms and 8 ms per character past 60, at most 1.4 s (practice/right.ts readPause). Still: no wait.
+      // M-RIGHT: a right answer's moment is the shared one (part.ts plays it on `rightAnchor` and the why-line; the next
+      // question waits for it through `ui.held`). A handed-over answer's card: the next question waits for it to inflate,
+      // plus the read pause of 600 ms and 8 ms per character past 60, at most 1.4 s (timing.ts rightPause*). Still: no wait.
+      if (r.right) return void (await env.wait(ms('verdictDelay')))
       const lines = revealText(s, key)
       const len = lines.reduce((m, x) => m + x.length, 0)
-      const pause = ms('practiceInflate') + Math.min(ms('practiceReadMax'), ms('practiceRead') + ms('practiceReadPerChar') * Math.max(0, len - 60))
-      const lead = r.right ? SHOT.wordsAfterC : ms('coachCard')
+      const pause = ms('practiceInflate') + Math.min(ms('rightPauseMax'), ms('rightPause') + ms('rightPausePerChar') * Math.max(0, len - 60))
+      const lead = ms('coachCard')
       void env.wait(lead + pause).then(() => {
         if (ctx.signal.aborted) return
         env.ui.shown.add(`${key}#read`)
@@ -595,6 +581,7 @@ export function createExtras(env: Env): Stage {
       })
       await env.wait(ms('verdictDelay'))
     },
+    rightAnchor: anchorOf,
     cue(s): CueSpec | null {
       if (!host) return null
       const open = a.openPart(s)

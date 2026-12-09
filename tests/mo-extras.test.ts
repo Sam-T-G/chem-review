@@ -262,3 +262,27 @@ describe('M-EXTRAS: key terms on the extras\' screens (learning-apps "Key terms 
     }
   })
 })
+
+// ---- M-RIGHT: the extras' right answers take the shared why-line and moment (foundations/right.ts): the last settled
+// right part's line is a why-line (`data-right`, data-k `why-<key>`, where part.ts's moment finds it), and the next
+// question waits while that moment holds (`ui.held`), as on the other foundations screens
+describe('M-RIGHT: the extras on the shared moment', () => {
+  const ozone = () => upTo(at('X2', 'item:ozone', 'independent'), 'count')
+  it("a right part's line is the screen's why-line, keyed by its ask", () => {
+    const s = ozone()
+    const key = A.askKey({ item: 'ozone', part: 'nodes' })
+    expect(s.answers[key]?.right).toBe(true)
+    const html = extrasPanelHtml(envOf(s), s)
+    expect(html).toMatch(new RegExp(`<p class="[^"]*mo-fwhy[^"]*" data-tone="good" data-right data-k="why-${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`))
+    expect(plain(html)).toContain(Words.text('w.x2.nodes.right'))
+  })
+  it("the next question waits while the right answer's moment holds", () => {
+    const s = ozone()
+    const key = A.askKey({ item: 'ozone', part: 'nodes' })
+    const env = envOf(s)
+    env.ui.held = key
+    expect(extrasPanelHtml(env, s)).not.toMatch(/data-xact="check"/)
+    env.ui.held = null
+    expect(extrasPanelHtml(env, s)).toMatch(/data-xact="check"/)
+  })
+})

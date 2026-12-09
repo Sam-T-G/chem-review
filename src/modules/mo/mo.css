@@ -4492,6 +4492,34 @@
   .mo .mo-pbo .mo-choice { min-height: 48px; }
 }
 /* ---- end M-PRACTICE ---- */
+/* ---- M-RIGHT: a right answer's moment (foundations/right.ts; look-and-motion.md "A right answer"). The mint ring
+   that flashes around the answered control, drawn in the effects layer (its place, size and corner come inline). */
+.mo .mb-fx .mo-rightflash {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  opacity: 0;
+  /* the deep mint edge reads on the mint board as on the paper panel (design gate r1) */
+  box-shadow: 0 0 0 3px var(--mint-deep), 0 0 0 8px var(--mint);
+}
+/* ---- end M-RIGHT ---- */
+/* ---- M-RIGHT: while a right answer's moment holds what leads on, a foundations screen's next targets take no press (its
+   panel leaves the next part out; the screen's own targets stay drawn). A film the answer started still takes the press
+   that skips it (data-mo-film, foundations/shot.ts runFilm), until the read pause starts */
+.mo[data-mo-right]:not([data-mo-film]) [data-host='screen'],
+.mo[data-mo-pause] [data-host='screen'] { pointer-events: none; }
+/* ---- end M-RIGHT ---- */
+/* ---- M-RIGHT: a phone whose why-line and the control after it don't both fit under the pinned head and rail (ui/panel.ts
+   fitRight): both scroll with the content until the step moves on */
+@media (max-width: 880px) {
+  .mo .mo-panel[data-mo-roomy] .mo-head, .mo .mo-panel[data-mo-roomy] .mo-scroll > .mo-rail { position: relative; top: auto; }
+  .mo .mo-panel[data-mo-roomy] .mo-head::after { opacity: 0; }
+}
+/* ---- end M-RIGHT ---- */
+/* ---- M-RIGHT: the moment's sparks in a layer of their own inside the effects layer (foundations/right.ts popRight) */
+/* a zero-size origin at the layer's corner: the sparks fly out of it, and the layer itself covers nothing */
+.mo .mb-fx .mo-rightfx { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; pointer-events: none; }
+/* ---- end M-RIGHT ---- */
 /* ===== M-FREE (W5): free build (board-and-sim.md §10, §9.1, §9.2, §5.1; terms-and-nav.md §9.4) ===== */
 /* the element picker: two rows of 5 (§10.1 draws one row of 10 on desktop, but the 360 px panel gives 10 balls 33 px
    each, under the 44 px target; review m8); a ball not open yet sits at 0.45 and stays pressable */
@@ -4706,6 +4734,36 @@
 .mo .mo-xen-chip { white-space: nowrap; }
 @media (max-width: 360px) { .mo .mo-xen { gap: 6px; } .mo .mo-xen-chip { padding: 3px 7px; } .mo .mo-xen-cap { font-size: 12px; } }
 /* ---- end M-EXTRAS ---- */
+/* ---- M-RIGHT (D-0050): on a phone, after a right answer the why-line stays in view. When the line and Next don't fit
+   together, Next sticks to the panel's bottom edge (`data-mo-pin` on the panel, foundations/right.ts pinFoot) and what
+   lies between them scrolls under it. A pinned foot needs no room past it (the 120 px for the snap's foot-wins case),
+   and a sticky bottom is measured inside that padding, so with it Next would float 120 px up over the line */
+@media (max-width: 880px), (max-height: 499px) {
+  /* R-R3 C3: the pinned row is paper from 12 px above its button to the panel's bottom edge, across the panel's width:
+     the guided foot row with paper above and under its button, a foundations Next on a band the scroll draws under it */
+  .mo .mo-panel[data-mo-pin] .mo-scroll .mo-footrow { position: sticky; bottom: calc(-8px - env(safe-area-inset-bottom)); z-index: 4; margin-top: -12px; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--paper); box-shadow: 0 -10px 10px -4px var(--paper), 16px 0 0 var(--paper), -16px 0 0 var(--paper); }
+  /* PM-2026-12-07-mright-b2: a pinned guided Next is the kit's 44 px button floor, so at 320x568 B2's G5.2 why-line, the
+     pinned row and Next's glow ring fit, the ring at least 2 px clear of the line's box (mo.css, this rule) */
+  .mo .mo-panel[data-mo-pin] .mo-scroll .mo-footrow .mb-btn-main { min-height: 44px; }
+  .mo .mo-panel[data-mo-pin] .mo-scroll:has(> .mo-footrow, > .mo-step .mo-footrow, > .mo-fnext) { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .mo .mo-panel[data-mo-pin] .mo-scroll > .mo-fnext { position: sticky; bottom: 8px; z-index: 4; }
+  .mo .mo-panel[data-mo-pin] .mo-scroll:has(> .mo-fnext)::after { content: ''; position: sticky; bottom: calc(-8px - env(safe-area-inset-bottom)); z-index: 3; display: block; flex: none; align-self: stretch; height: calc(72px + env(safe-area-inset-bottom)); margin: -72px -16px 0; background: var(--paper); box-shadow: 0 -10px 10px -4px var(--paper); }
+}
+/* R-R3 C5: the room a cue tap gave a control at the panel's end, kept across paints (foundations/right.ts belowCue) */
+.mo .mo-panel[data-mo-room] .mo-scroll::after { content: ''; display: block; flex: none; height: var(--mo-cue-room, 0px); }
+/* the cue below (foundations/right.ts belowCue): over the panel's visible bottom edge while the control the glow is on is
+   under the fold (it never covers that control): the next question's first words and a down arrow, in the glow's butter */
+.mo .mo-panel:has(.mo-belowcue) { position: relative; }
+.mo .mo-belowcue {
+  position: absolute; left: 12px; right: 12px; z-index: 5;
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px;
+  border: 0; border-radius: 999px; background: var(--butter); color: var(--ink);
+  box-shadow: 0 var(--lip) 0 var(--butter-lip), 0 10px 18px -10px color-mix(in srgb, var(--ink) 45%, transparent);
+  font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.mo .mo-belowcue svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.mo .mo-belowcue span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* ---- end M-RIGHT */
 
 /* M-SRC fix round 1 (design gate w5-msrc MS-1, MS-2): the magnet sits in the pair view's slot, placed on its own 0.9 d
    right of the right ball (13 px past the slot, which ends 0.6 d past the ball at the middle distance; board-and-sim.md

@@ -756,7 +756,8 @@ export function createWaves(env: Env): Stage {
           env.ui.shown.add(`${key}#2`)
           env.repaint()
         }
-      }, { quiet: f.quiet, dim: pick?.version !== 'full' ? undefined : () => (host ? [...host.querySelectorAll<HTMLElement>('.mo-fown, .mo-fprof-c, .mo-fthumb, .mo-fpair, .mo-farrows')] : []) }).finally(() => {
+        // M-RIGHT: a right answer's haptic is its moment's success (foundations/right.ts), so its film plays quiet
+      }, { quiet: f.quiet || !!s.answers[key]?.right, dim: pick?.version !== 'full' ? undefined : () => (host ? [...host.querySelectorAll<HTMLElement>('.mo-fown, .mo-fprof-c, .mo-fthumb, .mo-fpair, .mo-farrows')] : []) }).finally(() => {
         filming = false
         filmKey = null
       })

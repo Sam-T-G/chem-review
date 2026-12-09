@@ -11,6 +11,7 @@ import { mkdirSync } from 'node:fs'
 
 import { baseUrl, launch, sizeOf } from './lib/browser.mjs'
 import { tiersOf } from './lib/check-plan.mjs'
+import { cueClear, readCue, tapCue } from './lib/mo-right.mjs'
 
 const SOLVED = ['L0', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'L8', 'L9', 'L10', 'L11', 'L12', 'L13', 'L14']
 const PANEL = '.mo [data-region="panel"]'
@@ -82,6 +83,20 @@ async function extrasCase(s, tag, tier) {
     }, sel)
   }
   const cue = () => s.eval(() => window.__mo.cue())
+  // ---- M-RIGHT R-R3 (PM-2026-12-06-mright C1, C2, C4): after a right answer on a phone in Full, the why-line and the
+  // reveal lines under it are whole and the cue below (D-0050) is clear of them near the panel's bottom edge, its words
+  // the question's own; a real tap on the cue brings the control the glow is on whole into view
+  const rightCue = async (name, starts = null) => {
+    if (still || !phone) return
+    await s.wait(300)
+    const r = await readCue(s)
+    const bad = cueClear(r)
+    s.ok(bad.length === 0, `${tag}: ${name}: the why-line and its reveal lines whole, the cue clear of them (${bad.join('; ') || 'ok'}; ${JSON.stringify(r)})`)
+    if (r.cue && starts) s.ok(r.cue.text.startsWith(starts), `${tag}: ${name}: the cue's words are the question's, "${starts}..." ("${r.cue.text}")`)
+    const t = await tapCue(s)
+    if (t) s.ok(t.el && t.whole && t.hit, `${tag}: ${name}: a tap on the cue brings ${t.name} whole into view, and it takes a press (${JSON.stringify(t)})`)
+  }
+  // ---- end M-RIGHT R-R3
   const ans = async (key) => (await state(s)).answers[key]
   /** Tab until a level of the screen has the focus, then Enter (the keyboard path; at most 40 Tabs). */
   const tabTo = async (level) => {
@@ -165,12 +180,17 @@ async function extrasCase(s, tag, tier) {
   const card3 = await last(s, `${PANEL} .mo-fcard`)
   s.ok(/9 is carbon's 4 and nitrogen's 5/.test(card3) && !/has 10/.test(card3), `${tag}: X1 count: 9 gets the charge-left-out card, with no answer (${card3.slice(0, 70)})`)
   await s.press(`${PANEL} [data-xact="plus"]`, { after: 80 })
-  await s.press(`${PANEL} [data-xact="check"]`, { after: 300 })
+  // M-RIGHT: a real press with no wait for the right answer's moment (Session.press waits it out, as a student reads), so
+  // the read 300 ms after the answer is the one this row is about
+  { const p = await s.aim(`${PANEL} [data-xact="check"]`); await s.down(p); await s.up(p); await s.wait(300) }
   st = await state(s)
   s.ok(st.answers['item:x1-cn:count']?.right, `${tag}: X1 count: 10 is right`)
   if (!still) s.ok((await count(s, `${PANEL} [data-fact="next"]`)) === 0, `${tag}: X1 count: right after the answer, the next step waits for the line (read pause)`)
   await s.wait(settle)
   s.ok(/the 1− charge adds 1, so CN\^?.?−? ?has 10|so CN.* has 10/.test(await text(s, `${PANEL} .mo-freveal`)), `${tag}: X1 count: the why-line says how 10 is built`)
+  // M-RIGHT evidence: the right answer's why-line and what leads on (MO_X_SHOTS only)
+  await shoot('x1-count-right')
+  await rightCue('X1 count')
   await s.press(`${PANEL} [data-fact="next"]`, { after: settle })
   s.ok((await count(s, '.mo .mo-xe')) === 10 && (await count(s, '.mo .mo-xft')) === 0, `${tag}: X1: the app's fill lands, and no tag while the HOMO is asked`)
   const leak = await text(s, PANEL)
@@ -187,6 +207,9 @@ async function extrasCase(s, tag, tier) {
   s.ok((await ans('item:x1-cn:homo'))?.right && (await count(s, '.mo .mo-xft[data-ft="homo"]')) === 1, `${tag}: X1 HOMO: 3σ is right and takes the HOMO tag`)
   await s.press('.mo [data-xlevel="pi2p-star"]', { after: settle })
   s.ok((await ans('item:x1-cn:lumo'))?.right, `${tag}: X1 LUMO: 1π* is right`)
+  // M-RIGHT evidence: the right answer's why-line and what leads on (MO_X_SHOTS only)
+  await shoot('x1-lumo-right')
+  await rightCue('X1 LUMO')
   await shoot('x1-cn-done')
 
   // =========================================================================================
@@ -233,6 +256,9 @@ async function extrasCase(s, tag, tier) {
   await s.press('.mo [data-xslot="high"]', { after: 300 })
   await s.press(`${PANEL} [data-xact="check"]`, { after: settle })
   s.ok((await ans('item:ozone:nodes'))?.right, `${tag}: X2 nodes: no node low, 1 in the middle, 2 high is right`)
+  // M-RIGHT evidence: the right answer's why-line and what leads on (MO_X_SHOTS only)
+  await shoot('x2-nodes-right')
+  await rightCue('X2 nodes')
   // the count: 2 (W-MO-55), then 4
   for (let i = 0; i < 2; i++) await s.press(`${PANEL} [data-xact="plus"]`, { after: 60 })
   await s.press(`${PANEL} [data-xact="check"]`, { after: still ? 400 : 900 })
@@ -241,6 +267,9 @@ async function extrasCase(s, tag, tier) {
   for (let i = 0; i < 2; i++) await s.press(`${PANEL} [data-xact="plus"]`, { after: 60 })
   await s.press(`${PANEL} [data-xact="check"]`, { after: settle })
   s.ok((await ans('item:ozone:count'))?.right, `${tag}: X2 count: 4 is right`)
+  // M-RIGHT evidence: the right answer's why-line and what leads on (MO_X_SHOTS only)
+  await shoot('x2-count-right')
+  await rightCue('X2 count', "Place ozone's")
   // the fill: one electron spread to π* (wrong), Clear, then 2 and 2
   for (const l of ['pi', 'pi', 'nb', 'pi-star']) await s.press(`.mo [data-xlevel="${l}"]`, { after: 120 })
   s.ok((await count(s, '.mo .mo-xpe')) === 4, `${tag}: X2 fill: each tap puts an electron on its level`)
@@ -263,6 +292,9 @@ async function extrasCase(s, tag, tier) {
   s.ok(/node through the middle oxygen/.test(c57) && !/split between the two end|both of them at once/.test(c57), `${tag}: X2 where: the key 1 picks the middle oxygen; the W-MO-57 card holds the answer back`)
   await s.press(`${PANEL} .mo-fchoice[data-value="both-ends"]`, { after: settle })
   s.ok((await ans('item:ozone:where'))?.right, `${tag}: X2 where: split between the two end oxygens is right`)
+  // M-RIGHT evidence: the right answer's why-line and what leads on (MO_X_SHOTS only)
+  await shoot('x2-where-right')
+  await rightCue('X2 where')
   // the O–O bond order: 2 (W-MO-60), then 1½
   await s.press(`${PANEL} [data-xact="plus"]`, { after: 60 })
   await s.press(`${PANEL} [data-xact="plus"]`, { after: 60 })

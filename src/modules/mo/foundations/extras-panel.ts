@@ -1,8 +1,8 @@
 // M-EXTRAS: the panel of the extra lessons' screens (X1-cn, X1-pick, X2-ozone) and their coach cards. The panel
 // follows foundations/panel.ts's conventions (D-0019 pieces, the pick pill, a reveal line once its film reaches
 // C + 120 ms, the card at +160 ms, Next when the screen leads on), with M-RIGHT's rule for a right answer: its why-line
-// stays in view and the next question waits for the line to inflate plus a read pause (`#read` in `ui.shown`, set by
-// extras.ts). Every wrong answer gets a three-part card (wrong-ideas.md §1.3): what the answer is, why it doesn't fit,
+// (foundations/right.ts whyHtml) stays in view and the next question waits for the shared moment (`ui.held`, part.ts);
+// after a card, for the card to inflate plus a read pause (`#read` in `ui.shown`, set by extras.ts). Every wrong answer gets a three-part card (wrong-ideas.md §1.3): what the answer is, why it doesn't fit,
 // and the question handed back smaller; on the answer try the card says the answer (§1.4). The wrong idea is read
 // again from the answer by the engine (src/chem/mo-ext.ts); every word is a words.ts row (MO1).
 import { levelText, type LevelId } from '../../../chem/mo'
@@ -13,6 +13,7 @@ import { orbMarkup } from '../diagram/glyphs'
 import type { Slots, WordId } from '../words'
 import type { Env } from './env'
 import { foundRich } from './rich'
+import { whyHtml } from './right'
 
 type A = Env['ctx']['actions']
 type Line = { id: WordId; slots?: Slots }
@@ -221,6 +222,8 @@ export function readDone(env: Env, s: State, p: FoundPart): boolean {
   const r = s.answers[key]
   if (!r) return true
   if (p.kind === 'next') return env.ui.shown.has(key)
+  // M-RIGHT: a right answer leads on when its shared moment lets go (part.ts holds `ui.held` while it runs)
+  if (r.right) return env.ui.shown.has(key) && env.ui.held !== key
   return env.ui.shown.has(`${key}#read`)
 }
 
@@ -273,7 +276,13 @@ export function extrasPanelHtml(env: Env, s: State): string {
     const shown = env.ui.shown.has(key)
     if (ch) out.push(`<div class="mo-piece mo-fpill${shown ? (r.right ? ' is-right' : ' is-wrong') : ''}" data-pill="${p.id}">${shown && r.right ? '<i class="mo-fcheck" aria-hidden="true"></i>' : ''}<span>${w.html(ch.label)}</span></div>`)
     const folded = p.id !== lastSettled
-    if (shown && !brief) for (const l of revealOf(s, p, r, a).slice(0, folded ? 1 : undefined)) out.push(line(l, 'mo-fline mo-freveal'))
+    const lines = shown && !brief ? revealOf(s, p, r, a).slice(0, folded ? 1 : undefined) : []
+    // M-RIGHT: a right answer's first line is its why-line (foundations/right.ts whyHtml), where part.ts's moment finds
+    // it; a second line stays a reveal line under it, so on a short phone Next still scrolls in under the last line
+    // (X2's bond order at 320x568: the two lines as one why-line outgrew the panel and kept Next below it)
+    const [first, ...rest] = lines
+    if (r.right && p.kind === 'ask' && first) out.push(whyHtml(say(w.text(first.id, first.slots)), `why-${key}`), ...rest.map((l) => line(l, 'mo-fline mo-freveal')))
+    else for (const l of lines) out.push(line(l, 'mo-fline mo-freveal'))
     const card = folded ? null : cardLinesOf(env, s, p)
     if (card) out.push(cardHtml(card.map(say)))
     ready = readDone(env, s, p)

@@ -319,19 +319,36 @@ export class Session {
   async press(sel, { after = 140 } = {}) {
     if (process.env.MB_TRACE === '1') console.log(`  trace ${this.size.name}: press ${sel}`)
     const p = await this.aim(sel)
+    const t0 = await this.inputAt()
     await this.down(p)
     await this.up(p)
     if (after) await this.wait(after)
+    await this.rightMoment(t0)
     return p
+  }
+
+  /** M-RIGHT: while an MO right answer's moment holds what leads on (`data-mo-right` on the module root: the why-line
+   *  inflating and its read pause, about 1 to 2 s), wait for it to end, as a student reads before the next control
+   *  arrives (look-and-motion.md "A right answer"). At most 4 s; a page with no MO module, or with a shot running (a
+   *  check filming it), returns at once. */
+  async rightMoment(t0 = 0) {
+    // (a shot the input started, at once or a beat later: the check is filming it, so it reads the page now)
+    await this.page.waitForFunction((t0) => !document.querySelector('.mo[data-mo-right]') || (window.__mo?.shot?.()?.startedAt ?? -1) >= t0, t0, { timeout: 4000, polling: 50 }).catch(() => undefined)
+  }
+  /** The page clock just before an input, for `rightMoment`. */
+  async inputAt() {
+    return this.page.evaluate(() => performance.now()).catch(() => 0)
   }
 
   /** Presses at a point, after the hit test says the point lands in `sel` (the target, for example the board's canvas). */
   async tapAt(p, sel, { after = 180 } = {}) {
     const hit = await this.hitTest(p, sel)
     if (!hit.ok) throw new PressError(`a press at ${Math.round(p.x)}, ${Math.round(p.y)} would land on ${hit.at}, not ${sel}`)
+    const t0 = await this.inputAt()
     await this.down(p)
     await this.up(p)
     if (after) await this.wait(after)
+    await this.rightMoment(t0)
   }
 
   /** Drags from `from` to `to` in `steps` moves per leg, after the hit test says `from` lands in `sel`. `via` lists points
@@ -339,6 +356,7 @@ export class Session {
   async drag(from, to, sel, { steps = 14, hold = 0, during = null, after = 520, via = [] } = {}) {
     const hit = await this.hitTest(from, sel)
     if (!hit.ok) throw new PressError(`a drag from ${Math.round(from.x)}, ${Math.round(from.y)} would start on ${hit.at}, not ${sel}`)
+    const t0 = await this.inputAt()
     await this.down(from)
     let a = from
     for (const b of [...via, to]) {
@@ -349,10 +367,15 @@ export class Session {
     if (during) await during()
     await this.up(to)
     if (after) await this.wait(after)
+    await this.rightMoment(t0)
   }
 
   /** A real key press (the keyboard events go through the DevTools protocol). */
-  async key(name) { await this.page.keyboard.press(name) }
+  async key(name) {
+    const t0 = await this.inputAt()
+    await this.page.keyboard.press(name)
+    await this.rightMoment(t0)
+  }
   /** Types into a box: a real press on it gives it focus, then real key presses. */
   async typeInto(sel, text) {
     await this.press(sel)

@@ -17,7 +17,7 @@ import * as A from '../actions'
 import type { Answer, State } from '../actions'
 import { coachShown, formula, slots as slotsOf, type CoachCase, type Face } from '../coach'
 import { cueName, cueSelector, type CueView } from '../cue'
-import { g52RightId, LESSON_IDS, LESSONS, placeSpecies, type ShotContext, type SubStep } from '../flow'
+import { g52RightId, LESSON_IDS, LESSONS, placeSpecies, SUB_STEPS, type ShotContext, type SubStep } from '../flow'
 import type { CheckReport, PartCtx } from '../plug'
 import { decorateHtml, makeRich } from '../terms'
 // M-EXTRAS
@@ -29,11 +29,12 @@ import { miniPicks, type PickState } from '../diagram/mini'
 import { guidedSlot } from '../diagram/dock'
 import { createPairView, PAIR, PAIR_LOOK, type PairLook, type PairState, type PairView } from '../diagram/pairview'
 import * as words from '../words'
-import { feelsAt, shotRow, shotVersion, type ShotAsk } from './shots'
+import { shotRow, shotVersion, type ShotAsk } from './shots'
 import { SHOT } from '../../../kit/shot'
 import { settleTime, springStep } from '../../../kit/motion'
 import { lessonNote, probeStatus } from '../map/status'
 import { ms } from '../timing'
+import { belowCue, firstShown, fitIn, focusOn, lastPressed, pinFoot, readPause, releaseRight, rightMoment, trackPress, unpinFoot } from '../foundations/right'
 
 // ---------------------------------------------------------------------------------------------
 // words with the species' slots
@@ -206,6 +207,8 @@ const btn = (act: string, label: string, cue: string | null, extra = '', cls = '
 const piece = (k: string, inner: string, cls = '') => `<div class="mo-piece ${cls}" data-k="${k}">${inner}</div>`
 const p = (k: string, inner: string, cls = '') => `<p class="mo-piece ${cls}" data-k="${k}">${inner}</p>`
 const good = (k: string, plain: string) => `<p class="mo-piece mb-fb" role="status" data-tone="good" data-k="${k}">${ICON.check}<span>${say(plain)}</span></p>`
+// M-RIGHT: a right answer's why-line, marked for the moment (foundations/right.ts) and the checks
+const why = (k: string, plain: string) => good(k, plain).replace('<p class="mo-piece mb-fb" role="status"', '<p class="mo-piece mb-fb mo-why" data-right')
 
 /** A − value + counter (the Lewis counter model, board-and-sim.md §5.1). */
 function stepper(id: string, value: string, label: string, minus: string, plus: string, step = 1): string {
@@ -356,6 +359,8 @@ function rightLine(s: State, step: SubStep, sp: MoSpecies): string {
     }
     case 'G3':
       if (A.stepMode(s, 'G3') === 'filled') return t('w.g3.filled', sl)
+      // M-RIGHT: one electron (H2^+) has its own line ("All 1 of ..." read wrong; design gate r1)
+      if (z.period === 1 && f.electrons === 1) return t('w.right.g3.p1-one', sl)
       if (z.period === 1) return f.tally.length === 1 ? t('w.g3.right.p1-one', sl).replace(/ \(n = 1:.*$/, '') : t('w.g3.right.p1', { ...sl, a: f.tally[0]!.n, b: f.tally[1]?.n ?? 0 })
       return t('w.g3.right', sl)
     case 'G3c.dir': {
@@ -405,6 +410,120 @@ function rightLine(s: State, step: SubStep, sp: MoSpecies): string {
   }
 }
 
+// ---- M-RIGHT (Sam 2026-11-30): every right answer gets a line saying why it is right, built from what the answer is
+// made of, never praise. `rightWhy` is the line a right answer shows: the step's (`rightLine`, the reviewed rows), or
+// for an ask that had none, the M-RIGHT rows of words.ts; `part` names one part of a step judged part by part (a G4.1
+// level, 'levels' for G5's level counts, 'e1'/'e2' for a G3c electron, a G7.2 question). tests/mo-words.test.ts runs it
+// over every lesson, phase, species and sub-step.
+const listOf = (xs: string[]): string => (xs.length <= 1 ? (xs[0] ?? '') : xs.length === 2 ? t('w.list.pair', { a: xs[0]!, b: xs[1]! }) : t('w.list.pair', { a: xs.slice(0, -1).join(', '), b: xs[xs.length - 1]! }))
+export function rightWhy(s: State, step: SubStep, part?: string): string {
+  const sp = A.speciesOf(s)
+  if (step === 'G7.2') {
+    const list = A.seriesOf(s)
+    const p = (part ?? Object.keys(s.answers['G7.2']?.parts ?? {}).pop() ?? A.g72Parts(list ?? [])[0]) as string
+    return list ? g72Right(list, p) : ''
+  }
+  if (step === 'G7.1') return sp || A.seriesOf(s) ? rightLine(s, step, sp ?? A.seriesOf(s)![0]!) : ''
+  if (!sp) return ''
+  const f = fill(sp)
+  const z = slotsOf(sp)
+  switch (step) {
+    case 'G1a':
+      // how many valence electrons one atom brings: the atom's own count, by subshell (the reviewed F0-4 rows)
+      return t(`w.f0-4.right.${sp.atoms[0]}`)
+    case 'G4.1': {
+      const rec = s.answers['G4.1']
+      const level = (part ?? Object.keys(rec?.parts ?? {}).filter((k) => rec?.parts?.[k]?.right).pop() ?? f.tally.find((x) => x.n > 0)?.level) as LevelId | undefined
+      if (!level) return ''
+      return t(level.endsWith('-star') ? 'w.right.g4-1.anti' : 'w.right.g4-1.bond', { orb: levelText(level) })
+    }
+    case 'G4.2': {
+      const names = (anti: boolean) => f.tally.filter((x) => x.n > 0 && x.level.endsWith('-star') === anti).map((x) => levelText(x.level))
+      const sl = { S: z.S, bonding: words.plural(f.bonding, 'bonding electron'), antibonding: words.plural(f.antibonding, 'antibonding electron'), bond: listOf(names(false)), anti: listOf(names(true)) }
+      return t(f.antibonding ? 'w.right.g4-2' : 'w.right.g4-2.none', sl)
+    }
+    case 'G5.1':
+      if (part === 'levels') {
+        const list = f.config.map((x) => `${x.count} in ${levelText(x.level)}`)
+        return t('w.right.g5-1.levels', { S: z.S, electrons: words.plural(f.electrons, z.period === 1 ? 'electron' : 'valence electron'), list: listOf(list) })
+      }
+      return rightLine(s, step, sp)
+    case 'G3c.move': {
+      const ch = A.changesOf(s) ?? []
+      const done = Object.keys(s.answers['G3c.move']?.parts ?? {}).filter((k) => s.answers['G3c.move']?.parts?.[k]?.right)
+      const i = part ? Number(part.slice(1)) - 1 : done.length ? Number(done[done.length - 1]!.slice(1)) - 1 : ch.length - 1
+      const c = ch[Math.max(0, Math.min(ch.length - 1, i))]
+      if (!c) return ''
+      return t(c.delta < 0 ? 'w.right.g3c.rm' : 'w.right.g3c.add', { orb: levelText(c.level), P: formula(c.from) })
+    }
+    default:
+      return rightLine(s, step, sp)
+  }
+}
+/** The newest right answer on the guided panel (its step, and the part a step judged part by part), so its why-line
+ *  stays on screen until the student moves on, and `held`: the step whose moment is running. While it runs the panel
+ *  leaves out what leads on (the foot's Next, the sub-steps after it) and the cue glows nothing (foundations/right.ts). */
+/** PM-2026-12-08-mright-scope (Sam 2026-12-08 S1, "Yes, land it"), W6 RW1. Off: the guided panel on a phone runs as
+ *  38e6daa (the PM file's fallback after B left rows red): no right-answer moment, the reviewed right line in place of
+ *  the why-line, no pinned Next, no cue below, 38e6daa's scroll code. Desktop, the foundations screens, extras and
+ *  practice keep M-RIGHT and D-0050. W6 turns it on or deletes the gated code (this file, ui/panel.ts). */
+const GUIDED_PHONE_KEEP = false
+let lastRight: { entry: string | null; step: string; part?: string } | null = null
+/** G5.1's right answer, kept while G5.2 is on screen (its why-line stays until Next; see the phone rule in the steps). */
+let g51Kept: { entry: string | null; step: string; part?: string } | null = null
+let held: string | null = null
+/** Resolves when the newest moment is over (S2's confetti and the foot wait for it). */
+let momentDone: Promise<void> | null = null
+/** The right answer `s` has that `before` had not: a sub-step settled right, or a part judged on its own (a G4.1 level,
+ *  G5's level counts as 'levels', a G3c electron, a G7.2 question), or PR-O2-LEWIS's warm-up count. G4.2's two counts are
+ *  one answer: a part of it right while the other is wrong is not a right answer. */
+export function freshRight(s: State, before: State): { step: string; part?: string } | null {
+  if (!s.lesson || s.entry !== before.entry || s.member !== before.member) return null
+  // a student's answer changes one record: a change to several at once is a setup (a check's, a reopened entry)
+  const changed = Object.keys({ ...s.answers, ...before.answers }).filter((k) => s.answers[k] !== before.answers[k])
+  if (changed.length !== 1) return null
+  let out: { step: string; part?: string } | null = null
+  for (const step of [...SUB_STEPS, 'item:PR-O2-LEWIS']) {
+    // a student answers the step on screen: answers written any other way (a check's setup, a reopened entry) are no
+    // right answer of theirs
+    if (step !== before.step && !(step === 'item:PR-O2-LEWIS' && s.entry === step)) continue
+    const a = s.answers[step]
+    const b = before.answers[step]
+    if (!a || a === b) continue
+    const parts = Object.entries(a.parts ?? {}).filter(([k, p]) => p.right && !b?.parts?.[k]?.right).map(([k]) => k)
+    if (a.right && !b?.right) out = { step, part: step === 'G5.1' ? undefined : parts.pop() }
+    // G5's level counts: one moment once every level is settled, so the line never lists a count still open
+    else if (step === 'G5.1' && parts.length && A.levelsDone(s) && !A.levelsDone(before)) out = { step, part: 'levels' }
+    // a part that turned right, even beside a part handed over before it (review M-RIGHT r1 minor 7)
+    else if (parts.length && ['G4.1', 'G3c.move', 'G7.2'].includes(step)) out = { step, part: parts.pop() }
+  }
+  return out
+}
+/** The step whose phone panel unpins its head and rail for a why-line (fitRight), as `${entry}|${step}`. */
+let roomy: string | null = null
+const roomKey = (s: State) => `${s.entry}|${s.step}`
+/** After a right answer's moment: the why-line `line` stays fully in view and `target` (the foot's Next, or the next
+ *  control) comes in under it. When the two don't fit under a phone's pinned head and rail, those unpin for the step
+ *  (`data-mo-roomy`, mo.css M-RIGHT). By layout boxes, as pieces may still be inflating. */
+function fitRight(panel: HTMLElement, line: HTMLElement, target: HTMLElement | null, key: string) {
+  const sc = panel.querySelector<HTMLElement>('.mo-scroll')
+  if (!sc || !line.isConnected) return
+  const edge = () => stickyEdge(sc) + (deskMode ? 0 : PIN_EDGE_PX)
+  const view = Math.min(window.innerHeight, sc.getBoundingClientRect().bottom) - 8
+  const tgt = target && sc.contains(target) ? target : null
+  const span = (tgt ? Math.max(tgt.getBoundingClientRect().bottom, line.getBoundingClientRect().bottom) : line.getBoundingClientRect().bottom) - line.getBoundingClientRect().top
+  if (!deskMode && span > view - edge() && roomy !== key) {
+    roomy = key
+    panel.dataset.moRoomy = '1'
+  }
+  fitIn(sc, line, tgt, edge())
+  // the paint's snap to a piece boundary keeps it in view too (snapScroll's `keep`), or it would scroll it back out
+  fitLead = tgt ? { key, el: tgt } : null
+}
+/** M-RIGHT: what leads on after the last why-line fitRight placed, for that step (`roomKey`). */
+let fitLead: { key: string; el: HTMLElement } | null = null
+// ---- end M-RIGHT
+
 // ---------------------------------------------------------------------------------------------
 // each sub-step's body
 
@@ -415,8 +534,13 @@ function bodyOf(s: State, step: SubStep, sp: MoSpecies, open: boolean): string {
   const settled = A.settled(rec)
   const mode = A.stepMode(s, step)
   const out: string[] = []
-  const line = settled ? rightLine(s, step, sp) : ''
-  const done = line ? good(`right-${step}`, line) : ''
+  // M-RIGHT: a right answer shows its why-line (rightWhy); a handed-over one keeps the step's line beside its card
+  // (a step handed over whose newest part was right, a last G4.1 level or G3c electron, shows that part's why-line)
+  const partRight = !!lastRight && lastRight.step === step && lastRight.entry === s.entry && !!lastRight.part && !!rec?.parts?.[lastRight.part]?.right
+  // (GUIDED_PHONE_KEEP off: a phone's guided panel draws 38e6daa's reviewed right line, not the why-line)
+  const whyNow = settled && (rec!.right || partRight) && (deskMode || GUIDED_PHONE_KEEP)
+  const line = settled ? (whyNow ? rightWhy(s, step, lastRight?.step === step ? lastRight.part : undefined) : rightLine(s, step, sp)) : ''
+  const done = line ? (whyNow ? why(`right-${step}`, line) : good(`right-${step}`, line)) : ''
   switch (step) {
     case 'G1a': {
       if (mode === 'filled') return p('g1a-given', say(t('w.g1a.given', sl)), 'mo-given')
@@ -551,11 +675,14 @@ function bodyOf(s: State, step: SubStep, sp: MoSpecies, open: boolean): string {
             out.push(p(`g51f-${l}`, lbl(t('w.g5-1.faded.level', { orb: levelText(l) })), 'mo-small'))
             out.push(right ? p(`g51f-v-${l}`, `<b>${v}</b> ${ICON.check}`, 'mo-row-done') : stepper(l, String(v), lbl(levelText(l)), t('w.g4-3.aria.minus'), t('w.g4-3.aria.plus')))
           }
-          if (levelsDone) {
+          // M-RIGHT: the level counts' why-line sits under the level rows it answers, and the unpaired count arrives
+          // under it once the moment is over (design gate r1)
+          if (levelsDone && lastRight?.step === 'G5.1' && lastRight.part === 'levels' && lastRight.entry === s.entry) out.push(why('right-G5.1-levels', rightWhy(s, 'G5.1', 'levels')))
+          if (levelsDone && held !== 'G5.1') {
             const u = d?.kind === 'number' && Number.isFinite(d.value) ? d.value : t('w.check.masked')
             out.push(stepper('unpaired', String(u), h('w.g5.check.unpaired-phone'), t('w.g4-3.aria.minus'), t('w.g4-3.aria.plus')))
           }
-          out.push(piece('g51f-btn', btn('check', h('w.g5-1.faded.btn'), 'check')))
+          if (held !== 'G5.1') out.push(piece('g51f-btn', btn('check', h('w.g5-1.faded.btn'), 'check')))
         }
         break
       }
@@ -597,19 +724,24 @@ function bodyOf(s: State, step: SubStep, sp: MoSpecies, open: boolean): string {
         const pr = rec?.parts?.[x]
         const qid = `w.g7-2.q.${x}`
         if (x === part) {
+          // M-RIGHT: the question after a right pick arrives once its moment is over
+          if (held === 'G7.2') break
           out.push(p(`g72-q-${x}`, say(t(qid))))
           out.push(`<div class="mo-cards mo-piece" data-k="g72-${x}" data-kv="${list.map(moKey).join(',')}">${list.map((m) => `<button type="button" class="mo-card" data-act="pick" data-v="${moKey(m)}" data-cue="card:${moKey(m)}" aria-label="${t('w.g7-1.aria.card', { S: formula(m), bo: boText(fill(m).bondOrder) })}">${cardInner(m, true)}</button>`).join('')}</div>`)
           break
         }
-        if (pr) out.push(good(`g72-r-${x}`, g72Right(list, x)))
+        if (pr) out.push(pr.right ? why(`g72-r-${x}`, g72Right(list, x)) : good(`g72-r-${x}`, g72Right(list, x)))
       }
       if (!part && rec) out.push(p('g72-sum', say(t('w.g7-2.summary', { top: formula(list.find((m) => moKey(m) === rank(list, 'bond-order').groups[0]![0])!) }))))
       break
     }
   }
   // on O2 after PR-O2-LEWIS, H7 runs in place of G5.1's S1: its right line never shows (§5.1; PM item 2)
+  // M-RIGHT: G1a's right answer gets its line too (its handed-over form keeps the row alone)
   if (open && settled && !['G1a', 'G2', 'G4.4', 'G5.2', 'G7.2'].includes(step) && !(step === 'G5.1' && h7Done(s))) out.push(done)
-  else if (open && settled && (step === 'G2' || step === 'G4.4' || step === 'G5.2')) out.push(done)
+  else if (open && settled && (step === 'G2' || step === 'G4.4' || step === 'G5.2' || (step === 'G1a' && rec!.right))) out.push(done)
+  // M-RIGHT: a part judged on its own while the step is still open (a G4.1 level, G5's level counts, a G3c electron)
+  else if (open && !settled && step !== 'G7.2' && !(step === 'G5.1' && lastRight?.part === 'levels') && lastRight?.step === step && lastRight.part && lastRight.entry === s.entry) out.push(why(`right-${step}-${lastRight.part}`, rightWhy(s, step, lastRight.part)))
   if (open && !settled) out.push(coachFor(s, step))
   else if (open && settled && rec && !rec.right) out.push(coachFor({ ...s, answers: { ...s.answers, [step]: { ...rec, right: false } } }, step))
   return out.join('')
@@ -699,7 +831,8 @@ export function h6Variant(s: State): 'O2+' | 'N2+' | null {
   if (!ch) return null
   return ch[ch.length - 1]!.after > ch[0]!.before ? 'O2+' : 'N2+'
 }
-/** S1's bond haptic for a right answer, unless the shot it starts fires its own (review r1 M2; DS §4.10). */
+/** S1's bond haptic for a right answer, unless the shot it starts fires its own (review r1 M2; DS §4.10). M-RIGHT: no
+ *  longer called (a right answer's haptic is its moment's success); kept for the rule's test until the lead retires it. */
 export const s1Bond = (right: boolean, shotFeels: boolean): boolean => right && !shotFeels
 /** Which of `count` choices the hand pokes, `ms` after it is free: each in turn with the same hold, from a start that
  *  changes by problem; one still place in Still (review r1 B4). */
@@ -786,7 +919,8 @@ function railCards(s: State, list: readonly MoSpecies[], settled: boolean): stri
       const m = list.find((x) => moKey(x) === k)!
       const S = formula(m)
       const aria = faded ? t('w.g7-1.aria.card', { S, bo: boText(fill(m).bondOrder) }) : t('w.g7-1.aria.card.masked', { S })
-      return `<li class="mo-card" data-cue="card:${k}" data-v="${k}" aria-label="${aria}">${cardInner(m, faded, settled)}${settled ? '' : `<span class="mo-card-mv"><button type="button" class="mo-pm" data-act="up" data-v="${k}" aria-label="${t('w.g7-1.aria.up', { S })}" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" class="mo-pm" data-act="down" data-v="${k}" aria-label="${t('w.g7-1.aria.down', { S })}" ${i === order.length - 1 ? 'disabled' : ''}>↓</button></span>`}</li>`
+      // M-RIGHT (design gate r1): a settled rail card is no target, so G7.2's glow covers only its open question's cards
+      return `<li class="mo-card"${settled ? '' : ` data-cue="card:${k}"`} data-v="${k}" aria-label="${aria}">${cardInner(m, faded, settled)}${settled ? '' : `<span class="mo-card-mv"><button type="button" class="mo-pm" data-act="up" data-v="${k}" aria-label="${t('w.g7-1.aria.up', { S })}" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" class="mo-pm" data-act="down" data-v="${k}" aria-label="${t('w.g7-1.aria.down', { S })}" ${i === order.length - 1 ? 'disabled' : ''}>↓</button></span>`}</li>`
     })
     .join('')}</ol>`
 }
@@ -838,7 +972,8 @@ function f24Html(s: State): string {
   const next = (k: string, label: string) => piece(k, btn('next', label, 'next', '', 'mb-btn mb-btn-main mo-foot'), 'mo-footrow')
   if (part === 'move1') return `<div class="mo-scroll">${rail(s)}${next('foot-f24-0', h('w.g5-1.h7.next-phone'))}</div>`
   if (part === 'line') return `<div class="mo-scroll">${rail(s)}<ol class="mo-worked" data-k="worked"><li class="mo-piece" data-k="wk-0">${say(t('w.f2-4.move1'))}</li></ol>${next('foot-f24-1', h('w.g5-1.h7.next-phone'))}</div>`
-  return `<div class="mo-scroll">${rail(s)}${good('f24-reveal', t('w.f2-4.reveal'))}${footHtml(s)}</div>`
+  // M-RIGHT: the why-line M-FOUND's panel drew at H3.forms' C, the same piece, so it stays in place under the new Next
+  return `<div class="mo-scroll">${rail(s)}${why('f24-reveal', t('w.f2-4.reveal')).replace('data-k="f24-reveal"', 'data-k="f24-reveal" data-kv="w.f2-4.reveal"')}${footHtml(s)}</div>`
 }
 
 /** The panel row's width the G2 pictures share (measured at each paint; 358 is the phone's, DS §6.1). */
@@ -904,8 +1039,18 @@ export function panelHtml(s: State, row = rowWidth): string {
     for (const x of steps.filter((y) => A.groupOf(y) === g)) {
       const i = steps.indexOf(x)
       if (i > steps.indexOf(s.step)) break
-      // a phone from G4 to G6: an answered sub-step's pieces leave with it (steps-g4-g7.md §2.9 call 3)
-      if (inHead && x !== s.step) continue
+      // M-RIGHT: while a right answer's moment runs, nothing after its step arrives yet
+      if (held && steps.includes(held as SubStep) && i > steps.indexOf(held as SubStep)) break
+      // a phone from G4 to G6: an answered sub-step's pieces leave with it (steps-g4-g7.md §2.9 call 3); M-RIGHT: its
+      // why-line stays, alone, until the student answers the sub-step after it
+      if (inHead && x !== s.step) {
+        const rx = s.answers[x]
+        // (G5.1's line stays through G5.2 until Next: dropping it at G5.2's pick shrank the panel, the painter's restored
+        // scroll clamped, and the head that holds the magnet slid 32 to 40 px; M-SRC R2-M1 at 320x568 and 844x340)
+        const kept = lastRight?.step === x && lastRight.entry === s.entry ? lastRight : x === 'G5.1' && s.step === 'G5.2' && g51Kept?.entry === s.entry ? g51Kept : null
+        if (kept && rx?.right) out.push(`<section class="mo-step" data-step="${x}">${why(`right-${x}`, rightWhy(s, x, kept.part))}</section>`)
+        continue
+      }
       // G5.2's question arrives when H7 is over (§8.1 D: 2400 ms)
       if (x === 'G5.2' && h7Playing) continue
       out.push(`<section class="mo-step" data-step="${x}">${bodyOf(s, x, sp, true)}</section>`)
@@ -921,7 +1066,7 @@ export function panelHtml(s: State, row = rowWidth): string {
 function lewisWarmUp(s: State): string[] {
   const rec = s.answers['item:PR-O2-LEWIS']
   const out = [p('lw-q', say(t('w.pr-lewis.warm.prompt')))]
-  if (A.settled(rec)) out.push(good('lw-r', rec!.right ? t('w.pr-lewis.warm.right') : t('w.pr-lewis.warm.answer')))
+  if (A.settled(rec)) out.push(rec!.right ? why('lw-r', t('w.pr-lewis.warm.right')) : good('lw-r', t('w.pr-lewis.warm.answer')))
   else {
     const d = draftOf(s, 'item:PR-O2-LEWIS')
     out.push(stepper('lewis', String(d?.kind === 'number' ? d.value : 0), lbl('O2'), t('w.g4-3.aria.minus'), t('w.g4-3.aria.plus')), piece('lw-btn', btn('check', h('w.pr-lewis.warm.btn'), 'check')))
@@ -931,7 +1076,8 @@ function lewisWarmUp(s: State): string[] {
       out.push(`<div class="mo-piece mo-coach" data-k="lw-card">${coachHtml({ lead: say(n === 1 ? t('w.pr-lewis.warm.lead.one') : t('w.pr-lewis.warm.lead', { n })), why: say(t('w.pr-lewis.warm.why')), ask: say(t('w.pr-lewis.warm.ask')) }, (x) => x, () => '')}</div>`)
     }
   }
-  if (A.settled(rec) && !s.predictions['PR-O2-LEWIS']?.committed) {
+  // M-RIGHT: the prediction arrives once the right count's moment is over
+  if (A.settled(rec) && !s.predictions['PR-O2-LEWIS']?.committed && held !== 'item:PR-O2-LEWIS') {
     const hk = A.PREDICTS.find((x) => x.id === 'PR-O2-LEWIS')!
     out.push(predictionHtml(s, hk))
   }
@@ -949,7 +1095,8 @@ function predictionHtml(s: State, hk: A.PredictHook): string {
 /** H7's two lines (§8.1): the reveal (its first sentence dropped under 600 px tall) and the settle line. */
 function h7Lines(s: State): string {
   const pick = s.predictions['PR-O2-LEWIS']?.pick
-  const lines = `${p('pr-lewis-reveal', say(t(shortPhone ? 'w.g5-1.h7.reveal-short' : 'w.g5-1.h7.reveal')), 'mo-h7l')}${good('pr-lewis-settle', t(pick === 'paired' ? 'w.g5-1.h7.settle.paired' : 'w.g5-1.h7.settle.unpaired'))}`
+  // M-RIGHT: H7's reveal is the why-line of O2's G5.1 here (H7 runs in place of its S1)
+  const lines = `${p('pr-lewis-reveal', say(t(shortPhone ? 'w.g5-1.h7.reveal-short' : 'w.g5-1.h7.reveal')), 'mo-h7l').replace('<p class="mo-piece', '<p data-right class="mo-piece')}${good('pr-lewis-settle', t(pick === 'paired' ? 'w.g5-1.h7.settle.paired' : 'w.g5-1.h7.settle.unpaired'))}`
   // the lines name the unpaired count, so a screen reader hears them from C, with the chip (review pm-code m4)
   return h7ChipHold ? lines.replace(/ data-k="(pr-lewis-(?:reveal|settle))"/g, ' aria-hidden="true" data-k="$1"') : lines
 }
@@ -1017,6 +1164,8 @@ function workedHtml(s: State, w: A.Worked, sp: MoSpecies): string {
 }
 
 function footHtml(s: State): string {
+  // M-RIGHT: the foot arrives once the right answer's moment is over
+  if (held) return ''
   const w = A.worked(s)
   const hook = A.openPrediction(s)
   if (hook && !s.predictions[hook.id]?.pick) return ''
@@ -1232,6 +1381,13 @@ export const guidedPart = definePart({
     ctx.signal.addEventListener('abort', () => setFoundRich(null), { once: true })
     // ---- end M-EXTRAS
     stage = { ctx, head: null, cards: new Map(), film: 0, hold: 0 }
+    // M-RIGHT: a mount starts with no moment running
+    trackPress(ctx)
+    lastRight = null
+    g51Kept = null
+    held = null
+    momentDone = null
+    roomy = null
 
     // a typed box keeps its own text and caret: a keystroke changes only the draft, so the panel is not redrawn
     let typing = false
@@ -1363,6 +1519,10 @@ export const guidedPart = definePart({
       // check at 375x548 and 320x568: H7's two lines above Next, PM item 3; G6's two-row well above the dock, item 6)
       if (shortPhone && (h7Wait(s) || s.step === 'G6')) panel.dataset.moHeadfree = '1'
       else delete panel.dataset.moHeadfree
+      // M-RIGHT: a phone whose why-line and the control after it don't both fit under the pinned head and rail: they
+      // scroll with the content until the step moves on (fitRight)
+      if (roomy && roomy === roomKey(s)) panel.dataset.moRoomy = '1'
+      else delete panel.dataset.moRoomy
       if (!deskMode && h7Wait(s) && !root.dataset.moH7) revealFoot(panel)
       // a phone in G6: the well sits in view just under the pinned pieces, the dock below it (PM item 6)
       if (!deskMode && s.step === 'G6') {
@@ -1395,8 +1555,12 @@ export const guidedPart = definePart({
           snapOwn = true
           // a foot (Next) stays in view, with room for its glow ring (M-SRC landing run: this snap, a frame after
           // revealFoot, took N2's Next at 375 x 548 back to 8 px from the bottom); then the cut piece goes under the
-          // pinned pieces instead
-          snapScroll(sc, !!sc.querySelector('.mo-footrow'), [...sc.querySelectorAll<HTMLElement>('[data-k="pr-lewis-reveal"], [data-k="pr-lewis-settle"]')], FOOT_ROOM_PX)
+          // pinned pieces instead (M-RIGHT: with what leads on after the why-line, as fitRight placed it: G1a's total
+          // stepper at 320x568)
+          const lead = fitLead && fitLead.key === roomKey(s) && fitLead.el.isConnected ? [fitLead.el] : []
+          // (R-R3 C5: after a tap on the cue below, the control it pointed to is what the snap keeps, not the line)
+          const tapped = panel.dataset.moLead ? [...sc.querySelectorAll<HTMLElement>(`[data-cue="${CSS.escape(panel.dataset.moLead)}"]`)] : []
+          snapScroll(sc, !!sc.querySelector('.mo-footrow'), !GUIDED_PHONE_KEEP ? [...sc.querySelectorAll<HTMLElement>('[data-k="pr-lewis-reveal"], [data-k="pr-lewis-settle"]')] : tapped.length ? tapped : [...sc.querySelectorAll<HTMLElement>('[data-k="pr-lewis-reveal"], [data-k="pr-lewis-settle"], [data-right]'), ...lead], FOOT_ROOM_PX)
           requestAnimationFrame(() => requestAnimationFrame(() => (snapOwn = false)))
         })
       // the head and rail stay pinned at the panel's top on a phone; what sticks under them starts below them
@@ -1428,15 +1592,111 @@ export const guidedPart = definePart({
         // a new step or entry starts with its panel's own hand-back unset (land check M1: a second visit to F2-4 showed
         // its line and Next before H3.forms)
         handBack = null
+        // D-0050: and with its foot back in the flow
+        unpinFoot(panel)
+      }
+      // M-RIGHT: a right answer (or a right part of one) on the guided panel: its moment holds what leads on
+      // (PM-2026-12-08-mright-scope's fallback, GUIDED_PHONE_KEEP off: a phone's guided panel runs as 38e6daa, no moment)
+      const fresh = (!deskMode && !GUIDED_PHONE_KEEP) || standsDown(s, handBack === s.entry) ? null : freshRight(s, before)
+      let release: (() => void) | null = null
+      if (fresh) {
+        lastRight = { entry: s.entry, ...fresh }
+        if (fresh.step === 'G5.1') g51Kept = lastRight
+        // a G4.1 level or a G3c electron while the step stays open: the board keeps taking the student's moves
+        if (A.settled(s.answers[fresh.step]) || !['G4.1', 'G3c.move'].includes(fresh.step)) held = fresh.step
+        momentDone = new Promise<void>((r) => (release = r))
+      } else if (s.entry !== before.entry) {
+        // a new entry: a moment of the last one ends with it, and its finish (the repaint, the scroll to the foot, the
+        // focus) does not run on the new entry (review code r2, low)
+        lastRight = null
+        momentRun++
+        held = null
+        releaseRight(ctx)
       }
       // the shot starts before the panel's paint, so its first beat is not held back by the repaint (H5's B at 100 ms)
       if (!standsDown(s, handBack === s.entry)) shotsFor(ctx, s, before)
       paint(s, before)
+      if (fresh && release) moment(s, before, release)
       judgeBoard(s, before)
       // F2-4's right fill: M-FOUND plays H3.forms and writes its line; once the shot is over the guided Next arrives
       if (A.f24Part(s) === 'fill' && s.answers.G3?.right && !before.answers.G3?.right) watchHandBack(s.entry, (g) => A.f24Part(g) === 'fill')
       // F2-5's fill: M-FOUND plays H3.apart and its verdict, line and card; once it is over the guided Next arrives (B1)
       if (A.f25Fill(s) && A.settled(s.answers.G3) && !A.settled(before.answers.G3)) watchHandBack(s.entry, (g) => A.f25Fill(g))
+    }
+    // ---- M-RIGHT: the right answer's moment (foundations/right.ts): the success haptic, the answered control's pop, mint
+    // flash and sparks, the chips that turned right pop, the why-line in view; what leads on arrives when it is over
+    let momentRun = 0
+    const moment = (s: State, before: State, release: () => void) => {
+      const token = ++momentRun
+      const line = [...panel.querySelectorAll<HTMLElement>('[data-right]')].pop() ?? null
+      const pressedEl = lastPressed(ctx)
+      // (a done row is the panel's width: its value and check, not the row, are the answer; design gate r1)
+      const doneRow = [...panel.querySelectorAll<HTMLElement>('.mo-row-done')].pop()
+      const anchor = firstShown(pressedEl && (panel.contains(pressedEl) || regions.dock.contains(pressedEl) || pressedEl.closest('[data-region="board"]')) ? pressedEl : null, panel.querySelector('[data-state="right"]'), doneRow?.querySelector('b'), panel.querySelector('.mo-pop'), line?.querySelector('svg'), line)
+      const was = new Map(chipsOf(before).map((c) => [c.key, c.state]))
+      const chips = chipsOf(s).filter((c) => c.state === 'right' && was.get(c.key) !== 'right').map((c) => regions.checks.querySelector<HTMLElement>(`[data-chip="${c.key}"]`)).filter((x): x is HTMLElement => !!x)
+      // the line in view on every size (a desktop panel scrolls too: G4's four sub-steps with their lines outgrow it)
+      if (line && !h7Done(s)) {
+        // (a phone with GUIDED_PHONE_KEEP off: M-SRC's snap with the new line as its kept piece, no roomy mode)
+        if (deskMode || GUIDED_PHONE_KEEP) requestAnimationFrame(() => fitRight(panel, line, null, roomKey(s)))
+        else
+          requestAnimationFrame(() => {
+            const sc = panel.querySelector<HTMLElement>('.mo-scroll')
+            if (sc && line.isConnected) snapScroll(sc, true, [line], FOOT_ROOM_PX)
+          })
+      }
+      const after = () => {
+        if (token !== momentRun || ctx.signal.aborted) return
+        // (a part judged while its step stays open, a G4.1 level or a G3c electron, held nothing: no cue below for it)
+        const leadsOn = held !== null
+        held = null
+        const g = store.getState()
+        paint(g, g)
+        // the line stays in view and what leads on comes in under it (the foot, or the cue's target in the panel)
+        const c = cueOf(g, local)
+        const kept = [...panel.querySelectorAll<HTMLElement>('[data-right]')].pop() ?? null
+        // with no cue yet (it is worked out on the next wake), the last control drawn under the line (a phone at 320x568:
+        // G1a's total stepper stayed under the fold)
+        const below = kept ? [...panel.querySelectorAll<HTMLElement>('[data-cue]')].filter((e) => kept.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING).pop() : undefined
+        const target = panel.querySelector<HTMLElement>('.mo-footrow') ?? (c ? panel.querySelector<HTMLElement>(cueSelector(c)) : null) ?? below ?? null
+        // (after H7 on O2 the panel keeps its own placing of H7's lines and Next: PM item 3)
+        // (a phone with GUIDED_PHONE_KEEP off: the foot comes in as 38e6daa brings it when a step's answer lands, its paint
+        // path `revealFoot(panel)` under "a phone: when a step's answer lands"; no fitRight, pin or cue)
+        if (!deskMode && !GUIDED_PHONE_KEEP) revealFoot(panel)
+        else if (kept && !h7Done(g)) {
+          // (a line the panel has to scroll into view only now has not been read yet: the cue below waits a read pause)
+          const kb = kept.getBoundingClientRect()
+          const keptIn = kb.top >= 0 && kb.bottom <= window.innerHeight
+          fitRight(panel, kept, target, roomKey(g))
+          // D-0050: Next sticks to the panel's bottom on a phone when it and the line don't fit; a control under the
+          // fold gets the cue below
+          const sc = panel.querySelector<HTMLElement>('.mo-scroll')
+          const foot = target?.closest<HTMLElement>('.mo-footrow')
+          if (!deskMode && sc && foot) pinFoot(panel, sc, kept, foot, stickyEdge(sc) + PIN_EDGE_PX, FOOT_ROOM_PX)
+          else if (!deskMode && sc && target && leadsOn) {
+            // (a turn of the phone places it again at the new size: R-R3 C6)
+            const at = momentRun
+            const cueAgain = (): void => {
+              const sc2 = panel.querySelector<HTMLElement>('.mo-scroll')
+              if (at === momentRun && sc2 && kept.isConnected && target.isConnected) belowCue(panel, sc2, kept, target, cueAgain)
+            }
+            if (keptIn) belowCue(panel, sc, kept, target, cueAgain)
+            else window.setTimeout(() => at === momentRun && kept.isConnected && belowCue(panel, sc, kept, target, cueAgain), readPause((kept.textContent ?? '').trim().length))
+          }
+        } else revealFoot(panel)
+        // a keyboard user's focus left with the answered control: it goes to what leads on (design gate r1)
+        focusOn(target)
+        ctx.cue.wake()
+      }
+      // `end` runs before the hold lets go, so what leads on is drawn when `data-mo-right` leaves the root
+      void rightMoment(ctx, { anchor, line, chips, end: after }).finally(() => {
+        // whatever happened, nothing stays held (design gate r1: a throw must not strand the step)
+        if (token === momentRun && held) {
+          held = null
+          paint(store.getState(), store.getState())
+        }
+        release()
+      })
     }
     const watchHandBack = (entry: string | null, holds: (g: State) => boolean) => {
       const from = performance.now()
@@ -1447,13 +1707,26 @@ export const guidedPart = definePart({
         const running = ctx.shots.running()
         if (running) seen = true
         // Still and the end-frame version play no shot: the line is down by the verdict's delay
-        const over = seen ? !running : performance.now() - from > ms('verdictDelay') + ms('handoffQuiet')
+        // M-RIGHT: and M-FOUND's right answer moment (its line and read pause) is over
+        // (M-RIGHT: in Still the line is down at once, so the Next arrives at once too: "line and Next at once")
+        const still = ctx.motion.fx().tier === 'still'
+        const over = (seen ? !running : still || performance.now() - from > ms('verdictDelay') + ms('handoffQuiet')) && root.dataset.moRight === undefined
         if (!over) return void window.setTimeout(tick, ms('handoffPoll'))
         // one more poll, so M-FOUND's own paint at the film's end comes first
         window.setTimeout(() => {
           if (store.getState().entry !== entry) return
           handBack = entry
           paint(store.getState(), store.getState())
+          // D-0050: on a phone the hand-back's Next sticks to the panel's bottom; the line above it and Next both fit
+          // in view (G3 after F2-5 at 320x568: the pinned Next sat over the why-line)
+          if (!deskMode && GUIDED_PHONE_KEEP)
+            requestAnimationFrame(() => {
+              const sc = panel.querySelector<HTMLElement>('.mo-scroll')
+              const line = [...panel.querySelectorAll<HTMLElement>('[data-right]')].pop()
+              const foot = panel.querySelector<HTMLElement>('.mo-footrow')
+              if (sc && line && foot) pinFoot(panel, sc, line, foot, stickyEdge(sc) + PIN_EDGE_PX, FOOT_ROOM_PX)
+              else revealFoot(panel)
+            })
         }, ms('handoffPoll'))
       }
       window.setTimeout(tick, ms('handoffPoll'))
@@ -1627,14 +1900,14 @@ export const guidedPart = definePart({
       if (!d) return
       const ans = d
       local.boxes.clear()
-      shotFeels = false
       const was = store.getState()
       update((x) => A.answer(x, { step: st }, ans))
       const now = store.getState()
       const rec = now.answers[st]
       if (now === was) return
       // S1 on a right answer, unless its shot fires its own; a wrong answer has no haptic (DS §9 D7)
-      if (s1Bond(!!rec?.right, shotFeels)) ctx.feel('bond')
+      // M-RIGHT: a right answer's haptic is its moment's (onChange, foundations/right.ts); a wrong one has none (DS §9 D7)
+      void rec
     }
 
     const pick = (v: string) => {
@@ -1642,10 +1915,8 @@ export const guidedPart = definePart({
       const st = s.step
       if (!st) return
       tried = true
-      shotFeels = false
+      // M-RIGHT: the haptic of a right pick is its moment's (onChange)
       update((x) => A.answer(x, { step: st }, { kind: 'choice', value: v }))
-      const rec = store.getState().answers[st]
-      if (st !== 'G4.4' && s1Bond(!!rec?.right, shotFeels)) ctx.feel('bond')
     }
 
     panel.addEventListener(
@@ -2083,7 +2354,7 @@ export const guidedPart = definePart({
     live = {
       // while a step shot runs the next control waits, and so does its glow (design r1)
       // W2: a foundations screen's cue is its own, even while that part has nothing to point at
-      cue: () => (store.getState().screen || stage?.hold || root.dataset.moH7 ? null : boardStep() ? (board.boardCue!() ?? cueOf(store.getState(), local)) : cueOf(store.getState(), local)),
+      cue: () => (store.getState().screen || stage?.hold || held || root.dataset.moH7 ? null : boardStep() ? (board.boardCue!() ?? cueOf(store.getState(), local)) : cueOf(store.getState(), local)),
       checks: () => checksOf(store.getState()),
       frame: (now, box, free) => {
         if (store.getState().screen) return null
@@ -2185,17 +2456,15 @@ function contextOf(s: State, step: SubStep): ShotContext {
   if (l && s.entry && A.phaseOfState(s) === 'independent' && l.pools.spiral.includes(s.entry) && !l.pools.independent.includes(s.entry)) return 'spiral'
   return 'step'
 }
-/** True when the shot just started fires a haptic of its own, so the answer's S1 haptic is not doubled (review
- *  w4b-mguided-code M2; DS §4.10: one haptic per event). */
-let shotFeels = false
+// M-RIGHT: `shotFeels` (whether the shot fires its own haptic, so S1's `bond` was dropped) went with S1's `bond`: every
+// right answer now gives the success haptic at the commit (foundations/right.ts), and a shot keeps its own
 /** The shot started by the change being handled, so S2 waits for its end (design r1: S2 follows the shot). */
 let shotNow: Promise<void> | null = null
-function play(ctx: PartCtx, s: State, ask: ShotAsk, step: SubStep, variant?: string) {
+function play(ctx: PartCtx, s: State, ask: ShotAsk, step: SubStep, variant?: string, quiet = false) {
   const place = { lesson: s.lesson, phase: A.phaseOfState(s), context: contextOf(s, step), species: placeSpecies(s.species), step }
   const res = shotVersion(ask, place, s.tier)
   if (res.play === null) return
-  if (feelsAt(res, 'C', variant, place.context).length || feelsAt(res, 'end', variant, place.context).length) shotFeels = true
-  const run = ctx.shots.play(res, { variant, context: place.context })
+  const run = ctx.shots.play(res, { variant, context: place.context, quiet })
   if (ask.shot === 'H7' && ask.part === 'main' && res.version !== 'end' && ctx.motion.fx().tier !== 'still') {
     // the Unpaired chip pops with the label at C; G5.2 arrives at the shot's end (PM items 2, 3)
     const token = ++h7Run
@@ -2531,8 +2800,8 @@ async function h7Film(ctx: PartCtx, s: State, b: Beats, still: boolean): Promise
 /** H7's running entrances, finished at once by a skip (the shot's promise resolving early). */
 let h7Runs: Animation[] = []
 /** S2 (DS §4.10): a step is done; paper flies from the button that leads on and it bounces. Lite throws half (7). */
-function stepDone(ctx: PartCtx) {
-  ctx.feel('done')
+function stepDone(ctx: PartCtx, feel = true) {
+  if (feel) ctx.feel('done')
   requestAnimationFrame(() => {
     const button = ctx.regions.panel.querySelector<HTMLElement>('.mo-foot')
     const tier = ctx.motion.fx().tier
@@ -2615,6 +2884,13 @@ function revealFoot(panel: HTMLElement) {
   const sc = panel.querySelector<HTMLElement>('.mo-scroll')
   const foot = panel.querySelector<HTMLElement>('.mo-footrow') ?? [...panel.querySelectorAll<HTMLElement>('[data-k^="right-"]')].pop()
   if (!sc || !foot) return
+  // D-0050: a foot that sticks to the panel's bottom (a phone with a why-line, mo.css) is in view already; the why-line
+  // is what the scroll keeps in view then (G3 after F2-5: the hand-back's scroll to the foot took the line away)
+  if (foot.classList.contains('mo-footrow') && getComputedStyle(foot).position === 'sticky') {
+    const line = [...panel.querySelectorAll<HTMLElement>('[data-right]')].pop()
+    if (line) fitIn(sc, line, foot, stickyEdge(sc) + PIN_EDGE_PX)
+    return
+  }
   // M-SRC (ruling 6, landing run): room for Next's whole glow ring under it (the kit halo's 5.5 px shadow around a box
   // 5 px outside the button: 10.5 px); 8 px left the ring 2.5 px past the bottom on N2 at 375 x 548 in Still
   const bottom = Math.min(window.innerHeight, sc.getBoundingClientRect().bottom) - FOOT_ROOM_PX
@@ -2623,7 +2899,7 @@ function revealFoot(panel: HTMLElement) {
     sc.scrollTop += over
     // the app's own scroll ends on a piece boundary too, the foot kept in view (PM item 9); it prefers the nearest
     // position above, so what the student just read stays in view (PM item 3)
-    snapScroll(sc, false, [...panel.querySelectorAll<HTMLElement>('[data-k="pr-lewis-reveal"], [data-k="pr-lewis-settle"], [data-k^="right-"]')], FOOT_ROOM_PX)
+    snapScroll(sc, false, [...panel.querySelectorAll<HTMLElement>(GUIDED_PHONE_KEEP ? '[data-k="pr-lewis-reveal"], [data-k="pr-lewis-settle"], [data-k^="right-"], [data-right]' : '[data-k="pr-lewis-reveal"], [data-k="pr-lewis-settle"], [data-k^="right-"]')], FOOT_ROOM_PX)
   }
 }
 /** The foot button waits for the shot's end, so the next control arrives when the shot is over (DS §5.1). */
@@ -2645,26 +2921,30 @@ function shotsFor(ctx: PartCtx, s: State, before: State) {
   const sp = A.speciesOf(s)
   if (!sp) return
   const f = fill(sp)
+  // M-RIGHT: a shot a right answer starts plays without its haptic: the answer's moment gave the success haptic, one
+  // per answer (foundations/right.ts; review M-RIGHT r1 major 3)
+  // (a shot a right answer starts plays quiet, its haptic the moment's; GUIDED_PHONE_KEEP off, a phone has no moment)
+  const rq = (st: string) => (deskMode || GUIDED_PHONE_KEEP) && !!s.answers[st]?.right
   if (justSettled(s, before, 'G4.3')) {
     // an ion from G3c, in any lesson: H6 part 2 replaces H-BOND (ladder L12; steps-g4-g7.md §4.3). Its version follows
     // the bond order's direction: 'O2+' is the film of a stronger bond, 'N2+' of a weaker one (review w4b-mguided-code M1)
     const v6 = h6Variant(s)
-    if (A.settled(s.answers['G3c.move']) && v6) play(ctx, s, { shot: 'H6', part: 'order' }, 'G4.3', v6)
-    else if (f.bondOrder > 0) play(ctx, s, { shot: 'H-BOND', part: null }, 'G4.3', String(Math.min(3, Math.ceil(f.bondOrder))))
+    if (A.settled(s.answers['G3c.move']) && v6) play(ctx, s, { shot: 'H6', part: 'order' }, 'G4.3', v6, rq('G4.3'))
+    else if (f.bondOrder > 0) play(ctx, s, { shot: 'H-BOND', part: null }, 'G4.3', String(Math.min(3, Math.ceil(f.bondOrder))), rq('G4.3'))
   }
   // H5 on the frame G2 turns right; the board follows the director's stamp (M-DIAG's note); a handed-over pick shows its end frame
-  if (justSettled(s, before, 'G2') && A.stepMode(s, 'G2') === 'asked') play(ctx, s, { shot: 'H5', part: 'pick' }, 'G2')
+  if (justSettled(s, before, 'G2') && A.stepMode(s, 'G2') === 'asked') play(ctx, s, { shot: 'H5', part: 'pick' }, 'G2', undefined, rq('G2'))
   if (s.step === 'G2' && before.step !== 'G2' && A.worked(s) && s.lesson === 'L9') play(ctx, s, { shot: 'H5', part: 'morph' }, 'G2')
-  if (justSettled(s, before, 'G4.4')) play(ctx, s, { shot: 'H3', part: 'apart' }, 'G4.4')
+  if (justSettled(s, before, 'G4.4')) play(ctx, s, { shot: 'H3', part: 'apart' }, 'G4.4', undefined, rq('G4.4'))
   // H7 is PR-O2-LEWIS's reveal, so it plays only on O2 with the prediction made (h7Done); a test-out's O2 and O2 back
   // after a reset have no prediction and get G5.1's own right line (M-PLAYFIX review M1)
-  if (justSettled(s, before, 'G5.1') && s.lesson === 'L10' && h7Done(s)) play(ctx, s, { shot: 'H7', part: 'main' }, 'G5.1')
-  if (justSettled(s, before, 'G5.2')) play(ctx, s, { shot: 'H7', part: 'magnet' }, 'G5.2')
-  if (justSettled(s, before, 'G7.1')) play(ctx, s, { shot: 'H8', part: 'rank' }, 'G7.1')
+  if (justSettled(s, before, 'G5.1') && s.lesson === 'L10' && h7Done(s)) play(ctx, s, { shot: 'H7', part: 'main' }, 'G5.1', undefined, rq('G5.1'))
+  if (justSettled(s, before, 'G5.2')) play(ctx, s, { shot: 'H7', part: 'magnet' }, 'G5.2', undefined, rq('G5.2'))
+  if (justSettled(s, before, 'G7.1')) play(ctx, s, { shot: 'H8', part: 'rank' }, 'G7.1', undefined, rq('G7.1'))
   const part = s.answers['G7.2']?.parts
   const was = before.answers['G7.2']?.parts
   const dDone = (x: typeof part) => !!x && [x.d, x.d0].some((y) => y && (y.right || y.tries >= A.answerTryFor('G7.2', A.seriesOf(s)?.length ?? 3)))
-  if (dDone(part) && !dDone(was)) play(ctx, s, { shot: 'H8', part: 'length' }, 'G7.2')
+  if (dDone(part) && !dDone(was)) play(ctx, s, { shot: 'H8', part: 'length' }, 'G7.2', undefined, [part?.d, part?.d0].some((y) => y?.right))
   // the worked O2+ move: H6 part 1, the app's electron leaving (RULINGS X-M9)
   if (s.lesson === 'L12' && s.move === 1 && before.move === 0 && A.worked(s)) play(ctx, s, { shot: 'H6', part: 'leave' }, 'G3c.move')
   // S2: the step is done and the foot button arrives (DS §4.10): confetti and one `done`, never on a handed-over answer
@@ -2674,10 +2954,9 @@ function shotsFor(ctx: PartCtx, s: State, before: State) {
     const gotIt = group.some((x) => s.answers[x]?.right && s.answers[x]!.tries > 0) && group.every((x) => s.answers[x]?.right)
     const shot = shotNow as Promise<void> | null
     if (shot) holdFoot(ctx, shot)
-    if (gotIt) {
-      if (shot) void shot.then(() => stepDone(ctx))
-      else stepDone(ctx)
-    }
+    // M-RIGHT: the foot arrives after the right answer's moment (and the shot); its haptic was the moment's success
+    const after = Promise.all([shot ?? Promise.resolve(), momentDone ?? Promise.resolve()])
+    if (gotIt) void after.then(() => stepDone(ctx, false))
   }
 }
 // ---- M-MAP (lead 2026-11-29), seam 4: playGate removed; map/part.ts plays the gate's shot

@@ -77,6 +77,8 @@ function allowed(file: string, to: string): boolean {
   if (/^(diagram|foundations|map|orbital3d)\//.test(file)) return to === 'flow' || to.split('/')[0] === file.split('/')[0]
   // ---- M-PRACTICE (W5): practice/ draws the board's still pictures (diagram/), shows the catalog's coach cards (coach.ts)
   // and the key-term cards (terms.ts), and reads the saved-id prefixes and lesson titles (contract.ts, no imports)
+  // M-RIGHT (lead 2026-11-30): practice plays the shared right-answer moment, foundations/right.ts
+  if (file === 'practice/right' && to === 'foundations/right') return true
   if (file.startsWith('practice/')) return to.startsWith('practice/') || to.startsWith('diagram/') || ['flow', 'contract', 'coach', 'words', 'terms'].includes(to)
   // ---- end M-PRACTICE
   return false

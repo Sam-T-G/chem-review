@@ -15,7 +15,7 @@ Exercise sheets, series sheets and the quiz for the MO module, drawn only from f
   from a store-level test (P-PLAY).
 - `status.ts`: the open parts terms.ts reads for a practice screen (registered per state).
 - `picture.ts`: still diagrams and orbital-pair pictures.
-- `right.ts`: the right-answer moment, swappable for M-RIGHT's shared helper.
+- `right.ts`: the right-answer moment through M-RIGHT's shared helper (`../foundations/right.ts` popRight and readPause).
 - `part.ts`: `practicePart` (the tab, the picker, the sheet; writes the sheet into the store for M-DIAG's board).
 - `quiz.ts`: the series cards, the quiz and the series sheets on screen.
 

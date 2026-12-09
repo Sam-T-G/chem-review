@@ -337,3 +337,10 @@ What went wrong, what it cost, and the rule or check that catches it next time. 
 - What happened: the guard treated every new text piece in the end frame as the shot's payoff, while DESIGN-SPEC P2 only times chips and words of the answer.
 - Cost: a full round of false failures to sort by hand.
 - Prevention: only answer pieces count (`PAYOFF` in `scripts/lib/shot-guard.mjs`: feedback lines, reveals, verdict marks, the done line and buttons, chips); after an S1 step words are judged against S1 + 120 ms (lead ruling 2026-12-05, `AFTER_S1`, `earlyOf`, tested in `tests/shot-guard.test.ts`).
+
+## M-0049 A foundations screen took presses on its next targets before the right answer's moment started
+
+- Date: 2026-12-05. Team: mo (M-RIGHT). Found by `check-mo right 1360x840,390x664 full,still` on the paused builder's work: 12 rows failed, "took presses at 0 ms" (F1-6 count, F1-I q1, F2-1 s, F2-L count, F1-P1, F1-P2, at both sizes in Full).
+- What happened: to let a press on the screen skip a film, mo.css's no-press rule was moved from the moment's hold (`data-mo-right`) to its read pause only (`data-mo-pause`). The pause starts when the why-line shows, so from the answer until then the next part's targets on the screen took presses.
+- Cost: one browser round, and a change that would have let a student answer the next part during the moment.
+- Prevention: the screen takes no press while a moment holds and no film runs, or during the pause (`data-mo-film` from foundations/shot.ts `runFilm`); `tests/mo-words.test.ts` (M-RIGHT) checks the rule and the film mark, and `check-mo right` rows catch the early press.

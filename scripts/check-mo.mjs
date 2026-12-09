@@ -27,8 +27,8 @@ const mode = process.argv[2] ?? 'desktop'
 // `land` alone takes --every-tier (every row in every tier; otherwise layout rows run in Still, film rows in Full).
 const ARGS = process.argv.slice(3).filter((a) => !a.startsWith('--'))
 ARGS.flags = process.argv.slice(3).filter((a) => a.startsWith('--'))
-const USAGE = 'usage: node scripts/check-mo.mjs desktop|phone|guided|motion|extras|predict|still|lite|land|3d|found|found-motion|found-items|map|practice|free|shots|extras-x|terms [sizes] [tiers] (3d: desktop|phone [tiers]; land: [--every-tier]; shots: [--only=<block>,...])'
-if (ARGS.flags.some((f) => !(mode === 'land' && f === '--every-tier') && !(mode === 'shots' && f.startsWith('--only=')))) {
+const USAGE = 'usage: node scripts/check-mo.mjs desktop|phone|guided|motion|extras|predict|still|lite|land|3d|found|found-motion|found-items|map|practice|right|free|shots|extras-x|terms [sizes] [tiers] (3d: desktop|phone [tiers]; land: [--every-tier]; shots: [--only=<block>,...])'
+if (ARGS.flags.some((f) => !(mode === 'land' && f === '--every-tier') && !((mode === 'right' || mode === 'shots') && f.startsWith('--only=')))) {
   console.log(`check-mo ${mode} takes no ${ARGS.flags.join(' ')}\n${USAGE}`)
   process.exit(2)
 }
@@ -36,7 +36,7 @@ if (ARGS.flags.some((f) => !(mode === 'land' && f === '--every-tier') && !(mode 
 if (mode === 'terms') process.exit(await termsCheck(ARGS[0] ?? 'desktop', ARGS[1]))
 /** Subcommands each W4b package adds in its own section at the end of this file (MO11): name -> async (args) => sessions. */
 const SUBCOMMANDS = {}
-if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion', 'extras', 'predict', 'still', 'lite', 'land', '3d', 'found', 'found-motion', 'found-items', 'map', 'practice', 'free', 'shots', 'extras-x'].includes(mode)) {
+if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion', 'extras', 'predict', 'still', 'lite', 'land', '3d', 'found', 'found-motion', 'found-items', 'map', 'practice', 'right', 'free', 'shots', 'extras-x'].includes(mode)) {
   console.log(USAGE)
   process.exit(2)
 }
@@ -670,15 +670,16 @@ async function* boardMotion(args) {
           void window.__mo.play({ play: 'H5', part: 'pick', version, ...(version === 'end' ? {} : { cuts }) })
           st.set({ ...st.getState(), answers: { G2: { tries: 1, right: true, given: false, answer: { kind: 'choice', value: 'unmixed' } } } })
         }, { version: pickVersion, cuts: tier === 'lite' ? 'lite' : 'none' })
+        // M-RIGHT: the right answer's own sparks (in .mo-rightfx, foundations/right.ts) are not the film's
         let sparksAtC = 0
         let sparkOut = 0
         const sigX = []
         let slantsEarly = null
         const pick = await followShot(s, async (r) => {
           if (slantsEarly === null && r && r.t < 120) slantsEarly = await s.eval(() => ({ row: getComputedStyle(document.querySelector('.mo svg.mo-diagram [data-k="links"]')).visibility, top: getComputedStyle(document.querySelector('.mo .mo-copy-links:last-of-type') ?? document.body).opacity }))
-          const x = await s.eval(() => ({ copies: window.__mo.diagram().copies, sparks: [...document.querySelectorAll('.mo .mo-spark')].filter((e) => e.getAnimations().some((a) => a.playState === 'running')).length }))
+          const x = await s.eval(() => ({ copies: window.__mo.diagram().copies, sparks: [...document.querySelectorAll('.mo .mo-spark:not(.mo-rightfx > *)')].filter((e) => e.getAnimations().some((a) => a.playState === 'running')).length }))
           if (r && r.t > 560 && r.t < 760) sparksAtC = Math.max(sparksAtC, x.sparks)
-          if (r && r.t > 560 && r.t < 700) sparkOut += await s.eval(() => { const t = document.querySelector('.mo .mo-tray').getBoundingClientRect(); return [...document.querySelectorAll('.mo .mo-spark')].filter((e) => e.getAnimations().some((a) => a.playState === 'running')).filter((e) => { const r = e.getBoundingClientRect(); return r.right < t.left - 30 || r.left > t.right + 30 || r.bottom < t.top - 30 || r.top > t.bottom + 30 }).length })
+          if (r && r.t > 560 && r.t < 700) sparkOut += await s.eval(() => { const t = document.querySelector('.mo .mo-tray').getBoundingClientRect(); return [...document.querySelectorAll('.mo .mo-spark:not(.mo-rightfx > *)')].filter((e) => e.getAnimations().some((a) => a.playState === 'running')).filter((e) => { const r = e.getBoundingClientRect(); return r.right < t.left - 30 || r.left > t.right + 30 || r.bottom < t.top - 30 || r.top > t.bottom + 30 }).length })
           const sc = x.copies.find((c) => c.row === 'level:sigma2p')
           if (r && sc) sigX.push({ t: r.t, x: sc.bar.x + sc.bar.w / 2 })
           return x
@@ -763,9 +764,10 @@ async function* boardMotion(args) {
           const tray = await s.eval(() => { const r = document.querySelector('.mo .mo-tray').getBoundingClientRect(); return { x: r.x + 30, y: r.y + 30 } })
           await s.tapAt(tray, '.mo [data-region="board"]', { after: 0 })
           const sk = []
+          // (M-RIGHT: the sparks counted are the film's, not the right answer's own in .mo-rightfx)
           for (const wait of [40, 60, 60, 60, 80]) {
             await s.wait(wait)
-            sk.push(await s.eval(() => ({ dim: Number(getComputedStyle(document.querySelector('.mo svg.mo-diagram [data-k="level:sigma2s"]')).opacity), scale: new DOMMatrix(getComputedStyle(document.querySelector('.mo .mo-stage')).transform).a, sparks: [...document.querySelectorAll('.mo .mo-spark')].filter((e) => e.getAnimations().some((a) => a.playState === 'running')).length, copies: window.__mo.diagram().copies.length })))
+            sk.push(await s.eval(() => ({ dim: Number(getComputedStyle(document.querySelector('.mo svg.mo-diagram [data-k="level:sigma2s"]')).opacity), scale: new DOMMatrix(getComputedStyle(document.querySelector('.mo .mo-stage')).transform).a, sparks: [...document.querySelectorAll('.mo .mo-spark:not(.mo-rightfx > *)')].filter((e) => e.getAnimations().some((a) => a.playState === 'running')).length, copies: window.__mo.diagram().copies.length })))
           }
           const glide = sk[0].dim < 0.999 && sk[0].dim > 0.44
           s.ok(glide, `${tag}: after a skip the spotlight returns over D, never in one frame (${sk.map((x) => x.dim.toFixed(2)).join(' ')})`)
@@ -3213,6 +3215,220 @@ async function* mapCheck(args) {
 SUBCOMMANDS.map = mapCheck
 // ---- end M-MAP
 
+// M-RIGHT (Sam 2026-11-30): `right`, the right answer's moment on every row of the audit table (scratch
+// M-RIGHT/audit.md; look-and-motion.md "A right answer"). The rows are every sub-step a student answers, in each form
+// (asked, faded), every part judged on its own (a G4.1 level, G5's level counts, a G3c electron, a G7.2 question),
+// PR-O2-LEWIS's count, and every ask of every foundations screen (and each label of a label sort), found from the
+// module's own flow and judges (loaded through Vite, as check-mo-demo.mjs does). Each row: the store is set to the
+// lesson, entry and phase (setup only, MO5), then check-mo-demo's players answer by real input, right, until the row's
+// answer is in; scripts/lib/mo-right.mjs reads the moment and `judgeMoment` judges it.
+//   MB_URL=http://localhost:5235 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs right [sizes] [tiers] [--only=<row text>]
+async function* rightCheck(args) {
+  const players = await import('./check-mo-demo.mjs')
+  const { watchRight, judgeMoment, rowOf, rightRows, setRow, playTo, finishMoment, readCue, cueClear, placeFor, readPlace } = await import('./lib/mo-right.mjs')
+  const { mkdirSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const { tmpdir } = await import('node:os')
+  // P-CHECKS keeps flags out of the positional arguments, so the row filter is one flag: --only=<row text>
+  const onlyFlag = (args.flags ?? []).find((f) => f.startsWith('--only='))
+  const only = onlyFlag ? onlyFlag.slice('--only='.length) : null
+  const sizes = args[0] ? args[0].split(',').map((x) => sizeOf(x).name) : [SIZES.desktop, '390x664']
+  const tiers = tiersOf(args[1])
+  const E = await players.loadEngine()
+  const rows = rightRows(E)
+  const want = only ? rows.filter((r) => only.split(',').some((o) => r.name.includes(o))) : rows
+  console.log(`check-mo right (M-RIGHT) against ${baseUrl()}: ${want.length} of ${rows.length} rows`)
+  for (const size of sizes)
+    for (const tier of tiers) {
+      const s = await launch({ size, reducedMotion: tier === 'still' })
+      const tag = `${size} ${tier}`
+      const dir = join(process.env.MO_RIGHT_OUT ?? join(tmpdir(), 'mo-right'), `${size}-${tier}`)
+      mkdirSync(dir, { recursive: true })
+      await watchRight(s)
+      const R = new players.Run(s, E, tag, dir)
+      try {
+        await s.goto(`/mo?fx=${tier}`)
+        await s.page.waitForFunction(() => !!window.__mo, null, { timeout: 15000 })
+        for (const row of want) {
+          // (the PM file's fallback, Sam 2026-12-08 S1: a phone's guided rows move to W6, RW1; not played here: a guided
+          // step row, G1a to G7.2, the hand-backs after F2-4 and F2-5, and PR-O2-LEWIS's warm-up count)
+          if (s.touch && /^(G\d|item:PR-O2-LEWIS)/.test(row.name)) {
+            console.log(`  ${tag} ${row.name}: a guided row on a phone, moved to W6 (RW1)`)
+            continue
+          }
+          await setRow(s, E, row)
+          const hit = await playTo(s, R, row, players)
+          if (!hit) {
+            s.ok(false, `${tag} ${row.name}: the row's right answer never came (${row.L} ${row.entry} ${row.ph}); see ${R.log}`)
+            continue
+          }
+          const ev = await finishMoment(s, row, players.settle)
+          if (!ev) {
+            s.ok(false, `${tag} ${row.name}: the moment was not recorded`)
+            continue
+          }
+          // the guided panel on a phone, until W6 (PM-2026-12-08-mright-scope, RW1; Sam 2026-12-08 S1): C1 to C3 in
+          // judgeMoment, and the cue, pinned-row and belowTap rows below are not run on these rows
+          const guidedPhone = !!s.touch && !ev.at?.screen
+          const place = guidedPhone && ev.markedInView === null ? placeFor((await readPlace(s)) ?? { line: { top: 0, bottom: Infinity }, lines: [], edge: 0, bottom: 0, t0: 0, max: 0 }) : null
+          // (the PM file's fallback: the guided panel on a phone runs as 38e6daa with no moment, so its rows move to W6
+          // with it and are not judged here; Sam 2026-12-08 S1)
+          if (guidedPhone) {
+            console.log(`  ${tag} ${row.name}: a guided row on a phone, moved to W6 (RW1)`)
+            continue
+          }
+          const bad = judgeMoment(ev, tier, { hold: row.hold !== false, guidedPhone, place })
+          s.ok(bad.length === 0, `${tag} ${row.name} (${rowOf(ev)}; ${row.L} ${row.entry}): ${bad.join('; ') || 'ok'}`)
+          if (bad.length) await R.shot(`fail-${row.name.replace(/[^A-Za-z0-9.-]+/g, '_')}`)
+          // R-R3 (PM-2026-12-06-mright C1): on the short phones the why-line and its reveal lines stay whole and the cue
+          // below is clear of them, near the panel's bottom edge
+          if (tier === 'full' && ['320x568', '375x548', '844x340'].includes(size) && !guidedPhone) {
+            // (a reveal line under the why-line may scroll under a pinned Next, D-0050 part 1: here the why-line is whole
+            // and the cue is clear of it and of its reveal lines)
+            const r = await readCue(s)
+            const bad = cueClear({ ...r, lines: r.lines.slice(0, 1) })
+            s.ok(bad.length === 0, `${tag} ${row.name}: the why-line whole, the cue clear of it and its reveal lines (${bad.join('; ') || 'ok'})`)
+          }
+          // (the turn test leaves the row at a new layout: its tap is the other rows' and the other sizes')
+          const turned = row.name === 'F2-6 h2-b' && size === '320x568' && tier === 'full'
+          if (['F2-6 h2-b', 'F2-6 he2-b'].includes(row.name) && size === '320x568' && tier === 'full') await cueRows(s, `${tag} ${row.name}`, turned ? 'turn' : 'keys')
+          // R-R3 C3 (M3): a pinned Next sits in a paper row that reaches the panel's bottom edge: no text piece shows
+          // across the panel's width from 12 px above the pinned button down to the panel's visible bottom
+          if (tier === 'full' && ['320x568', '375x548', '844x340'].includes(size) && ['F1-5 tap', 'G3c.dir asked'].includes(row.name) && !guidedPhone) {
+            const z = await pinnedRow(s)
+            if (z) s.ok(z.bad.length === 0, `${tag} ${row.name}: the pinned Next's paper row covers the panel's width down to its bottom edge (text at ${z.bad.slice(0, 4).join(', ') || 'none'}; ${z.n} points)`)
+            else s.ok(false, `${tag} ${row.name}: Next is pinned (no pinned Next found)`)
+          }
+          // D-0050 part 2: where the cue below shows, a real tap on it brings the control the cue's glow is on fully into
+          // view, and that control takes the next press
+          if (ev.belowHit !== null && ev.belowHit !== undefined && !turned && !guidedPhone) {
+            const cueName = await s.eval(() => window.__mo.cue())
+            await belowTap(s, `${tag} ${row.name}`)
+            // R-R3 C5 (M4): two real presses on the control's + after the tap: it stays whole in view, at most 2 px moved
+            if (size === '320x568' && tier === 'full' && ['F2-6 he2-b', 'G4.1 asked'].includes(row.name)) await plusTwice(s, `${tag} ${row.name}`, cueName)
+          }
+        }
+      } catch (e) {
+        s.ok(false, `${tag}: ${String(e).split('\n')[0]}`)
+      }
+      yield s
+    }
+  await E.close()
+}
+/** R-R3 C3: with Next pinned, the hit at 9 points across the panel's width on 5 rows from 12 px above the pinned button
+ *  to the panel's visible bottom is never a text piece (a paragraph or panel piece with words, other than the pinned
+ *  row and its button). Null when no Next is pinned. */
+async function pinnedRow(s) {
+  return s.eval(() => {
+    const panel = document.querySelector('.mo [data-region="panel"]')
+    if (!panel?.hasAttribute('data-mo-pin')) return null
+    const sc = panel.querySelector('.mo-scroll')
+    const row = sc.querySelector('.mo-footrow') ?? null
+    const btn = row?.querySelector('button') ?? sc.querySelector(':scope > .mo-fnext')
+    if (!btn) return null
+    const b = btn.getBoundingClientRect()
+    const pb = panel.getBoundingClientRect()
+    const bottom = Math.min(innerHeight, sc.getBoundingClientRect().bottom) - 1
+    const top = b.top - 12
+    const bad = []
+    let n = 0
+    for (let j = 0; j < 5; j++) {
+      const y = top + ((bottom - top) * j) / 4
+      for (let i = 0; i < 9; i++) {
+        const x = Math.max(0, pb.left) + 6 + ((Math.min(innerWidth, pb.right) - Math.max(0, pb.left) - 12) * i) / 8
+        n++
+        const h = document.elementFromPoint(x, y)
+        if (!h || (row && row.contains(h)) || btn.contains(h)) continue
+        const piece = h.closest('p, li, h3, .mo-piece, [data-right]')
+        if (piece && (piece.textContent ?? '').trim()) bad.push(`${Math.round(x)},${Math.round(y)} ${piece.className.slice(0, 24)}`)
+      }
+    }
+    return { n, bad }
+  })
+}
+/** R-R3 C5: after the cue tap, two real presses on the + of the control the glow is on, 400 ms apart; after each the
+ *  control is whole in view and its top has moved by at most 2 px. */
+async function plusTwice(s, tag, name) {
+  // (the control the cue pointed to, by the cue name it had: a press moves the glow on to the next control)
+  const read = () => s.eval((n) => {
+    const el = document.querySelector(`.mo [data-cue="${n}"]`)
+    if (!el) return null
+    document.querySelectorAll('[data-mo-probe]').forEach((e) => e.removeAttribute('data-mo-probe'))
+    const plus = el.querySelector('[data-fact="plus"], [data-act="inc"], [data-xact="plus"]') ?? el.parentElement?.querySelector('[data-fact="plus"], [data-act="inc"], [data-xact="plus"]')
+    plus?.setAttribute('data-mo-probe', '1')
+    const b = el.getBoundingClientRect()
+    const sc = el.closest('.mo-scroll')
+    const bottom = Math.min(innerHeight, sc ? sc.getBoundingClientRect().bottom : innerHeight)
+    return { top: b.top, whole: b.top >= 0 && b.bottom <= bottom + 0.5, plus: !!plus }
+  }, name)
+  const r0 = await read()
+  if (!r0?.plus) return s.ok(false, `${tag}: the control the cue points to has a + to press (${JSON.stringify(r0)})`)
+  let prev = r0.top
+  for (let i = 1; i <= 2; i++) {
+    await s.press('[data-mo-probe]', { after: 400 })
+    const r = await read()
+    s.ok(!!r && r.whole && Math.abs(r.top - prev) <= 2, `${tag}: press ${i} on its +: it stays whole in view where it was (top ${Math.round(prev)} to ${Math.round(r?.top ?? -1)}, whole ${r?.whole})`)
+    if (r) prev = r.top
+  }
+}
+/** R-R3 C2, C6 and C7 on F2-6 h2-b at 320x568 Full: the cue's words are the question's, with H₂ drawn as on the panel;
+ *  turning the phone and back leaves no cue, or one inside the panel clear of the lines; Tab to the cue and Enter puts
+ *  the focus on the control it points to. */
+async function cueRows(s, tag, part) {
+  const { readCue } = await import('./lib/mo-right.mjs')
+  const r = await readCue(s)
+  const want = part === 'turn' ? "How many of H₂'s" : "How many of He₂'s"
+  s.ok(!!r.cue && r.cue.text.startsWith(want), `${tag}: the cue's words are the question's, "${want}..." (${JSON.stringify(r.cue?.text ?? null)})`)
+  if (part === 'keys') return cueKeys(s, tag)
+  const [w, h] = [s.size.width, s.size.height]
+  for (const [vw, vh] of [[h, w], [w, h]]) {
+    await s.page.setViewportSize({ width: vw, height: vh })
+    await s.wait(150)
+    const q = await readCue(s)
+    s.ok(!q.cue || (q.cue.inside && q.cue.meets.length === 0), `${tag}: at ${vw}x${vh} after turning, no cue or one inside the panel clear of the lines (${JSON.stringify(q.cue)})`)
+  }
+}
+/** R-R3 C7: Tab to the cue and Enter puts the focus on the control it points to. */
+async function cueKeys(s, tag) {
+  let on = false
+  // (the focus may already be on the cue: a keyboard user starts there when the control is under the fold)
+  on = await s.eval(() => !!document.activeElement?.classList.contains('mo-belowcue'))
+  for (let i = 0; i < 40 && !on; i++) {
+    await s.key('Tab')
+    on = await s.eval(() => !!document.activeElement?.classList.contains('mo-belowcue'))
+  }
+  if (on) {
+    await s.key('Enter')
+    await s.wait(300)
+  }
+  const f = await s.eval(() => { const n = window.__mo.cue(); const el = document.querySelector(`.mo [data-cue="${n}"]`); const a = document.activeElement; return { n, at: a ? `${a.tagName.toLowerCase()}.${[...a.classList].join('.')}` : null, inside: !!el && !!a && (a === el || el.contains(a)) } })
+  s.ok(on && f.inside, `${tag}: Tab to the cue and Enter puts the focus on ${f.n} (cue reached ${on}; focus on ${f.at})`)
+}
+/** D-0050: taps the cue below and checks that the cue's target is then whole in view and takes a press. */
+async function belowTap(s, tag) {
+  // the cue goes once its control is in view (a panel that grew and placed it again): then the control itself is checked
+  const tapped = await s.eval(() => !!document.querySelector('.mo .mo-belowcue'))
+  if (tapped) await s.press('.mo .mo-belowcue', { after: 400 })
+  const r = await s.eval(() => {
+    const groups = { choices: 'choice', levels: 'level', slots: 'slot', axes: 'axis', ps: 'p', atomboxes: 'atombox', labels: 'label', cards: 'card', boxes: 'box' }
+    const name = window.__mo.cue()
+    const el = name && (document.querySelector(`.mo [data-cue="${name}"]`) ?? (groups[name] ? document.querySelector(`.mo [data-cue^="${groups[name]}:"]`) : null))
+    if (!el) return { name, el: false }
+    const b = el.getBoundingClientRect()
+    const sc = el.closest('.mo-scroll')
+    const bottom = Math.min(innerHeight, sc ? sc.getBoundingClientRect().bottom : innerHeight)
+    const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)
+    return { name, el: true, whole: b.top >= 0 && b.bottom <= bottom + 0.5 && b.left >= 0 && b.right <= innerWidth + 0.5, hit: !!hit && el.contains(hit), cueGone: !document.querySelector('.mo .mo-belowcue'), box: [Math.round(b.top), Math.round(b.bottom), Math.round(bottom)] }
+  })
+  // (with no cue left to tap, its control's middle came into view on its own: then it must take the press)
+  s.ok(r.el && (r.whole || !tapped) && r.hit && r.cueGone, `${tag}: a tap on the cue below brings ${r.name} whole into view (${JSON.stringify({ ...r, tapped })})`)
+  if (r.el && r.hit) {
+    const sel = await s.eval(() => { const n = window.__mo.cue(); return document.querySelector(`.mo [data-cue="${n}"]`) ? `.mo [data-cue="${n}"]` : null })
+    if (sel) await s.press(sel, { after: 200 })
+  }
+}
+SUBCOMMANDS.right = rightCheck
+// ---- end M-RIGHT
 // M-FREE (W5): `free`, the Free build tab (plan board-and-sim.md §10, §9.1, §9.2, §5.1, §3.5; terms-and-nav.md §9.4).
 // Saved ids are seeded in the shell's storage (mapOpen, M-MAP's section); every move is a real press or key after a hit
 // test: open the tab from the map, a locked element, pick a species, fill it by taps with the live chips read against
@@ -3852,6 +4068,7 @@ SUBCOMMANDS.practice = async function* (args) {
   yield* practiceSessions(args)
 }
 // ---- end M-PRACTICE
+// ======================================================================================================
 
 // ===============================================================================================
 // ---- P-SHOTS: `shots`, every shot row played by real input with the shot guard riding along (scripts/check-mo-shots.mjs):

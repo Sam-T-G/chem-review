@@ -199,13 +199,16 @@ export const TIMING = {
   doneChipIn: t(450, 'terms-and-nav.md §9.6 H9 B: the mint check chip scales 1.6 to 1 over 450 ms'),
   mapHop: t(2600, 'terms-and-nav.md §9.5 Up next: the Lewis rail hop (styles.css mb-hop, 2.6 s)'),
   mapYes: t(420, 'terms-and-nav.md §9.5 H9 map part B: the node pop (Lewis mb-yes, 0.42 s)'),
+  // M-RIGHT (Sam 2026-11-30, the lead's brief): a right answer's moment. The control that leads on waits for the
+  // why-line to finish inflating, then a read pause of 600 ms plus 8 ms per character past 60, at most 1400 ms
+  rightPause: t(600, 'look-and-motion.md §A right answer: the read pause after the why-line has inflated, from 600 ms'),
+  rightPausePerChar: t(8, 'look-and-motion.md §A right answer: the read pause grows 8 ms per character past 60'),
+  rightPauseMax: t(1400, 'look-and-motion.md §A right answer: the read pause is capped at 1.4 s'),
   doneMergeFade: t(150, 'terms-and-nav.md §9.6 H9 B: the dots and marks fade over the merge\'s last 150 ms'),
   // ---- M-PRACTICE (W5): practice.md §6.5, §6.9, §7.6 and the right-answer moment (M-RIGHT's rule: the why-line in view,
   // then Next after a read pause)
   practiceLine: t(120, 'practice.md §7.6: the right line inflates at +120 ms'),
   practiceRead: t(600, 'practice.md §7.6 with M-RIGHT\'s rule (look-and-motion.md "A right answer"): the read pause after the why-line, from 600 ms'),
-  practiceReadPerChar: t(8, 'practice.md §7.6 with M-RIGHT\'s rule: the read pause grows 8 ms per character past 60'),
-  practiceReadMax: t(1400, 'practice.md §7.6 with M-RIGHT\'s rule: the read pause is capped at 1.4 s'),
   practiceInflate: t(420, 'DS §4.6, the kit bubble: the why-line inflates over 420 ms (kit.css mb-fb)'),
   practiceBreathe: t(2400, 'practice.md §6.7: the open part\'s mark breathes on Lewis\'s 2.4 s loop'),
   practiceNextIgnore: t(400, 'practice.md §6.5, §7.6 (M-0016): Next and Enter ignore presses for 400 ms from the first frame drawn'),

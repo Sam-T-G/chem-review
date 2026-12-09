@@ -3,7 +3,9 @@
 // rule (DS §2.2, §7.5: indices and charges are <sub>/<sup> markup, never Unicode superscripts). The coach-card
 // half (every card for every idea id of wrong-ideas.md, cards true per species, no card naming the next answer)
 // comes with coach.ts in W4b (M-GUIDED).
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 import * as words from '../src/modules/mo/words'
 import { HELD, html, lessonTitle, markup, NEEDS_REVIEW, OWN_WORDS, plural, slotsOf, stub, text, WORDS, type WordId } from '../src/modules/mo/words'
@@ -1105,6 +1107,266 @@ describe('DEMO-ITEMS: the hold item and compare item cards', () => {
   })
 })
 
+// M-RIGHT (Sam 2026-11-30: "when the user has completed a correct entry there is just a next option instead of actual
+// feedback"): every judged ask has a why-line for every outcome it can take. A table over the flow: every lesson,
+// phase and pool entry; for a species, every sub-step it runs that the student answers (and each part: a G4.1 level, the
+// G5.1 level counts, a G3c electron, a G7.2 question); for a foundations item, every screen it opens and every ask on it
+// (and each label of a label sort), over every setup it can draw. A new step or screen with no line fails here.
+import { rightWhy } from '../src/modules/mo/ui/panel'
+import { whyOf } from '../src/modules/mo/foundations/panel'
+import { SUB_STEPS, type Phase, type SubStep } from '../src/modules/mo/flow'
+import type { State } from '../src/modules/mo/actions'
+
+describe('M-RIGHT: a why-line for every right answer', () => {
+  const PRAISE = /\b(nice|great|correct|good job|well done|awesome|perfect|exactly|yes!|you got)\b|!/i
+  const bad = (line: string) => !line.trim() || line.startsWith('throws ') || /[{}]|undefined|NaN|\[w\./.test(line) || PRAISE.test(line) || voiceProblems(line).length > 0
+  const PHASES: Phase[] = ['worked', 'faded', 'independent']
+  const entriesOf = (L: string, ph: Phase) => {
+    const p = (LESSONS as unknown as Record<string, { pools: Record<string, readonly string[]> }>)[L]!.pools
+    return [...(p[ph] ?? []), ...(ph === 'independent' ? (p.spiral ?? []) : [])]
+  }
+  it('guided: every sub-step a student answers, on every species it runs on, has a line (and each part)', () => {
+    const misses: string[] = []
+    const seen = new Set<string>()
+    for (const L of LESSON_IDS) {
+      for (const ph of PHASES) {
+        for (const entry of entriesOf(L, ph)) {
+          if (entry.startsWith('item:')) continue
+          let base: State
+          try {
+            base = A.openEntryAt(A.openLesson(initialState('lessons'), L as never), entry, ph)
+          } catch {
+            continue
+          }
+          const series = A.seriesOf(base)
+          for (const member of series ? [0, series.length - 1] : [base.member]) {
+            const s0 = { ...base, member }
+            for (const step of A.stepsFor(s0)) {
+              const mode = A.stepMode({ ...s0, step }, step)
+              if (mode === 'worked' || mode === 'filled') continue
+              const s = { ...s0, step, answers: { ...s0.answers, [step]: { tries: 1, right: true, answer: null, given: false } } }
+              const sp = A.speciesOf(s)
+              const parts: (string | undefined)[] = [undefined]
+              if (step === 'G4.1' && sp) parts.push(...moFill(sp).tally.filter((x) => x.n > 0).map((x) => x.level))
+              if (step === 'G5.1' && mode === 'faded') parts.push('levels')
+              if (step === 'G3c.move') parts.push(...(A.changesOf(s) ?? []).map((_, i) => `e${i + 1}`))
+              if (step === 'G7.2' && series) parts.push(...A.g72Parts(series))
+              for (const part of parts) {
+                seen.add(step)
+                let line = ''
+                try {
+                  line = rightWhy(s, step, part)
+                } catch (e) {
+                  line = `throws ${String(e)}`
+                }
+                if (bad(line)) misses.push(`${L} ${ph} ${entry} ${step}${part ? `:${part}` : ''}: "${line}"`)
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(misses).toEqual([])
+    // the table reached every sub-step a student answers somewhere (G4.4 only on bond order 0, G7 only on series)
+    expect(SUB_STEPS.filter((x) => !seen.has(x))).toEqual([])
+  })
+  it('foundations: every ask on every screen an item opens has a line, over every setup (and each label)', () => {
+    const SETUPS: Record<string, string[]> = {
+      'item:F1-I': ['same+', 'anti-l'],
+      'item:shapes-F0-3': ['p,s,two-s'],
+      'item:shapes-F0-3i': ['along:p,s,two-s:+', 'across:p,s,two-s:+', 'picture:p,s,two-s:+'],
+      'item:p-pair': ['end-same', 'end-flip', 'side-same', 'side-flip', 'none'],
+      'item:label': ['h2', 'he2'],
+      'item:tap-bonding': ['h2', 'he2'],
+    }
+    const misses: string[] = []
+    const screens = new Set<string>()
+    for (const L of LESSON_IDS) {
+      for (const ph of PHASES) {
+        for (const entry of entriesOf(L, ph)) {
+          for (const setup of SETUPS[entry] ?? ['']) {
+            const g = initialState('lessons')
+            const s0: State = { ...g, lesson: L as never, set: 'main', entry, species: entry.includes(':') ? null : entry, ladder: { ...g.ladder, main: { phase: ph, streak: { count: 0, on: [] }, coverage: [], known: false } }, draft: setup ? { setup: { kind: 'choice', value: setup } } : {} }
+            for (const screen of A.screensOf(s0)) {
+              screens.add(screen)
+              const s = { ...s0, screen, atom: A.atomFor(screen, (/^item:(?:boxes|valence)-(\w+)$/.exec(entry)?.[1] ?? null) as never) }
+              for (const p of A.partsOf(s, screen).filter((x) => x.kind === 'ask')) {
+                const key = A.askKey(p.ask)
+                const labels = screen === 'F1-6' && p.id === 'sort' ? ['bonding', 'anti', 'node', 'density'] : (screen === 'F2-L' && p.id === 'labels') || (screen === 'F2-I' && entry === 'item:label') ? ['s', 'ss'] : []
+                const rec = { tries: 1, right: true, given: false, answer: labels.length ? { kind: 'labels' as const, map: Object.fromEntries(labels.map((l) => [l, 'x'])) } : null }
+                const sAt = { ...s, answers: { ...s.answers, [key]: rec } }
+                for (const label of [undefined, ...labels]) {
+                  let out: string[] = []
+                  try {
+                    out = whyOf(sAt, p, rec, A as never, label).map((r) => text(r.id, r.slots))
+                  } catch (e) {
+                    out = [`throws ${String(e)}`]
+                  }
+                  if (!out.length || out.some(bad)) misses.push(`${L} ${ph} ${entry} ${setup} ${screen}:${p.id}${label ? `:${label}` : ''}: ${JSON.stringify(out)}`)
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(misses).toEqual([])
+    expect(screens.size).toBeGreaterThan(25)
+  })
+  it('the new lines name what the answer is built from (spot checks against the engine)', () => {
+    const at = (L: string, entry: string, ph: Phase, step: SubStep, part?: string) => {
+      const s0 = A.openEntryAt(A.openLesson(initialState('lessons'), L as never), entry, ph)
+      return rightWhy({ ...s0, step, answers: { ...s0.answers, [step]: { tries: 1, right: true, answer: null, given: false } } }, step, part)
+    }
+    expect(at('L4', 'h2', 'independent', 'G1a')).toBe('Hydrogen has 1 valence electron, in 1s.')
+    // design gate r1: one electron reads in the singular
+    expect(at('L4', 'h2-p1', 'faded', 'G3')).toBe("H2^+'s 1 electron goes in σ1s, the lowest level.")
+    expect(at('L8', 'b2', 'independent', 'G4.2')).toBe('B2 has 4 bonding electrons, in σ2s and π2p, and 2 antibonding electrons, in σ*2s.')
+    expect(at('L4', 'h2', 'independent', 'G4.2')).toBe('H2 has 2 bonding electrons, in σ1s, and 0 antibonding electrons.')
+    expect(at('L4', 'h2-p1', 'independent', 'G4.2')).toBe('H2^+ has 1 bonding electron, in σ1s, and 0 antibonding electrons.')
+    expect(at('L8', 'b2', 'independent', 'G4.1', 'pi2p')).toBe("π2p has no star, so it's bonding and goes in Bonding electrons.")
+    expect(at('L8', 'b2', 'independent', 'G4.1', 'sigma2s-star')).toBe("σ*2s has a star, so it's antibonding and goes in Antibonding electrons.")
+    expect(at('L5', 'h2-p1', 'independent', 'G4.1', 'sigma1s')).toBe("σ1s has no star, so it's bonding and goes in Bonding electrons.")
+    expect(at('L10', 'o2', 'faded', 'G5.1', 'levels')).toBe("Filling O2's 12 valence electrons from the lowest level up puts 2 in σ2s, 2 in σ*2s, 2 in σ2p, 4 in π2p and 2 in π*2p.")
+    expect(at('L12', 'n2-m1', 'independent', 'G3c.move', 'e1')).toBe('π*2p is the lowest level of N2 with room, so the new electron goes in π*2p.')
+    expect(at('L12', 'o2-p1', 'faded', 'G3c.move', 'e1')).toBe('π*2p is the highest level of O2 that has electrons, so the electron comes off π*2p.')
+    expect(at('L12', 'c2-m2', 'independent', 'G3c.move', 'e2')).toBe('σ2p is the lowest level of C2^− with room, so the new electron goes in σ2p.')
+  })
+})
+
+// M-RIGHT: the moment's haptic and read pause (foundations/right.ts; look-and-motion.md "A right answer")
+import { cueText, holdWhile, readPause, releaseRight, rightMoment } from '../src/modules/mo/foundations/right'
+import { runFilm } from '../src/modules/mo/foundations/shot'
+import { placeFor, readPause as checkPause } from '../scripts/lib/mo-right.mjs'
+describe('M-RIGHT: the moment', () => {
+  it('every right answer asks for the success haptic (done: notificationAsync Success), once', async () => {
+    const felt: string[] = []
+    const ctx = { feel: (k: string) => felt.push(k), motion: { fx: () => ({ tier: 'still' }) }, root: {}, signal: new AbortController().signal } as never
+    await rightMoment(ctx, { anchor: null, line: null })
+    expect(felt).toEqual(['done'])
+  })
+  // PM-2026-12-08-mright-scope C3: the search a guided phone row is judged by. A scroll position holds the why-line whole
+  // below the head's edge plus 12 px and above the visible bottom, with no text line cut under the head (land item 9's
+  // rule: the 12 px fade counts once the panel has scrolled)
+  it('placeFor finds a scroll position that holds the why-line whole with no line cut, or says there is none', () => {
+    const base = { edge: 100, bottom: 400, t0: 0, max: 300 }
+    // a line low in the panel: scroll it up to the edge + 12
+    expect(placeFor({ ...base, line: { top: 500, bottom: 560 }, lines: [] })).toEqual({ place: true, t: 160 })
+    // already in view at the start: no scroll
+    expect(placeFor({ ...base, line: { top: 200, bottom: 260 }, lines: [] })).toEqual({ place: true, t: 0 })
+    // a text line just above the why-line that every position bringing it in leaves cut under the head
+    // (the why-line needs 10 to 28 px of scroll; across that the text line above it straddles the edge and its fade)
+    expect(placeFor({ ...base, edge: 300, bottom: 400, line: { top: 340, bottom: 410 }, lines: [{ top: 312, bottom: 335 }], max: 60 })).toEqual({ place: false })
+    // the same with a shorter text line above: past 24.5 px of scroll it is fully under the head, so 25 holds
+    expect(placeFor({ ...base, edge: 300, bottom: 400, line: { top: 340, bottom: 410 }, lines: [{ top: 310, bottom: 325 }], max: 60 })).toEqual({ place: true, t: 25 })
+    // a line taller than the band between the edge + 12 and the bottom: no place
+    expect(placeFor({ ...base, line: { top: 120, bottom: 420 }, lines: [] })).toEqual({ place: false })
+  })
+  it('the read pause: 600 ms, 8 ms a character past 60, at most 1400 ms; the browser check types the same rule', () => {
+    expect([0, 60, 61, 110, 160, 400].map(readPause)).toEqual([600, 600, 608, 1000, 1400, 1400])
+    for (const n of [0, 61, 110, 160, 400]) expect(checkPause(n)).toBe(readPause(n))
+  })
+  // a new screen or entry ends a moment of the last one (foundations/part.ts show, ui/panel.ts on a new entry): its
+  // hold and read pause let go at once, so the new screen's targets take presses
+  it('releaseRight ends a running moment: data-mo-right and data-mo-pause go, the moment resolves', async () => {
+    const root = { dataset: {} as Record<string, string>, addEventListener: () => undefined }
+    const ctx = { feel: () => undefined, motion: { fx: () => ({ tier: 'full' }) }, root, signal: new AbortController().signal } as never
+    vi.stubGlobal('window', { setTimeout, clearTimeout })
+    try {
+      let done = false
+      const p = rightMoment(ctx, { anchor: null, line: null }).then(() => (done = true))
+      expect(root.dataset).toEqual({ moRight: '1', moPause: '1' })
+      releaseRight(ctx)
+      await new Promise((r) => setTimeout(r, 50))
+      expect(done).toBe(true)
+      expect(root.dataset).toEqual({})
+      await p
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+  // a press on a foundations screen skips its film (DS §5.1) but must not reach the screen's next target before the
+  // moment: mo.css takes presses off the screen while a moment holds and no film runs (`data-mo-film`, runFilm)
+  // review code r2 C3: a throw in a stage's `committed` (a film or stage error on a right answer) must not leave the
+  // answer holding what leads on: the hold lets go and the panel paints again
+  it('holdWhile lets go of ui.held and repaints when the run throws, and leaves a hold the moment already let go', async () => {
+    const ui: { held?: string | null } = {}
+    const seen: string[] = []
+    const run = holdWhile(ui, 'k', { on: () => seen.push('on'), off: () => seen.push('off'), settle: () => seen.push(`settle:${ui.held}`) }, async () => {
+      expect(ui.held).toBe('k')
+      throw new Error('film')
+    })
+    await expect(run).rejects.toThrow('film')
+    expect(ui.held).toBeNull()
+    expect(seen).toEqual(['on', 'off', 'settle:null'])
+    const seen2: string[] = []
+    await holdWhile(ui, 'k', { on: () => seen2.push('on'), off: () => seen2.push('off'), settle: () => seen2.push('settle') }, async () => {
+      ui.held = null
+    })
+    expect(seen2).toEqual(['on', 'off'])
+  })
+  // R-R3 C2 (PM-2026-12-06-mright): the cue below quotes the question's words with formulas as the panel draws them
+  it('cueText draws subscript digits and superscript charges from the question markup, and drops other tags', () => {
+    expect(cueText("How many of H<sub>2</sub>'s electrons")).toBe("How many of H₂'s electrons")
+    expect(cueText('O<sub>2</sub><sup>2+</sup>')).toBe('O₂²⁺')
+    expect(cueText('C<sub>2</sub><sup>−</sup> and N<sub>2</sub><sup>+</sup>')).toBe('C₂⁻ and N₂⁺')
+    expect(cueText('How many in <button class="mb-term" data-term="x">bonding orbitals</button>?')).toBe('How many in bonding orbitals?')
+    expect(cueText('a &amp; b,\n  c')).toBe('a & b, c')
+  })
+  it('runFilm marks the root with data-mo-film while its film plays, and takes the mark off at the end', async () => {
+    const root = { dataset: {} as Record<string, string> }
+    let end: () => void = () => undefined
+    const played = new Promise<void>((r) => (end = r))
+    const ctx = { root, shots: { beats: () => null, play: () => played } } as never
+    const run = runFilm(ctx, { play: 'H1', part: 'add', version: 'end' }, () => undefined)
+    expect(root.dataset.moFilm).toBe('1')
+    end()
+    await run
+    expect(root.dataset.moFilm).toBeUndefined()
+  })
+  // D-0050 part 1: on a phone, when the why-line and Next don't fit, Next sticks to the panel's bottom (`data-mo-pin`)
+  // with no foot room under it (a sticky bottom is measured inside the padding: with the 120 px it floated over the line)
+  it('mo.css (D-0050): a pinned panel sticks Next to its bottom edge on a phone, with no foot room under it; the cue below sits over the panel bottom edge', () => {
+    const css = readFileSync(fileURLToPath(new URL('../src/modules/mo/mo.css', import.meta.url)), 'utf8')
+    const block = css.slice(css.indexOf('M-RIGHT (D-0050)'))
+    expect(block).toMatch(/@media \(max-width: 880px\), \(max-height: 499px\)/)
+    // (R-R3 C3: the pinned row reaches the panel's bottom edge, under the scroll's 8 px padding, with paper 12 px above
+    // its button; a foundations Next sits on a full-width paper band)
+    expect(block).toMatch(/\.mo-panel\[data-mo-pin\] \.mo-scroll \.mo-footrow \{ position: sticky; bottom: calc\(-8px - env\(safe-area-inset-bottom\)\);[^}]*padding: 12px 0 calc\(12px/)
+    // (PM-2026-12-07-mright-b2: a pinned guided Next is the kit's 44 px button floor, so B2's G5.2 line, the row and the
+    // ring fit at 320x568)
+    expect(block).toMatch(/\.mo-panel\[data-mo-pin\] \.mo-scroll \.mo-footrow \.mb-btn-main \{ min-height: 44px; \}/)
+    expect(block).toMatch(/\.mo-panel\[data-mo-pin\] \.mo-scroll:has\(> \.mo-fnext\)::after \{ content: ''; position: sticky; bottom: calc\(-8px[^}]*margin: -72px -16px 0; background: var\(--paper\)/)
+    expect(block).toMatch(/\.mo-panel\[data-mo-pin\] \.mo-scroll > \.mo-fnext \{ position: sticky;/)
+    expect(block).toMatch(/\.mo-panel\[data-mo-pin\] \.mo-scroll:has\([^{]*\{ padding-bottom: calc\(8px/)
+    expect(block).toMatch(/\.mo \.mo-belowcue \{\s*position: absolute;/)
+  })
+  it('mo.css: the screen takes no press while a moment holds and no film runs, or during the read pause', () => {
+    const css = readFileSync(fileURLToPath(new URL('../src/modules/mo/mo.css', import.meta.url)), 'utf8')
+    const rule = css.match(/([^{}]*)\{\s*pointer-events:\s*none;\s*\}[^{}]*\/\* ---- end M-RIGHT/g)?.find((r) => r.includes("data-host='screen'")) ?? ''
+    expect(rule).toContain(".mo[data-mo-right]:not([data-mo-film]) [data-host='screen']")
+    expect(rule).toContain(".mo[data-mo-pause] [data-host='screen']")
+  })
+})
+
+// M-RIGHT review r1 blocker 1: G5's level counts get their moment (and their line, which lists every level's count)
+// only once every level is settled, never while a count is still wrong
+import { freshRight } from '../src/modules/mo/ui/panel'
+describe('M-RIGHT: G5 faded, the level counts', () => {
+  it('one level right and another wrong is no right answer; all settled is', () => {
+    // L5's faded phase asks G5 faded; H2^− has two filled levels (2 in σ1s, 1 in σ*1s), so one can be right alone
+    const s0 = A.openEntryAt(A.openLesson(initialState('lessons'), 'L5'), 'h2-m1', 'faded')
+    const at = { ...s0, step: 'G5.1' as SubStep }
+    expect(A.stepMode(at, 'G5.1')).toBe('faded')
+    const counts = (star: number) => ({ kind: 'levels' as const, counts: { sigma1s: 2, 'sigma1s-star': star } })
+    const wrong = A.answer(at, { step: 'G5.1' }, counts(2))
+    expect(wrong.answers['G5.1']?.parts?.sigma1s?.right).toBe(true)
+    expect(freshRight(wrong, at)).toBeNull()
+    // the panel sends only the levels still open (ui/panel.ts check())
+    const right = A.answer(wrong, { step: 'G5.1' }, { kind: 'levels', counts: { 'sigma1s-star': 1 } })
+    expect(freshRight(right, wrong)).toEqual({ step: 'G5.1', part: 'levels' })
+  })
+})
 // ---- M-PRACTICE (W5): practice/words.ts through the same scans (MO1)
 import { ALL_PRACTICE_WORDS, PRACTICE_OWN, PRACTICE_WORDS, pslotsOf, pt, type PracticeWordId } from '../src/modules/mo/practice/words'
 
@@ -1154,3 +1416,4 @@ describe('M-PRACTICE: practice/words.ts', () => {
   })
 })
 // ---- end M-PRACTICE
+// ======================================================================================

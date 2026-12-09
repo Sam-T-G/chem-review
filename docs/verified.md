@@ -2,6 +2,41 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-09: M-RIGHT round-end against 077a495 (builder session, team mo)
+
+On `mo/right-feedback` at e8efe69 (code d161ee5), served on 5235 through `scripts/lib/browser.mjs --locked`; base 077a495 built in a scratch worktree and run with its own scripts. Load average about 6.
+- `CI=true pnpm verify` exit 0 (3232 tests).
+- right: 85/0 at 1360x840 and 390x664 in Full and Still (desktop rows); on the phones (guided rows in W6) 126/0 and 60/0 at 320x568, 120/0 and 61/0 at 375x548, 58/0 and 58/0 at 390x664, 118/0 and 59/0 at 844x340 (Full, Still).
+- guided: 0 failed at all five sizes, Full and Still (base 0). still: 229/0 (base 221/0). land: W4's "Try 2 fills first?" offer at 1360x840 Full and item 9's finger scroll at 375x548 Still, both on the base too.
+- New against 077a495: none.
+
+## 2026-12-08: M-RIGHT landing rows (builder session, team mo)
+
+On `mo/right-feedback` at d47aef2, served on 5235 through `scripts/lib/browser.mjs --locked`; base 38e6daa in a scratch worktree with its own scripts. Load averages 16 to 20 (Spotlight) on the first runs, about 5 on the reruns quoted here.
+- Unit tests 3231 passed (`--maxWorkers=3`); `CI=true pnpm verify` timed out tests at load 16 to 20.
+- right (reruns): 85/0 at 1360x840 and 390x664 in Full and Still; 184/3 and 87/1 at 320x568, 176/2 and 86/2 at 375x548, 176/0 and 87/0 at 844x340 (Full, Still).
+- guided: 0 failed at 1360x840, 375x548, 844x340; 1 at 320x568 and 390x664 (n-1). Base 38e6daa: 0 failed at all five.
+- land: item 9 rows at 320x568, 375x548, 390x664 and 844x340 Still, and W4's offer; base: W4's offer at 1360x840 and a finger-scroll item 9 at 375x548 Still.
+- still: 228/2 (b2 at 320x568 Still); base 221/0.
+
+## 2026-12-07: M-RIGHT R-R3 (builder session, team mo)
+
+On `mo/right-feedback` at 1b5ad37 (the merge 39aa2b3 of lead/mo-hooks 38e6daa under it), served on 5235 through `scripts/lib/browser.mjs --locked`. Base for failures: 38e6daa, built in a scratch worktree and run with its own scripts.
+- Red first: on ace1949, extras-x at 320x568, 375x548 and 844x340 Full, 7 failed (X2 where and count: the cue over the why-line or the reveal line, and the cue's words a reveal line's); right, the words ("H2's") and the keys (Tab never on the cue); cueText's vitest. Planted faults in a scratch build: the cue forced over the line, and the tap's scroll removed, each turned its coverage row red. On 39aa2b3: the pinned row probe (F1-5, G3c.dir) and the + presses after a tap (F2-6 he2-b: 61 px drop).
+- Green on 1b5ad37: right 85/0 at 1360x840 and 390x664 in Full and Still, 187/0 at 320x568, 178/0 at 375x548, 177/0 at 844x340; extras-x 262/0 (1360x840, 390x664 Full and Still), 145/0 (320x568, 844x340 Full), 73/0 (375x548 Full); still 86/0 and 90/0 at 375x548 and 320x568 (M-SRC's ring row with the pinned Next); free 253/0 and 126/0; phone, desktop, found, found-items, found-motion, guided at 1360x840 and 390x664, extras, predict, lite and terms as on 38e6daa.
+- The same as 38e6daa: 3d desktop and phone; extras, found, found-items, predict at the small sizes; map; motion; shots; land 1360x840 W4's offer.
+- Not on 38e6daa: guided 320x568 n-1 x2 and R2-M1 at 320x568 and 844x340 (the same on the merge 39aa2b3, run there); land item 9 at 320x568 and 844x340 (G4.1 after a drop, G5.2 after the payoff) and 390x664 Still (not run on 39aa2b3).
+- `CI=true pnpm verify` exit 0 at 1b5ad37 (3231 tests).
+
+## 2026-12-07: M-RIGHT fix round 2, D-0050 on the phones (builder session, team mo)
+
+On `mo/right-feedback` at d6b0f7b, served on 5235, every run through `scripts/lib/browser.mjs --locked` on the shared queue.
+- Red first, on a4544db (built in a scratch worktree): `check-mo right 320x568,375x548,844x340 full` on the six rows of the design call, 4 passed and 14 failed (the line left the view, or nothing that leads on took a press). C3's test failed with no `holdWhile`. C1 and C2 tighten two checks; a4544db has no bug for them to catch, so they have no red run.
+- `right`: 85 of 85 at 1360x840 and 390x664 in Full and Still; at 320x568, 375x548 and 844x340 Full every row passes, with the cue taps (92, 90 and 90 asserts, 0 failed).
+- Passed: desktop, phone (7 sizes), guided, found, found-items, found-motion, extras-x, extras, predict, still at their sizes and tiers; terms 390x664.
+- The same as 012984b (not M-RIGHT): extras, found, found-items and predict at the small sizes; 3d phone; lite and motion (H-BOND stamp, idle rAF loop); map; shots (G4.4, H5 words, leave block, H3 redraws at 844x340); land item 9 (GD11). land 1360x840 Full W4 with the "Try 2 fills first?" offer: 1 of 4 runs on 012984b, 2 of 4 here.
+- `CI=true pnpm verify` exit 0 at d6b0f7b plus these docs (3057 tests).
+
 ## 2026-12-07: M-3D-R fix round 2 (builder session, team mo)
 
 On `mo/orbital-3d-r` after 86abc27, commits 3bdbf35 to 167089f. Builds from detached scratch worktrees: 1776928 on 5291, 86abc27 (the worktree's dist) on 5231, each later commit on its own port; every browser run through `scripts/lib/browser.mjs --locked`, runs that gave up on a still line run again. Logs and evidence: the M-3D-R scratch folder (`r2/`, `headed/`, `evidence-r4/`).
@@ -11,6 +46,7 @@ On `mo/orbital-3d-r` after 86abc27, commits 3bdbf35 to 167089f. Builds from deta
 - Terms in Still, traced (the coordinator's ask): with a timeline on the real press, on both builds the card is shown and focused 3 ms after the click and `terms.ts` asks for one animation frame to write `view.term`; nothing waits on a transition or animation event. On 86abc27 that frame ran 2 s later with an idle main thread (the longest lag 68 ms); on 1776928 1 to 14 ms later, because its 0.01 ms transition made the runner draw a frame. Headed (a visible Chrome window, solo): the same, 1.1 to 1.8 s on 3bdbf35 and 1 ms on 1776928. In this runner an idle page's frame comes about once a second on either build (1776928's own idle frame request took 997 ms). The card paints on the next frame a browser draws, which a page in front draws at display rate, so nothing shows late to a student. `check-mo terms` still fails its view.term row in this runner (Full and Still at 1360x840 on 3bdbf35); the row and terms.ts are unchanged.
 - Evidence (`evidence-r4/`, 227 shots on a1ee039): the cards at every size and tier as round 1; the canvas's first frames paused at 0.93 and 1.0 opacity of its fade-in, with the poster (frame a also has the poster mid-fade-out). Corrected 2026-12-07 (re-check r3): only frame b is on the start pose; frame c is past it (the spheres at about x 213 and 447 against 180 and 473), since the canvas reached full opacity and A then started before the shot. D1 still holds: the canvas was at full opacity before anything moved; the 844x340 inflate paused at 0, 48, 112, 192 and 320 ms of its 320 ms; Space skip done 70 ms after the key; π*2p's drifting dot at 1600 to 4000 ms; σ2s's merge at 700 to 1000 ms (m5, not fixed).
 - Not covered: a real phone; terms in Full and Still at 390x664 on the final commit; the shared MO matrix after round 1 (round 2 changed only `orbital3d/`, `diagram/board.ts`'s aria-expanded and `kit/cue.ts`).
+
 ## 2026-12-07: the desktop swapped tile removed (lead, team mo; Sam's ask)
 
 On `mo/swap-tile` off lead/mo-hooks 329b012. `freeTiles` draws no order tile while the swap switch is on, so the swap chip beside Placed says it once on every size.
@@ -28,6 +64,15 @@ On `mo/swap-desktop` off lead/mo-hooks 38e6daa. `freeChips` adds the "Swapped: �
 
 On `mo/sources` at a9531d8; `CI=true pnpm verify` exit 0 (3217 tests). Red first on ff5474d's build: `check-mo land 390x664 still` 55 passed, 2 failed (the +45 px finger-scroll row, O2's line at 433 under a 446 edge, and the -70 px row, GD11). Cause, found with a probe in the M-SRC scratch (`probe/`): the browser fires pointercancel on a touch pointer when it takes the touch over for scrolling, and the panel's end-of-touch listener took that as the lift, so a finger scroll never counted as moved and no snap ran after it (on e86e337 the +45 row passed only because the panel started at 0). Fixed in `src/modules/mo/ui/panel.ts`: a touch ends at touchend or touchcancel.
 - Browser on a9531d8 (build served on 5264): land 390x664 Still 57/0; land at 1360x840, 390x664, 375x548, 320x568, 844x340 Full and Still 268 passed, 2 failed (the -70 px row at 375x548 Still, GD11, and the hand-off row at 1360x840 Full, which passed on a rerun: land 1360x840 Full 37/0); still at the five sizes 221/0; guided 278/0 at 1360x840 and 390x664 Full and Still, 270/0 at 375x548, 320x568, 844x340 Full.
+
+## 2026-12-06: M-RIGHT round-end runs after the tip merge (builder session, team mo)
+
+On `mo/right-feedback` at cee6e45 (lead/mo-hooks 012984b merged in), served on 5235, every run through `scripts/lib/browser.mjs --locked` on the first-come queue. Baseline for failures: 012984b, built in a scratch worktree and served on 5235.
+- Tests: `CI=true pnpm verify` exit 0 at cee6e45 plus these docs (3055 tests). Earlier, at machine load 14, it timed out 2 to 3 heavy tests (mo-deck M4, mo-engine P14, mo-play), each passing alone.
+- Passed: desktop 1360x840 full,still; phone (7 sizes) full,still; guided, found, found-items, found-motion, extras-x at 1360x840,390x664 full,still and 320x568,844x340 full (found and found-items at the small sizes aside, below); extras, predict, still at 1360x840,390x664; terms 390x664 full; right at 1360x840 and 390x664 in Full and Still (85 of 85 each).
+- Fail the same way on 012984b (not M-RIGHT): extras 320x568/844x340 (m6 head slot, g3-q's term); 3d phone (σ2s and σ*2s lines); found and found-items 320x568/844x340 (L7-hold and L10 fit, the hand's taps); predict 844x340; lite and motion (G4.3's H-BOND stamp, the idle rAF loop `q` and 1 layout); map 390x664 (15 rows vs 17); shots (G4.4's line and H5.pick/H5.morph words before C, block leave at 320x568, H3 redraws at 844x340); land item 9 (GD11).
+- Fail on this build only: right 320x568 Full 6 rows, 844x340 Full 4 rows (HANDOFF 2026-12-06, open). land 1360x840 Full W4 failed 2 of 4 runs with the "Try 2 fills first?" offer on screen in place of F2-6's counters.
+- Red runs: right 1360x840,390x664 Full with the screen held only in the pause (12 failed, M-0049); shots with the guard not waiting for the moment (9 more failures than 012984b at 1360x840,390x664 and 9 at 320x568,844x340); extras-x X1 count with Session.press (4 sizes); found 320x568/844x340 F1-6 with the scroll after every Next.
 
 ## 2026-12-06: M-SRC landing fix, G5.2's right line at S1 + 120 ms (builder session, team mo)
 
@@ -56,6 +101,15 @@ On `mo/sources` at 5993622; `CI=true pnpm verify` exit 0 (2911 tests). New asser
 - Browser on 5993622 (build served on 5264): guided 255/0 (1360x840 and 390x664) and 154/0 (844x340, 320x568); still 63/0; predict 27/0; extras 78/0; terms 390x664 56/0; phone 217/0; land 91/2 at 1360x840 and 390x664 (item 9 at 390x664 Still, the GD11 debt; the hand-off row at 1360x840 Full missed once and passed on a rerun, land 1360x840 Full 37/0); land 111/5 at 844x340 and 320x568, the same five item 9 cuts as the 15696f8 build; extras 69/5 at the small sizes (the WF1 head-fit rows and WF2's G3 term button, the base's five); predict at 844x340 1 failed (Next under the pinned Lewis drawing on PR-O2-LEWIS; the 15696f8 build fails the same). On 890a73f: found 130/0, found-items 49/0, practice 62/0, extras-x 65/0, desktop 33/0, terms 320x568 28/0; map 72/2 (the 17-row base debt).
 - Evidence: `scripts/evidence.mjs M-SRC --plan mo-src` at 1360x840 and 390x664, in the M-SRC scratch folder `evidence-r2/`.
 - Not run: motion, found-motion, lite, 3d.
+
+## 2026-12-05: M-RIGHT, the last fix round (builder session, team mo)
+
+On `mo/right-feedback` at 56bf956, the build from `expo export -p web` served on 5235, browser runs through `scripts/lib/browser.mjs --locked` (this branch's lock code predates 2c82a2f).
+- `CI=true pnpm verify` exit 0 at the start of the round (2783 tests); after the fixes, tsc, lint, `vitest run` (2785 passed) and check-repo pass; the export was the served build.
+- `check-mo right 1360x840,390x664 full,still`: 328 passed, 12 failed before the screen-hold fix (the red run), 340 passed, 0 failed after it.
+- Passed: desktop 1360x840 full,still; phone (seven sizes) full,still; guided 1360x840,390x664 full,still and 320x568,844x340 full; found 1360x840,390x664 full,still; found-items 1360x840,390x664 full,still; extras 1360x840,390x664; predict 1360x840,390x664; still 1360x840,390x664.
+- Failed, not yet compared with the pre-M-RIGHT build: see HANDOFF 2026-12-05 (M-RIGHT). land 390x664 Still item 9 is GD11's known debt.
+- Not run (lock wait over 30 min): motion, found-motion, map, terms, land at 320x568 and 844x340, right at 320x568 and 844x340, a second lite; evidence for gate r2.
 
 ## 2026-12-05: M-3D-R fix round 1 (resumed builder session, team mo)
 
@@ -133,6 +187,7 @@ On `mo/playthrough` from lead/mo-hooks 4aacd9c. Tests only, in plain Node: `test
 - Each of the eight named dead ends in `mo-play-dead-ends` failed on 4aacd9c with its fix taken back out (L10 unclosable 7660a0c, L14 never closing 87ec6d8, L2's test-out 9ada3ae, P4 af915c1, L9's round 6845d04, G3c with no allowed move 6845d04, G3c after a wrong move 00cf0c5, L3 after F2-5 6fae946) and passes on the branch. Commands, the reverts and each output are in P-PLAY's scratch folder (`red-summary.log`, `red-<case>.log`, `revert.py`, `red.sh`).
 - Found at 4aacd9c and listed as open in `mo-play.test.ts`, each asserted to still happen: PLAY-1 (G5.1's glow stays on Check after a wrong Check with a mark on a paired electron), PLAY-2 (L10's test-out never closes: its independent pool has no O2), PLAY-3 (L4 and L5: Next at an entry's end returns the same finished entry while every pool entry waits in the spiral queue, and a pool entry counts toward the streak again on each press).
 - Not covered: anything only the DOM shows (timing, arrival guards, the done screen's disabled buttons during H9, stage gestures on the foundations screens, scroll and fit). The glue of foundations/part.ts, ui/panel.ts and map/part.ts is mirrored in `mo-play.ts`, so a glue change there needs the same change there.
+
 ## 2026-11-30: P-SLOTS, two browser runs at once (builder session, team platform)
 
 On `platform/lock-slots` at 737e0eb (from `lead/mo-hooks` 4aacd9c), the build from `CI=true pnpm verify` served twice, on 5237 and 5238.
@@ -140,6 +195,7 @@ On `platform/lock-slots` at 737e0eb (from `lead/mo-hooks` 4aacd9c), the build fr
 - Real run with `MB_LOCK_SLOTS=2`, through `scripts/lib/browser.mjs --locked`: `check-mo.mjs desktop` against 5237 held `browser.lock` from 11:06:22.5 to 11:06:34.6Z (45 passed, 0 failed). `check-mo.mjs terms desktop` against 5238 held `browser.lock-2` from 11:06:25.4 to 11:06:54.7Z (58 passed, 0 failed). The two overlapped for 9.2 s, and both runners gave their slot back and waited the 40 s gap.
 - Before that run, another session's older runner held `browser.lock` for a demo pass. Both 2-slot runners printed that slot 1's holder does not say it shares, and neither took slot 2 beside it.
 - Not covered: a solo check-mo mode run for real beside a shared one (the runner tests cover solo with stand-in commands), and how much two Chromiums slow each other on this machine.
+
 ## 2026-11-30: M-PRACTICE, the Practice tab (builder session, team mo)
 
 On `mo/practice` from lead/mo-hooks 4aacd9c. Browser runs through `--locked` (lock slot `browser.lock-2` by `MB_LOCK_PATH`, this checkout's `browser.mjs` predates P-SLOTS), build served on 5230, other sessions' runs sharing the machine.
@@ -148,6 +204,7 @@ On `mo/practice` from lead/mo-hooks 4aacd9c. Browser runs through `--locked` (lo
 - `desktop` 45/0 and `phone` 301/0 with practice in the parts row. `guided`, `extras`, `predict`, `still`, `found`, `found-motion`, `found-items`, `map` at 390 x 664 Full passed; `motion` (idle loop and H-BOND rows), `land` (item 9) and `3d phone` (poster-card line rows) fail the same rows on the base build 4aacd9c, so they are not this package's.
 - Evidence: `evidence/m-practice/r1` (the design gate) and `r2` (after the fixes), 1360 x 840 and 390 x 664.
 - Not covered: Lite, the other phone heights, timing rows (shared load), a real phone.
+
 ## 2026-11-30: COLORS, the He, Li and Ne balls and the plum and amber phase colors (builder session, team design)
 
 On `design/colors-set3` from lead/mo-hooks 4aacd9c (D-0048). Build served on 5236; every browser run through `scripts/lib/browser.mjs --locked`.
@@ -196,6 +253,35 @@ On `design/cue-idle` from 8047b91. Builds exported to the session's scratch fold
 - Lewis census (scratch script, /lewis 3 s after load, glow on): under reduced motion only the scene's `frame` loop runs, on both builds. With motion on, 8047b91 runs the cue's loop beside it (6 frames/s at 1360 x 840 and 15 at 390 x 844 on the software renderer); the branch runs 1 cue frame in 6 s (a frame that followed a draw), with no finite animation running.
 - Not covered: frame rate on a real device, and the Lewis glow beside a turning 3D model at full speed. The Lewis suites check the glow's position at each step, not frame by frame.
 
+## 2026-11-28: M-TERMS polish after design r3 and learning R3-B1 (builder session, team mo)
+
+On `mo/terms` at 8ee8e14, under `browser.lock`, port 5228: `CI=true pnpm verify` exits 0 (2202 tests); `check-mo.mjs terms desktop` and `terms phone` both pass (counts in the HANDOFF reply); evidence 345 screens at five sizes in Full, Lite and Still, 0 failures. The R3-B1 test failed on the code before the fix for the bond order N2/C2, paramagnetic, diamagnetic, same-count and stability pictures on the sort.
+
+## 2026-11-28: M-TERMS fix round 2 (builder session, team mo)
+
+On `mo/terms` at 7b8db51 (after the lead's merge 8391822), under `browser.lock`, against `expo export` on port 5228: `CI=true pnpm verify` exits 0 (2195 tests); `check-mo.mjs terms desktop` 58 passed, 0 failed (adds a store write in the press's task); `terms phone` 168 passed, 0 failed. Evidence: 345 screens at 1360 x 840, 390 x 664, 390 x 844, 375 x 548 and 320 x 568, Full, Lite and Still, 0 failures. Not checked: the refused-arrow film's beats (the evidence strip clock is still off, platform), the real panel (M-GUIDED).
+
+## 2026-11-28: W4b M-3D land review fix (builder session, team mo)
+
+On `mo/orbital-3d` after e1cbf40. A new phone row (a tap on the title row adds no spring-back; the next open slides 320 ms on ease) failed 3 times on e1cbf40's build (`is-settling` left on the sheet) and passes after the fix; the answer's line is now also checked whole in Still and Lite, and in Still the sheet's top returns to where it started. `CI=true pnpm verify` exits 0 (2158 tests); `check-mo.mjs 3d phone` 230 passed, 0 failed; `3d desktop` 304 passed, 0 failed.
+
+## 2026-11-28: W4b M-3D land patch (builder session, team mo)
+
+On `mo/orbital-3d` after 5a017d7, a fresh `expo export` on port 5231, under `browser.lock`.
+- `CI=true pnpm verify` exits 0: 2158 tests, check-repo ok. New in `tests/mo-shape3d.test.ts`: `SHOW_3D` is false; the AO row within 44 px and min(45% of the stage, 150 px); every AO mark with its halo inside its lobe and off the nucleus, or just outside a lobe too small for 10 px. All three failed first (no export, no cap, an s mark over its nucleus).
+- The new `check-mo.mjs 3d` rows run first against the round-2 build on the phone: 30 failures for the right reasons (the canvas, a context and Play again with the switch off, the answer's line clipped after a prediction, the sheet's 320 ms ease spring-back, AO rows over the cap).
+- After the fix: `3d desktop` 297 passed, 0 failed (the 3D rows with `?mo3d=on`, then the poster card with the switch off at 1360 x 840 and 844 x 340 in Full, Lite and Still); `3d phone` 216 passed, 0 failed, twice in a row (3D rows, then the poster card at 390 x 664 in all three tiers). New rows: the answer's line whole after a prediction (3D Full, and the poster card in every tier); the More cue only over an overflowing line, on every card; the AO row's caps on every card; a 40 px drag and release on the sheet's grab bar runs 260 ms on spring (Still: back in one frame); with the switch off no WebGL context, no 3D loop and no Play again.
+- One row changed its clock: Play again's "A at the press" now times from the page's own click event; on the phone the touch reached the page 161 ms after the check sent it, once.
+- Not checked: the real board (M-DIAG not merged), a real phone, Safari.
+
+## 2026-11-28: W4b M-3D fix round 2 (builder session, team mo)
+
+On `mo/orbital-3d` after 3f159b1, a fresh `expo export` on port 5231, under `browser.lock`.
+- `CI=true pnpm verify` exits 0: 2155 tests, check-repo ok. `tests/mo-shape3d.test.ts` (30): lobe counts per level beside the hand-typed signs; no dot loop over a nucleus (failed on σ1s and σ*2s before the fix); every mark at least the 10 px floor, outside the tip when the lobe is too small; node planes sized from the MO; every lobe inside the projected poster with the 26 px tag band free under it, at 300 x 200, 390 x 180 and 220 x 160; the AO row 44 px with its ink +.
+- `check-mo.mjs 3d desktop` 129 passed, 0 failed; `3d phone` 121 passed, 0 failed. New rows: Play again starts A within 120 ms of the press and runs 1550 to 1800 ms; a press on the canvas finishes a running combine; after a prediction's answer the title still reads "2s + 2s" at 500 ms and the kind arrives 1300 ms or more after A; Lite's Play again plays 1200 to 1450 ms; tags whole inside the stage in Full, Lite, Still and with no WebGL; the top bar stays pressable under the phone dim layer; a drag held through Escape, its release and a wheel on the closing card draw nothing; WebGL asked for exactly once with no WebGL (it was 2: three.js asks again to word its error); a press on a previewed name pins it with its combine not replayed; at 844 x 340 the card lies on its side 12 px inside the window with its line whole or under a More cue.
+- The phone sheet's "whole line" row failed twice on the way (27 and 8 px hidden: the More cue inside the scrolling line, then a title row that settles taller after the first measure); both fixed in part.ts, the row unchanged.
+- Not checked: the real board (M-DIAG not merged), a real phone, Safari.
+
 ## 2026-11-27: the term card's close, Still, no-word placement and 44 px phone buttons (design session, termcard-polish)
 
 On `design/termcard-polish` from 863032e. Builds exported to the session's scratch folder and served on ports 5330 (863032e) and 5331 (branch); every browser run through `scripts/lib/browser.mjs --locked`.
@@ -218,13 +304,6 @@ On `design/cue-still` from 9f42a27, the browser runs through `scripts/lib/browse
 - M-TERMS screenshots: the M-TERMS worktree's own build of 8113ac3, copied twice to scratch, one copy with this branch's two `kit.css` rules patched into its kit CSS; `scripts/evidence.mjs mo-terms` from that worktree at 1360 x 840 and 390 x 664. Before: the term card's close button is an empty circle and the orbital names picture draws σ over its subscript. After: the cross shows, the six names read σ2s, σ*2s, σ2p, π2p, π*2p, σ*2p, and the bond energy bars' labels start at their left edge.
 - `CI=true pnpm verify` exits 0 (see the commit).
 - Not checked: Lewis phone suite, real phones, Safari; the feedback line and coach card icons in MO (no MO screen shows them yet).
-## 2026-11-28: M-TERMS polish after design r3 and learning R3-B1 (builder session, team mo)
-
-On `mo/terms` at 8ee8e14, under `browser.lock`, port 5228: `CI=true pnpm verify` exits 0 (2202 tests); `check-mo.mjs terms desktop` and `terms phone` both pass (counts in the HANDOFF reply); evidence 345 screens at five sizes in Full, Lite and Still, 0 failures. The R3-B1 test failed on the code before the fix for the bond order N2/C2, paramagnetic, diamagnetic, same-count and stability pictures on the sort.
-
-## 2026-11-28: M-TERMS fix round 2 (builder session, team mo)
-
-On `mo/terms` at 7b8db51 (after the lead's merge 8391822), under `browser.lock`, against `expo export` on port 5228: `CI=true pnpm verify` exits 0 (2195 tests); `check-mo.mjs terms desktop` 58 passed, 0 failed (adds a store write in the press's task); `terms phone` 168 passed, 0 failed. Evidence: 345 screens at 1360 x 840, 390 x 664, 390 x 844, 375 x 548 and 320 x 568, Full, Lite and Still, 0 failures. Not checked: the refused-arrow film's beats (the evidence strip clock is still off, platform), the real panel (M-GUIDED).
 
 ## 2026-11-27: M-TERMS fix round 1, and the period 3 atom lines against OpenStax 2e 6.4 (builder session, team mo)
 
@@ -252,26 +331,6 @@ On `mo/terms` from `lead/mo-hooks` 9f42a27, under `browser.lock`, against `expo 
 - `CI=true pnpm verify` exits 0: 2166 tests in 39 files, check-repo ok, web export done.
 - `check-mo.mjs terms desktop` 52 passed, 0 failed (1360 x 840, Full and Still); `terms phone` 156 passed, 0 failed (390 x 844, 375 x 548, 390 x 664, Full and Still): open by a press on the word, placement beside the panel or as a bottom sheet over a dimmed layer with no backdrop-filter, a related term, Escape (focus back on the word), the close button, a second press (desktop) or the dimmed screen (phone), four held words (G5.2, G7.2, L8's B2 prediction, PR-O2-PLUS) opening nothing until answered, the tallest card's close button reachable, σ and π drawn with `.mo-orb`.
 - Not checked: the cards on real panel sentences (the panel is M-GUIDED's; the check writes a real words.ts sentence into the stub panel), a real phone, Safari, Lite in `check-mo terms` (evidence covers Lite screenshots).
-## 2026-11-28: W4b M-3D land review fix (builder session, team mo)
-
-On `mo/orbital-3d` after e1cbf40. A new phone row (a tap on the title row adds no spring-back; the next open slides 320 ms on ease) failed 3 times on e1cbf40's build (`is-settling` left on the sheet) and passes after the fix; the answer's line is now also checked whole in Still and Lite, and in Still the sheet's top returns to where it started. `CI=true pnpm verify` exits 0 (2158 tests); `check-mo.mjs 3d phone` 230 passed, 0 failed; `3d desktop` 304 passed, 0 failed.
-
-## 2026-11-28: W4b M-3D land patch (builder session, team mo)
-
-On `mo/orbital-3d` after 5a017d7, a fresh `expo export` on port 5231, under `browser.lock`.
-- `CI=true pnpm verify` exits 0: 2158 tests, check-repo ok. New in `tests/mo-shape3d.test.ts`: `SHOW_3D` is false; the AO row within 44 px and min(45% of the stage, 150 px); every AO mark with its halo inside its lobe and off the nucleus, or just outside a lobe too small for 10 px. All three failed first (no export, no cap, an s mark over its nucleus).
-- The new `check-mo.mjs 3d` rows run first against the round-2 build on the phone: 30 failures for the right reasons (the canvas, a context and Play again with the switch off, the answer's line clipped after a prediction, the sheet's 320 ms ease spring-back, AO rows over the cap).
-- After the fix: `3d desktop` 297 passed, 0 failed (the 3D rows with `?mo3d=on`, then the poster card with the switch off at 1360 x 840 and 844 x 340 in Full, Lite and Still); `3d phone` 216 passed, 0 failed, twice in a row (3D rows, then the poster card at 390 x 664 in all three tiers). New rows: the answer's line whole after a prediction (3D Full, and the poster card in every tier); the More cue only over an overflowing line, on every card; the AO row's caps on every card; a 40 px drag and release on the sheet's grab bar runs 260 ms on spring (Still: back in one frame); with the switch off no WebGL context, no 3D loop and no Play again.
-- One row changed its clock: Play again's "A at the press" now times from the page's own click event; on the phone the touch reached the page 161 ms after the check sent it, once.
-- Not checked: the real board (M-DIAG not merged), a real phone, Safari.
-
-## 2026-11-28: W4b M-3D fix round 2 (builder session, team mo)
-
-On `mo/orbital-3d` after 3f159b1, a fresh `expo export` on port 5231, under `browser.lock`.
-- `CI=true pnpm verify` exits 0: 2155 tests, check-repo ok. `tests/mo-shape3d.test.ts` (30): lobe counts per level beside the hand-typed signs; no dot loop over a nucleus (failed on σ1s and σ*2s before the fix); every mark at least the 10 px floor, outside the tip when the lobe is too small; node planes sized from the MO; every lobe inside the projected poster with the 26 px tag band free under it, at 300 x 200, 390 x 180 and 220 x 160; the AO row 44 px with its ink +.
-- `check-mo.mjs 3d desktop` 129 passed, 0 failed; `3d phone` 121 passed, 0 failed. New rows: Play again starts A within 120 ms of the press and runs 1550 to 1800 ms; a press on the canvas finishes a running combine; after a prediction's answer the title still reads "2s + 2s" at 500 ms and the kind arrives 1300 ms or more after A; Lite's Play again plays 1200 to 1450 ms; tags whole inside the stage in Full, Lite, Still and with no WebGL; the top bar stays pressable under the phone dim layer; a drag held through Escape, its release and a wheel on the closing card draw nothing; WebGL asked for exactly once with no WebGL (it was 2: three.js asks again to word its error); a press on a previewed name pins it with its combine not replayed; at 844 x 340 the card lies on its side 12 px inside the window with its line whole or under a More cue.
-- The phone sheet's "whole line" row failed twice on the way (27 and 8 px hidden: the More cue inside the scrolling line, then a title row that settles taller after the first measure); both fixed in part.ts, the row unchanged.
-- Not checked: the real board (M-DIAG not merged), a real phone, Safari.
 
 ## 2026-11-27: W4b M-3D fix round 1 (builder session, team mo)
 
@@ -309,6 +368,7 @@ Run in the worktree `chem-review-mo-w4a` on `mo/hooks` (from `lead/mo-hooks` 134
 - `check-ghost.mjs take` on the same build (Lewis untouched): 209 copies at 1360 x 840, 390 x 664 and 320 x 568, 0 failures, 0 problems.
 - Looked at: screenshots of /mo at 1360 x 840 and 390 x 664 (the top bar, the empty board and the lesson list).
 - Not checked: any lesson screen (none exists until W4b), a real phone (W-003), Safari's engine (W-012), the provisional tier decision (every run pinned its tier).
+
 ## 2026-11-27: W3 kit polish, σ and π drawn in sentences (design session, W3 director D1, m1, m2)
 
 Run in the worktree `chem-review-kit-polish` on `design/kit-polish`, from `lead/mo-hooks` 134a7d6.
@@ -331,6 +391,7 @@ Run in the worktree `chem-review-shapes-leak` on the branch `lewis/shapes-open-l
 - Second round, the reverse case in the exercises (a molecular geometry pick that is the electron geometry, with the electron geometry part open). `tests/exercise-words.test.ts` "never states the answer of another part that is still open" with the skip for the student's own pick taken out and the cards also built with the structure answered: before the fix it listed 68 cards on 17 molecules, all molecular geometry cards showing the electron geometry (tries 1 and 2, 17 each with nothing answered and with the structure answered), and no others. The electron geometry direction had 0 left after the first fix. The shapes quiz's reverse direction (a molecular card naming the held-back electron geometry) had 0 before and after (`tests/shapes-leak.test.ts`). After the fix: 991 tests pass, `CI=true pnpm verify` exits 0. Against a fresh export on port 5250: `check-exercise.mjs` desktop 99 and 99, phone 99 and 99; `check-shapes.mjs` desktop 168 and 166, phone 182 and 160; 0 failed in each of the 8 runs. Load average 11 to 12 (`uptime`).
 - Third round, from the learning review (`plan/reviews/shapes-leak-learning.md` in the MO plan folder): the reverse-case lead now gives the pick's own counts ("Your pick is the molecular geometry for 4 bonded atoms and no lone pairs around the middle atom."), and the first two leads say "Your pick is the electron geometry for 2 electron groups: ...". New tests in `tests/exercise-words.test.ts`: the exact lead on all 17 molecules (nothing answered and the structure answered, tries 1 and 2), and no card states the molecule's electron group count or "every place" while the electron geometry part is open. That check also found the square planar card ("In 3D, 4 electron groups around 1 atom spread further apart than 90°.") on CH2Cl2, SiCl4, CCl4 and CHCl3, 16 cards; it now says "In 3D, the 4 bonds on carbon spread as far apart as they can, which is further than 90°." (round 2 of the review), with an exact-string test on all 4 molecules. 995 tests pass after it, `CI=true pnpm verify` exits 0. 994 tests pass, `CI=true pnpm verify` exits 0. Browser, once each against a fresh export on port 5250: `check-exercise.mjs` desktop 99 and phone 99, `check-shapes.mjs` desktop 161 and phone 168, 0 failed in each.
 - Not checked: the browser checks deal questions at random, so they did not necessarily show row 2,3's counts question or a reverse-case card; the unit sweep covers every row, kind, pick and try. A real phone (W-003), Safari's engine (W-012).
+
 ## 2026-11-27: moNext, the MO card's next line (shell session, P-PROG fix)
 
 Run in the worktree `chem-review-moNext` on the branch `shell/monext-fix` (from `2081867`).
@@ -340,6 +401,7 @@ Run in the worktree `chem-review-moNext` on the branch `shell/monext-fix` (from 
 - Lines per case: `[]` and `['x:o2-p2', 'q:o2']` give "Start with the ready check: valence electrons and orbital boxes for H to Ne."; `['L3']` and `['L3:h2']` give "Next: Lesson 1, In phase or out of phase"; `['L0', 'L1']` gives "Next: Lesson 2, The 1s diagram"; L1 to L14 with or without L0 give "All 14 lessons finished. Practice has every molecule and ion now." Every line goes through the card test's wording scan.
 - Home: `src/app/index.tsx` renders only `MODULES`, and `mo` is not in `OPEN` (the test "is built and stays closed" passes), so no home screen shows these lines. No browser check was run, since nothing on home changes.
 - Not checked: the lines on a rendered card (the card is closed until W6, D8).
+
 ## 2026-11-27: atom ground-state strings leave out empty subshells (chem session, OQ-A-06)
 
 Run in the worktree `chem-review-eng-fix` on the branch `chem/atom-strings` from `lead/mo-hooks` 2081867.
@@ -349,6 +411,7 @@ Run in the worktree `chem-review-eng-fix` on the branch `chem/atom-strings` from
 - Strings after the fix: H `1s¹`, He `1s²`, Li `1s² 2s¹`, Be `1s² 2s²`, B `1s² 2s² 2p¹`, C `1s² 2s² 2p²`, N `1s² 2s² 2p³`, O `1s² 2s² 2p⁴`, F `1s² 2s² 2p⁵`, Ne `1s² 2s² 2p⁶`. Only Li and Be changed.
 - Readers of the string, found with `rg atomConfigText`: only `mo-assess.ts` G6 `predicted` (`atom-config`). `checkConfig` never reads it; it compares chips with `atomTerms`, which already dropped zero terms. That comparison now also drops atomic terms written with a 0, so `1s² 2s¹ 2p⁰` for Li2 is the atom's own (`matchesAtom: true`). `core-listed` and `empty-listed` work on molecular terms only and are unchanged (the O2 `(σ*2p)⁰` row still gives `empty-listed`).
 - Not checked: any screen. No UI reads `atomConfigText` yet; M-FOUND's L0 boxes (W4b) will be the first.
+
 ## 2026-11-27: the ghost check waits out the hover fade and keys copies without the input count (platform session, M-0028)
 
 Run in the worktree `chem-review-ghost-timing` on `platform/ghost-timing` from `lead/mo-hooks` 2ad3b87. The build under test is K2's tip, `design/kit-factor` fd8bb61, from a detached scratch worktree with its own frozen install and `expo export -p web` (worktree removed after). Served on port 5377; every browser run through `node scripts/lib/browser.mjs --locked`, one at a time. Logs and takes are in the session scratchpad (`ghost-timing/`), not in the repo.
@@ -362,6 +425,7 @@ Run in the worktree `chem-review-ghost-timing` on `platform/ghost-timing` from `
 - An earlier fixed take ran by mistake against another session's server on port 5291 (the K2 base build): 664 failures, the baseline's 666 less the two M-0028 ids.
 - `CI=true pnpm verify`: exit 0.
 - Not checked: a live take in which the board path actually retried an input (none happened in these runs); failure ids still carry the input count.
+
 ## 2026-11-27: K2 kit factoring, the five proofs that Lewis did not change, and the leaving-copy fixes (design session, W3)
 
 Run in the worktree `chem-review-kit-factor` on `design/kit-factor`. Baseline: `lead/mo-hooks` 2ad3b87 (P-GHOST landed), built from a detached scratch worktree. Branch: ed50734 (the last code commit; the commit after it changes docs only). Both builds served from scratch copies, every browser run through `node scripts/lib/browser.mjs --locked`, one at a time, load average 5 to 15 (`sysctl vm.loadavg` before each). Logs, takes and screenshots are in the session scratchpad (`k2c/`), not in the repo.

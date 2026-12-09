@@ -57,6 +57,26 @@ export async function runFilm(ctx: PartCtx, pick: PickLike | null, frame: (t: nu
     frame(Infinity, null)
     return
   }
+  // M-RIGHT: `data-mo-film` on the root while the film plays, so a press on the screen reaches it and skips it (DS §5.1);
+  // with no film, a right answer's hold takes presses off the screen (mo.css M-RIGHT)
+  // (a film driven without a module root, as the flow tests do, marks nothing)
+  const root = ctx.root as HTMLElement | undefined
+  if (root) {
+    films.set(root, (films.get(root) ?? 0) + 1)
+    root.dataset.moFilm = '1'
+  }
+  try {
+    await filmOn(ctx, pick, frame, opts)
+  } finally {
+    if (root) {
+      const n = Math.max(0, (films.get(root) ?? 1) - 1)
+      films.set(root, n)
+      if (!n) delete root.dataset.moFilm
+    }
+  }
+}
+const films = new WeakMap<HTMLElement, number>()
+async function filmOn(ctx: PartCtx, pick: PickLike, frame: (t: number, b: BeatTable | null) => void, opts: { context?: ShotContext; quiet?: boolean; dim?: () => readonly HTMLElement[] }): Promise<void> {
   const b = ctx.shots.beats(pick)
   const played = ctx.shots.play(pick, { context: opts.context, quiet: opts.quiet })
   if (!b || pick.version === 'end') {

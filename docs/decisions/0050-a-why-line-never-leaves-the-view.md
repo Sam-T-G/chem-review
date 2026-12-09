@@ -1,0 +1,33 @@
+# D-0050: After a right answer on a phone, the why-line stays in view and what leads on is pinned or pointed to
+
+- Status: provisional
+- Date: 2026-12-06
+- Decided by: Lead, reading the M-RIGHT design gate round 2 (plan `reviews/w5-mright-design-r2.md`, option c). Sam has not confirmed it.
+- Teams: mo, design
+
+## Context
+Sam chose a why-line on every right answer (BUILD-LOG 2026-11-30, "1-B right-answer feedback (why-line + stronger moment)"). On the shortest phones (320x568, 844x340) the why-line and the control that leads on do not always fit in one view: at a4544db `check-mo right` failed 6 rows at 320x568 and 4 at 844x340. Either the panel kept the line and left the next control under the fold with nothing saying so (F2-6, G4.1, G3c.dir, G3 after F2-5), or it scrolled Next in and pushed the line out under the head (F1-5).
+
+The gate looked at three ways out: (a) keep the line and leave the control below (a student sees a cut sentence and no button); (b) after the read pause, scroll the control in (600 to 1400 ms is short for a 3 or 4 line why-line at 320 px, and it moves the page under a thumb, the problem M-0049's round fixed for F1-6's chips); (c) the rule below. The lead's ruling of 2026-12-06, quoted from the coordinator's message:
+
+> the why-line never leaves the view on its own. (1) Rows where Next leads on: on a phone, Next sticks to the panel's bottom edge while it shows. (2) Rows where a question and control lead on: the line's top stays at the head; a cue at the panel's bottom edge in the glow color shows a down arrow and the next question's first words; a tap on it scrolls the control fully into view, and the student's own scroll removes it.
+
+## Decision
+On a phone (the panel's narrow and short layouts, `max-width: 880px` or `max-height: 499px`), after a right answer:
+1. When Next leads on and it and the why-line don't fit in the panel's view together, Next sticks to the panel's bottom edge (`data-mo-pin` on the panel, foundations/right.ts `pinFoot`), on the guided panel (`.mo-footrow`) and the foundations screens (`.mo-fnext`), until the next answer, screen, step or entry. Pieces between the line and Next scroll under it.
+2. When a question and its control lead on and the control's middle is below the panel's visible bottom, the line's top stays at the head and a cue (`.mo-belowcue`, foundations/right.ts `belowCue`) sits over the panel's bottom edge, where it never covers that control (the control is the one the glow is on, and it is below), in the glow's butter: a down arrow and the next question's first words, taken from the question as drawn (no new wording). A tap on it scrolls the control fully into view; the student's own scroll, or the next paint, removes it.
+3. A panel's scroll never moves the why-line of the answer just given out of the view by itself (F1-5's reveal line under the why-line follows the same rule).
+
+## Consequences
+- `check-mo right` at 320x568, 375x548 and 844x340 Full asserts the rule: the line whole by hit test until the student moves on; Next in view (part 1); the cue in view, and after a real tap on it the control whole in view and pressed (part 2).
+- Desktop and the 390 phones are unchanged where the line and what leads on already fit: no cue is drawn when the control's middle is in view.
+- Added by the lead and the PM agent (plan `final/PM-2026-12-06-mright.md`, round R-R3), not Sam: the cue never covers the why-line or the reveal lines drawn right under it. Its place has a floor at the bottom of those lines plus its own height and a 10 px gap, and it keeps off the control the glow is on and any real input, moving up until it stops meeting them. When it can't fit between that floor and the fold it is not drawn. Its words come from the open part's question (`.mo-fprompt`, or the guided step's `-q` piece), with formulas drawn as the panel draws them (`cueText`).
+- Open for Sam (E1): the cue's words. The question's first words (shipped until he answers), the name of the control it points to, or the arrow only.
+- Open for Sam (E2): with no room for the cue below the why-line, no cue is drawn (shipped until he answers), or the cue goes in the panel's flow right under the line, which changes part 2's "sits over the panel's bottom edge".
+- Added by the lead and the PM agent (plan `final/PM-2026-12-07-mright-b2.md`), not Sam: on a phone a pinned guided Next is 44 px tall, the kit's button floor, so at 320x568 B₂'s G5.2 why-line, the pinned row and Next's glow ring fit with the ring at least 2 px clear of the line's box and no paper over it. `check-mo guided` n-1 is unchanged and has a row that the pinned row starts below the line box.
+- Added by the lead (bdfaee5, accepted in the same PM file): G5.1's why-line stays through G5.2 until Next. Dropping it at G5.2's pick shrank the panel, the painter's restored scroll clamped and the head with the magnet slid 32 to 40 px (M-SRC R2-M1). By the time Next pins it has scrolled under the head.
+- Open for Sam (E3): the pinned guided Next at 44 px. The other ways to fit at 320x568 are a shorter B₂ line at G5.2 (a words change) or letting Next's ring come within 2 px of the line there (a change to a check, which is Sam's call). Ships until he answers: 44 px.
+- Added by the lead and the PM agent (plan `final/PM-2026-12-08-mright-scope.md`), not Sam: until W6, on a phone the guided panel draws no pinned Next and no cue. It brings a new why-line whole into view when some scroll position allows it with no line cut under the head (M-SRC's snap), and once the read pause ends the line can scroll under the head as Next or the next question comes in. Parts 1 to 3 hold on the foundations screens and the extras. The 44 px rule (E3) has nothing to match on the guided panel until then. Open for Sam: S1, S2.
+- Sam approved that scope on 2026-12-08 (S1): "Yes, land it". On a phone the guided why-line scrolls like the panel's other lines, and `check-mo right`'s narrowed C2 and C3 on guided phone rows are his approved change.
+- Added by the builder under the same PM file's stop rule, not Sam: B left `check-mo right` rows red on the guided panel on a phone (the next control left under the fold with nothing pointing to it), so the file's decided fallback ships. Until W6 (RW1), on a phone the guided panel runs as 38e6daa: no right-answer moment and its reviewed right line in place of the why-line. Desktop, the foundations screens, extras and practice keep M-RIGHT and D-0050. `check-mo right`'s guided rows on a phone move to W6 with it.
+- Open: whether Sam wants Next pinned on every phone screen, not only when the line and Next don't fit.

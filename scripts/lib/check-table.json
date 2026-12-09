@@ -112,6 +112,9 @@
     "practice": {
       "planned": "P-PRACTICE adds check-mo.mjs practice; until then its screens have no browser check"
     },
+    "right": {
+      "why": "M-RIGHT: every right answer's why-line and moment, one row per answer kind of the flow (scripts/lib/mo-right.mjs)"
+    },
     "extras-x": {}
   },
   "checks": {
@@ -466,6 +469,18 @@
         "orb",
         "snap"
       ]
+    },
+    {
+      "id": "mo-right",
+      "label": "the right answer's moment: `src/modules/mo/foundations/right.ts`, `scripts/lib/mo-right.mjs`",
+      "paths": [
+        "src/modules/mo/foundations/right.ts",
+        "scripts/lib/mo-right.mjs"
+      ],
+      "modes": [
+        "right"
+      ],
+      "demo": true
     }
   ],
   "scriptModes": {
@@ -480,6 +495,9 @@
     ],
     "scripts/lib/mo-terms-path.mjs": [
       "terms"
+    ],
+    "scripts/lib/mo-right.mjs": [
+      "right"
     ],
     "scripts/check-mo-shots.mjs": [
       "shots"
@@ -560,6 +578,12 @@
         "from": "^// M-MAP \\(W5\\): `map`",
         "modes": [
           "map"
+        ]
+      },
+      {
+        "from": "^// M-RIGHT \\(Sam 2026-11-30\\): `right`",
+        "modes": [
+          "right"
         ]
       },
       {

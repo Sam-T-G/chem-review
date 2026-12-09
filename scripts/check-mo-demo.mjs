@@ -14,16 +14,20 @@
 // lesson: no Finished row shows a Start at any H9 map beat (MF1, every 40 ms) and the saved progress grows. After L14:
 // H10 plays and the module-finished state shows. In L0 (foundations), L3 (guided), L7 and L10 the first answer is wrong
 // once: the coach card shows and the lesson still finishes.
+// M-RIGHT: `--audit` also records what shows after every right answer (scripts/lib/mo-right.mjs: the right line drawn
+// and in view, how long it stays, the shot, the sparks, when the control that leads on takes a press) into
+// <out>/<size>-<tier>/right.jsonl, one moment per line, for the audit table (scratch M-RIGHT/audit.md).
 // `--from Ln` seeds the saved progress with L0 to Ln-1 (a development shortcut through the shell's storage, as the map
 // checks seed it); the demo pass itself runs with no flag.
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { createServer } from 'vite'
 
 import { baseUrl, launch, PressError, sizeOf } from './lib/browser.mjs'
+import { take as takeRight, watchRight } from './lib/mo-right.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = process.env.MO_DEMO_OUT ?? join(tmpdir(), 'mo-demo')
@@ -46,17 +50,21 @@ const flag = (name) => {
   argv.splice(i, 2)
   return v
 }
+// M-RIGHT
+const AUDIT = argv.includes('--audit')
+if (AUDIT) argv.splice(argv.indexOf('--audit'), 1)
 const FROM = flag('--from') ?? 'L0'
 const TO = flag('--to') ?? 'L14'
-const RUNS = (() => {
+// read only when this file runs as the script (check-mo.mjs right imports the players with its own arguments)
+const runsOf = () => {
   const sizes = argv[0] ? argv[0].split(',').map((x) => sizeOf(x).name) : null
   const tiers = argv[1] ? argv[1].split(',') : null
   if (!sizes && !tiers) return [['1360x840', 'full'], ['390x664', 'full'], ['1360x840', 'still']]
   return (sizes ?? ['1360x840', '390x664']).flatMap((sz) => (tiers ?? ['full']).map((t) => [sz, t]))
-})()
+}
 
 // ---- the answer key: the module's own judges, loaded through Vite (never bundled into this script)
-async function loadEngine() {
+export async function loadEngine() {
   const v = await createServer({
     root: ROOT,
     configFile: false,
@@ -73,7 +81,7 @@ async function loadEngine() {
 }
 
 // ---- page reads (read only)
-const look = (s) =>
+export const look = (s) =>
   s.eval(() => {
     const m = window.__mo
     const st = m?.store.getState() ?? null
@@ -93,10 +101,11 @@ const keyOf = (st) => JSON.stringify(st && [st.mode, st.lesson, st.set, st.entry
 const saved = (s) => s.eval((k) => { try { return JSON.parse(localStorage.getItem(k) ?? '[]') } catch { return [] } }, KEY)
 
 /** Waits until no shot is playing and the motion layer is quiet (or `max` ms). */
-async function settle(s, max = 7000) {
+export async function settle(s, max = 7000) {
   const t0 = Date.now()
   while (Date.now() - t0 < max) {
-    const quiet = await s.eval(() => { const m = window.__mo; const sh = m?.shot(); return !m || ((!sh || sh.done) && !m.motion.busy) })
+    // M-RIGHT: a right answer's moment (line, read pause) holds the control that leads on: `data-mo-right` on the root
+    const quiet = await s.eval(() => { const m = window.__mo; const sh = m?.shot(); return !m || ((!sh || sh.done) && !m.motion.busy && document.querySelector('.mo')?.dataset.moRight === undefined) })
     if (quiet) return
     await s.wait(80)
   }
@@ -156,7 +165,7 @@ const stepperValue = (s, id) =>
 // ---------------------------------------------------------------------------------------------------------------------
 // one run: a size and a tier
 
-class Run {
+export class Run {
   constructor(s, E, tag, dir) {
     Object.assign(this, { s, E, tag, dir })
     this.findings = []
@@ -167,6 +176,13 @@ class Run {
     writeFileSync(this.log, '')
   }
   note(line) { appendFileSync(this.log, `${new Date().toISOString().slice(11, 23)} ${line}\n`) }
+  // M-RIGHT: the right moments the page finished since the last call, one JSON line each
+  async pullRight() {
+    if (!this.audit) return []
+    const got = await takeRight(this.s).catch(() => [])
+    for (const ev of got) appendFileSync(join(this.dir, 'right.jsonl'), `${JSON.stringify({ run: this.tag, ...ev })}\n`)
+    return got
+  }
   async shot(name) {
     const p = join(this.dir, `${name}.png`)
     await this.s.page.screenshot({ path: p }).catch(() => undefined)
@@ -207,7 +223,7 @@ async function stepTo(R, id, target, inc, dec) {
 
 // ---- foundations screens (M-FOUND): the open part of the screen, answered by its judge
 const PANEL = '.mo [data-region="panel"]'
-async function foundAct(R, r, wrong) {
+export async function foundAct(R, r, wrong) {
   const { s, E } = R
   const st = r.st
   const part = E.A.openPart(st)
@@ -373,7 +389,7 @@ function tapOrder(fill, order, placed) {
   return taps
 }
 
-async function guidedAct(R, r, wrong) {
+export async function guidedAct(R, r, wrong) {
   const { s, E } = R
   const st = r.st
   const W = E.A.WORKED[st.lesson]
@@ -565,7 +581,7 @@ async function guidedAct(R, r, wrong) {
 }
 
 /** Whether the open question takes an answer now (so a planned wrong answer goes in here). */
-function answerable(E, st, L) {
+export function answerable(E, st, L) {
   // the G3c lessons spend their one wrong answer on G3c's first move
   if (WRONG_IN[L] === 'G3c') return st.step === 'G3c.move' && E.A.stepMode(st, 'G3c.move') !== 'worked' && !E.A.settled(st.answers['G3c.move']) && E.A.g3cIndex(st) === 0 && !E.A.g3cOff(st)
   if (st.screen) {
@@ -667,6 +683,7 @@ async function playLesson(R, L) {
       R.note(`press refused: ${lastPressError}`)
     }
     if (did) n++
+    await R.pullRight()
     if (did && wrong) {
       wrongLeft = false
       coachWatch = true
@@ -735,7 +752,11 @@ async function run(E, size, tier) {
   const dir = join(OUT, `${size}-${tier}`)
   mkdirSync(dir, { recursive: true })
   const s = await launch({ size, reducedMotion: tier === 'still' })
+  // M-RIGHT: the reader goes in before the first page loads
+  if (AUDIT) await watchRight(s)
   const R = new Run(s, E, tag, dir)
+  R.audit = AUDIT
+  if (AUDIT) writeFileSync(join(dir, 'right.jsonl'), '')
   const from = LESSONS.indexOf(FROM)
   const to = LESSONS.indexOf(TO)
   try {
@@ -755,6 +776,7 @@ async function run(E, size, tier) {
     R.findings.push({ kind: 'error', why: String(e).split('\n')[0], shot: await R.shot('error') })
     console.log(`  ERROR ${tag}: ${String(e).split('\n').slice(0, 3).join(' ')}`)
   }
+  await R.pullRight()
   for (const [where, c] of R.cueMisses) s.ok(false, `${tag}: the cue has no hit-testable target at ${where}: ${c.why}; seen on ${c.at.slice(0, 6).join(', ')}${c.at.length > 6 ? ` and ${c.at.length - 6} more` : ''} (${c.shot})`)
   for (const f of R.findings) s.ok(false, `${tag}: ${f.kind} in ${f.lesson ?? '-'}: ${JSON.stringify(f.where ?? '')} ${f.why} (${f.shot})`)
   s.ok(s.errors.length === 0, `${tag}: no page error (${s.errors.slice(0, 3).join(' | ')})`)
@@ -765,9 +787,13 @@ async function run(E, size, tier) {
   return code
 }
 
-console.log(`check-mo-demo against ${baseUrl()} (${RUNS.map((x) => x.join(' ')).join(', ')}; ${FROM} to ${TO}); out ${OUT}`)
-const E = await loadEngine()
-let code = 0
-for (const [size, tier] of RUNS) code = (await run(E, size, tier)) || code
-await E.close()
-process.exit(code)
+// run only as a script: check-mo.mjs right (M-RIGHT) imports the players above
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const RUNS = runsOf()
+  console.log(`check-mo-demo against ${baseUrl()} (${RUNS.map((x) => x.join(' ')).join(', ')}; ${FROM} to ${TO}${AUDIT ? '; audit' : ''}); out ${OUT}`)
+  const E = await loadEngine()
+  let code = 0
+  for (const [size, tier] of RUNS) code = (await run(E, size, tier)) || code
+  await E.close()
+  process.exit(code)
+}

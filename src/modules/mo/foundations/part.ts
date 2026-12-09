@@ -18,6 +18,7 @@ import { createItems } from './items'
 import { centerOf, commitFeel, haloOf, roundOf, type CueSpec, type Env, type Stage, type Ui } from './env'
 import { createL0 } from './l0'
 import { f24FillHtml, f25FillHtml, isCount, panelHtml } from './panel'
+import { belowCue, firstShown, fitIn, focusOn, holdOff, holdOn, holdWhile, lastPressed, pinFoot, unpinFoot, releaseRight, rightMoment, scrollerOf, trackPress } from './right'
 import { foundPick, runFilm } from './shot'
 import { createWaves } from './waves'
 
@@ -70,6 +71,7 @@ function createFound(ctx: PartCtx): Found {
           }),
   }
   const gone = () => ctx.signal.aborted
+  trackPress(ctx)
   const stages: Stage[] = [createL0(env), createWaves(env), createDia(env), createItems(env), createExtras(env)]
   let stage: Stage | null = null
   let shownScreen: string | null = null
@@ -100,20 +102,58 @@ function createFound(ctx: PartCtx): Found {
     // a reveal can add to the stage ("See it in 3D"): the phone screen's height follows once no film runs (PM check:
     // F1-P3 c's chip hung over the panel)
     if (s.screen && !ui.busy && !ctx.shots.running()) fitPhone()
+    // M-RIGHT: the verdict shows: the right answer's moment starts now, while its film (if any) plays on
+    if (momentFor && !momentFor.run && ui.shown.has(momentFor.key) && ctx.regions.panel.querySelector('[data-right]')) momentFor.run = moment(momentFor.key)
     // the newest card or reveal line and the Next under it come into view in the panel (a phone's panel scrolls; design
     // r1: a wrong check showed no card in view at 390 x 664)
     // no scroll (a forced layout) while a shot runs: it waits for the first paint after the shot (design r2)
+    // (D-0050: a film after the moment, H4 at L6's end, brings its own reveal: the earlier why-line is no longer the one
+    // the panel keeps in view)
+    if (ctx.shots.running() && !ui.held && !momentFor && rightKey) {
+      rightKey = null
+      unpinFoot(ctx.regions.panel)
+    }
     const seen = ui.cards.size + ui.shown.size
     if (seen > lastSeen) scrollDue = true
     lastSeen = seen
     if (scrollDue && !ctx.shots.running()) {
       scrollDue = false
       // the newest line first, then Next at the panel's foot, so both end in view (design r2)
-      const last = [...ctx.regions.panel.querySelectorAll<HTMLElement>('.mo-fcard, .mo-freveal')].pop()
+      // (M-RIGHT: a why-line, `[data-right]`, is one of them)
+      const last = [...ctx.regions.panel.querySelectorAll<HTMLElement>('.mo-fcard, .mo-freveal, [data-right]')].pop()
       const nxt = ctx.regions.panel.querySelector<HTMLElement>('[data-fact="next"]')
+      // M-RIGHT: with no Next yet, the open part's control (the next count, pick or Check) comes in under the line, so
+      // after a right answer's moment the next question is in view on a phone (F2-6's four counts outgrew the panel)
+      // (a coach card that just arrived is what is read, so it keeps the view: design r1)
+      // (only that paint: after a plain Next the panel scrolls as before, so a control a student is about to press does
+      // not move under them a beat later; M-0049 round, found's F1-6 sort chips at 320x568)
+      const ctl = !afterRight || nxt || last?.classList.contains('mo-fcard') ? null : [...ctx.regions.panel.querySelectorAll<HTMLElement>('.mo-fchoices, .mo-fcount, .mo-fcounts, .mo-fcheckbtn, .mo-fpaneltray')].pop()
+      afterRight = false
+      // D-0050: the why-line of the answer just given is what stays in view, also when a reveal line follows it (F1-5);
+      // on a phone Next sticks to the panel's bottom (mo.css), and a control under the fold gets the cue below
+      const why = rightKey ? ctx.regions.panel.querySelector<HTMLElement>(`[data-right][data-k="why-${CSS.escape(rightKey)}"]`) : null
+      const keep = why ?? (last?.hasAttribute('data-right') ? last : null)
       const settle = () => {
+        // a why-line stays fully in view with what leads on under it (foundations/right.ts fitIn); else as before
+        const sc = keep ? scrollerOf(keep) : null
+        if (keep && sc) {
+          const top = sc.getBoundingClientRect().top
+          // Next: pinned to the panel's bottom on a phone when the two don't fit (D-0050 part 1)
+          if (nxt) return pinFoot(ctx.regions.panel, sc, keep, nxt, top)
+          fitIn(sc, keep, ctl ?? null, top)
+          // the control the glow is on (the next count's stepper, a pick, Check), when it is under the fold (part 2)
+          const lead = spec()?.glow.find((e): e is HTMLElement => e instanceof HTMLElement && sc.contains(e)) ?? ctl
+          // (a turn of the phone places it again at the new size: R-R3 C6)
+          const cueAgain = (): void => {
+            const sc2 = keep.isConnected ? scrollerOf(keep) : null
+            if (sc2 && lead?.isConnected) belowCue(ctx.regions.panel, sc2, keep, lead, cueAgain)
+          }
+          if (ctl && lead) belowCue(ctx.regions.panel, sc, keep, lead, cueAgain)
+          return
+        }
         last?.scrollIntoView({ block: 'nearest' })
         nxt?.scrollIntoView({ block: 'end' })
+        ctl?.scrollIntoView({ block: 'end' })
       }
       settle()
       // DEMO-ITEMS: pieces still inflating in grow the panel after this scroll and pushed Next 16 px under a phone's
@@ -125,16 +165,28 @@ function createFound(ctx: PartCtx): Found {
   }
   let lastSeen = 0
   let scrollDue = false
+  /** M-RIGHT: the next scroll is the one after a right answer's moment (what leads on comes in under the why-line). */
+  let afterRight = false
+  /** D-0050: the right answer on this screen whose why-line the panel keeps in view, until the next answer or screen. */
+  let rightKey: string | null = null
+  /** M-RIGHT: the right answer whose moment starts once its why-line is drawn (its verdict), and the running moment. */
+  let momentFor: { key: string; run: Promise<void> | null } | null = null
 
   /** A new screen: its stage draws, the reveal state starts empty, the panel swaps. */
   function show(s: State) {
     stage?.stop()
     stage = null
+    // M-RIGHT: a moment of the last screen ends with it
+    releaseRight(ctx)
+    rightKey = null
+    unpinFoot(ctx.regions.panel)
     host.innerHTML = ''
     ui.shown.clear()
     ui.cards.clear()
     ui.tried.clear()
     ui.busy = false
+    ui.held = null
+    ui.lastLabel = null
     ui.openedAt = performance.now()
     shownScreen = s.screen
     host.hidden = !s.screen
@@ -149,14 +201,45 @@ function createFound(ctx: PartCtx): Found {
 
   async function commit(ask: Ask, value: Answer) {
     const before = env.get()
-    if (ui.busy) return
-    env.set((s) => a.foundAnswer(s, ask, value))
+    // M-RIGHT: nor while a right answer's moment holds what leads on (a key or a focused board button would answer the
+    // next part early; design gate r1)
+    if (ui.busy || ui.held) return
+    // M-RIGHT: a right answer holds what leads on from its first frame (the next part's controls and the cue), so it is
+    // judged before the store hears it; a label drop judged on its own holds nothing, F2-5's pick waits for H3.apart
+    // (D-0050: a new answer's line or card is what the panel shows next)
+    rightKey = null
+    unpinFoot(ctx.regions.panel)
+    const judged = a.foundAnswer(before, ask, value)
+    const jr = judged.answers[a.askKey(ask)]
+    const holding = !!jr?.right && !before.answers[a.askKey(ask)]?.right && judged.screen !== 'F2-5'
+    if (!holding) return commitJudged(ask, value, before, judged)
+    // (a throw on the way lets go of the hold and paints again: review code r2 C3)
+    await holdWhile(ui, a.askKey(ask), { on: () => holdOn(ctx), off: () => holdOff(ctx), settle: () => !gone() && paint(false) }, () => commitJudged(ask, value, before, judged))
+  }
+  async function commitJudged(ask: Ask, value: Answer, before: State, judged: State) {
+    env.set(() => judged)
     const s = env.get()
     if (s === before) return
     const key = a.askKey(ask)
     ui.tried.add(key)
     const rec = s.answers[key]!
     const settled = rec.right || rec.given
+    // M-RIGHT: a label sort's drop judged on its own (F1-6 part 3, F2-L, F2-I's labels): a right one gets its line and
+    // the moment; the sort stays open, so nothing waits on it
+    const label = value.kind === 'labels' ? Object.keys(value.map)[0] : undefined
+    if (label && rec.parts?.[label]?.right && !before.answers[key]?.parts?.[label]?.right) {
+      ui.lastLabel = { key, label }
+      if (!settled) {
+        paint(false)
+        const line = ctx.regions.panel.querySelector<HTMLElement>(`[data-right][data-k="why-${CSS.escape(key)}-${CSS.escape(label)}"]`) ?? [...ctx.regions.panel.querySelectorAll<HTMLElement>('[data-right]')].pop() ?? null
+        // the line comes into the panel's view with the labels still to place under it (a phone's tray is in the panel)
+        const sc = line ? scrollerOf(line) : null
+        if (line && sc) requestAnimationFrame(() => fitIn(sc, line, ctx.regions.panel.querySelector<HTMLElement>('.mo-fpaneltray'), sc.getBoundingClientRect().top))
+        const zone = rec.answer?.kind === 'labels' ? rec.answer.map[label] : undefined
+        void rightMoment(ctx, { anchor: firstShown(host.querySelector(`[data-zone="${zone}"]`), lastPressed(ctx), line?.querySelector('svg'), line), line, hold: false })
+        return
+      }
+    }
     if (!settled) {
       // a wrong try: the card arrives at +160 ms (DS §4.6), no haptic (DS §9 D7)
       await env.wait(ms('coachCard'))
@@ -166,13 +249,17 @@ function createFound(ctx: PartCtx): Found {
       return
     }
     ui.busy = true
+    // M-RIGHT: the moment starts the frame its why-line shows (a film's C + 120 ms, paint() below), not at the film's
+    // end (design gate r1, DS §5.1)
+    if (rec.right && s.screen !== 'F2-5') momentFor = { key, run: null }
     paint(false)
     // F2-5's pick is judged by the fill: no verdict, line or card until H3.apart (l3 below)
     const deferred = s.screen === 'F2-5'
     try {
       if (stage?.committed) await stage.committed(key, s, before)
-      // one haptic per answer, from one rule (no buzz on F2-5's pick: H3.apart gives it)
-      const kind = commitFeel(s.screen, key, rec.right)
+      // one haptic per answer, from one rule (no buzz on F2-5's pick: H3.apart gives it); M-RIGHT: a right answer's
+      // haptic is its moment's success (below), so here only what the rule gives a handed-over answer
+      const kind = rec.right ? null : commitFeel(s.screen, key, rec.right)
       if (kind) ctx.feel(kind)
     } finally {
       // a film that fails still lets the screen lead on
@@ -193,7 +280,40 @@ function createFound(ctx: PartCtx): Found {
       if (gone()) return
       ui.cards.add(`${key}#${rec.tries}`)
     }
+    // M-RIGHT: a right answer's moment, once its verdict shows (after the film that shows the answer): what leads on
+    // (the next part, Next) waits for the why-line and the read pause; F2-5's verdict is H3.apart's (l3 below)
+    if (rec.right && !deferred) {
+      ui.held = key
+      paint(false)
+      const run = momentFor?.key === key ? (momentFor.run ?? (momentFor.run = moment(key))) : moment(key)
+      try {
+        await run
+      } finally {
+        if (momentFor?.key === key) momentFor = null
+        if (ui.held === key) ui.held = null
+      }
+      if (gone()) return
+      scrollDue = true
+      afterRight = true
+    }
     paint(false)
+    // a keyboard user's focus, gone with the answered control, goes to what leads on (design gate r1)
+    if (rec.right) focusOn(ctx.regions.panel.querySelector<HTMLElement>('[data-fact="next"]') ?? [...ctx.regions.panel.querySelectorAll<HTMLElement>('.mo-fchoices, .mo-fcount, .mo-fcheckbtn')].shift() ?? null)
+  }
+  /** M-RIGHT: the moment of the right answer `key` (foundations/right.ts), on its why-line and the control it answered. */
+  function moment(key: string): Promise<void> {
+    rightKey = key
+    const panel = ctx.regions.panel
+    const line = panel.querySelector<HTMLElement>(`[data-right][data-k="why-${CSS.escape(key)}"]`) ?? [...panel.querySelectorAll<HTMLElement>('[data-right]')].pop() ?? null
+    const p = lastPressed(ctx)
+    // the control pressed when it is still drawn, else the newest right pill (a pick's button leaves for its pill)
+    const anchor = firstShown(stage?.rightAnchor?.(key, env.get()), p && (panel.contains(p) || host.contains(p)) ? p : null, [...panel.querySelectorAll('.mo-fpill.is-right')].pop(), line?.querySelector('svg'), line)
+    const sc = line ? scrollerOf(line) : null
+    if (line && sc) fitIn(sc, line, null, sc.getBoundingClientRect().top)
+    // the read pause counts the reveal lines drawn right under the why-line too (X2's two-line answers; review code r2)
+    const more: string[] = []
+    for (let e = line?.nextElementSibling; e instanceof HTMLElement && e.matches('.mo-freveal:not([data-right])'); e = e.nextElementSibling) more.push(e.textContent ?? '')
+    return rightMoment(ctx, { anchor, line, text: [line?.textContent ?? '', ...more].join(' ').trim() })
   }
 
   function next() {
@@ -202,6 +322,9 @@ function createFound(ctx: PartCtx): Found {
     if (ui.busy || ctx.shots.running()) return
     let out = a.foundNext(s, Math.random)
     if (out === s) return
+    // D-0050: past Next, the last answer's why-line is not what the panel keeps in view (F1-6's sort after its count)
+    rightKey = null
+    unpinFoot(ctx.regions.panel)
     // a screen of a lesson whose ladder M-GUIDED runs (L4's F2-6): its entry ends through the guided `next`
     if (!out.screen && s.screen !== 'F2-5' && s.lesson && !a.FOUND_LESSONS.includes(s.lesson)) {
       try {
@@ -252,7 +375,8 @@ function createFound(ctx: PartCtx): Found {
   }
   function onKey(e: KeyboardEvent) {
     const s = env.get()
-    if (!s.screen || e.altKey || e.metaKey || e.ctrlKey) return
+    // M-RIGHT: no digit-key answer while a right answer's moment holds what leads on
+    if (!s.screen || e.altKey || e.metaKey || e.ctrlKey || ui.held) return
     const k = Number(e.key)
     if (!Number.isInteger(k) || k < 1 || k > 5) return
     const btn = ctx.regions.panel.querySelector<HTMLElement>(`.mo-fchoice[data-key="${k}"]`) ?? host.querySelector<HTMLElement>(`.mo-ftile[data-key="${k}"], .mo-dichoice[data-key="${k}"]`)
@@ -315,12 +439,18 @@ function createFound(ctx: PartCtx): Found {
       // F2-4's line ("H2 forms") lands the same way on H3.forms (PM-2026-11-28 C3)
       const lineKey = f25 ? F25 : shot === 'H3.forms' ? 'screen:F2-4' : null
       let lined = false
+      // M-RIGHT: F2-4's and a right F2-5's verdict is here: its moment starts with the line
+      let held: Promise<void> | null = null
+      // a right fill's (or a right F2-5 pick's) film plays quiet: the moment gives the success haptic
+      const quiet = lineKey === 'screen:F2-4' || !!env.get().answers[F25]?.right
       await runFilm(ctx, pick, (t, bb) => {
         if (!lineKey || lined || !(t === Infinity || (bb && t >= bb.C + SHOT.wordsAfterC))) return
         lined = true
         ui.shown.add(lineKey)
         paint(false)
-      })
+        if (quiet) held = moment(lineKey)
+      }, { quiet })
+      if (held) await held
       if (gone()) return
       end()
       const r = env.get().answers[F25]
@@ -363,7 +493,7 @@ function createFound(ctx: PartCtx): Found {
   // ---- the cue (foundations.md §6; DS §4.12): one place glows, and the hand acts out the gesture, never the answer
   function spec(): CueSpec | null {
     const s = env.get()
-    if (!s.screen || ui.busy) return null
+    if (!s.screen || ui.busy || ui.held) return null
     const st = stage?.cue(s)
     if (st) return st
     const panel = ctx.regions.panel

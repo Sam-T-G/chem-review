@@ -10,7 +10,8 @@ import { cardText, foundCoach, splitCombined, type FoundCase } from './coach'
 import { pictureHtml } from './picture'
 // M-EXTRAS: the extra lessons' screens have their own panel
 import { isExtrasScreen } from './extras'
-import { extrasPanelHtml } from './extras-panel'
+import { extrasPanelHtml, revealOf as extrasRevealOf } from './extras-panel'
+import { whyHtml } from './right'
 import type { Env } from './env'
 
 type A = Env['ctx']['actions']
@@ -199,6 +200,66 @@ function revealOf(s: State, p: FoundPart, rec: StepRecord, a: A): { id: WordId; 
   }
 }
 
+// ---- M-RIGHT (Sam 2026-11-30): every right answer gets a line saying why it is right. `whyOf` is the line a right
+// answer shows: for an ask whose reveal already says how the answer is built (F0-2, F1-1, the F1-P picks...), that
+// reveal; for one that had no line, its reviewed "answer" row when that row says how the answer is built, else an
+// M-RIGHT row of words.ts. `label` names one label of a label sort (each drop is judged on its own); with none, the last
+// label placed. tests/mo-words.test.ts runs it over every screen, part and setup.
+const P_WHY: Record<string, WordId> = { 'end-same': 'w.f1-p1.reveal1', 'end-flip': 'w.f1-p1.reveal2', 'side-same': 'w.f1-p2.reveal1', 'side-flip': 'w.f1-p2.reveal2', none: 'w.f1-p3.reveal.b' }
+export function whyOf(s: State, p: FoundPart, rec: StepRecord, a: A, label?: string): { id: WordId; slots?: Slots }[] {
+  const sc = s.screen
+  const el = atomOf(s)
+  const placed = rec.answer?.kind === 'labels' ? Object.keys(rec.answer.map) : []
+  const lb = label ?? placed[placed.length - 1]
+  const one = (id: string): { id: WordId }[] => [{ id: id as WordId }]
+  switch (sc) {
+    case 'F0-1':
+    case 'F0-1i':
+      return el ? one(`w.f0-1.answer.${el}`) : []
+    case 'F0-3':
+      if (p.id === 'q1') return one('w.f0-3.q1.answer')
+      break
+    case 'F0-3i': {
+      const k = a.setupOf(s).split(':')[0]
+      return one(k === 'along' ? 'w.right.f0-3i.along' : k === 'across' ? 'w.right.f0-3i.across' : 'w.f0-3.q1.answer')
+    }
+    case 'F1-6':
+      if (p.id === 'sort' && lb) return one(`w.right.f1-6.${lb}`)
+      break
+    case 'F1-I':
+      if (p.id === 'q1' && a.setupOf(s).startsWith('anti')) return one('w.right.f1-i.anti-q1')
+      break
+    case 'F2-2':
+      return one(p.id === 'q1' ? 'w.right.f2-2.q1' : 'w.f2-2.q2.answer')
+    case 'F2-3':
+      return one('w.f2-3.answer')
+    case 'F2-L':
+      return p.id === 'count' ? one('w.f2-l.answer') : lb ? one(`w.right.f2-l.${lb}`) : []
+    case 'F2-I': {
+      const it = itemOf(s)
+      if (it === 'label') return lb ? one(`w.right.f2-l.${lb}`) : []
+      return one(it === 'tap-bonding' ? 'w.fo.f2-i.tap.answer' : 'w.fo.f2-i.count.answer')
+    }
+    case 'F2-6':
+      if (p.id !== 'rule') return one(`w.right.f2-6.${p.id}`)
+      break
+    case 'L6-pair': {
+      // a pair with no line throws, so the table test fails on a new pair (review M-RIGHT r1 minor 10)
+      const id = P_WHY[a.pairOf('p-pair', '', a.setupOf(s))]
+      if (!id) throw new Error(`whyOf: no line for the p pair ${a.setupOf(s)}`)
+      return one(id)
+    }
+    case 'L6-count-atom':
+      return one('w.right.l6.count-atom')
+    case 'L6-count-six':
+      return one('w.right.l6.count-six')
+  }
+  // the extras' screens (M-EXTRAS) say why through their own reveal lines (extras-panel.ts revealOf)
+  if (isExtrasScreen(sc)) return extrasRevealOf(s, p, { ...rec, right: true }, a)
+  return revealOf(s, p, { ...rec, right: true }, a)
+}
+// ---- end M-RIGHT
+
 /** The wrong answer a part's card is about, as the coach case takes it. */
 export function caseOf(s: State, p: FoundPart, a: A): FoundCase | null {
   const key = a.askKey(p.ask)
@@ -275,10 +336,17 @@ export function panelHtml(env: Env, s: State): string {
       if (ch) out.push(`<div class="mo-piece mo-fpill${verdict}" data-pill="${p.id}">${shown && rec.right ? '<i class="mo-fcheck" aria-hidden="true"></i>' : ''}<span>${labelHtml(env, ch.label)}</span></div>`)
     }
     // a reveal's second line has its own time (F1-5: from 1700 ms, once the first has settled; design r2)
-    if (env.ui.shown.has(key)) for (const [i, r] of revealOf(s, p, rec, a).entries()) if (i === 0 || env.ui.shown.has(`${key}#2`) || s.screen !== 'F1-5') out.push(line(r.id, r.slots, 'mo-fline mo-freveal'))
+    // M-RIGHT: a right answer's first line is its why-line (whyOf), a mint line marked data-right
+    // (a Next part's line, F1-6's names, F1-P2's z, is a reveal, not an answer's why-line)
+    const why = rec.right && p.kind === 'ask'
+    if (env.ui.shown.has(key)) for (const [i, r] of (why ? whyOf(s, p, rec, a) : revealOf(s, p, rec, a)).entries()) if (i === 0 || env.ui.shown.has(`${key}#2`) || s.screen !== 'F1-5') out.push(why && i === 0 ? whyHtml(w.html(r.id, r.slots), `why-${key}`) : line(r.id, r.slots, 'mo-fline mo-freveal'))
     const card = cardLines(env, s, p)
     if (card) out.push(cardHtml(card))
   }
+  // M-RIGHT: the newest right drop of a label sort still open: its why-line, until the next drop (above a phone's tray,
+  // so the line and the labels left both sit in the panel's view)
+  const lr = env.ui.lastLabel
+  if (open && lr && a.askKey(open.ask) === lr.key && s.answers[lr.key]?.parts?.[lr.label]?.right) out.push(whyHtml(whyOf(s, open, s.answers[lr.key]!, a, lr.label).map((r) => w.html(r.id, r.slots)).join(' '), `why-${lr.key}-${lr.label}`))
   // F1-6 part 3 on a phone: the label tray at the top of the panel, so a label is carried up to the pictures
   if (env.phone() && s.screen === 'F1-6' && open?.id === 'sort') {
     const rec = s.answers[a.askKey(open.ask)]
@@ -288,7 +356,16 @@ export function panelHtml(env: Env, s: State): string {
   }
   // the next part's prompt and controls wait until the reveal's film is over (foundations.md §4.7 F1-P step 3; DS §5.1:
   // the next control enters after the shot; design r1)
-  if (open && !env.ui.busy) {
+  // M-RIGHT: while a right answer's moment runs (ui.held), the next part waits
+  // M-RIGHT: while a right answer's moment holds, a next part asked with the same prompt (F2-6's four counts) keeps that
+  // prompt on screen, so it does not leave and come back (design gate r1); its controls arrive after the moment
+  const heldPart = env.ui.held ? parts.find((x) => a.askKey(x.ask) === env.ui.held) : null
+  const samePrompt = !!open && !!heldPart && !topAsk && JSON.stringify(promptOf(s, open, a)) === JSON.stringify(promptOf(s, heldPart, a))
+  if (open && !env.ui.busy && env.ui.held && samePrompt) {
+    const pr = promptOf(s, open, a)
+    if (pr) out.push(`<p class="mo-piece mo-fprompt">${w.html(pr.id, pr.slots)}</p>`)
+  }
+  if (open && !env.ui.busy && !env.ui.held) {
     const pr = topAsk ? null : promptOf(s, open, a)
     if (pr) out.push(`<p class="mo-piece mo-fprompt">${w.html(pr.id, pr.slots)}</p>`)
     if (s.screen === 'F2-3' && !s.solved.includes('L0')) out.push(line('w.f2-3.reminder', undefined, 'mo-fnote'))
@@ -346,7 +423,7 @@ export function panelHtml(env: Env, s: State): string {
   const lastKey = parts.length ? a.askKey(parts[parts.length - 1]!.ask) : ''
   // F2-5's reveal waits for the fill (H3.apart), so its Next leads on to the fill once the pick is in
   const landed = !open ? env.ui.shown.has(lastKey) || !revealsAny(s, parts, a) || s.screen === 'F2-5' : open.kind === 'move' || open.kind === 'next'
-  if (a.foundCanNext(s) && landed && !env.ui.busy) out.push(`<button type="button" class="mo-piece mb-btn mb-btn-main mo-fnext" data-fact="next" data-cue="next">${w.html('w.l0.btn.next')}</button>`)
+  if (a.foundCanNext(s) && landed && !env.ui.busy && !env.ui.held) out.push(`<button type="button" class="mo-piece mb-btn mb-btn-main mo-fnext" data-fact="next" data-cue="next">${w.html('w.l0.btn.next')}</button>`)
   return `<div class="mo-scroll mo-fpanel" data-screen="${s.screen ?? ''}">${out.join('')}</div>`
 }
 
@@ -369,7 +446,10 @@ export function f24FillHtml(env: Env, s: State): string {
   const placed = Object.values(s.board.placed).reduce((n, v) => n + (v?.length ?? 0), 0)
   const out: string[] = []
   if (s.board.bank > 0) out.push(`<p class="mo-piece mo-fprompt">${w.html('w.f2-4.prompt')}</p><p class="mo-piece mo-fstrip" data-chip="placed">${w.html('w.f2-4.check', { k: placed, N: 2 })}</p>`)
-  if (env.ui.shown.has('screen:F2-4')) out.push(`<p class="mo-piece mo-fline mo-freveal">${w.html('w.f2-4.reveal')}</p>`)
+  // M-RIGHT: H3.forms' line is the right fill's why-line
+  // (the same piece the guided panel draws once H3.forms is over, so the painter keeps it in place: ui/panel.ts f24Html)
+  // (`data-kv`: the painter keeps the piece in place when the guided panel draws its own copy with σ as a glyph)
+  if (env.ui.shown.has('screen:F2-4')) out.push(whyHtml(w.html('w.f2-4.reveal'), 'f24-reveal', 'w.f2-4.reveal'))
   return `<div class="mo-scroll mo-fpanel" data-screen="F2-4">${out.join('')}</div>`
 }
 
@@ -384,6 +464,8 @@ function revealsAny(s: State, parts: readonly FoundPart[], a: A): boolean {
 function labelHtml(env: Env, id: WordId | string): string {
   return env.ctx.words.html(id as WordId)
 }
+/** M-RIGHT: a why-line (foundations/right.ts, where the extras' panel draws it too). */
+export { whyHtml }
 function cardHtml(lines: string[]): string {
   const [lead, ...rest] = lines
   // a line that starts with \u0000 is the card's picture (picture.ts)

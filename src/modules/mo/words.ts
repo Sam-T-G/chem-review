@@ -99,6 +99,37 @@ export const OWN_WORDS = {
   'w.map.phases.done': 'All 3 phases done',
   // M-PLAYFIX (M-0039): G5.1's how-to line after a wrong Check
   'w.g5-1.howto.fix': 'Change your marks: tap an electron to mark it or unmark it. Then tap "{btn}" again.',
+  // ---- M-RIGHT (Sam 2026-11-30: every right answer gets a line saying why it's right): the right lines of the asks
+  // that had none. Each says how the answer is built, never praise; first wording, learning reviews. Asks whose
+  // reviewed "answer" row already says how it is built reuse that row (ui/panel.ts rightWhy, foundations/panel.ts).
+  // (short: on a phone the line and G4.2's counters share the panel under the pinned head)
+  'w.right.g4-1.bond': "{orb} has no star, so it's bonding and goes in Bonding electrons.",
+  'w.right.g4-1.anti': "{orb} has a star, so it's antibonding and goes in Antibonding electrons.",
+  'w.right.g4-2': '{S} has {bonding}, in {bond}, and {antibonding}, in {anti}.',
+  'w.right.g4-2.none': '{S} has {bonding}, in {bond}, and 0 antibonding electrons.',
+  'w.right.g5-1.levels': "Filling {S}'s {electrons} from the lowest level up puts {list}.",
+  'w.right.g3c.rm': '{orb} is the highest level of {P} that has electrons, so the electron comes off {orb}.',
+  'w.right.g3c.add': '{orb} is the lowest level of {P} with room, so the new electron goes in {orb}.',
+  'w.right.f0-3i.along': "That p orbital's two lobes lie on the line between the nuclei, so it points at the other nucleus.",
+  'w.right.f0-3i.across': 'Those two p orbitals stand across the line between the nuclei, so neither one points at the other nucleus.',
+  'w.right.f1-6.bonding': "σ1s comes from the two 1s waves with the same sign, so it's the bonding orbital.",
+  'w.right.f1-6.anti': "σ*1s comes from the two 1s waves with opposite signs, so it's the antibonding orbital.",
+  'w.right.f1-6.node': 'In σ*1s the two waves cancel halfway between the nuclei, so σ*1s has the node.',
+  'w.right.f1-6.density': 'In σ1s the two waves add between the nuclei, so σ1s has more electron density there.',
+  'w.right.f1-i.anti-q1': 'The two 1s orbitals have opposite signs, so together they make an antibonding orbital.',
+  'w.right.l6.count-atom': 'Each atom has three 2p orbitals: one along x, one along y and one along z.',
+  'w.right.l6.count-six': 'The six 2p orbitals combine in 3 pairs, and each pair makes 2 molecular orbitals, so they make 6 molecular orbitals.',
+  // G3 with one electron (H2^+): the reviewed row reads "All 1 of ..." there (design gate r1)
+  'w.right.g3.p1-one': "{S}'s 1 electron goes in σ1s, the lowest level.",
+  'w.right.f2-2.q1': 'In σ*1s one wave has its sign flipped, so the two waves cancel halfway between the nuclei and leave a node.',
+  'w.right.f2-l.s': 'σ1s is the bonding orbital, so it sits lower in energy than the 1s orbitals.',
+  'w.right.f2-l.ss': 'σ*1s is the antibonding orbital, so it sits higher in energy than the 1s orbitals.',
+  // (each says only what its own count is built from, so the count asked after it stays open: review M-RIGHT r1 major 5)
+  'w.right.f2-6.h2-b': 'In H2, σ1s is a bonding orbital, and it holds 2 electrons.',
+  'w.right.f2-6.h2-a': 'In H2, σ*1s is the antibonding orbital, and it holds no electrons.',
+  'w.right.f2-6.he2-b': 'In He2, σ1s is a bonding orbital, and it holds 2 electrons.',
+  'w.right.f2-6.he2-a': 'In He2, σ*1s is the antibonding orbital, and it holds 2 electrons.',
+  // ---- end M-RIGHT
   // M-FREE (W5): free build's own rows (first wording, for learning). The magnetism pieces fill w.free.mag's sentence
   // slot.
   'w.free.broken.one': 'This diagram has 1 electron in {orb} while {orb2} has room.',
