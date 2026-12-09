@@ -54,8 +54,12 @@ function catalogCase(a: Ask, value: string, v: Verdict, cx: CardContext): CoachC
   const s = a.key ? sp(a.key) : null
   const base = (face: Face, extra: Partial<CoachCase> = {}): CoachCase => ({ face, s: s!, ideas: v.ideas, facts: v.facts, ...extra })
   switch (a.kind) {
-    case 'valence':
-      return base('G1b', { given: Number(value) })
+    case 'valence': {
+      // W6-C (W6-L13): a count that is both every electron (1s too) and two full shells (O2's 16) gets W-MO-07, since
+      // the catalog has no collision row for the pair and its plain W-MO-91 card names neither idea
+      const both = v.ideas.length === 2 && v.ideas.includes('core-counted') && v.ideas.includes('full-shells')
+      return base('G1b', { given: Number(value), ...(both ? { ideas: ['core-counted'] } : {}) })
+    }
     case 'order':
       return base(a.choices?.length === 2 ? 'G2.two' : 'G2', { given: value })
     case 'bo':

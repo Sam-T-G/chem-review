@@ -22,8 +22,8 @@ turn (plan `B-guided/board-and-sim.md` §8, `D-platform/platform.md` §7, DS §6
 ## Rules
 - 3D0 The 3D switch: `SHOW_3D` in `card.ts` is `false` (PM-2026-11-28-m3d). A name or a coach `node` opens the flat
   poster card; no import of `scene.ts`, no WebGL context, no Play again. `?mo3d=on` turns 3D on for the checks only.
-  Flip it only after the W5 stage M-3D-R logs its gate PASS in BUILD-LOG and Sam has seen the card on his phone;
-  `tests/mo-shape3d.test.ts` asserts it is off.
+  Flip it only after M-3D-R's gate PASS and Sam's phone look; `tests/mo-shape3d.test.ts` asserts it is off, and that
+  `w.f1-p.btn.3d` and `w.shape3d.howto` say 3D only when it is on (their `.3d` rows hold the 3D words).
 - 3D1 One WebGL context for the module: `createOrbitalScene` runs once at warm-up and every level reuses it. The
   census row in `check-mo.mjs 3d` fails on a second context.
 - 3D2 The render loop runs only while something moves and stops on the first frame of a close and while the page
@@ -46,8 +46,8 @@ turn (plan `B-guided/board-and-sim.md` §8, `D-platform/platform.md` §7, DS §6
   where the tip points at the other atom (never on the node). No two marks overlap (tests and check-mo hold both).
 - 3D8 The row the card explains stays in view on a phone: the diagram moves up (rows above may go under the top bar).
   600 px tall and up, the sheet keeps 330 px and the whole line and the diagram moves as far as that needs (63 px is
-  no cap; PM-2026-12-07-m3dr); under 600 px it moves about 63 px, the sheet may go below 330 px and the line under
-  More. The board lights that row; its name carries `aria-expanded`; opening says the words through `ctx.announce`.
+  no cap; PM-2026-12-07-m3dr); under 600 px up to 63 px for the line (the rest under More), further only for the least
+  sheet: σ2s moves 129 px at 375x548. The board lights that row; its name carries `aria-expanded`; opening announces.
 - 3D9 A dot and its rim stay 1 px off every mark's halo on screen through its drift. The poster has the canvas's look
   (radial lobe fill, nuclei under the lobes). Tags drop under the model after a drag or zoom, never mid-combine.
 

@@ -1512,3 +1512,99 @@ describe('M-SRC: no magnet beside a bond order 0 species on a key-term card', ()
     expect([...bad]).toEqual([])
   })
 })
+
+// W6 3R10 (BUILD-LOG:337): open()'s deferred view.term write (a frame, backed by a 100 ms timer) is cancelled when the
+// part unmounts, so it never writes to a dead store.
+import { afterFrame } from '../src/modules/mo/terms'
+describe('the deferred term write (W6 3R10)', () => {
+  const fakeFrames = () => {
+    const frames = new Map<number, () => void>()
+    let n = 0
+    const g = globalThis as unknown as { requestAnimationFrame: (f: () => void) => number; cancelAnimationFrame: (id: number) => void }
+    const saved = { raf: g.requestAnimationFrame, caf: g.cancelAnimationFrame }
+    g.requestAnimationFrame = (f) => (frames.set(++n, f), n)
+    g.cancelAnimationFrame = (id) => void frames.delete(id)
+    return { frames, restore: () => ((g.requestAnimationFrame = saved.raf), (g.cancelAnimationFrame = saved.caf)) }
+  }
+  it('writes once, on the frame or the timer, whichever comes first', async () => {
+    const f = fakeFrames()
+    try {
+      let writes = 0
+      afterFrame(new AbortController().signal, () => writes++, 20)
+      for (const go of [...f.frames.values()]) go()
+      await new Promise((r) => setTimeout(r, 40))
+      expect(writes).toBe(1)
+    } finally {
+      f.restore()
+    }
+  })
+  it('an unmount before the frame and the timer cancels both: nothing writes', async () => {
+    const f = fakeFrames()
+    try {
+      let writes = 0
+      const unmount = new AbortController()
+      afterFrame(unmount.signal, () => writes++, 20)
+      unmount.abort()
+      expect(f.frames.size).toBe(0)
+      await new Promise((r) => setTimeout(r, 40))
+      expect(writes).toBe(0)
+    } finally {
+      f.restore()
+    }
+  })
+})
+
+// W6 words review M2 (X-06): the lessons call the action "Flip the sign" (w.f1-5.btn.flip), so no card gives it a
+// second name ("turn one around")
+describe('one name for flipping a sign (W6 words M2)', () => {
+  it('no card says "turn ... around"', () => {
+    const all = JSON.stringify(MO_TERM_CARDS)
+    expect(all).not.toMatch(/\b[Tt]urn(ing|ed)?\b[^."]*\baround\b/)
+    expect(all).toMatch(/Flip the sign of one/)
+  })
+})
+
+// W6 chemistry minor 2 (reviews/w6-chem.md): bond order ranks bond length and energy only between the same two elements
+// (measured: Be2+ 196 kJ/mol beats Li2 105), so the cards' rule lines say so, not only their examples
+describe('the bond length and energy rule names the same two elements (W6 chem minor 2)', () => {
+  it('the headline of both cards and the energy note', () => {
+    expect(MO_TERM_CARDS['bond-length'].means).toMatch(/same two elements/)
+    expect(MO_TERM_CARDS['bond-energy'].means).toMatch(/same two elements/)
+    expect(JSON.stringify(MO_TERM_CARDS['bond-energy'])).toMatch(/For the same two elements, bond energy goes up/)
+  })
+})
+
+// W6-L29 (reviews/w4b-mterms-design-r3.md): a step change closes the card (M-0017), also in the frame between the press
+// and open()'s deferred view.term write, when view.term is still null on both sides of the change
+import { termCloses } from '../src/modules/mo/terms'
+describe('the term card closes on a step change before its first frame (W6-L29)', () => {
+  const base: State = { ...initialState('lessons'), lesson: 'L4', step: 'G4.2', species: 'o2', entry: 'o2' }
+  it('view.term still null: a new step, species or mode closes it', () => {
+    expect(termCloses({ ...base, step: 'G4.3' }, base, 'bonding')).toBe(true)
+    expect(termCloses({ ...base, species: 'n2', entry: 'n2' }, base, 'bonding')).toBe(true)
+    expect(termCloses({ ...base, mode: 'practice' }, base, 'bonding')).toBe(true)
+  })
+  it('a store write on the same screen leaves it open', () => {
+    expect(termCloses({ ...base, answers: { x: { tries: 1, right: true, answer: null, given: false } } }, base, 'bonding')).toBe(false)
+  })
+  it('once view.term is written, only clearing it closes the card (as before)', () => {
+    const shown = { ...base, view: { ...base.view, term: 'bonding' } }
+    expect(termCloses({ ...shown, answers: {} }, shown, 'bonding')).toBe(false)
+    expect(termCloses({ ...shown, view: { ...shown.view, term: null } }, shown, 'bonding')).toBe(true)
+  })
+})
+
+// W6-L28: the refused arrow's keyframes live in mo.css, at motion.px.hop, and no picture writes a <style>
+import { motion as W6_MOTION } from '../src/theme/tokens'
+describe('the term pictures write no style sheet (W6-L28)', () => {
+  it('mo.css holds mo-term-drop at px.hop and mo-term-show; no picture carries a <style>', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync(new URL('../src/modules/mo/mo.css', import.meta.url), 'utf8')
+    expect(css).toContain(`@keyframes mo-term-drop { from { opacity: 0; translate: 0 -${W6_MOTION.px.hop}px; }`)
+    expect(css).toContain('@keyframes mo-term-show')
+    for (const id of Object.keys(MO_TERM_CARDS)) {
+      const c = MO_TERM_CARDS[id as keyof typeof MO_TERM_CARDS]
+      expect(termPicture(c.picture, c.pictureLabel, { tier: 'full', side: 'beside', width: 278 }), id).not.toContain('<style')
+    }
+  })
+})

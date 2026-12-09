@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { diagram, levelText, orderFor, type Diagram, type LevelId, type MoAtom, type MoOrder, type OrbitalKey } from '../src/chem/mo'
 import { foldCss, foldPartCss, foldTransform, layout, miniLayout, ORDER_BOX_EDGE, ORDER_BOX_RADIUS, type Box, type Frame, type MoLayout, type OrbitalBox } from '../src/modules/mo/diagram/layout'
 import { diagramSvg, miniSvg } from '../src/modules/mo/diagram/svg'
-import { answerSet, boardView, demoRound, givenList } from '../src/modules/mo/diagram/model'
+import { answerSet, boardView, demoRound, givenList, whatIfHolds } from '../src/modules/mo/diagram/model'
 import { miniPicks } from '../src/modules/mo/diagram/mini'
 import { createPairView, PAIR, PAIR_LOOK, sticksFor } from '../src/modules/mo/diagram/pairview'
 import { skipTimes, snapOvershoot, swapTimes } from '../src/modules/mo/diagram/swap'
@@ -1204,3 +1204,20 @@ function fakeDom() {
     restore: () => { (globalThis as { document?: unknown }).document = was },
   }
 }
+
+// ---- W6-fix (package A's small item): free build's what-if switch belongs to the element, so a charge step keeps it
+// (board.ts used to drop it when the species key changed, and the charge step took electrons off in the species' own
+// order while the board showed the swapped one)
+describe('W6-fix: the what-if switch holds across a charge step, not across elements', () => {
+  it('O2 to O2+ and C2 to C2 2- keep it; O2 to N2 drops it; no species drops it', () => {
+    expect(whatIfHolds('o2', 'o2-p1')).toBe(true)
+    expect(whatIfHolds('c2', 'c2-m2')).toBe(true)
+    expect(whatIfHolds('o2-p1', 'o2')).toBe(true)
+    expect(whatIfHolds('o2', 'o2')).toBe(true)
+    expect(whatIfHolds('o2', 'n2')).toBe(false)
+    expect(whatIfHolds('b2-p1', 'c2-p1')).toBe(false)
+    expect(whatIfHolds(null, 'o2')).toBe(false)
+    expect(whatIfHolds('o2', null)).toBe(false)
+  })
+})
+// ---- end W6-fix

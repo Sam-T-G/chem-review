@@ -160,6 +160,15 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
     view: (name, el) => (name === 'panel' ? el.querySelector('.mo-scroll') : null),
     calm: motion.fx().tier === 'still',
     opened,
+    // W6 (w6-code #6): the focused control is gone or disabled after a redraw: focus goes to the panel's first control
+    // of the step on screen (or the foot's Next), never to the page
+    focusLost: (name, el) => {
+      if (name !== 'panel') return
+      const steps = el.querySelectorAll<HTMLElement>('.mo-step')
+      const scope = steps[steps.length - 1] ?? el
+      const go = [...scope.querySelectorAll<HTMLElement>('button[data-act]:not([disabled]), input[data-act]:not([disabled])'), ...el.querySelectorAll<HTMLElement>('.mo-foot:not([disabled])')][0]
+      go?.focus({ preventScroll: true })
+    },
   })
 
   const terms = createTermCard<string, unknown>({

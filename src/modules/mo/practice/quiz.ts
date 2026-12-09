@@ -337,13 +337,13 @@ export function createQuiz(host: QuizHost): QuizUi {
     }
     if (a.kind === 'mistake') return `<p class="mo-piece mo-small mo-how" data-k="qmh-${n}">${h('w.quiz.mistake.howto')}</p>`
     if (a.kind === 'pairPic') {
-      const pics = a.choices!.map((c, i) => `<button type="button" class="mo-ppick" data-px="qpick" data-v="${c.value}" data-cue="choice:${c.value}" aria-keyshortcuts="${i + 1}" data-state="${r.last === c.value ? 'wrong' : ''}" aria-label="${pt(`w.pair.${c.value}` as PracticeWordId)}">${pairPicture(c.value as PairRow, desktop() ? 125 : 104)}</button>`).join('')
+      const pics = a.choices!.map((c, i) => `<button type="button" class="mo-ppick" data-px="qpick" data-v="${c.value}" data-cue="choice:${c.value}" aria-keyshortcuts="${i + 1}" data-state="${r.last === c.value ? 'wrong' : ''}" aria-label="${pt(`w.pair.${c.value}` as PracticeWordId)}">${pairPicture(c.value as PairRow, desktop() ? 125 : 104)}${r.last === c.value ? `<span class="mo-wrongx" aria-hidden="true">${ICON.cross}</span>` : ''}</button>`).join('')
       return `<div class="mo-piece mo-ppicks" data-k="qpp-${n}" data-kv="">${pics}</div>`
     }
     const choices = a.choices!
     const cls = a.kind === 'config' ? 'mo-pcfg' : a.kind === 'bo' ? 'mo-pbo' : ''
     return `<p class="mo-piece mo-small mo-how" data-k="qch-${n}">${h('w.quiz.howto.choice', { k: choices.length })}</p><div class="mo-piece mo-choices ${cls}" data-k="qc-${n}-${q.asks.indexOf(r)}" data-kv="">${choices
-      .map((c, i) => `<button type="button" class="mb-btn mb-btn-soft mo-choice" data-px="qpick" data-v="${c.value}" data-cue="choice:${c.value}" aria-keyshortcuts="${i + 1}" data-state="${r.last === c.value ? 'wrong' : ''}">${lbl(labelOf(a, c.value))}</button>`)
+      .map((c, i) => `<button type="button" class="mb-btn mb-btn-soft mo-choice" data-px="qpick" data-v="${c.value}" data-cue="choice:${c.value}" aria-keyshortcuts="${i + 1}" data-state="${r.last === c.value ? 'wrong' : ''}">${lbl(labelOf(a, c.value))}${r.last === c.value ? `<span class="mo-wrongx" aria-hidden="true">${ICON.cross}</span>` : ''}</button>`)
       .join('')}</div>`
   }
 

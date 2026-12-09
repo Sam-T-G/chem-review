@@ -98,7 +98,12 @@ function createFound(ctx: PartCtx): Found {
   function paint(swap: boolean) {
     const s = env.get()
     if (!s.screen && !a.f25Fill(s) && !a.f24Fill(s)) return
+    // W6-L08: held sideways the board puts its dock at the panel's top (diagram/board.ts size()); painting the panel took
+    // it out, so at 844x340 H3's end frames had no dock until the board redrew. It goes back where it was.
+    const dock = ctx.regions.dock
+    const dockInPanel = dock.parentElement === ctx.regions.panel
     ctx.painter.paint('panel', s.screen ? panelHtml(env, s) : a.f24Fill(s) ? f24FillHtml(env, s) : f25FillHtml(env, s), swap)
+    if (dockInPanel && dock.parentElement !== ctx.regions.panel) ctx.regions.panel.prepend(dock)
     // a reveal can add to the stage ("See it in 3D"): the phone screen's height follows once no film runs (PM check:
     // F1-P3 c's chip hung over the panel)
     if (s.screen && !ui.busy && !ctx.shots.running()) fitPhone()
@@ -158,12 +163,38 @@ function createFound(ctx: PartCtx): Found {
       settle()
       // DEMO-ITEMS: pieces still inflating in grow the panel after this scroll and pushed Next 16 px under a phone's
       // bottom edge (check-mo found-items, Full at 390x664): scroll once more when they have finished
+      // (W6 N3 di: only if the student has not scrolled the panel since, so a long film never pulls them back down)
       const growing = ctx.regions.panel.getAnimations({ subtree: true }).filter((x) => Number.isFinite(x.effect?.getComputedTiming().endTime ?? Infinity))
-      if (growing.length) void Promise.allSettled(growing.map((x) => x.finished)).then(() => !gone() && !ctx.shots.running() && settle())
+      const sc0 = last ?? nxt ? scrollerOf((last ?? nxt)!) : null
+      const top0 = sc0?.scrollTop ?? 0
+      if (growing.length) void Promise.allSettled(growing.map((x) => x.finished)).then(() => !gone() && !ctx.shots.running() && (!sc0 || Math.abs(sc0.scrollTop - top0) < 2) && settle())
+    }
+    // W6 FD1: a Check or Next cut at the panel's foot (its top in view, its bottom past the scroller's edge) scrolls in
+    // whole, its scroll margin keeping the lip clear (F2-6's Check sat 1 px under the edge at 390x664); one only partly in
+    // view, never one the student scrolled away from
+    // (also one wholly under the edge, as F2-6's Check at 375x548, until the student scrolls the panel themselves)
+    // (never while a why-line is the line kept in view, D-0050: its own fit places what leads on)
+    if (!ctx.shots.running() && !ui.busy && !ui.held && !rightKey) {
+      const foot = [...ctx.regions.panel.querySelectorAll<HTMLElement>('[data-fact="next"], [data-fact="check"]')].pop()
+      const sc = foot ? scrollerOf(foot) : null
+      if (foot && sc) {
+        watchScroll(sc)
+        const r = foot.getBoundingClientRect()
+        const q = sc.getBoundingClientRect()
+        if (r.bottom > q.bottom + 0.5 && (r.top < q.bottom - 8 || !userScrolled)) foot.scrollIntoView({ block: 'nearest' })
+      }
     }
     ctx.cue.wake()
   }
   let lastSeen = 0
+  /** W6 FD1: the student has scrolled the panel by hand on this screen (wheel, touch or keys), so a hidden foot stays put. */
+  let userScrolled = false
+  const watched = new WeakSet<HTMLElement>()
+  function watchScroll(sc: HTMLElement) {
+    if (watched.has(sc)) return
+    watched.add(sc)
+    for (const k of ['wheel', 'touchmove', 'keydown'] as const) sc.addEventListener(k, () => (userScrolled = true), { passive: true, signal: ctx.signal })
+  }
   let scrollDue = false
   /** M-RIGHT: the next scroll is the one after a right answer's moment (what leads on comes in under the why-line). */
   let afterRight = false
@@ -187,6 +218,8 @@ function createFound(ctx: PartCtx): Found {
     ui.busy = false
     ui.held = null
     ui.lastLabel = null
+    ui.howMore = false
+    userScrolled = false
     ui.openedAt = performance.now()
     shownScreen = s.screen
     host.hidden = !s.screen
@@ -217,9 +250,16 @@ function createFound(ctx: PartCtx): Found {
     await holdWhile(ui, a.askKey(ask), { on: () => holdOn(ctx), off: () => holdOff(ctx), settle: () => !gone() && paint(false) }, () => commitJudged(ask, value, before, judged))
   }
   async function commitJudged(ask: Ask, value: Answer, before: State, judged: State) {
+    // W6 FD3: an answer that settles the part holds the panel busy from the store write, so the next part's prompt and
+    // controls never paint for a frame before the reveal's film (the H2 short flashed the next prompt)
+    const pre = judged.answers[a.askKey(ask)]
+    if (pre && (pre.right || pre.given)) ui.busy = true
     env.set(() => judged)
     const s = env.get()
-    if (s === before) return
+    if (s === before) {
+      ui.busy = false
+      return
+    }
     const key = a.askKey(ask)
     ui.tried.add(key)
     const rec = s.answers[key]!
@@ -335,8 +375,9 @@ function createFound(ctx: PartCtx): Found {
     }
     const open = a.openPart(s)
     env.set(() => out)
-    // H4's line is written by its own film at C + 120 (waves.ts playH4), never by this timer (design r1)
-    if (open?.kind === 'next' && !(s.screen === 'F1-P2' && open.id === 'h4')) {
+    // H4's line is written by its own film at C + 120 (waves.ts playH4), never by this timer (design r1); the z beat's
+    // by its turn film, 120 ms after the turn lands (waves.ts playTurn, W6 FD4)
+    if (open?.kind === 'next' && !(s.screen === 'F1-P2' && (open.id === 'h4' || open.id === 'z'))) {
       const key = a.askKey(open.ask)
       void env.wait(SHOT.wordsAfterC).then(() => {
         if (gone()) return
@@ -355,6 +396,11 @@ function createFound(ctx: PartCtx): Found {
     const fact = b.dataset.fact
     const open = a.openPart(s)
     if (fact === 'next') return next()
+    if (fact === 'howmore') {
+      ui.howMore = true
+      paint(false)
+      return
+    }
     if (!open || open.kind !== 'ask') return
     const key = a.askKey(open.ask)
     if (fact === 'choice') return void commit(open.ask, { kind: 'choice', value: b.dataset.value! })

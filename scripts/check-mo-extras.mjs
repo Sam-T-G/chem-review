@@ -282,7 +282,7 @@ async function extrasCase(s, tag, tier) {
   s.ok((await ans('item:ozone:fill'))?.right, `${tag}: X2 fill: 2 and 2 is right`)
   s.ok((await count(s, '.mo .mo-xlv-name:not(:empty)')) === 0 && !/middle level is nonbonding/.test(await text(s, PANEL)), `${tag}: X2 type: no level name and no line answers it while it is open`)
   await s.press('.mo [data-xlevel="pi"]', { after: still ? 400 : 900 })
-  s.ok(/lowest level, with no node, is the bonding π level/.test(await last(s, `${PANEL} .mo-fcard`)), `${tag}: X2 type: the bonding level picked gets its card`)
+  s.ok(/lowest level, with no node between the atoms, is the bonding π level/.test(await last(s, `${PANEL} .mo-fcard`)), `${tag}: X2 type: the bonding level picked gets its card`)
   await s.press('.mo [data-xlevel="nb"]', { after: settle })
   s.ok((await ans('item:ozone:type'))?.right && (await count(s, '.mo .mo-xlv-name:not(:empty)')) === 3, `${tag}: X2 type: the middle level is nonbonding, and the three level names show`)
   // where: the key 1 (the middle oxygen, W-MO-57), then both ends by a press

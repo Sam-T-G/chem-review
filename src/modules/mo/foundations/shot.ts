@@ -104,7 +104,9 @@ async function filmOn(ctx: PartCtx, pick: PickLike, frame: (t: number, b: BeatTa
       finished = true
       for (const g of dimmed) g.style.opacity = ''
       run.stop()
-      frame(Infinity, b)
+      // no end frame once the module has left: it would reach the right moment and announce on a dead root (W6 code
+      // review minor 14)
+      if (!ctx.signal.aborted) frame(Infinity, b)
       resolve()
     }
     // the tween only drives the frames; the film ends when its own clock reaches b.end

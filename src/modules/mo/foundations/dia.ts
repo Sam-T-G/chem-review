@@ -13,7 +13,7 @@ import { layout, type MoLayout } from '../diagram/layout'
 import { createPairView, PAIR_LOOK, type PairView } from '../diagram/pairview'
 import { diagramSvg } from '../diagram/svg'
 import { ms } from '../timing'
-import { roundOf, type CueSpec, type Env, type Stage } from './env'
+import { attr, refocusChip, roundOf, type CueSpec, type Env, type Stage } from './env'
 import { lobeSvg } from './look'
 
 const n = (x: number) => Math.round(x * 100) / 100
@@ -22,6 +22,7 @@ const n = (x: number) => Math.round(x * 100) / 100
  *  tabs, tag and chips above the diagram. */
 const F26 = { deskFrame: 900, pad: 24, deskHead: 52, topBar: 54, panelMin: 200, phoneHead: 150 }
 type Height = 'below' | 'at' | 'above'
+const HEIGHT_WORD = { below: 'w.f2-1.height.below', at: 'w.f2-1.height.level', above: 'w.f2-1.height.above' } as const
 
 export function createDia(env: Env): Stage {
   const { ctx } = env
@@ -30,6 +31,7 @@ export function createDia(env: Env): Stage {
   let pv: PairView | null = null
   let drag: { label?: string; line?: 's' | 'ss'; ghost: HTMLElement; id: number; x0: number; y0: number; moved: boolean } | null = null
   let keyH: Height | null = null
+  const heightWord = (h: Height) => ctx.words.text(HEIGHT_WORD[h])
   let picked: string | null = null
   /** F2-6's tab picked by hand on a phone, or null to follow the open count. */
   let tab: 'h2' | 'he2' | 'both' | null = null
@@ -65,7 +67,9 @@ export function createDia(env: Env): Stage {
           .map((v) => {
             const z = v.level === 'sigma1s' ? 'low' : 'high'
             const lab = placedLabel(z)
-            return `<div class="mo-flzone" data-zone="${z}" data-cue="label:${z}" style="left:${n(v.orbitals[0]!.x2 + 10)}px;top:${n(v.y - 20)}px">${lab ? `<span class="mo-fchip is-placed">${ctx.words.html(`w.f2-l.label.${lab}` as never)}</span>` : ''}</div>`
+            // W6 code review blocker 2: while a label is picked each place is reachable by Tab (Enter drops it)
+            const keys = picked && o.tray ? ` tabindex="0" role="button" aria-label="${attr(ctx.words.text(`w.fo.f2-l.aria.zone.${z}` as never, { label: ctx.words.text(`w.f2-l.label.${picked}` as never) }))}"` : ''
+            return `<div class="mo-flzone" data-zone="${z}" data-cue="label:${z}"${keys} style="left:${n(v.orbitals[0]!.x2 + 10)}px;top:${n(v.y - 20)}px">${lab ? `<span class="mo-fchip is-placed">${ctx.words.html(`w.f2-l.label.${lab}` as never)}</span>` : ''}</div>`
           })
           .join('')
       : ''
@@ -85,7 +89,7 @@ export function createDia(env: Env): Stage {
       wait =
         // each height's box is as tall as the gap to its neighbour allows, so the three never overlap (a phone's pitch is short)
         (Object.entries(ys) as [Height, number][]).filter(([h]) => !(o.wait === 'ss' && h === 'below')).map(([h, yy]) => `<span class="mo-fheight" data-height="${h}" style="left:${n(x1 - 8)}px;top:${n(yy - boxH / 2)}px;width:${n(x2 - x1 + 16)}px;height:${n(boxH)}px"></span>`).join('') +
-        `<div class="mo-fwait" data-cue="level:${o.wait === 's' ? 'sigma1s' : 'sigma1s-star'}" tabindex="0" role="slider" aria-label="${word}" style="left:${n(wx)}px;top:${n(y - 8)}px;width:${n(x2 - x1)}px"><i class="mo-fwait-bar"></i><span class="mo-fwait-name">${ctx.words.markup(word)}</span></div><span class="mo-fsnaplabel" aria-live="polite"></span>`
+        `<div class="mo-fwait" data-cue="level:${o.wait === 's' ? 'sigma1s' : 'sigma1s-star'}" tabindex="0" role="slider" aria-label="${word}"${keyH ? ` aria-valuetext="${attr(heightWord(keyH))}"` : ''} style="left:${n(wx)}px;top:${n(y - 8)}px;width:${n(x2 - x1)}px"><i class="mo-fwait-bar"></i><span class="mo-fwait-name">${ctx.words.markup(word)}</span></div><span class="mo-fsnaplabel" aria-live="polite"></span>`
     }
     const tray = o.tray ? `<div class="mo-ftray mo-flabels" data-zone="tray">${['s', 'ss'].filter((x) => !map[x]).map((x, i) => `<button type="button" class="mo-fchip mo-fsortchip${picked === x ? ' is-picked' : ''}" data-label="${x}" ${i === 0 ? 'data-cue="tray"' : ''}>${ctx.words.html(`w.f2-l.label.${x}` as never)}</button>`).join('')}</div>` : ''
     return `<div class="mo-f2" data-hide="${hide.join(' ')}" style="width:${l.view.width}px;height:${l.view.height}px">${svg}${aoE}${moE}${tags}${taps}${labelZones}${wait}</div>${tray}`
@@ -150,6 +154,11 @@ export function createDia(env: Env): Stage {
       const active = a.openPart(s)?.id === `${sp}-${k}`
       return `<span class="mo-fchip mo-fwaitchip${val === '?' ? ' is-waiting' : ''}${active ? ' is-active' : ''}" data-chip="${sp}-${k}"><b>${ctx.words.html(k === 'b' ? 'w.f2-6.chip.b' : 'w.f2-6.chip.a')}</b> <span>${val}</span></span>`
     }
+    // W6 FD16: each diagram's strip keeps "Electrons placed" from F2-4 and F2-5, full (the app filled both)
+    const placedChip = (sp: 'h2' | 'he2') => {
+      const e = filled(sp)?.electrons ?? 0
+      return `<span class="mo-fchip mo-fwaitchip" data-chip="${sp}-placed">${ctx.words.html('w.f2-4.check', { k: e, N: e })}</span>`
+    }
     const look = l.mode === 'desktop' ? { arrowH: 22, arrowHeadW: 11, arrowShaftW: 4 } : { arrowH: 18, arrowHeadW: 9, arrowShaftW: 3.5 }
     const hostW = Math.max(240, (host?.clientWidth ?? window.innerWidth) - (env.phone() ? 32 : 64))
     const hostH = (host?.clientHeight ?? window.innerHeight) - F26.pad
@@ -160,7 +169,7 @@ export function createDia(env: Env): Stage {
       const arrows = l.levels.map((v) => Array.from({ length: count(v.level) }, (_, i) => `<span class="mo-fe" style="left:${n((count(v.level) === 1 ? (v.orbitals[0]!.spots[0]! + v.orbitals[0]!.spots[1]!) / 2 : v.orbitals[0]!.spots[i]!) - look.arrowHeadW / 2 - 1)}px;top:${n(v.y - look.arrowH - 2)}px">${arrowSvg(look, i === 0 ? 'up' : 'down', 'app')}</span>`).join('')).join('')
       // up to 1.5 times the board size where the half has room, never wider than the half
       const k = fitK(width, height)
-      return `<div class="mo-f26one" data-sp="${sp}"><div class="mo-f26head"><p class="mo-f26tag">${ctx.words.markup(sp === 'h2' ? 'H2' : 'He2')}: ${ctx.words.html(sp === 'h2' ? 'w.f2-6.tag.forms' : 'w.f2-6.tag.not')}</p><div class="mo-f26strip">${chip(sp, 'b')}${chip(sp, 'a')}</div></div><div class="mo-f26fit" style="width:${n(l.view.width * k)}px;height:${n(l.view.height * k)}px"><div class="mo-f2 mo-f2half" style="width:${l.view.width}px;height:${l.view.height}px;transform:scale(${n(k)})">${diagramSvg(l, { axisWord: ctx.words.text('w.f2.axis') })}${arrows}${l.tags.map((t) => tagHtml(sp === 'h2' ? 'H' : 'He', t.x, t.y, t.w)).join('')}</div></div></div>`
+      return `<div class="mo-f26one" data-sp="${sp}"><div class="mo-f26head"><p class="mo-f26tag">${ctx.words.markup(sp === 'h2' ? 'H2' : 'He2')}: ${ctx.words.html(sp === 'h2' ? 'w.f2-6.tag.forms' : 'w.f2-6.tag.not')}</p><div class="mo-f26strip">${placedChip(sp)}${chip(sp, 'b')}${chip(sp, 'a')}</div></div><div class="mo-f26fit" style="width:${n(l.view.width * k)}px;height:${n(l.view.height * k)}px"><div class="mo-f2 mo-f2half" style="width:${l.view.width}px;height:${l.view.height}px;transform:scale(${n(k)})">${diagramSvg(l, { axisWord: ctx.words.text('w.f2.axis') })}${arrows}${l.tags.map((t) => tagHtml(sp === 'h2' ? 'H' : 'He', t.x, t.y, t.w)).join('')}</div></div></div>`
     }
     const open = a.openPart(s)
     if (!env.phone()) {
@@ -219,7 +228,7 @@ export function createDia(env: Env): Stage {
     if (drag.line && host) {
       const h = heightAt(e.clientY - ride)
       const lab = host.querySelector<HTMLElement>('.mo-fsnaplabel')
-      if (lab) lab.textContent = h ? ctx.words.text(h === 'below' ? 'w.f2-1.height.below' : h === 'at' ? 'w.f2-1.height.level' : 'w.f2-1.height.above') : ''
+      if (lab) lab.textContent = h ? heightWord(h) : ''
     }
   }
   function onUp(e: PointerEvent) {
@@ -269,17 +278,30 @@ export function createDia(env: Env): Stage {
     const chip = t.closest<HTMLElement>('.mo-fsortchip')
     if (chip) {
       picked = picked === chip.dataset.label ? null : chip.dataset.label!
-      return draw(s)
+      draw(s)
+      // a pick by Enter or Space (detail 0): focus goes to the first place for the label (W6 code review blocker 2)
+      if (e.detail === 0) host?.querySelector<HTMLElement>(picked ? '.mo-flzone[tabindex]' : `.mo-fsortchip[data-label="${chip.dataset.label}"]`)?.focus({ preventScroll: true })
+      return
     }
     const zone = t.closest<HTMLElement>('[data-zone="low"], [data-zone="high"]')
     if (zone && picked) {
       const l = picked
       picked = null
       dropLabel(l, zone.dataset.zone!)
+      if (e.detail === 0) refocusChip(ctx, () => host)
     }
   }
   function onKey(e: KeyboardEvent) {
     const s = env.get()
+    // a place for the picked label, reached by Tab: Enter or Space drops it (W6 code review blocker 2)
+    const zone = (e.target as HTMLElement).closest<HTMLElement>('.mo-flzone[tabindex]')
+    if (zone && picked && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault()
+      const l = picked
+      picked = null
+      dropLabel(l, zone.dataset.zone!)
+      return refocusChip(ctx, () => host)
+    }
     if (!(e.target as HTMLElement).closest('.mo-fwait')) return
     const open = a.openPart(s)
     if (s.screen !== 'F2-1' || !open) return
@@ -296,6 +318,10 @@ export function createDia(env: Env): Stage {
     e.preventDefault()
     draw(s)
     host?.querySelector<HTMLElement>('.mo-fwait')?.focus()
+    // the arrow keys' height, said and shown, as a drag's live label does (W6 code review major 12)
+    const lab = host?.querySelector<HTMLElement>('.mo-fsnaplabel')
+    if (lab && keyH) lab.textContent = heightWord(keyH)
+    if (keyH) ctx.announce(heightWord(keyH))
   }
 
   return {

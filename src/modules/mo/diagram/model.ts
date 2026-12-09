@@ -32,6 +32,15 @@ export type BoardView = {
 const stepGroup = (step: SubStep): MoStep => (step.startsWith('G3c') ? 'G3c' : (step.slice(0, 2) as MoStep))
 const lessonNumber = (id: string | null) => (id && /^L\d+$/.test(id) ? Number(id.slice(1)) : id ? 99 : 0)
 
+/** W6-fix: free build's what-if switch, turned on at species `onKey`, still holds at `key` when both are the same
+ *  element: a charge step (O2 to O2+) keeps it, another element or no species turns it off. */
+export function whatIfHolds(onKey: string | null, key: string | null): boolean {
+  if (!onKey || !key) return false
+  const a = parseMoKey(onKey)
+  const b = parseMoKey(key)
+  return a.ok && b.ok && a.s.atoms[0] === b.s.atoms[0]
+}
+
 /** The board for a state. */
 export function boardView(s: State): BoardView {
   const parsed = s.species ? parseMoKey(s.species) : null

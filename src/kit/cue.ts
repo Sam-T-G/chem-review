@@ -219,13 +219,10 @@ export function createCue(o: CueOptions): Cue {
   const watch = typeof MutationObserver === 'function'
     ? new MutationObserver((records) => {
         if (records.some((r) => !layer.contains(r.target))) drawSoon()
-        // a box added next to the root is watched for its size, one removed is let go (the cue's own layer left out;
-        // code review r2 N2)
+        // a box added next to the root is watched for its size, one removed is let go with its own children (the cue's
+        // own layer left out; code review r2 N2, W6 3R6)
         const boxes = records.filter((r) => r.type === 'childList' && r.target !== layer && !layer.contains(r.target) && (r.target === root || r.target.parentNode === root))
-        if (boxes.length) {
-          for (const r of boxes) for (const n of r.removedNodes) if (n instanceof Element) sizes?.unobserve(n)
-          near()
-        }
+        if (boxes.length) near()
       })
     : null
   const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(() => drawSoon()) : null
@@ -263,9 +260,21 @@ export function createCue(o: CueOptions): Cue {
   // the layout boxes next to the root (its children and theirs, the layer left out) tell the cue when they change size,
   // since a box that grows or shrinks moves what is inside it. M-3D-R: under reduced motion kit.css now leaves no
   // transition at all, so no transitionrun reports a layout change any more (a scroller's padding, say)
+  // Each box is observed once (W6 code review 13: a second observe() can queue one more callback and draw in WebKit), and
+  // a box no longer under the root is let go, a removed child's own children too (W6 3R6)
+  const watched = new Set<Element>()
   const near = () => {
     if (!sizes || typeof root.querySelectorAll !== 'function') return
-    for (const el of root.querySelectorAll(':scope > *, :scope > * > *')) if (el !== layer && !layer.contains(el)) sizes?.observe(el)
+    for (const el of watched)
+      if (!el.isConnected || !root.contains(el)) {
+        sizes.unobserve(el)
+        watched.delete(el)
+      }
+    for (const el of root.querySelectorAll(':scope > *, :scope > * > *'))
+      if (el !== layer && !layer.contains(el) && !watched.has(el)) {
+        sizes.observe(el)
+        watched.add(el)
+      }
   }
   near()
   // a style sheet arriving or changing in the head moves the layout with no change under the root (a CSS chunk loaded

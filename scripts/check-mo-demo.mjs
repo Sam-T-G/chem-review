@@ -304,10 +304,15 @@ export async function foundAct(R, r, wrong) {
       if (!want) return false
       const nuc = await s.eval(() => { const r = document.querySelector('.mo .mo-fnuc[data-nuc="left"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })
       const at = { x: [60, 0], y: [0, -60], z: [42, -42] }
+      // the rings are judged once the last ring's pop (t.pop) is over, and a tap inside it starts the wait again
+      // (foundations/l0.ts tapP), so tap each lobe once, then wait for the verdict as a student would
+      const verdict = () => s.eval(() => { const x = window.__mo.store.getState(); return JSON.stringify([x.entry, x.screen, x.answers, x.lastWrong]) })
+      const before = await verdict()
       for (const k of want.targets) {
         R.note(`tap lobe ${k}`)
         await s.tapAt({ x: nuc.x + at[k][0], y: nuc.y + at[k][1] }, '.mo .mo-fps', { after: 200 })
       }
+      for (let t = 0; t < 3000 && (await verdict()) === before; t += 80) await s.wait(80)
       return true
     }
     case 'F1-5':

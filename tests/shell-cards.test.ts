@@ -56,9 +56,10 @@ describe('the MO card', () => {
   const READY = 'Start with the ready check: valence electrons and orbital boxes for H to Ne.'
   const ALL_DONE = 'All 14 lessons finished. Practice has every molecule and ion now.'
 
-  it('is built and stays closed', () => {
+  // opened at W6 (2026-12-09, OVERNIGHT F6 and D8: after the whole-module reviews' fix rounds); it was "stays closed"
+  it('is built and open on the home screen', () => {
     expect(mo).toBeDefined()
-    expect(MODULES.some((m) => m.id === 'mo')).toBe(false)
+    expect(MODULES.some((m) => m.id === 'mo')).toBe(true)
   })
 
   it('shows no levels until lesson 2 is finished, empty levels until lesson 3 is, then H2 filled', () => {
@@ -152,7 +153,10 @@ describe('the MO card', () => {
 
 describe('a Lewis card', () => {
   it('keeps its look: water, every saved id counted, no next line, the button says Open', () => {
-    for (const m of MODULES) {
+    // the Lewis cards only: the MO card, open since W6, has its own picture, count, next line and button word (above)
+    const lewis = MODULES.filter((m) => m.id !== 'mo')
+    expect(lewis.map((m) => m.id)).toEqual(['lewis', 'shapes', 'exercises'])
+    for (const m of lewis) {
       expect(m.mark, m.id).toBeUndefined()
       expect(m.finished, m.id).toBeUndefined()
       expect(m.next, m.id).toBeUndefined()

@@ -1555,14 +1555,16 @@ async function openCard(c) {
   await page.waitForFunction((h) => !!window[h], c.handle, { timeout: 15000 })
 }
 async function goBack(label, handle = '__mb') {
-  const b = await page.locator('[data-key="exit"]').boundingBox()
+  // the Lewis module's back button carries data-key="exit"; the MO module's is .mo-back (ui/mount.ts)
+  const sel = handle === '__mo' ? '.mo-back' : '[data-key="exit"]'
+  const b = await page.locator(sel).boundingBox()
   const p = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-  const hit = await mb(({ x, y }) => { const n = document.elementFromPoint(x, y); return n?.closest('[data-key="exit"]') ? '' : `${n?.tagName}.${n?.className}` }, p)
+  const hit = await mb(({ x, y, sel }) => { const n = document.elementFromPoint(x, y); return n?.closest(sel) ? '' : `${n?.tagName}.${n?.className}` }, { ...p, sel })
   ok(hit === '', `${label}: a press on the back button reaches it${hit ? ` (it lands on ${hit})` : ''}`)
   await tapAt(p)
   await page.waitForFunction((h) => !window[h], handle, { timeout: 10000 })
   ok(new URL(page.url()).pathname === `${folder}/`, `${label}: the back button returns to the home screen (${page.url()})`)
-  ok(await page.locator('.mb-canvas').count() === 0, `${label}: the board is taken down`)
+  ok(await page.locator(handle === '__mo' ? '.mo' : '.mb-canvas').count() === 0, `${label}: the board is taken down`)
   await page.waitForTimeout(300)
 }
 
@@ -1587,6 +1589,16 @@ async function shell() {
   for (const c of CARDS) {
     await openCard(c)
     ok(new URL(page.url()).pathname === `${folder}${c.route}`, `${c.id}: the card opens ${c.route} (${page.url()})`)
+    if (c.handle === '__mo') {
+      // the MO module (open since W6): its root instead of the Lewis board, and no Lewis store or mode tabs; the rows the
+      // card ran while it waited by address, plus the way back below
+      await page.waitForFunction(() => !!document.querySelector('.mo'), null, { timeout: 15000 }).catch(() => {})
+      ok(await page.locator('.mo').count() === 1, `${c.id}: the module's root is on screen once its saved list and place are read`)
+      ok((await page.title()) === c.page, `${c.id}: the page title is ${c.page} (${await page.title()})`)
+      await noSideScroll(c.id)
+      await goBack(c.id, c.handle)
+      continue
+    }
     ok(await page.locator('.mb-canvas').count() === 1, `${c.id}: the board is on screen`)
     ok((await page.title()) === c.page, `${c.id}: the page title is ${c.page} (${await page.title()})`)
     const st = await state()

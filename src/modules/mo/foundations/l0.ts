@@ -49,7 +49,8 @@ export function createL0(env: Env): Stage {
     const strip = s.screen === 'F0-1' || s.screen === 'F0-1i' ? `<p class="mo-fstrip" data-chip="placed">${ctx.words.html('w.f0-1.check', { k: placed, N: total })}</p>` : ''
     return (
       `${strip}<div class="mo-fatomrow"><span class="mo-fatom" data-bob>${ball(at.el)}</span><div class="mo-fboxes">${groups.reverse().join('')}</div></div>` +
-      `<p class="mo-fconfig">${cfg ? ctx.words.markup(cfg) : '&nbsp;'}</p>` +
+      // W6 FD12: with no electron placed the pill keeps its room but is not drawn (no empty pill)
+      `<p class="mo-fconfig${cfg ? '' : ' is-empty'}"${cfg ? '' : ' aria-hidden="true"'}>${cfg ? ctx.words.markup(cfg) : '&nbsp;'}</p>` +
       (s.screen === 'F0-2' ? '' : `<div class="mo-ftray" data-zone="tray">${tray}</div>`)
     )
   }
@@ -125,26 +126,24 @@ export function createL0(env: Env): Stage {
   }
   const judgeRight = (s: State, k: string) => (a.setupOf(s).startsWith('along') ? k === 'x' : k !== 'x')
 
+  /** The answer waiting out the ring's pop: each new tap replaces it, so a tap taken back within t.pop is never judged
+   *  (W6 code review major 4). */
+  let pending = 0
   function tapP(k: string) {
     const s = env.get()
     const kind = a.setupOf(s).split(':')[0]
-    if (kind === 'along') {
-      rings = [k]
-      draw(s)
-      void env.wait(motion.t.pop).then(() => {
-        if (!ctx.signal.aborted) env.answer({ item: 'shapes-F0-3i' }, { kind: 'taps', targets: [k] })
-      })
-      return
-    }
-    if (rings.includes(k)) rings = rings.filter((x) => x !== k)
+    if (kind === 'along') rings = [k]
+    else if (rings.includes(k)) rings = rings.filter((x) => x !== k)
     else rings = [...rings, k]
     draw(s)
-    if (rings.length === 2) {
-      const targets = [...rings]
-      void env.wait(motion.t.pop).then(() => {
-        if (!ctx.signal.aborted) env.answer({ item: 'shapes-F0-3i' }, { kind: 'taps', targets })
-      })
-    }
+    const want = kind === 'along' ? 1 : 2
+    const token = ++pending
+    if (rings.length !== want) return
+    void env.wait(motion.t.pop).then(() => {
+      // the rings as they are when the wait ends, and only if no tap came since
+      if (ctx.signal.aborted || token !== pending || rings.length !== want) return
+      env.answer({ item: 'shapes-F0-3i' }, { kind: 'taps', targets: [...rings] })
+    })
   }
 
   // ---- input on the boxes

@@ -97,8 +97,8 @@ const ALL: ModuleInfo[] = [
     problemWord: 'molecules',
   },
   {
-    // Built and closed: it stays out of OPEN until the MO reviews are fixed (W-030). The card text is a
-    // draft from the MO plan (C-practice terms-and-nav.md §9.2).
+    // Open since W6 (2026-12-09): the whole-module reviews' fix rounds are merged (W-030). The card text is the MO
+    // plan's (C-practice terms-and-nav.md §9.2).
     id: 'mo',
     route: '/mo',
     title: 'Molecular orbitals',
@@ -114,10 +114,10 @@ const ALL: ModuleInfo[] = [
 ]
 
 /** The cards a student can open. A card that is built stays out of this list until its review findings are
- *  fixed: the MO card does now. The Lewis module has the same switch for its tabs (`OPEN_PARTS` in
+ *  fixed. The Lewis module has the same switch for its tabs (`OPEN_PARTS` in
  *  `src/modules/lewis/parts.ts`): change both together. Opening a card also moves its row in
  *  `scripts/lib/cards.mjs` from WAITING to CARDS (`tests/shell-cards.test.ts` fails until it does). */
-const OPEN: readonly string[] = ['lewis', 'shapes', 'exercises']
+const OPEN: readonly string[] = ['lewis', 'shapes', 'exercises', 'mo']
 
 /** Every card that is built, open or not. The home screen shows only MODULES. */
 export const ALL_MODULES: readonly ModuleInfo[] = ALL

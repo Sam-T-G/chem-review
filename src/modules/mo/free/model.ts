@@ -371,8 +371,8 @@ export type FreePair = {
 export const MIDDLE = 2.2
 export const FAR = 3.4
 /** The last bonded ground state the pair view drew, so a charge change within one element moves the distance by
- *  0.2 d per unit of bond order (S22 "Larger bond order = shorter bond", within one element; Q37: the course model
- *  is kept even where measured lengths disagree, C2 vs C2⁻). */
+ *  0.2 d per unit of bond order (S22 "Larger bond order = shorter bond", within one element), except carbon, whose
+ *  distance holds (W6 chemistry minor 4: measured C2⁻ is longer than C2). */
 export type PairMemo = { el: MoAtom; bondOrder: number; distance: number } | null
 
 export function freePair(r: FreeRead, memo: PairMemo, solved: readonly string[]): { pair: FreePair; memo: PairMemo } {
@@ -382,7 +382,9 @@ export function freePair(r: FreeRead, memo: PairMemo, solved: readonly string[])
   if (r.bondOrder <= 0) return { pair: { look: 'apart', distance: FAR, bondOrder: null, magnet: null, scale: false }, memo: { el, bondOrder: 0, distance: FAR } }
   // an element change, or any change up from bond order 0, starts at the middle distance (§9.1, gate R3-M4)
   const from = memo && memo.el === el && memo.bondOrder > 0 ? memo : null
-  const raw = from ? from.distance - 0.2 * (r.bondOrder - from.bondOrder) : MIDDLE
+  // W6-C (chemistry review minor 4, lead 2026-12-09): carbon keeps its distance, since NIST measures C2- (bond order
+  // 2½) longer than C2 (1.26821 vs 1.24253 Å; SOURCES-2026-11-30 Q37) and the course rule would draw it shorter
+  const raw = from ? (el === 'C' ? from.distance : from.distance - 0.2 * (r.bondOrder - from.bondOrder)) : MIDDLE
   const distance = Math.round(raw * 100) / 100
   // before L13 the pair stays at the middle distance, so it never answers L13's shortest or longest bond; the memo still
   // moves, so the distances are right once L13 is finished (code r2 R2-M1)

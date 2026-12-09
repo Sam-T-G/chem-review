@@ -1568,18 +1568,18 @@ describe('M-MAP fix round 1: the gate and the map', () => {
   // MF5 (lead, code review r2 debt): the stop line names where the student starts, not a lesson that teaches the step
   it('learning B3, MF5: the probe lines, by how many lessons the check marked, name the lesson the student starts at', () => {
     const many = probeStop(['L1', 'L2', 'L3'], 'Bond order', 'L4')
-    expect(text(many.word, many.slots)).toBe('Your first try at Bond order was wrong, so the check stopped there. The check marked Lessons 1 to 3 finished. You start at Lesson 4: Bond order.')
+    expect(text(many.word, many.slots)).toBe('Your first try at Bond order was wrong, so the check stopped there. The check marked Lessons 1 to 3 finished. You start at Lesson 4, Bond order.')
     const one = probeStop(['L1'], 'Fill', 'L3')
-    expect(text(one.word, one.slots)).toBe('Your first try at Fill was wrong, so the check stopped there. The check marked Lesson 1 finished. You start at Lesson 3: Fill the levels.')
+    expect(text(one.word, one.slots)).toBe('Your first try at Fill was wrong, so the check stopped there. The check marked Lesson 1 finished. You start at Lesson 3, Fill the levels.')
     const none = probeStop([], 'Count', 'L1')
-    expect(text(none.word, none.slots)).toBe('Your first try at Count was wrong, so the check stopped there. You start at Lesson 1: In phase or out of phase.')
+    expect(text(none.word, none.slots)).toBe('Your first try at Count was wrong, so the check stopped there. You start at Lesson 1, In phase or out of phase.')
     expect(WORDS['w.map.probe.intro']).not.toMatch(/lesson that teaches it/)
     // the names a miss can give its step: every probe test has one, items and G3c included
     for (const pr of PROBES) for (const t of probeTests(pr, (l) => l[0]!)) expect(text(probeStepName(t)), `${pr.id} ${t.entry} ${t.step}`).not.toMatch(/^\[/)
     expect(text(probeStepName({ entry: 'o2-p1', step: 'G3c', owner: 'L12', gates: ['L12'], place: 0 }))).toBe('adding or taking away an electron')
     expect(WORDS['w.map.probe.intro']).toBeTruthy()
     expect(WORDS['w.map.again.why']).toBeTruthy()
-    expect(WORDS['w.map.aria.afterready']).toBe('Ready check finished. The Start button now opens Lesson 1: In phase or out of phase.')
+    expect(WORDS['w.map.aria.afterready']).toBe('Ready check finished. The Start button now opens Lesson 1, In phase or out of phase.')
     expect(WORDS['w.map.howto']).toBe('Tap Start or any lesson to open it. With a keyboard, press Tab to reach a lesson and Enter to open it.')
     expect(WORDS['w.map.aria.finished']).toBeUndefined()
   })
@@ -1632,7 +1632,7 @@ describe('M-MAP must-fix round (lead 2026-11-29)', () => {
       const out = text(id, { N: 4, N2: 5, N3: 6, title: 'Unpaired electrons', tab: 'Practice' })
       expect(out, id).not.toMatch(/^\[w\./)
     }
-    expect(text('w.map.aria.afterlesson', { N: 4, N2: 5, title: 'Unpaired electrons' })).toBe('Lesson 4 finished. The Start button now opens Lesson 5: Unpaired electrons.')
+    expect(text('w.map.aria.afterlesson', { N: 4, N2: 5, title: 'Unpaired electrons' })).toBe('Lesson 4 finished. The Start button now opens Lesson 5, Unpaired electrons.')
   })
   it('MF7: a miss with the whole block already finished goes on to the next probe; after the last, the no-lesson stop line', () => {
     const p1 = PROBES[0]!
@@ -2661,5 +2661,293 @@ describe('M-SRC: G5.2 right lines and the magnet on the panel head (SOURCES §Q3
     // a species with a bond still gets its magnet (L5 independent H2+: short; L14 N2: short)
     expect(shotVersion(ask, { lesson: 'L5', phase: 'independent', context: 'step', species: 'H2+', step: 'G5.2' }, 'full')).toMatchObject({ play: 'H7', part: 'magnet', version: 'short' })
     expect(shotVersion(ask, { lesson: 'L14', phase: 'independent', context: 'step', species: 'N2', step: 'G5.2' }, 'full')).toMatchObject({ play: 'H7', part: 'magnet', version: 'short' })
+  })
+})
+// ---- W6-C (W6-L25; w5-mmap-code.md r2 item 5): L7's end line says the period 2 diagram, so it names only period 2
+// species even when the run's spiral brought He2 or H2- back
+describe('W6-C: L7\'s end line names period 2 species only', () => {
+  it('drops the spiral\'s period 1 species, and falls back to the pool when nothing else is left', () => {
+    expect(endLine('L7', ['li2', 'he2', 'be2', 'h2-m1'])).toEqual({ word: 'w.l7.end', slots: { 'S list': 'Li2 and Be2' } })
+    expect(endLine('L7', ['he2']).slots['S list']).not.toMatch(/He2|H2/)
+  })
+})
+// ---- end W6-C
+
+// ---- W6-A (package A, guided-phone) -------------------------------------------------------------------------------
+// W6-L06 (PM-2026-12-06-mright §F, w5-mright-code-r2 side note): a guided board judged right is done. Undo, Clear and
+// taking an electron off change nothing on it, and its undo steps are gone, so the dock's Undo is off.
+describe('W6-A W6-L06: a guided board judged right keeps its electrons', () => {
+  it('G3 (L5 H2): after the right fill, Undo, Clear and a removal change nothing and no undo step is left', () => {
+    let s = toStep(at('L5', 'h2'), 'G3')
+    const f = moFill(A.speciesOf(s)!).fill
+    for (const [k, e] of Object.entries(f)) for (let i = 0; i < (e?.length ?? 0); i++) s = A.addElectron(s, k as never)
+    expect(s.history.length).toBeGreaterThan(0)
+    s = A.answer(s, { step: 'G3' }, { kind: 'fill', fill: s.board.placed })
+    expect(s.answers.G3?.right).toBe(true)
+    expect(s.step).toBe('G3')
+    expect(s.history).toEqual([])
+    expect(A.undo(s)).toBe(s)
+    expect(A.clearBoard(s)).toBe(s)
+    expect(A.removeElectron(s, 'sigma1s')).toBe(s)
+  })
+  it('G3c (L12 O2 2+): after the first right removal, Undo cannot put that electron back', () => {
+    let s = at('L12', 'o2-p2')
+    const hook = A.openPrediction(s)
+    if (hook) s = A.commitHook(s, hook.choices[0]!.value)
+    s = toStep(s, 'G3c.move')
+    const before = s
+    s = A.removeElectron(s, 'pi2p-star-y')
+    s = A.answer(s, { step: 'G3c.move' }, { kind: 'change', delta: -1, level: A.changedLevel(before.board.placed, s.board.placed)! })
+    expect(s.answers['G3c.move']?.parts?.e1?.right).toBe(true)
+    expect(A.undo(s)).toBe(s)
+  })
+})
+
+// W-MO-40 (BUILD-LOG M-SRC open item; wrong-ideas.md X-M10): W-MO-40's picture is the board's H7 magnet, which
+// ui/panel.ts plays when G5.2 settles (a wrong pick hands the answer over, so it settles too). No card renderer draws
+// kind 'magnet', so the card names it only where that shot plays: never on bond order 0 (BOND_ORDER_0_MAGNET).
+describe('W6-A W-MO-40: the paramagnetic/diamagnetic card names the magnet only where the magnet plays', () => {
+  it('every pool species: picture kind magnet exactly when the bond order is above 0, and the shot plays there', async () => {
+    const { pickCard } = await import('../src/modules/mo/coach')
+    const { MO_WORKED, speciesOf: poolSpecies } = await import('./mo-pool')
+    const ask = { shot: 'H7' as ShotId, part: 'magnet' }
+    for (const r of MO_WORKED) {
+      const s = poolSpecies(r)
+      const card = pickCard({ face: 'G5.2', s, ideas: ['terms-swapped'] })
+      expect(card.id, r.id).toBe('W-MO-40')
+      const plays = shotVersion(ask, { lesson: 'L14', phase: 'independent', context: 'step', species: r.id, step: 'G5.2' }, 'full').play !== null
+      expect(plays, `${r.id}: H7.magnet plays`).toBe(moFill(s).bondOrder > 0)
+      expect(card.picture?.kind === 'magnet', `${r.id}: card picture`).toBe(plays)
+    }
+  })
+})
+
+// w6-words B1 (ARIA-1) and B3 (X-08): coach lines read while an answer is open
+describe('W6-A w6-words B1, B3: G5 and G4.2 coach lines', () => {
+  it('B1: L10 O2 W-MO-37 try 1 names the no-marks pick, hands back a question, and names no count, no π*2p, no ring on a level', async () => {
+    const { pickCard } = await import('../src/modules/mo/coach')
+    const { S: poolS } = await import('./mo-pool')
+    const card = pickCard({ face: 'G5.1', s: poolS('O2'), ideas: ['even-means-paired'], predictedPaired: true })
+    expect(card.id).toBe('W-MO-37')
+    const lines = [card.try1.what, card.try1.why, card.try1.ask].join(' ')
+    expect(card.try1.what).toMatch(/unmarked/)
+    expect(card.try1.ask).toMatch(/\?$/)
+    expect(lines).not.toMatch(/\d unpaired|π\*2p|unpaired electrons, and/)
+    expect(card.picture?.levels ?? []).toEqual([])
+  })
+  it('B3: a count of the diagram\'s electrons is called valence electrons (B2 6, N2+ 9, O2 12)', async () => {
+    const { pickCard } = await import('../src/modules/mo/coach')
+    const { S: poolS } = await import('./mo-pool')
+    const b2 = pickCard({ face: 'G5.2', s: poolS('B2'), ideas: ['even-means-paired'] })
+    expect(b2.try1.what).toBe('B2 has 6 valence electrons, an even number, and 2 of them are still unpaired.')
+    const n2p = pickCard({ face: 'G5.2', s: poolS('N2+'), ideas: ['odd-can-be-paired'] })
+    expect(n2p.try1.what).toMatch(/has 9 valence electrons, an odd number\./)
+    const o2 = pickCard({ face: 'G4.2', s: poolS('O2'), ideas: ['antibonding-added'], nb: 12, na: 0 })
+    expect(o2.id).toBe('W-MO-30')
+    expect(o2.try1.what).toBe("12 is all of O2's valence electrons.")
+  })
+})
+
+// w6-chem F1, F2 (lead rulings 2026-12-09): on a series that mixes elements (Li2, Be2+, Be2 in L13 and L14), bond
+// order does not rank measured bond strength (CRC: Be2+ 196 kJ/mol, Li2 105), and no source ranks length across
+// elements (mo.ts I-03). G7.2 asks for the bond order's prediction (OpenStax 2e ch 8 Q41c) and every line that states
+// a member's result says it is that prediction; the summary claims no length.
+describe('W6-A w6-chem F1, F2: G7.2 on the mixed series asks and answers as the bond order\'s prediction', () => {
+  const plain = (h: string) => h.replace(/<\/?(sub|sup)[^>]*>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
+  const sentences = (h: string) => plain(h).split(/(?<=[.?!])\s+/).map((x) => x.trim()).filter(Boolean)
+  const member = /\b(Li2|Be2)/
+  // (a line naming the student's own pick, "For the strongest bond you picked Be2+, ...", states no result)
+  const states = (x: string) => member.test(x) && /strong|stable|short|long/i.test(x) && !/you picked/.test(x)
+  // a repeated wrong pick is not a new try, so each path alternates; three cards hand the answer over on try 2
+  const paths: Record<string, string[]> = { right: [], 'be2-p1': ['be2-p1', 'be2', 'be2-p1', 'be2'], be2: ['be2', 'be2-p1', 'be2', 'be2-p1'], once: ['be2-p1', 'li2', 'be2'] }
+  it('every question, coach line, right line and the summary that names a member\'s strength or stability says "predict"; no length line', () => {
+    const seen: string[] = []
+    for (const [name, wrongs] of Object.entries(paths)) {
+      let s = toStep(at('L13', 'series:li2,be2-p1,be2'), 'G7.2')
+      expect(A.g72Parts(A.seriesOf(s)!)).toEqual(['b', 'c'])
+      for (let i = 0; i < 12 && !A.settled(s.answers['G7.2']); i++) {
+        seen.push(...sentences(panelHtml(s)))
+        const w = wrongs.shift()
+        s = A.answer(s, { step: 'G7.2' }, pick(w ?? 'li2'))
+        seen.push(...sentences(panelHtml(s)))
+      }
+      seen.push(...sentences(panelHtml(s)))
+    }
+    const qs = seen.filter((x) => /^Which one/.test(x))
+    expect(qs.length).toBeGreaterThan(0)
+    expect([...new Set(qs.filter((x) => !/predict/.test(x)))]).toEqual([])
+    expect([...new Set(seen.filter((x) => states(x) && !/predict/.test(x)))]).toEqual([])
+    expect([...new Set(seen.filter((x) => member.test(x) && /shortest|longest|shorter|longer/.test(x)))]).toEqual([])
+  })
+})
+describe('W6-A w6-chem F1: every G7.2 coach card on a mixed-element list states a member\'s strength or stability as the prediction', () => {
+  it('guided and practice lists (Li2, Be2+, Be2; Be2, Li2), parts b and c, every card and collision at every try', async () => {
+    const { CARDS, COLLISIONS, FALLBACKS, coachShown } = await import('../src/modules/mo/coach')
+    const { moKey } = await import('../src/chem/mo')
+    const lists = [['li2', 'be2-p1', 'be2'], ['be2', 'li2']].map((l) => l.map(sp))
+    const bad = new Set<string>()
+    const ideaSets = [...Object.keys(CARDS).filter((k) => k.endsWith('@G7.2')).map((k) => [k.split('@')[0]!]), ...COLLISIONS.filter((c) => c.face === 'G7.2').map((c) => [...c.ideas]), []]
+    for (const list of lists) for (const part of ['b', 'c'] as const) for (const X of list) for (const ideas of ideaSets) {
+      const c = { face: 'G7.2' as const, s: list[0]!, ideas: ideas as never[], list, part, given: moKey(X) }
+      for (const n of [1, 2, 3]) {
+        let shown: { lines: string[] } | null = null
+        try { shown = coachShown(c, n, list.length) } catch { shown = null }
+        for (const line of shown?.lines ?? []) for (const x of line.split(/(?<=[.?!])\s+/)) if (/\b(Li2|Be2)/.test(x) && /strong|weak|stab/i.test(x) && !/predict|you picked/.test(x)) bad.add(x)
+      }
+    }
+    void FALLBACKS
+    expect([...bad]).toEqual([])
+  })
+})
+
+// w6-code #10: G6's superscript button names its number once set ("not set" only while it is "?")
+describe('W6-A w6-code #10: a G6 superscript says its number to a screen reader', () => {
+  it('L11 O2 G6 asked: a term with 2 reads "Number of electrons in σ2s, 2"; an unset one reads "not set"', () => {
+    let s = toStep(at('L11', 'o2'), 'G6')
+    s = A.setDraft(s, { step: 'G6' }, { kind: 'config', terms: [{ level: 'sigma2s', count: 2 }, { level: 'sigma2s-star', count: null }] })
+    const h = panelHtml(s)
+    expect(h).toMatch(/aria-label="Number of electrons in σ2s, 2"/)
+    expect(h).toMatch(/aria-label="Number of electrons in σ\*2s, not set"/)
+  })
+})
+
+// w6-code #6: the painter gives focus back only to a control with the same data-key after a redraw
+describe('W6-A w6-code #6: every guided panel control has a data-key, one per control', () => {
+  it('each step of L11 O2 and L13\'s B2/B2+ series, painted through withKeys', async () => {
+    const { withKeys } = await import('../src/modules/mo/ui/panel')
+    const seen: string[] = []
+    for (const [lesson, entry] of [['L11', 'o2'], ['L13', 'series:b2,b2-p1'], ['L12', 'o2-p1']] as const) {
+      let s = at(lesson, entry)
+      const hook = A.openPrediction(s)
+      if (hook) s = A.commitHook(s, hook.choices[0]!.value)
+      for (let i = 0; i < 60 && s.entry === entry; i++) {
+        const h = withKeys(panelHtml(s))
+        const tags = [...h.matchAll(/<(button|input)\b[^>]*data-act="[^"]*"[^>]*>/g)].map((m) => m[0])
+        const keys = tags.map((t) => /data-key="([^"]*)"/.exec(t)?.[1])
+        expect(keys.filter((k) => !k), `${entry} ${s.step}`).toEqual([])
+        const dup = keys.filter((k, j) => keys.indexOf(k) !== j)
+        expect(dup, `${entry} ${s.step}: ${dup.join()}`).toEqual([])
+        seen.push(...(keys as string[]))
+        s = rightMove(s)
+      }
+    }
+    expect(seen).toContain('inc:bond-order::')
+  })
+})
+
+// w6-words M7 (coach-draft r1 B8): W-MO-48's three-card try 1 names what the student picked and as what
+describe('W6-A w6-words M7: W-MO-48 try 1 names the pick', () => {
+  it('O2 2+, O2, O2 2-: O2 2+ picked as the longest bond; O2 2- picked as the strongest', async () => {
+    const { pickCard } = await import('../src/modules/mo/coach')
+    const list = ['o2-p2', 'o2', 'o2-m2'].map(sp)
+    const d = pickCard({ face: 'G7.2', s: list[0]!, ideas: ['length-backwards'], list, part: 'd', given: 'o2-p2' })
+    const b = pickCard({ face: 'G7.2', s: list[0]!, ideas: [], list, part: 'b', given: 'o2-m2' })
+    expect(d.id).toBe('W-MO-48')
+    expect(d.try1.what).toMatch(/^For the longest bond you picked O2\^2\+, and O2\^2\+ has the highest bond order of the three\.$/)
+    expect(b.id).toBe('W-MO-48')
+    expect(b.try1.what).toMatch(/^For the strongest bond you picked O2\^2\S, and it has the lowest bond order of the ones that bond\.$/)
+  })
+})
+
+// GD7 (PM-2026-11-28-mguided §F): the phone's compact rail and narrow head hide step names from sight only; a screen
+// reader still reads every step's name (display: none took them out of the accessibility tree)
+describe('W6-A GD7: compact rail names stay readable', () => {
+  it('no rail name rule in mo.css uses display: none', () => {
+    const css = readFileSync(join(__dirname, '../src/modules/mo/mo.css'), 'utf8')
+    const bad = css.split('\n').filter((l) => /\.mo-rail[^{]*\bem\s*\{[^}]*display:\s*none/.test(l))
+    expect(bad).toEqual([])
+  })
+})
+
+// GD2 (PM-2026-11-28-mguided §F): H7's spotlight keeps the π*2p level's bars and label lit, not only its electrons
+describe('W6-A GD2: H7\'s spotlight leaves the π*2p row lit', () => {
+  it('the pi spotlight never dims the whole diagram svg; it dims every row but pi2p-star', () => {
+    const css = readFileSync(join(__dirname, '../src/modules/mo/mo.css'), 'utf8')
+    const dim = css.split('\n').find((l) => /\{ opacity: 0\.45; transition/.test(l) && l.includes('data-mo-spot'))!
+    const sels = dim.slice(0, dim.indexOf('{')).split(',').map((x) => x.trim())
+    expect(sels).not.toContain('.mo[data-mo-spot] .mo-board svg.mo-diagram')
+    expect(sels).toContain(".mo[data-mo-spot='pi'] .mo-board svg.mo-diagram > g[data-row]:not([data-level='pi2p-star'])")
+  })
+})
+
+// w6-code #22: G1b's typed box is named by the same question the panel shows, the charge included on an ion
+describe('W6-A w6-code #22: G1b\'s box names the ion\'s charge', () => {
+  it('L12 O2+ G1b: the input\'s aria-label is the ion prompt', () => {
+    let s = at('L12', 'o2-p1')
+    const hook = A.openPrediction(s)
+    if (hook) s = A.commitHook(s, hook.choices[0]!.value)
+    s = toStep(s, 'G1b')
+    expect(panelHtml(s)).toMatch(/<input[^>]*data-act="type"[^>]*aria-label="[^"]*charge[^"]*"/)
+  })
+})
+
+// W6-L41 (give-away ruling, lead 2026-12-09): G4.1's per-level line ("σ2s has no star, so it's bonding ...") hands over
+// the rest of the sort when it shows after the first drop. It is held until the sort is done; then one line states the rule.
+describe('W6-A W6-L41: G4.1 states the star rule once, when the sort is done', () => {
+  it('L7 O2 G4.1 settled: the step\'s why-line is the one rule line, naming no level', async () => {
+    const { rightWhy } = await import('../src/modules/mo/ui/panel')
+    let s = toStep(at('L7', 'o2'), 'G4.1')
+    for (let i = 0; i < 20 && !A.settled(s.answers['G4.1']); i++) s = rightMove(s)
+    expect(A.settled(s.answers['G4.1'])).toBe(true)
+    const line = rightWhy(s, 'G4.1')
+    expect(line).toBe(text('w.right.g4-1.done'))
+    expect(line).not.toMatch(/σ|π/)
+  })
+})
+
+// RD2 (PM-2026-12-06-mright §D): G7.2's stacked right lines never open with the same words
+describe('W6-A RD2: G7.2\'s right lines start differently', () => {
+  it('O2 2+, O2, O2 2- run right: no two of the right lines share their first six words', () => {
+    let s = toStep(at('L13', 'series:o2-p2,o2,o2-m2'), 'G7.2')
+    for (let i = 0; i < 12 && !A.settled(s.answers['G7.2']); i++) s = A.answer(s, { step: 'G7.2' }, rightAnswer(s))
+    const lines = [...panelHtml(s).matchAll(/data-k="g72-r-[a-z0-9]+"[^>]*>[\s\S]*?<span>([\s\S]*?)<\/span><\/p>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, '').split(/\s+/).slice(0, 6).join(' '))
+    expect(lines.length).toBeGreaterThan(2)
+    expect(lines.filter((x, i) => lines.indexOf(x) !== i)).toEqual([])
+  })
+})
+
+// W6-L14 (BUILD-LOG:248, package C's note): O2's bond order answered 4. The engine names two mistakes there (4 is 8 − 4
+// not halved, and 4 is half of the 8 bonding electrons with the antibonding ones left out); the card's reason must fit
+// whichever it was, and never state a false count
+describe('W6-A W6-L14: O2 with bond order 4 gets a card whose reason is true for its mistake', () => {
+  it('the card for O2 and 4 names no count that is not O2\'s', async () => {
+    const { pickCard } = await import('../src/modules/mo/coach')
+    const { checkBondOrder } = await import('../src/chem/mo-assess')
+    const o2 = sp('o2')
+    const ck = checkBondOrder(o2, 4)
+    if (ck.right) throw new Error('4 judged right on O2')
+    const card = pickCard({ face: 'G4.3', s: o2, ideas: ck.ideas, facts: ck.facts, given: 4 })
+    expect(ck.ideas).toEqual(expect.arrayContaining(['antibonding-ignored', 'not-halved']))
+    expect(card.try1.why).not.toMatch(/is a number of electrons/)
+    expect(card.try1.why).toMatch(/antibonding/)
+    expect(card.try1.why).toMatch(/pairs/)
+    expect(card.try1.ask).toMatch(/antibonding/)
+    expect(card.try1.ask).toMatch(/pairs/)
+    expect([card.try1.why, card.try1.ask].join(' ')).not.toMatch(/\b2\b/)
+  })
+})
+
+// w6-code #17: a charge step in free build takes electrons off in the order the board shows (the what-if switch's)
+describe('W6-A w6-code #17: pickFree keeps the shown order', () => {
+  it('C2 filled in the swapped order (σ2p below π2p), then C2+: the electron comes off π2p, not σ2p', () => {
+    let s = A.setMode(initialState('build'), 'build')
+    s = A.pickFree(s, 'c2')
+    const steps = A.freeFillSteps(s, 'unmixed')
+    s = steps[steps.length - 1]!
+    expect(s.board.placed.sigma2p?.length).toBe(2)
+    const out = A.pickFree(s, 'c2-p1', 'unmixed')
+    expect(out.board.placed.sigma2p?.length).toBe(2)
+    expect((out.board.placed['pi2p-y']?.length ?? 0) + (out.board.placed['pi2p-z']?.length ?? 0)).toBe(1)
+  })
+})
+
+// ---- W6 fix-map (w6-design.md major 9): the L14 lineup picture's pairs never overlap and stay in the 240 box
+describe('W6 fix-map: the map\'s lineup picture keeps its ten pairs apart', () => {
+  it('each pair (both balls, left to right) clears its neighbours in the row and stays inside the box', () => {
+    const atoms = [...mapPicture('L14', ALL14).matchAll(/class="mo-mp-atom" style="left:([\d.e-]+)%;top:([\d.e-]+)%;width:([\d.e-]+)%/g)].map((m) => ({ l: (Number(m[1]) / 100) * 240, t: Math.round((Number(m[2]) / 100) * 140), w: (Number(m[3]) / 100) * 240 }))
+    expect(atoms).toHaveLength(20)
+    const pairs = Array.from({ length: 10 }, (_, k) => ({ l: atoms[2 * k]!.l, r: atoms[2 * k + 1]!.l + atoms[2 * k + 1]!.w, t: atoms[2 * k]!.t }))
+    for (const p of pairs) expect(p.l >= 0 && p.r <= 240, `${p.l} to ${p.r}`).toBe(true)
+    for (let k = 1; k < 10; k++) if (pairs[k]!.t === pairs[k - 1]!.t) expect(pairs[k]!.l - pairs[k - 1]!.r, `pair ${k}`).toBeGreaterThanOrEqual(8)
   })
 })

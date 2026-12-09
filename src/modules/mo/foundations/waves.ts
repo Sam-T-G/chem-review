@@ -10,17 +10,20 @@ import { createSparks, sparkCount } from '../../../kit/sparks-dom'
 import { color, motion } from '../../../theme/tokens'
 import type { State } from '../actions'
 import { ms } from '../timing'
-import { roundOf, type CueSpec, type Env, type Stage } from './env'
+import { attr, focusWhenShown, refocusChip, roundOf, type CueSpec, type Env, type Stage } from './env'
 import { discGlyphSvg, discHtml, lobe, lobeGlyph, orbitalLabel, profilePath, sumPath, waveShade, wavePath } from './look'
 import { h4Frame, h4Html } from './h4'
 import { foundPick, runFilm, span, type FoundShot } from './shot'
 
 const SPOTS = ['left-nucleus', 'halfway', 'right-nucleus', 'past-right'] as const
+/** The tapped spot's verdict marks (W6 FD10): a check for right, a cross for wrong; mo.css shows the one that applies. */
+const VERDICT_MARKS = '<svg class="mo-faxis-mark" data-mark="right" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path d="M4.5 9.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="mo-faxis-mark" data-mark="wrong" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path d="M5.5 5.5l7 7M12.5 5.5l-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>'
 const SPOT_WORD = { 'left-nucleus': 'w.f1-5.target.left', halfway: 'w.f1-5.target.half', 'right-nucleus': 'w.f1-5.target.right', 'past-right': 'w.f1-5.target.past' } as const
 const n = (x: number) => Math.round(x * 100) / 100
 /** The token curves the films run on (MO8; design r1: no linear moves). */
 const EASE = curveOf(motion.ease.ease)
 const SPRING = curveOf(motion.ease.spring)
+const MOVE = curveOf(motion.ease.move)
 /** Ids for the sign shading's clip paths, unique in the page. */
 let clipId = 0
 /** Under this |cos| the free sum counts as flat and its flat line shows. */
@@ -36,6 +39,16 @@ export function createWaves(env: Env): Stage {
   let host: HTMLElement | null = null
   let W = 600
   let rowH = 120
+  /** W6 design major 8: the Waves tab on a phone packs its rows, the H pair and "Flip the sign" into the
+   *  board's height (part.ts fitPhone: the viewport less 254 px), so both atoms and the button show as the tab opens.
+   *  Under 654 px tall the outline profile gives way (each phone's budget: 294 px at 375 x 548, 410 at 390 x 664).
+   *  Held sideways (under 500 px tall: the board's column, about 277 px at 844 x 340) the rows are 36 px and the button
+   *  sits at the right end of the pair's axis, with the atoms kept clear of it (far 30% of the width, not 36%). */
+  let tight = false
+  let side = false
+  const TIGHT = { rowShort: 40, rowSide: 36, row: 56, viewH: 88, D: 56, profH: 56, profFrom: 654, farSide: 0.3 }
+  /** How far apart the nuclei start, the drag's full travel (nucleiX, the atom drag). */
+  const farX = () => Math.min(W * (side ? TIGHT.farSide : 0.36), 260)
   /** Wave B's offset in px (F1-2, the Waves tab), and the atoms' distance as a share of far (F1-3, the Waves tab). */
   let offset = 0
   let gap = 1
@@ -81,13 +94,15 @@ export function createWaves(env: Env): Stage {
     const dots = live === 'add' || live === 'cancel'
     const dot = (k: string) => (dots ? `<span class="mo-frdot" data-dot="${k}" aria-hidden="true"></span>` : '')
     const rowA = well('a', svg('', mid + shade(A) + line(A, '', color.ink, stroke)) + dot('a'))
-    const rowB = well('b', `<div class="mo-fwave-b" data-cue="wave:b" style="transform:translateX(${n(offset)}px)">${svg('', mid + shade(A, true) + line(A, '', color.ink, stroke))}</div><span class="mo-fsnap" aria-live="polite"></span>${dot('b')}`)
+    // W6 code review blocker 1: while F1-2's drag is open wave B is a slider a keyboard can reach (onKey moves it)
+    const keyB = !thumb && s.screen === 'F1-2' && a.openPart(s)?.id === 'drag' ? ` tabindex="0" role="slider" data-kbd="wave-b" aria-label="${attr(w.text('w.f1.row.b'))}" aria-valuetext="${attr(snapWord() || w.text('w.fo.f1-2.aria.between'))}"` : ''
+    const rowB = well('b', `<div class="mo-fwave-b" data-cue="wave:b"${keyB} style="transform:translateX(${n(offset)}px)">${svg('', mid + shade(A, true) + line(A, '', color.ink, stroke))}</div><span class="mo-fsnap" aria-live="polite"></span>${dot('b')}`)
     let sum = ''
     if (masked(s, 'sum') || live === 'none') sum = well('sum', `<span class="mo-fq">?</span>`, 'data-masked="sum"')
     else {
       const c = Math.cos((Math.PI * 2 * offset) / lam / 2)
       const tx = offset / 2 + (c < 0 ? lam / 2 : 0)
-      const body = live === 'cancel' ? `${mid}<line x1="0" x2="${W}" y1="${rowH / 2}" y2="${rowH / 2}" stroke="${color.grapeDeep}" stroke-width="5" stroke-linecap="round"/>` : `<g class="mo-fsum${live === 'free' && Math.abs(c) < SIGN_LOW ? ' is-low' : ''}" style="transform:translateX(${n(live === 'free' ? tx : 0)}px) scaleY(${n(live === 'free' ? Math.abs(c) : 1)});--sy:${n(live === 'free' ? Math.max(0.01, Math.abs(c)) : 1)}">${shade(A * 2, live === 'free')}${line(A * 2, 'mo-fsum-line', color.grapeDeep, 5)}</g>`
+      const body = live === 'cancel' ? `${mid}<line x1="0" x2="${W}" y1="${rowH / 2}" y2="${rowH / 2}" stroke="${color.grapeDeep}" stroke-width="5" stroke-linecap="round"/>` : `<g class="mo-fsum${live === 'free' && Math.abs(c) < SIGN_LOW ? ' is-low' : ''}" style="transform:translateX(${n(live === 'free' ? tx : 0)}px) scaleY(${n(live === 'free' ? Math.abs(c) : 1)});--sy:${n(live === 'free' ? Math.max(0.01, Math.abs(c)) : 1)}">${shade(A * 2, true)}${line(A * 2, 'mo-fsum-line', color.grapeDeep, 5)}</g>`
       // the butter glow behind the sum's peaks (F1-1 C: 0 → 0.8 → 0.3); it rests at 0.3 in the end frame
       const glow = live === 'add' ? `<span class="mo-fglow" aria-hidden="true"></span>` : ''
       // where the free sum scales to nothing (peak to trough) the flat result line stays drawn, as 'cancel' draws it
@@ -95,31 +110,33 @@ export function createWaves(env: Env): Stage {
       const flatLine = live === 'free' ? `<rect class="mo-fsumflat" x="0" y="${rowH / 2 - 2.5}" width="${W}" height="5" rx="2.5" fill="${color.grapeDeep}" opacity="${Math.abs(c) < FLAT ? 1 : 0}"/>` : ''
       sum = well('sum', `${glow}${svg('mo-fsumsvg', (live === 'cancel' ? '' : mid) + flatLine + body)}<span class="mo-fcover" aria-hidden="true"></span><span class="mo-fcursor" aria-hidden="true"></span>${dot('sum')}${dots ? '<span class="mo-frtick" aria-hidden="true"></span>' : ''}`)
     }
+    // (W6 FD9: the sum row's name sits at the bottom left, mo.css, so its + marks need no room under the name)
     // every well is W wide, the masked one too (design r1)
     return `<div class="mo-frows${frozen(s) ? ' is-frozen' : ''}" style="--row:${rowH}px;--w:${W}px">${rowA}${rowB}${sum}</div>`
   }
 
   // ---- the orbital view (F1-3 on, F1-I, the Waves tab)
-  const discD = () => (env.phone() ? 70 : 96)
+  const discD = () => (tight ? TIGHT.D : env.phone() ? 70 : 96)
   function nucleiX(): [number, number] {
     const mid = W / 2
     const bond = discD() * 0.9
-    const far = Math.min(W * 0.36, 260)
+    const far = farX()
     const half = (bond + (far - bond) * gap) / 2
     return [mid - half, mid + half]
   }
   function orbitalHtml(s: State, o: { profile: boolean; flip: boolean; signs: readonly [1 | -1, 1 | -1]; drag: boolean; targets: boolean; bonded: boolean }): string {
     const [x1, x2] = nucleiX()
     const D = discD()
-    const viewH = env.phone() ? 170 : 220
-    const profH = env.phone() ? 96 : 140
+    const viewH = tight ? TIGHT.viewH : env.phone() ? 170 : 220
+    const profH = tight ? TIGHT.profH : env.phone() ? 96 : 140
+    const profile = o.profile && (!tight || window.innerHeight >= TIGHT.profFrom)
     const sign = (v: 1 | -1) => (v === 1 ? '+' : '-')
     // each atom in two layers: the disc (its fill and sign) under the density, the face above it (design r2)
     const atom = (side: 'left' | 'right', x: number, v: 1 | -1) =>
       `<div class="mo-fatomslot" data-side="${side}" style="transform:translateX(${n(x - D / 2)}px)">${discHtml(sign(v), D, false)}</div>`
     // the face and the disc's sign badge sit above the density, so every + and − reads at full ink (PM-2026-11-28 C2)
     const face = (side: 'left' | 'right', x: number, v: 1 | -1) =>
-      `<div class="mo-fatomslot mo-fface" data-side="${side}" ${side === 'right' && o.drag ? 'data-cue="atom:right"' : ''} style="transform:translateX(${n(x - D / 2)}px);width:${D}px;height:${D}px">${discGlyphSvg(sign(v), D)}<span class="mo-fball" data-bob>${ball('H')}</span></div>`
+      `<div class="mo-fatomslot mo-fface" data-side="${side}" ${side === 'right' && o.drag ? 'data-cue="atom:right"' : ''}${side === 'right' && o.drag && s.screen === 'F1-3' ? atomKeys() : ''} style="transform:translateX(${n(x - D / 2)}px);width:${D}px;height:${D}px">${discGlyphSvg(sign(v), D)}<span class="mo-fball" data-bob>${ball('H')}</span></div>`
     const tick = o.bonded ? `<span class="mo-ftick" style="left:${n(W / 2)}px"></span>` : ''
     const density = !masked(s, 'density') && o.bonded ? densityHtml(o.signs) : ''
     const targets = o.targets
@@ -130,12 +147,14 @@ export function createWaves(env: Env): Stage {
           const tk = a.askKey(s.screen === 'F1-I' ? { item: 'F1-I', part: 'q2' } : { screen: 'F1-5', part: 'tap' })
           const tr = s.answers[tk]
           const picked = tr?.answer?.kind === 'taps' && tr.answer.targets.includes(k)
-          const mark = picked ? ` is-picked${env.ui.shown.has(tk) ? (tr!.right ? ' is-right' : ' is-wrong') : ''}` : ''
-          return `<button type="button" class="mo-faxis${mark}" data-axis="${k}" data-cue="axis:${k}" style="left:${n(x)}px;top:${n(viewH / 2 + D / 2 - 4)}px;--up:${n(D / 2 + 4)}px" aria-label="${ctx.words.text(SPOT_WORD[k])}"><i></i><span class="mo-faxis-label">${ctx.words.html(SPOT_WORD[k])}</span></button>`
+          const verdict = picked && env.ui.shown.has(tk) ? (tr!.right ? 'right' : 'wrong') : null
+          const mark = picked ? ` is-picked${verdict ? ` is-${verdict}` : ''}` : ''
+          // W6 FD10: the verdict is also a check or a cross in the ring and in the spot's name, never color alone
+          return `<button type="button" class="mo-faxis${mark}" data-axis="${k}" data-cue="axis:${k}" style="left:${n(x)}px;top:${n(viewH / 2 + D / 2 - 4)}px;--up:${n(D / 2 + 4)}px" aria-pressed="${picked}" aria-label="${attr(spotName(k, verdict))}"><i></i>${VERDICT_MARKS}<span class="mo-faxis-label">${ctx.words.html(SPOT_WORD[k])}</span></button>`
         }).join('')
       : ''
-    const flipBtn = o.flip && !env.ui.busy ? `<button type="button" class="mb-btn mb-btn-soft mo-fflip" data-fact="flip" data-cue="flip" style="left:${n(x2)}px">${ctx.words.html('w.f1-5.btn.flip')}</button>` : ''
-    const prof = o.profile
+    const flipBtn = o.flip && !env.ui.busy ? `<button type="button" class="mb-btn mb-btn-soft mo-fflip${side ? ' is-side' : tight ? ' is-row' : ''}" data-fact="flip" data-cue="flip"${tight ? '' : ` style="left:${n(x2)}px"`}>${ctx.words.html('w.f1-5.btn.flip')}</button>` : ''
+    const prof = profile
       ? `<div class="mo-fprof" style="height:${profH}px">` +
         [x1, x2].map((x, i) => `<svg class="mo-fprof-c" data-side="${i ? 'right' : 'left'}" viewBox="0 0 ${W} ${profH}" width="${W}" height="${profH}" style="transform:translateX(${n(x - W / 2)}px) scaleY(${o.signs[i]})" aria-hidden="true"><path d="${profilePath(W, profH, W / 2, D * 0.45, 1)}" fill="none" stroke="${color.ink}" stroke-width="3" stroke-dasharray="${o.bonded ? '6 5' : 'none'}"/></svg>`).join('') +
         // with both signs the same the sum is all above the line: its label sits under the line at the flat right tail, clear
@@ -144,7 +163,15 @@ export function createWaves(env: Env): Stage {
         (!masked(s, 'sum') && o.bonded ? `<svg class="mo-fprof-sum" viewBox="0 0 ${W} ${profH}" width="${W}" height="${profH}" aria-hidden="true"><path d="${sumPath(W, profH, [x1, x2], D * 0.45, o.signs)}" fill="none" stroke="${color.grapeDeep}" stroke-width="4"/></svg><span class="mo-fcover-l" aria-hidden="true"></span><span class="mo-fcover-r" aria-hidden="true"></span>` : '') +
         `<span class="mo-fprof-axis"></span></div>`
       : ''
-    return `<div class="mo-forb${frozen(s) ? ' is-frozen' : ''}" style="height:${viewH}px"><span class="mo-faxisline"></span>${tick}${atom('left', x1, o.signs[0])}${atom('right', x2, o.signs[1])}${density}${face('left', x1, o.signs[0])}${face('right', x2, o.signs[1])}${targets}${flipBtn}</div>${prof}`
+    // tight: the button takes its own row under the pair (inside the view it sat on the right atom)
+    return `<div class="mo-forb${frozen(s) ? ' is-frozen' : ''}${tight ? ' is-tight' : ''}" style="height:${viewH}px"><span class="mo-faxisline"></span>${tick}${atom('left', x1, o.signs[0])}${atom('right', x2, o.signs[1])}${density}${face('left', x1, o.signs[0])}${face('right', x2, o.signs[1])}${targets}${tight && !side ? '' : flipBtn}</div>${prof}${tight && !side ? flipBtn : ''}`
+  }
+  /** W6 code review blocker 1: F1-3's right atom as a slider a keyboard can reach (onKey moves it). */
+  const atomKeys = () => ` tabindex="0" role="slider" data-kbd="atom-right" aria-label="${attr(ctx.words.text('w.fo.f1-3.aria.atom'))}" aria-valuetext="${attr(ctx.words.text(gap < 0.12 ? 'w.fo.f1-3.aria.bond' : 'w.fo.f1-3.aria.apart'))}"`
+  /** A spot's name, with the verdict once it has landed (W6 FD10). */
+  const spotName = (k: (typeof SPOTS)[number], verdict: 'right' | 'wrong' | null) => {
+    const spot = ctx.words.text(SPOT_WORD[k])
+    return verdict ? ctx.words.text(verdict === 'right' ? 'w.fo.f1-5.aria.right' : 'w.fo.f1-5.aria.wrong', { spot }) : spot
   }
   function densityHtml(signs: readonly [1 | -1, 1 | -1]): string {
     const [x1, x2] = nucleiX()
@@ -166,7 +193,9 @@ export function createWaves(env: Env): Stage {
       const body = masks ? `<span class="mo-fq">?</span>` : `<div class="mo-fminiorb">${k === 'added' ? `<span class="mo-fdens mo-foval"></span>` : `<span class="mo-fdens mo-flobe" data-side="left"></span><span class="mo-fdens mo-flobe" data-side="right"></span><span class="mo-fnode"></span>`}</div>`
       const name = named ? `<span class="mo-fname-chip">${ctx.words.html(k === 'added' ? 'w.f1-6.name.bonding' : 'w.f1-6.name.anti').replace(sorting3 ? /, .*$/ : /$^/, '')}</span>` : ''
       const labels = Object.entries(placed).filter(([, to]) => to === k).map(([l]) => chip(l)).join('')
-      return `<div class="mo-fpicture" data-zone="${k}" data-cue="label:${k}">${body}${name}<div class="mo-fplaced">${labels}</div></div>`
+      // W6 code review blocker 2: while a label is picked each picture is a place a keyboard can reach (Enter drops it)
+      const keys = open?.id === 'sort' && env.ui.picked ? ` tabindex="0" role="button" aria-label="${attr(ctx.words.text('w.fo.f1-6.aria.zone', { label: ctx.words.text(`w.f1-6.sort.${env.ui.picked}` as never), name: ctx.words.text(k === 'added' ? 'w.f2-l.label.s' : 'w.f2-l.label.ss') }))}"` : ''
+      return `<div class="mo-fpicture" data-zone="${k}" data-cue="label:${k}"${keys}>${body}${name}<div class="mo-fplaced">${labels}</div></div>`
     }
     // on a phone part 3 folds the 1s pair row and the arrows away (foundations.md §4.3 F1-6 part 3, the fold)
     // the arrows and their labels ("In phase", "Out of phase") name two ways: they draw only after the count is answered
@@ -196,7 +225,9 @@ export function createWaves(env: Env): Stage {
   }
   function pHtml(s: State): string {
     const pair = pairOf(s)
-    const L = env.phone() ? 72 : 100
+    // W6 FD14: end to end the pair spans 4.25 lobe lengths, so on a narrow phone the lobes shrink to keep both outer
+    // ends inside the stage (at 320 wide the outer lobes were clipped)
+    const L = Math.min(env.phone() ? 72 : 100, (W - 8) / 4.25)
     const side = pair.startsWith('side')
     const none = pair === 'none'
     const flip = pair.endsWith('flip')
@@ -220,25 +251,38 @@ export function createWaves(env: Env): Stage {
     const right = none ? orb(xR, 'v', ['-', '+'], 'right') : side ? orb(xR, 'v', rs, 'right') : orb(xR, 'h', rs, 'right')
     const signsL = side ? orbSigns(xL, 'v', ['-', '+']) : orbSigns(xL, 'h', ['+', '-'])
     const signsR = none ? orbSigns(xR, 'v', ['-', '+']) : orbSigns(xR, side ? 'v' : 'h', rs)
-    const reveal = !masked(s, 'density') && revealedP(s)
+    // W6 FD4: at F1-P2's z beat π*2p's density, node, label and "See it in 3D" leave (they deflate while the turn film
+    // starts, foundations.md §4.7 F1-P step 6), so no node line crosses the turned pair
+    const zOn = s.screen === 'F1-P2' && !!s.answers[a.askKey({ screen: 'F1-P2', part: 'z' })]
+    const reveal = !masked(s, 'density') && revealedP(s) && (!zOn || turning)
     const ans = a.pFive(pair as never)
     // the committing pick's density, node or zero outline is in the DOM while its film runs, so the film plays it
     // (design r2); the name and "See it in 3D" wait for the line at C + 120
     const dens = reveal || (filmKey !== null && !masked(s, 'density')) ? pDensity(ans, xL, xR, h, L) : ''
     const label = reveal && !masked(s, 'labels') ? `<span class="mo-fplabel">${orbitalLabel({ sigma: 'σ2p', 'sigma-star': 'σ*2p', pi: 'π2p', 'pi-star': 'π*2p', none: '' }[ans] ?? '', env.phone())}</span>` : ''
     const flipBtn = a.openPart(s)?.id === 'flip' && !env.ui.busy ? `<button type="button" class="mb-btn mb-btn-soft mo-fflip" data-fact="flip" data-cue="flip" style="left:${n(xR)}px">${ctx.words.html('w.f1-5.btn.flip')}</button>` : ''
-    const z = s.screen === 'F1-P2' && s.answers[a.askKey({ screen: 'F1-P2', part: 'z' })] ? `<g class="mo-fz" opacity="1">${orbDiag(xL, h, L)}${orbDiag(xR, h, L)}</g>` : ''
+    // each turned copy keeps its upright original's signs (the top lobe turns to the far one)
+    const z = zOn ? `<g class="mo-fz">${orbTurn(xL, h, L, '-')}${orbTurn(xR, h, L, rs[0])}</g>` : ''
     const see = reveal && (!!s.screen?.startsWith('F1-P') || s.screen === 'L6-pair') && ans !== 'none' && !a.openPart(s)?.kind.includes('ask') ? `<button type="button" class="mb-btn mb-btn-quiet mo-fsee" data-fact="see3d" data-cue="see-3d" data-level="${ans === 'sigma' ? 'sigma2p' : ans === 'sigma-star' ? 'sigma2p-star' : ans === 'pi' ? 'pi2p' : 'pi2p-star'}">${ctx.words.html('w.f1-p.btn.3d')}</button>` : ''
     // the stage is the picture's own width, so the density spans sit over the lobes they belong to
-    return `<div class="mo-fstage mo-fpp${frozen(s) ? ' is-frozen' : ''}" data-pair="${pair}" style="height:${h}px;width:${W}px">${dens}<svg class="mo-fpsvg" viewBox="0 0 ${W} ${h}" width="${W}" height="${h}" aria-hidden="true"><line x1="0" x2="${W}" y1="${h / 2}" y2="${h / 2}" stroke="${color.ink2}" stroke-width="1.5" stroke-dasharray="4 4"/>${z ? `<g opacity="0.35">${left}${right}</g>${z}` : left + right}</svg>${z ? '' : `<svg class="mo-fpsvg mo-fpsigns" viewBox="0 0 ${W} ${h}" width="${W}" height="${h}" aria-hidden="true">${signsL}${signsR}</svg>`}${label}${flipBtn}${see}</div>`
+    return `<div class="mo-fstage mo-fpp${frozen(s) ? ' is-frozen' : ''}" data-pair="${pair}" style="height:${h}px;width:${W}px">${dens}<svg class="mo-fpsvg" viewBox="0 0 ${W} ${h}" width="${W}" height="${h}" aria-hidden="true"><line x1="0" x2="${W}" y1="${h / 2}" y2="${h / 2}" stroke="${color.ink2}" stroke-width="1.5" stroke-dasharray="4 4"/>${z ? `<g class="mo-fzorig" opacity="0.35">${left}${right}</g>${z}` : left + right}</svg>${z && !turning ? '' : `<svg class="mo-fpsvg mo-fpsigns" viewBox="0 0 ${W} ${h}" width="${W}" height="${h}" aria-hidden="true">${signsL}${signsR}</svg>`}${label}${flipBtn}${see}</div>`
   }
-  const orbDiag = (x: number, h: number, L: number) => `<g transform="translate(${n(x)} ${n(h / 2)})">${lobe(L, -45, '+', 0.75)}${lobe(L, 135, '-')}</g>`
+  /** A p orbital turned a quarter turn about the line between the nuclei, drawn on F0-3i's 45° perspective line: the far
+   *  lobe (the upright top one, sign `top`) at 75% behind the near one (W6 FD4). The turn film moves the group's rotate
+   *  from -45 (upright) to 0 and the far lobe's scale from 1/0.75 to 1; this is the end frame. */
+  const orbTurn = (x: number, h: number, L: number, top: '+' | '-') =>
+    `<g class="mo-fzturn" data-x="${n(x)}" data-y="${n(h / 2)}" transform="translate(${n(x)} ${n(h / 2)})"><g class="mo-fzfar">${lobe(L, -45, top, 0.75)}</g>${lobe(L, 135, top === '+' ? '-' : '+')}</g>`
   function pDensity(ans: string, xL: number, xR: number, h: number, L: number): string {
     const mid = (xL + xR) / 2
     if (ans === 'none') return `<span class="mo-fzero" style="left:${n(xR - L * 0.6)}px;top:${n(h / 2 - L * 0.6)}px;width:${n(L * 1.2)}px;height:${n(L * 1.2)}px"></span>`
     if (ans === 'sigma') return `<span class="mo-fdens mo-foval" style="left:${n(mid - L * 0.9)}px;width:${n(L * 1.8)}px;top:${n(h / 2 - L * 0.35)}px;height:${n(L * 0.7)}px"></span>`
     if (ans === 'pi') return `<span class="mo-fdens mo-foval" style="left:${n(xL - L * 0.3)}px;width:${n(xR - xL + L * 0.6)}px;top:${n(h / 2 - L * 1.05)}px;height:${n(L * 0.7)}px"></span><span class="mo-fdens mo-foval" style="left:${n(xL - L * 0.3)}px;width:${n(xR - xL + L * 0.6)}px;top:${n(h / 2 + L * 0.35)}px;height:${n(L * 0.7)}px"></span>`
     return `<span class="mo-fnode" style="left:${n(mid)}px"><span class="mo-fnode-word">${ctx.words.html('w.f1-5.node')}</span></span>`
+  }
+  /** W6 FD5: F1-2's flat-line strip stays as a reference thumbnail from F1-3 on (foundations.md F1-3 Board), at the
+   *  stage's top left over the orbital view on F1-4 and F1-5, so H2.node's D beat can pulse it. */
+  function refThumb(): string {
+    return `<div class="mo-fthumb is-ref" aria-hidden="true">${rowsHtml({ ...env.get(), masked: [] }, 'cancel', true)}</div>`
   }
   /** The current pair's question is answered and its reveal has landed. */
   function revealedP(s: State): boolean {
@@ -256,8 +300,10 @@ export function createWaves(env: Env): Stage {
     if (!host) return
     W = Math.max(280, Math.min(900, host.clientWidth - (env.phone() ? 32 : 64)))
     // under 600 px tall the wells shrink so all three rows and the reveal fit without scrolling (design r2)
-    rowH = env.phone() ? (window.innerHeight < 600 ? 72 : 88) : 120
     const sc = s.screen
+    tight = sc === 'waves' && env.phone()
+    side = tight && window.innerHeight < 500
+    rowH = tight ? (side ? TIGHT.rowSide : window.innerHeight < 600 ? TIGHT.rowShort : TIGHT.row) : env.phone() ? (window.innerHeight < 600 ? 72 : 88) : 120
     const part = a.openPart(s)
     const settled = (p: string) => !!s.answers[a.askKey({ screen: sc!, part: p })]
     let html = ''
@@ -265,8 +311,8 @@ export function createWaves(env: Env): Stage {
     else if (sc === 'F1-2') html = rowsHtml(s, !settled('pick') ? 'none' : env.ui.shown.has(a.askKey({ screen: 'F1-2', part: 'pick' })) ? 'free' : 'cancel')
     else if (sc === 'F1-3') {
       html = `<div class="mo-fthumb">${rowsHtml({ ...s, masked: [] }, 'cancel', true)}</div>` + orbitalHtml(s, { profile: true, flip: false, signs: [1, 1], drag: !settled('drag'), targets: false, bonded: false })
-    } else if (sc === 'F1-4') html = orbitalHtml(s, { profile: true, flip: false, signs: [1, 1], drag: false, targets: false, bonded: true })
-    else if (sc === 'F1-5') html = orbitalHtml(s, { profile: true, flip: part?.id === 'flip', signs: [1, settled('flip') ? -1 : 1], drag: false, targets: part?.id === 'tap' || settled('tap'), bonded: true })
+    } else if (sc === 'F1-4') html = refThumb() + orbitalHtml(s, { profile: true, flip: false, signs: [1, 1], drag: false, targets: false, bonded: true })
+    else if (sc === 'F1-5') html = refThumb() + orbitalHtml(s, { profile: true, flip: part?.id === 'flip', signs: [1, settled('flip') ? -1 : 1], drag: false, targets: part?.id === 'tap' || settled('tap'), bonded: true })
     else if (sc === 'F1-6') html = picturesHtml(s)
     else if (sc === 'F1-I') {
       const set = a.setupOf(s)
@@ -276,7 +322,11 @@ export function createWaves(env: Env): Stage {
       html = rowsHtml({ ...s, masked: [] }, 'free') + `<div class="mo-fwavesorb">${orbitalHtml({ ...s, masked: dragging?.kind === 'atom' ? ['sum', 'density'] : [] }, { profile: true, flip: true, signs: [1, freeSign], drag: true, targets: false, bonded: gap < 0.05 })}</div>`
     } else if (sc === 'F1-P2' && (!!s.answers[a.askKey({ screen: 'F1-P2', part: 'h4' })] || h4Running)) html = h4Html(ctx, env.phone(), (host?.clientWidth ?? 999) < 346)
     else if (sc?.startsWith('F1-P') || sc === 'L6-pair') html = pHtml(s)
-    host.innerHTML = `<div class="mo-fstage mo-fwaves" data-screen="${sc}">${html}</div>`
+    // a keyboard user's slider keeps focus through the rebuild (W6 code review blocker 1)
+    const act = document.activeElement as HTMLElement | null
+    const kbd = act && host.contains(act) ? (act.dataset.kbd ?? null) : null
+    host.innerHTML = `<div class="mo-fstage mo-fwaves${tight ? ' is-tight' : ''}" data-screen="${sc}">${html}</div>`
+    if (kbd) host.querySelector<HTMLElement>(`[data-kbd="${kbd}"]`)?.focus({ preventScroll: true })
     const label = host.querySelector<HTMLElement>('.mo-fsnap')
     if (label) label.textContent = snapWord()
   }
@@ -301,6 +351,12 @@ export function createWaves(env: Env): Stage {
       sorting = { label: chip.dataset.label!, ghost: g, id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false }
       return
     }
+    // W6 FD11: a press on the spots row names the spot a release takes (the nearest one) while the finger is down
+    if (t.closest('[data-axis]') && host) {
+      aiming = e.pointerId
+      aimAt(e.clientX)
+      return
+    }
     const wave = t.closest('[data-cue="wave:b"], .mo-fwave-b')
     const canWave = (s.screen === 'F1-2' && (a.openPart(s)?.id === 'drag' || !a.openPart(s))) || s.screen === 'waves'
     if (wave && canWave) {
@@ -317,7 +373,16 @@ export function createWaves(env: Env): Stage {
     }
   }
   let atomSide = 1
+  let aiming: number | null = null
+  /** The spot nearest to x gets `is-aim` (its label shows), the others lose it (W6 FD11). */
+  function aimAt(x: number | null) {
+    if (!host) return
+    const spots = [...host.querySelectorAll<HTMLElement>('[data-axis]')]
+    const near = x === null ? null : spots.map((el) => { const r = el.getBoundingClientRect(); return { el, d: Math.abs(r.left + r.width / 2 - x) } }).sort((p, q) => p.d - q.d)[0]?.el
+    for (const el of spots) el.classList.toggle('is-aim', el === near)
+  }
   function onMove(e: PointerEvent) {
+    if (aiming !== null && e.pointerId === aiming) return aimAt(e.clientX)
     if (sorting && e.pointerId === sorting.id) {
       if (Math.hypot(e.clientX - sorting.x0, e.clientY - sorting.y0) > motion.px.dragMouse) sorting.moved = true
       if (!sorting.moved) return
@@ -347,7 +412,7 @@ export function createWaves(env: Env): Stage {
         host.querySelector('.mo-fsumflat')?.setAttribute('opacity', Math.abs(c) < FLAT ? '1' : '0')
       }
     } else {
-      const far = Math.min(W * 0.36, 260) - discD() * 0.9
+      const far = farX() - discD() * 0.9
       gap = Math.max(0, Math.min(1, dragging.start + (atomSide * dx * 2) / Math.max(1, far)))
       const [x1, x2] = nucleiX()
       const D = discD()
@@ -356,6 +421,10 @@ export function createWaves(env: Env): Stage {
     }
   }
   function onUp(e: PointerEvent) {
+    if (aiming !== null && e.pointerId === aiming) {
+      aiming = null
+      aimAt(null)
+    }
     if (sorting && e.pointerId === sorting.id) {
       const d = sorting
       sorting = null
@@ -432,17 +501,28 @@ export function createWaves(env: Env): Stage {
     if (chip) {
       env.ui.picked = env.ui.picked === chip.dataset.label ? null : chip.dataset.label!
       env.repaint()
-      return draw(s)
+      draw(s)
+      // a pick by Enter or Space (detail 0): focus goes to the first place for the label (W6 code review blocker 2)
+      if (e.detail === 0) (env.ui.picked ? host?.querySelector<HTMLElement>('[data-zone="added"][tabindex]') : ctx.regions.panel.querySelector<HTMLElement>(`.mo-fsortchip[data-label="${chip.dataset.label}"]`) ?? host?.querySelector<HTMLElement>(`.mo-fsortchip[data-label="${chip.dataset.label}"]`))?.focus({ preventScroll: true })
+      return
     }
     const zone = t.closest<HTMLElement>('[data-zone="added"], [data-zone="flipped"]')
-    if (zone && env.ui.picked && s.screen === 'F1-6') {
-      const l = env.ui.picked
-      env.ui.picked = null
-      return env.answer({ screen: 'F1-6', part: 'sort' }, { kind: 'labels', map: { [l]: zone.dataset.zone! } })
-    }
+    if (zone && env.ui.picked && s.screen === 'F1-6') dropOn(zone, e.detail === 0)
+  }
+  function dropOn(zone: HTMLElement, byKey: boolean) {
+    const l = env.ui.picked!
+    env.ui.picked = null
+    env.answer({ screen: 'F1-6', part: 'sort' }, { kind: 'labels', map: { [l]: zone.dataset.zone! } })
+    if (byKey) refocusChip(ctx, () => host)
   }
   function onKey(e: KeyboardEvent) {
     const s = env.get()
+    // a place for the picked label, reached by Tab: Enter or Space drops it (W6 code review blocker 2)
+    const zone = (e.target as HTMLElement).closest<HTMLElement>('[data-zone="added"][tabindex], [data-zone="flipped"][tabindex]')
+    if (zone && (e.key === 'Enter' || e.key === ' ') && env.ui.picked && s.screen === 'F1-6') {
+      e.preventDefault()
+      return dropOn(zone, true)
+    }
     if ((e.target as HTMLElement).closest('.mo-fwave-b, .mo-fatomslot') === null) return
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
     e.preventDefault()
@@ -450,16 +530,20 @@ export function createWaves(env: Env): Stage {
       offset = e.key === 'ArrowRight' ? lambda() / 2 : 0
       if (offset > 0) env.set((x) => a.foundAct(x, 'drag'))
       draw(env.get())
-    } else if (s.screen === 'F1-3' && a.openPart(s)?.id === 'drag' && e.key === 'ArrowLeft') {
-      gap = Math.max(0, gap - 0.25)
+      if (offset > 0) focusWhenShown(ctx, nextControl)
+    } else if (s.screen === 'F1-3' && a.openPart(s)?.id === 'drag') {
+      gap = Math.max(0, Math.min(1, gap + (e.key === 'ArrowLeft' ? -0.25 : 0.25)))
       if (gap < 0.12) {
         gap = 0
         env.set((x) => a.foundAct(x, 'drag'))
+        focusWhenShown(ctx, nextControl)
       }
       draw(env.get())
     }
   }
 
+  /** What a keyboard user goes on to once the slider's move is done: the panel's next choice, Check or Next. */
+  const nextControl = () => ctx.regions.panel.querySelector<HTMLElement>('.mo-fchoice, [data-fact="check"], [data-fact="next"]')
   async function doFlip() {
     const s = env.get()
     if (a.openPart(s)?.id !== 'flip') return
@@ -467,6 +551,8 @@ export function createWaves(env: Env): Stage {
     if (disc && tier() !== 'still') {
       await disc.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: ms('signFlip'), easing: motion.ease.ease }).finished.catch(() => undefined)
     }
+    // no store write once the module has left (W6 code review minor 14)
+    if (ctx.signal.aborted) return
     env.set((x) => a.foundAct(x, 'flip'))
     const after = host?.querySelector<HTMLElement>('.mo-fatomslot[data-side="right"] .mo-fdisc, .mo-fp[data-side="right"]')
     if (after && tier() !== 'still') after.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: ms('signFlip'), easing: motion.ease.spring })
@@ -486,13 +572,25 @@ export function createWaves(env: Env): Stage {
   /** H1: the cursor sweeps the rows, the sum draws behind a moving cover, C lands it with a spring overshoot, a butter
    *  glow and 3 sparks from the highest peak (F1-1, F1-2; foundations.md F1-1 C, DS §5.2 H1). Infinity: the end frame,
    *  which is the CSS rest state with the inline values cleared. */
+  /** H1's elements, looked up once per drawn stage rather than on every frame (W6 FD2: per-frame lookups). */
+  let sweepEls: { cover: HTMLElement | null; cursor: HTMLElement | null; sum: SVGElement | null; glow: HTMLElement | null; rows: HTMLElement[]; dots: Record<string, HTMLElement | null>; tick: HTMLElement | null } | null = null
+  function sweepParts() {
+    const h = host!
+    if (sweepEls && sweepEls.rows.every((r) => r.isConnected) && (!sweepEls.cover || sweepEls.cover.isConnected)) return sweepEls
+    sweepEls = {
+      cover: h.querySelector<HTMLElement>('.mo-fcover'),
+      cursor: h.querySelector<HTMLElement>('.mo-fcursor'),
+      sum: h.querySelector<SVGElement>('.mo-fsumsvg'),
+      glow: h.querySelector<HTMLElement>('.mo-fglow'),
+      rows: [...h.querySelectorAll<HTMLElement>('[data-row="a"] svg, [data-row="b"] .mo-fwave-b')],
+      dots: { a: h.querySelector<HTMLElement>('[data-dot="a"]'), b: h.querySelector<HTMLElement>('[data-dot="b"]'), sum: h.querySelector<HTMLElement>('[data-dot="sum"]') },
+      tick: h.querySelector<HTMLElement>('.mo-frtick'),
+    }
+    return sweepEls
+  }
   function sweepFrame(t: number, b: BeatTable | null, add: boolean) {
     if (!host) return
-    const cover = host.querySelector<HTMLElement>('.mo-fcover')
-    const cursor = host.querySelector<HTMLElement>('.mo-fcursor')
-    const sum = host.querySelector<SVGElement>('.mo-fsumsvg')
-    const glow = host.querySelector<HTMLElement>('.mo-fglow')
-    const rows = [...host.querySelectorAll<HTMLElement>('[data-row="a"] svg, [data-row="b"] .mo-fwave-b')]
+    const { cover, cursor, sum, glow, rows, dots, tick: rtick } = sweepParts()
     if (!b || t === Infinity) {
       for (const el of [cover, cursor, sum, glow]) if (el) el.style.cssText = ''
       for (const el of host.querySelectorAll<HTMLElement>('[data-dot], .mo-frtick')) el.style.opacity = '0'
@@ -512,7 +610,7 @@ export function createWaves(env: Env): Stage {
     const yB = A * Math.sin((2 * Math.PI * (x - offset)) / lam)
     const riding = t >= b.B && t < b.C
     const place2 = (k: string, y: number) => {
-      const d = host!.querySelector<HTMLElement>(`[data-dot="${k}"]`)
+      const d = dots[k]
       if (!d) return
       d.style.opacity = riding ? '1' : '0'
       d.style.transform = `translate(${n(x - 4.5)}px, ${n(rowH / 2 - y - 4.5)}px)`
@@ -520,7 +618,7 @@ export function createWaves(env: Env): Stage {
     place2('a', yA)
     place2('b', yB)
     place2('sum', yA + yB)
-    const tick = host.querySelector<HTMLElement>('.mo-frtick')
+    const tick = rtick
     if (tick) {
       const sm = yA + yB
       tick.style.opacity = riding ? '1' : '0'
@@ -560,7 +658,9 @@ export function createWaves(env: Env): Stage {
     const covers = host.querySelectorAll<HTMLElement>('.mo-fcover-l, .mo-fcover-r')
     const dens = host.querySelectorAll<HTMLElement>('.mo-fdens')
     const node = host.querySelector<HTMLElement>('.mo-fnode')
+    const thumb = !bonding && env.get().screen === 'F1-5' ? host.querySelector<HTMLElement>('.mo-fthumb.is-ref .mo-frows') : null
     if (!b || t === Infinity) {
+      thumb?.style.removeProperty('opacity')
       for (const el of [...covers, ...dens, node])
         if (el) {
           el.style.removeProperty('opacity')
@@ -576,6 +676,9 @@ export function createWaves(env: Env): Stage {
       d.style.transform = `scale(${n(0.6 + 0.4 * SPRING(grow))})`
     }
     if (node) node.style.transform = `scaleY(${n(EASE(span(t, b.C, ms('grow'))))})`
+    // (on the rows inside: the spotlight writes the thumbnail's own opacity)
+    // F1-5 D: the flat-line thumbnail pulses once, 1 → 0.5 → 1 over 600 ms from 150 ms into D (1700 to 2300 in the full)
+    if (thumb) thumb.style.opacity = String(n(1 - 0.5 * Math.sin(Math.PI * EASE(span(t, b.D + motion.st.count, motion.t.move)))))
     if (bonding && t >= b.C && !paid) {
       paid = true
       if (sparks && origin) sparks.burst(origin.x, origin.y, sparkCount(env.get().screen === 'F1-4' ? 6 : 0, tier()))
@@ -605,6 +708,68 @@ export function createWaves(env: Env): Stage {
   let origin: { x: number; y: number } | null = null
   let paid = false
   let h4Running = false
+  /** W6 FD4: F1-P2's z beat is playing its turn film (the first reveal is still drawn, to deflate). */
+  let turning = false
+  const ZKEY = 'screen:F1-P2:z'
+  /** F1-P2's z beat (foundations.md §4.7 F1-P step 6, a worked move): at 0 π*2p's density, node, label and "See it in
+   *  3D" deflate over t.fade; from t.fade a copy of each standing p orbital turns a quarter turn to the 45° line over
+   *  t.enter on `move`, its far lobe 1 → 0.75, while the upright originals fade to 0.35; the line lands 120 ms after the
+   *  turn. Next (H4) waits for the line. Lite plays the same; Still draws the end frame at once (W6 FD4). */
+  async function playTurn() {
+    const D = motion.t.fade
+    const TURN = motion.t.enter
+    const total = D + TURN + SHOT.wordsAfterC
+    const line = () => {
+      if (env.ui.shown.has(ZKEY)) return
+      env.ui.shown.add(ZKEY)
+      env.repaint()
+    }
+    if (tier() === 'still' || !host) {
+      draw(env.get())
+      line()
+      return
+    }
+    turning = true
+    env.ui.busy = true
+    draw(env.get())
+    const frame = (t: number) => {
+      if (!host) return
+      const out = EASE(span(t, 0, D))
+      for (const el of host.querySelectorAll<HTMLElement>('.mo-fpp .mo-fdens, .mo-fpp .mo-fnode, .mo-fplabel, .mo-fsee')) {
+        el.style.opacity = String(n(1 - out))
+        el.style.scale = String(n(1 - 0.4 * out))
+      }
+      const q = MOVE(span(t, D, TURN))
+      for (const g of host.querySelectorAll<SVGGElement>('.mo-fzturn')) {
+        g.style.opacity = t < D ? '0' : ''
+        g.setAttribute('transform', `translate(${g.dataset.x} ${g.dataset.y}) rotate(${n(-45 * (1 - q))})`)
+        g.querySelector('.mo-fzfar')?.setAttribute('transform', `scale(${n((1 - 0.25 * q) / 0.75)})`)
+      }
+      const fade = EASE(span(t, D, motion.t.fade))
+      const orig = host.querySelector<SVGGElement>('.mo-fzorig')
+      // the group's own opacity attribute is the end's 0.35: from 1 to 0.35 means style 1/0.35 down to 1
+      if (orig) orig.style.opacity = String(n(Math.min(1 / 0.35, (1 - 0.65 * fade) / 0.35)))
+      const signs = host.querySelector<SVGElement>('.mo-fpsigns')
+      if (signs) signs.style.opacity = String(n(1 - fade))
+      if (t >= D + TURN + SHOT.wordsAfterC) line()
+    }
+    frame(0)
+    filming = true
+    dirty = false
+    await new Promise<void>((resolve) => {
+      const run = ctx.motion.tween(total, (p: number) => p, (p) => frame(p * total))
+      void run.done.then(() => resolve(), () => resolve())
+      ctx.signal.addEventListener('abort', () => resolve(), { once: true })
+    })
+    filming = false
+    turning = false
+    if (ctx.signal.aborted || !host) return
+    env.ui.busy = false
+    draw(env.get())
+    dirty = false
+    line()
+    env.repaint()
+  }
   /** F1-6's fold on a phone: one FLIP of the two picture cards from their old boxes, the pair row and arrows fading
    *  as they leave (foundations.md §4.3; 320 ms on ease; one frame in Lite and Still). */
   function fold(s: State) {
@@ -721,6 +886,10 @@ export function createWaves(env: Env): Stage {
         void playH4()
         return
       }
+      if (s.screen === 'F1-P2' && s.answers[ZKEY] && !before.answers[ZKEY]) {
+        void playTurn()
+        return
+      }
       if (s.screen === 'F1-2' && s.answers[a.askKey({ screen: 'F1-2', part: 'drag' })] && offset === 0) offset = lambda() / 2
       draw(s)
     },
@@ -748,7 +917,11 @@ export function createWaves(env: Env): Stage {
           shownAt = true
           env.ui.shown.add(key)
           // the tapped spot takes its verdict with the line (F1-5, F1-I Q2)
-          for (const el of host?.querySelectorAll<HTMLElement>('.mo-faxis.is-picked') ?? []) el.classList.add(s.answers[key]?.right ? 'is-right' : 'is-wrong')
+          for (const el of host?.querySelectorAll<HTMLElement>('.mo-faxis.is-picked') ?? []) {
+            const v = s.answers[key]?.right ? 'right' : 'wrong'
+            el.classList.add(`is-${v}`)
+            el.setAttribute('aria-label', spotName(el.dataset.axis as (typeof SPOTS)[number], v))
+          }
           env.repaint()
         }
         // F1-5's second line once the first has settled (foundations.md F1-5 D: 1700 ms full, 950 ms in Lite)

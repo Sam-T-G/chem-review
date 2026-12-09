@@ -13,7 +13,7 @@ import { dockHtml } from './dock'
 import { ARROW_DEFS, orbMarkup, springFrames } from './glyphs'
 import { foldTransform, layout, type Frame, type MoLayout, type OrbitalBox } from './layout'
 import { createLayer, type Layer } from './layer'
-import { bankCue, boardView, demoRound, givenList, seedOf, snapName, type BoardView } from './model'
+import { bankCue, boardView, demoRound, givenList, seedOf, snapName, whatIfHolds, type BoardView } from './model'
 import { diagramSvg } from './svg'
 import { createSparks } from '../../../kit/sparks-dom'
 import { playSwap, type Swap } from './swap'
@@ -148,6 +148,9 @@ export function createBoard(ctx: PartCtx): BoardApi {
     else if (!seam && dock.parentElement !== boardSection) boardSection.append(dock)
   }
 
+  /** W6-C (FD1 free): the phone check strip's lowest edge in the board: `top: 0` (mo.css W6-C), a 48 px chip and its
+   *  3 px lip (the phone `.mo-chip` rule). */
+  const STRIP_END = 0 + 48 + 3
   function place(l: MoLayout) {
     const hw = host.clientWidth
     const hh = host.clientHeight
@@ -168,6 +171,21 @@ export function createBoard(ctx: PartCtx): BoardApi {
       th = hh - ty
       sx = l.viewX
       sy = rim + pad + Math.max(0, (th - 2 * (rim + pad) - l.view.height) / 2)
+      // ---- W6-C (FD1 free): from G3 on the check strip hangs half over the rim (board-and-sim.md §5.1), and the top
+      // row's arrows grow up from its bar, so the stage moves down until those arrows clear the strip's 48 px chips
+      // and their 3 px lip by 2 px, at most 1 px into the tray's rim at the bottom (the pitch table of §13.1 stays as it
+      // is; at 375x548 the Inner 1s line already sits at the rim)
+      if (l.group !== 'g12' && l.levels.length) {
+        // an arrow's top: the bar's center less half the bar, less the arrow's height over its tail (layer.ts arrows)
+        const top = Math.min(...l.levels.map((v) => v.y)) - l.look.bar / 2 - (l.look.arrowH - l.look.arrowDrop)
+        // the strip as drawn when it has chips (a wrapped name makes a chip taller than 48), else the phone rule's
+        const strip = ctx.regions.checks
+        const drawn = strip.childElementCount > 0 ? strip.getBoundingClientRect().bottom - host.getBoundingClientRect().top + 3 : 0
+        const end = Math.max(drawn, window.innerWidth <= 880 ? STRIP_END : 0)
+        const need = end + 2 - (ty + sy + top)
+        sy += Math.max(0, Math.min(need, th - rim + 1 - sy - l.view.height))
+      }
+      // ---- end W6-C
     }
     Object.assign(tray.style, { left: `${tx}px`, top: `${ty}px`, width: `${tw}px`, height: `${Math.max(0, th)}px` })
     Object.assign(stage.style, { left: `${sx}px`, top: `${sy}px`, width: `${l.view.width}px`, height: `${l.view.height}px` })
@@ -189,7 +207,8 @@ export function createBoard(ctx: PartCtx): BoardApi {
       ctx.painter.paint('dock', '')
       return
     }
-    if (view.key !== whatIfKey || s.mode !== 'build') whatIf = false
+    // W6-fix: the switch belongs to the element, so a charge step keeps it (whatIfHolds)
+    if (!whatIfHolds(whatIfKey, view.key) || s.mode !== 'build') whatIf = false
     // ---- M-FREE (lead fix round 1, ruling 7; design M2): a refusal line ends with the species it was about
     if (view.key !== toastKey) {
       hideToast()
@@ -400,7 +419,7 @@ export function createBoard(ctx: PartCtx): BoardApi {
     }
     // ---- end M-FREE
     toast.classList.add('is-on')
-    ;(loud ? shout : say).textContent = text
+    speak(loud ? shout : say, text)
     window.clearTimeout(toastTimer)
     toastTimer = window.setTimeout(() => toast.classList.remove('is-on'), ms('toastHold'))
   }
@@ -415,9 +434,17 @@ export function createBoard(ctx: PartCtx): BoardApi {
     toast.classList.remove('is-on')
   }
   // ---- end M-FREE
-  const announce = (text: string) => {
-    say.textContent = text
+  // ---- W6-C (w6-code.md item 20): a live line is emptied first and filled on the next frame, so the same refusal said
+  // twice is heard twice (as ui/mount.ts's announce)
+  const liveFrames = new Map<HTMLElement, number>()
+  function speak(el: HTMLElement, text: string) {
+    cancelAnimationFrame(liveFrames.get(el) ?? 0)
+    el.textContent = ''
+    liveFrames.set(el, requestAnimationFrame(() => (el.textContent = text)))
   }
+  const announce = (text: string) => speak(say, text)
+  off.signal.addEventListener('abort', () => liveFrames.forEach((f) => cancelAnimationFrame(f)))
+  // ---- end W6-C
 
   // ---- moves
 
@@ -435,7 +462,8 @@ export function createBoard(ctx: PartCtx): BoardApi {
     if (!view.fill) return
     if (s.board.bank <= 0) {
       layer?.nudge(k)
-      showToast(words.text('w.board.empty-bank', { n: total() }))
+      // W6-C (w6-code.md item 7): H2+'s one electron reads singular
+      showToast(words.text(total() === 1 ? 'w.board.empty-bank.one' : 'w.board.empty-bank', { n: total() }))
       store.update((x) => actions.selectOrbital(x, k))
       return
     }
@@ -1381,7 +1409,7 @@ export function createBoard(ctx: PartCtx): BoardApi {
     cueFrame,
     busy: () => films > 0 || (layer?.busy() ?? false) || (swap?.running() ?? false),
     // ---- M-FREE (lead fix round 1)
-    whatIf: () => whatIf && view.key === whatIfKey && S().mode === 'build',
+    whatIf: () => whatIf && whatIfHolds(whatIfKey, view.key) && S().mode === 'build',
     toggleWhatIf: () => whatIfSwitch(),
     clearToast: () => hideToast(),
     swapInPanel: () => swapInPanel(),

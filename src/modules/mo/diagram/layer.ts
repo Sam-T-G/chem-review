@@ -345,6 +345,9 @@ export function createLayer(ctx: PartCtx, stage: HTMLElement, l: MoLayout, view:
     else {
       const ov = overlay(k, 'dip')!
       ov.classList.add('is-shown')
+      // W6-C (w6-code.md item 9): Still plays no nudge, so no animationend comes; the dip shows as long as a Still
+      // refusal does, then lets go
+      if (still()) return later(() => ov.classList.remove('is-shown'), ms('refuseStill'))
       shake(ov, 'mo-nudge')
       ov.addEventListener('animationend', () => ov.classList.remove('is-shown'), { once: true })
     }

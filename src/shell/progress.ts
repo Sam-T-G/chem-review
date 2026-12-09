@@ -6,10 +6,21 @@
 // progressStore.ts (D-0040): nothing is written before the saved value has been read.
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { AppState, Platform } from 'react-native'
 
-import { createProgressStore, splitByPrefix, type ListEntry, type PlaceEntry } from './progressStore'
+import { createProgressStore, splitByPrefix, watchPage, type ListEntry, type PlaceEntry } from './progressStore'
 
 const store = createProgressStore(AsyncStorage)
+
+// For the life of the app: on the web, merge what another tab saves and write what is waiting when the page is
+// hidden or left (W6-L31, W6-L32); on a phone, write what is waiting when the app leaves the foreground.
+if (Platform.OS === 'web') {
+  if (typeof window !== 'undefined') watchPage(store, window)
+} else {
+  AppState.addEventListener('change', (state) => {
+    if (state === 'background' || state === 'inactive') void store.flush()
+  })
+}
 
 const subscribe = store.subscribe
 

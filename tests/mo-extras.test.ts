@@ -179,7 +179,7 @@ describe('M-EXTRAS: the give-away sweep (learning-apps "no card gives away what 
     count: (s) => (s.screen === 'X1-cn' ? /\b10\b/ : /\b4 π|last 4|\b4 are\b/),
     homo: (s) => new RegExp(`${levelNameOf(s, A.frontierOf(s)!.homo).replace(/[*]/g, '\\*')}( is|, so)|then ${levelNameOf(s, A.frontierOf(s)!.homo).replace(/[*]/g, '\\*')}`),
     lumo: (s) => new RegExp(`${levelNameOf(s, A.frontierOf(s)!.lumo).replace(/[*]/g, '\\*')} is (empty|the lowest)|that's the LUMO`),
-    nodes: () => /no node is lowest|1 node is in the middle|2 nodes is highest|No node on the lowest/i,
+    nodes: () => /no node between the atoms is lowest|1 node is in the middle|2 nodes is highest|no node between the atoms goes on the lowest/i,
     fill: () => /two lowest levels, 2 on each|2 electrons on the lowest level and 2 on the middle/i,
     type: () => /middle level is nonbonding|nonbonding level is the middle/i,
     // the choice "Split between the two end oxygens" is a button, not a line that says so
@@ -217,11 +217,11 @@ describe('M-EXTRAS: the give-away sweep (learning-apps "no card gives away what 
     expect(panelText(s)).toMatch(/2 is the π electrons in the one double bond/)
     s = A.foundAnswer(s, { item: 'ozone', part: 'count' }, { kind: 'number', value: 4 })
     const t = panelText(s)
-    expect(t).toMatch(/The π orbital with no node is lowest/)
+    expect(t).toMatch(/The π orbital with no node between the atoms is lowest/)
     expect(t).toMatch(/The last 4 are π electrons/)
     // a phone keeps only the last settled part's line, so the open question stays in view (design run 1, 390x664)
     const p = panelText(s, true)
-    expect(p).not.toMatch(/The π orbital with no node is lowest/)
+    expect(p).not.toMatch(/The π orbital with no node between the atoms is lowest/)
     expect(p).toMatch(/The last 4 are π electrons/)
     expect(p).toMatch(/Place ozone's 4 π electrons/)
   })

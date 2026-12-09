@@ -210,6 +210,19 @@ const good = (k: string, plain: string) => `<p class="mo-piece mb-fb" role="stat
 // M-RIGHT: a right answer's why-line, marked for the moment (foundations/right.ts) and the checks
 const why = (k: string, plain: string) => good(k, plain).replace('<p class="mo-piece mb-fb" role="status"', '<p class="mo-piece mb-fb mo-why" data-right')
 
+/** W6 (w6-code #6): the painter gives focus back after a redraw only to a control with the same `data-key`, so every
+ *  button and input of the painted panel gets one from what it does (`data-act` and its `data-id`, `data-v`, `data-i`).
+ *  Without it a keyboard student's focus fell to the page after almost every press. */
+export function withKeys(html: string): string {
+  return html.replace(/<(button|input)\b([^>]*)>/g, (tag, el: string, attrs: string) => {
+    if (/\sdata-key=/.test(attrs)) return tag
+    const act = /\sdata-act="([^"]*)"/.exec(attrs)?.[1]
+    if (!act) return tag
+    const more = ['id', 'v', 'i'].map((n) => new RegExp(`\\sdata-${n}="([^"]*)"`).exec(attrs)?.[1] ?? '').join(':')
+    return `<${el} data-key="${act}:${more}"${attrs}>`
+  })
+}
+
 /** A − value + counter (the Lewis counter model, board-and-sim.md §5.1). */
 function stepper(id: string, value: string, label: string, minus: string, plus: string, step = 1): string {
   return `<div class="mo-stepper mo-piece" data-k="st-${id}" data-cue="stepper:${id}">
@@ -227,7 +240,7 @@ function head(s: State, sp: MoSpecies, inner = ''): string {
   // the streak: one mark per clean try the gate needs, in the independent phase (ladder §2.3 "What the student sees")
   const lad = A.here(s)
   const need = s.lesson && lad.phase === 'independent' ? LESSONS[s.lesson].streak * (s.lesson === 'L14' ? A.L14_RUN : 1) : 0
-  const marks = need && need <= 15 ? `<span class="mo-streak" data-k="streak" aria-label="${lad.streak.count} / ${need}">${Array.from({ length: need }, (_, i) => `<i data-on="${i < lad.streak.count ? 1 : 0}"></i>`).join('')}</span>` : ''
+  const marks = need && need <= 15 ? `<span class="mo-streak" data-k="streak" data-n="${need}" aria-label="${lad.streak.count} / ${need}">${Array.from({ length: need }, (_, i) => `<i data-on="${i < lad.streak.count ? 1 : 0}"></i>`).join('')}</span>` : ''
   // the pair view (diagram/pairview.ts) is mounted into its slot after each paint. The magnet (headMag) is drawn in the
   // same slot, but left out of the head's stamp (kv), so its arrival never makes the painter redraw the head (a redrawn
   // head inflates and carries the pair view with it: design w5-msrc MS-2); syncStage sets it on the kept head instead
@@ -269,8 +282,17 @@ function rail(s: State): string {
   })
   // phone, G4 to G6: the rail sits in the head as the current step's name with the other steps as dots (steps-g4-g7.md
   // §2.2 rule 8)
-  const compact = !deskMode && !!cur && ['G4', 'G5', 'G6'].includes(cur)
+  const compact = !deskMode && !!cur && (['G4', 'G5', 'G6'].includes(cur) || railInHead(s))
   return `<ol class="mo-rail mo-piece${compact ? ' is-compact' : ''}" data-k="rail">${dots.join('')}</ol>`
+}
+/** A phone whose rail sits inside the head as the current step's name with the other steps as dots: from G4 to G6 at
+ *  every phone height (steps-g4-g7.md §2.2 rule 8), and under 600 px tall from G1 to G3 too (DESIGN-SPEC §6.1 rule 5;
+ *  W6-L05 and design blocker 2: at 320x568 a six or seven step rail wrapped to three rows under the head and filled the
+ *  panel, so G3's Next and G1a's count stepper sat under it). G7 keeps its own rail row. */
+function railInHead(s: State): boolean {
+  if (deskMode || !s.step) return false
+  const g = A.groupOf(s.step)
+  return ['G4', 'G5', 'G6'].includes(g) || (shortPhone && ['G1', 'G2', 'G3c', 'G3'].includes(g))
 }
 const O2 = (() => {
   const p = parseMoKey('o2')
@@ -351,7 +373,8 @@ function rightLine(s: State, step: SubStep, sp: MoSpecies): string {
         if (s.lesson === 'L7') return t('w.l7.g2.filled')
         if (s.lesson === 'L8') return t('w.l8.g2.filled', sl)
       }
-      if (z.period === 1) return t('w.g2.right.p1', sl).replace(/ \(H: ".*$/, '')
+      // W6-E (code review 7): a hydrogen atom has one electron, so H2 and its ions take the draft's H line
+      if (z.period === 1) return sp.atoms[0] === 'H' ? t('w.g2.right.p1.h', sl) : t('w.g2.right.p1', sl).replace(/ \(H: ".*$/, '')
       if (valenceElectrons(sp) <= 4) return t('w.g2.right.small', sl)
       if (sp.atoms[0] === 'C' && sp.charge !== 0) return t('w.g2.right.c-ion', sl)
       if (sp.charge !== 0) return t(f.order === 'mixed' ? 'w.g2.right.ion-mixed' : 'w.g2.right.ion-o', sl)
@@ -433,6 +456,9 @@ export function rightWhy(s: State, step: SubStep, part?: string): string {
       return t(`w.f0-4.right.${sp.atoms[0]}`)
     case 'G4.1': {
       const rec = s.answers['G4.1']
+      // W6-L41: the step's own line, once the sort is done, is the rule; a level's line (asked with its part) is kept
+      // for the answer try's reason and the word sweeps, never shown while other levels are still to sort
+      if (part === undefined && A.settled(rec)) return t('w.right.g4-1.done')
       const level = (part ?? Object.keys(rec?.parts ?? {}).filter((k) => rec?.parts?.[k]?.right).pop() ?? f.tally.find((x) => x.n > 0)?.level) as LevelId | undefined
       if (!level) return ''
       return t(level.endsWith('-star') ? 'w.right.g4-1.anti' : 'w.right.g4-1.bond', { orb: levelText(level) })
@@ -539,7 +565,8 @@ function bodyOf(s: State, step: SubStep, sp: MoSpecies, open: boolean): string {
   const partRight = !!lastRight && lastRight.step === step && lastRight.entry === s.entry && !!lastRight.part && !!rec?.parts?.[lastRight.part]?.right
   // (GUIDED_PHONE_KEEP off: a phone's guided panel draws 38e6daa's reviewed right line, not the why-line)
   const whyNow = settled && (rec!.right || partRight) && (deskMode || GUIDED_PHONE_KEEP)
-  const line = settled ? (whyNow ? rightWhy(s, step, lastRight?.step === step ? lastRight.part : undefined) : rightLine(s, step, sp)) : ''
+  // (W6-L41: G4.1's settled line is its rule line, never the last level's)
+  const line = settled ? (whyNow ? rightWhy(s, step, lastRight?.step === step && step !== 'G4.1' ? lastRight.part : undefined) : rightLine(s, step, sp)) : ''
   const done = line ? (whyNow ? why(`right-${step}`, line) : good(`right-${step}`, line)) : ''
   switch (step) {
     case 'G1a': {
@@ -556,7 +583,7 @@ function bodyOf(s: State, step: SubStep, sp: MoSpecies, open: boolean): string {
       if (!settled) {
         const d = draftOf(s, 'G1b')
         const v = d?.kind === 'number' && Number.isFinite(d.value) ? String(d.value) : ''
-        out.push(piece('g1b-in', `<input class="mo-num" type="text" inputmode="numeric" maxlength="2" data-act="type" data-id="total" data-cue="stepper:total" value="${v}" aria-label="${t('w.g1b.prompt', sl)}">`), piece('g1b-btn', btn('check', h('w.g1b.btn'), 'check')))
+        out.push(piece('g1b-in', `<input class="mo-num" type="text" inputmode="numeric" maxlength="2" data-act="type" data-id="total" data-cue="stepper:total" value="${v}" aria-label="${t(sp.charge === 0 ? 'w.g1b.prompt' : 'w.g1b.prompt.ion', sl)}">`), piece('g1b-btn', btn('check', h('w.g1b.btn'), 'check')))
       } else out.push(p('g1b-pop', say(t('w.g1b.pop', sl)), 'mo-pop'))
       break
     }
@@ -620,10 +647,11 @@ function bodyOf(s: State, step: SubStep, sp: MoSpecies, open: boolean): string {
     case 'G4.1': {
       if (mode === 'filled') return ''
       out.push(p('g41-q', say(t('w.g4-1.prompt'))))
-      if (!settled) out.push(howRich(deskMode ? [{ gesture: 'drag', text: t('w.g4-1.howto') }] : [{ gesture: 'drag', text: t('w.g4-1.howto-phone') }, { gesture: 'tap', text: t('w.g4-1.howto-phone.more') }]))
       // the count boxes sit in the dock on desktop and in the seam row at the top of the panel on a phone (§4.1); a
-      // phone's boxes show title and total only, so the levels sorted so far are a list row in the panel (§2.9 call 7)
+      // phone's boxes show title and total only, so the levels sorted so far are a list row in the panel (§2.9 call 7).
+      // W6 GD6: the row comes right under the question, above the how-to lines, so it is not below the fold
       if (!deskMode) out.push(g41List(s, sp))
+      if (!settled) out.push(howRich(deskMode ? [{ gesture: 'drag', text: t('w.g4-1.howto') }] : [{ gesture: 'drag', text: t('w.g4-1.howto-phone') }, { gesture: 'tap', text: t('w.g4-1.howto-phone.more') }]))
       break
     }
     case 'G4.2': {
@@ -722,7 +750,8 @@ function bodyOf(s: State, step: SubStep, sp: MoSpecies, open: boolean): string {
       const asked = A.g72Parts(list)
       for (const x of asked) {
         const pr = rec?.parts?.[x]
-        const qid = `w.g7-2.q.${x}`
+        // W6 F1: on a mixed-element series the question asks for the bond order's prediction
+        const qid = A.g72Mixed(list) && (x === 'b' || x === 'c') ? (`w.g7-2.q.${x}.mix` as const) : `w.g7-2.q.${x}`
         if (x === part) {
           // M-RIGHT: the question after a right pick arrives once its moment is over
           if (held === 'G7.2') break
@@ -732,7 +761,8 @@ function bodyOf(s: State, step: SubStep, sp: MoSpecies, open: boolean): string {
         }
         if (pr) out.push(pr.right ? why(`g72-r-${x}`, g72Right(list, x)) : good(`g72-r-${x}`, g72Right(list, x)))
       }
-      if (!part && rec) out.push(p('g72-sum', say(t('w.g7-2.summary', { top: formula(list.find((m) => moKey(m) === rank(list, 'bond-order').groups[0]![0])!) }))))
+      // W6 F2: a mixed-element series' summary claims no length, and its strength is the bond order's prediction
+      if (!part && rec) out.push(p('g72-sum', say(t(A.g72Mixed(list) ? 'w.g7-2.summary.mix' : 'w.g7-2.summary', { top: formula(list.find((m) => moKey(m) === rank(list, 'bond-order').groups[0]![0])!) }))))
       break
     }
   }
@@ -741,7 +771,8 @@ function bodyOf(s: State, step: SubStep, sp: MoSpecies, open: boolean): string {
   if (open && settled && !['G1a', 'G2', 'G4.4', 'G5.2', 'G7.2'].includes(step) && !(step === 'G5.1' && h7Done(s))) out.push(done)
   else if (open && settled && (step === 'G2' || step === 'G4.4' || step === 'G5.2' || (step === 'G1a' && rec!.right))) out.push(done)
   // M-RIGHT: a part judged on its own while the step is still open (a G4.1 level, G5's level counts, a G3c electron)
-  else if (open && !settled && step !== 'G7.2' && !(step === 'G5.1' && lastRight?.part === 'levels') && lastRight?.step === step && lastRight.part && lastRight.entry === s.entry) out.push(why(`right-${step}-${lastRight.part}`, rightWhy(s, step, lastRight.part)))
+  // (W6-L41: not G4.1, whose level line would hand over the rest of the sort)
+  else if (open && !settled && step !== 'G7.2' && step !== 'G4.1' && !(step === 'G5.1' && lastRight?.part === 'levels') && lastRight?.step === step && lastRight.part && lastRight.entry === s.entry) out.push(why(`right-${step}-${lastRight.part}`, rightWhy(s, step, lastRight.part)))
   if (open && !settled) out.push(coachFor(s, step))
   else if (open && settled && rec && !rec.right) out.push(coachFor({ ...s, answers: { ...s.answers, [step]: { ...rec, right: false } } }, step))
   return out.join('')
@@ -753,6 +784,8 @@ function g72Right(list: readonly MoSpecies[], part: string): string {
   const bo = boText(fill(list.find((m) => moKey(m) === best[0])!).bondOrder)
   // a tie for the longest bond names both (w.g7-2.right.d.tie)
   if ((part === 'd' || part === 'd0') && best.length === 2) return t('w.g7-2.right.d.tie', { S2: S, S3: formula(list.find((m) => moKey(m) === best[1])!), bo })
+  // W6 F1: a mixed-element series states the bond order's prediction
+  if (A.g72Mixed(list) && (part === 'b' || part === 'c')) return t(`w.g7-2.right.${part}.mix`, { S, bo })
   return t(`w.g7-2.right.${part}`, { S, bo })
 }
 
@@ -877,7 +910,7 @@ function configWell(s: State, sp: MoSpecies, mode: A.StepMode): string {
   const d = draftOf(s, 'G6')
   const terms = d?.kind === 'config' ? d.terms : mode === 'faded' ? f.config.map((x) => ({ level: x.level, count: null })) : []
   const chips = terms
-    .map((x, i) => `<span class="mo-term" data-cue="chip:${i}">(${lbl(levelText(x.level as LevelId))})<button type="button" class="mo-sup" data-act="sup" data-i="${i}" data-cue="sup:${i}" aria-label="${t('w.g6.aria.sup.masked', { orb: levelText(x.level as LevelId) })}">${x.count ?? '?'}</button></span>`)
+    .map((x, i) => `<span class="mo-term" data-cue="chip:${i}">(${lbl(levelText(x.level as LevelId))})<button type="button" class="mo-sup" data-act="sup" data-i="${i}" data-cue="sup:${i}" aria-label="${x.count === null ? t('w.g6.aria.sup.masked', { orb: levelText(x.level as LevelId) }) : t('w.g6.aria.sup.set', { orb: levelText(x.level as LevelId), n: x.count })}">${x.count ?? '?'}</button></span>`)
     .join('')
   const written = terms.reduce((a, x) => a + (x.count ?? 0), 0)
   // the fixed tray of every label, 1s included (steps-g4-g7.md §6.2; review w4b-mguided-code B3); a chip in the configuration dims
@@ -1003,8 +1036,8 @@ export function panelHtml(s: State, row = rowWidth): string {
   // F2-4's app move and its line, and its right fill after H3.forms (W4)
   const f24 = A.f24Part(s)
   if (f24 === 'move1' || f24 === 'line' || (f24 === 'fill' && A.settled(s.answers.G3) && s.answers.G3!.right)) return f24Html(s)
-  // a phone from G4 to G6: the rail sits inside the 44 px head (steps-g4-g7.md §2.2 rule 8)
-  const inHead = !deskMode && !!s.step && ['G4', 'G5', 'G6'].includes(A.groupOf(s.step))
+  // a phone from G4 to G6, and under 600 px tall from G1 on: the rail sits inside the 44 px head (railInHead)
+  const inHead = railInHead(s)
   // L3's worked and faded fills: M-FOUND's pair view sits on the board (foundations/part.ts l3), so no head here
   const l3Pair = s.lesson === 'L3' && s.step === 'G3' && (A.f24Fill(s) || A.f25Fill(s))
   if (sp) out.push(...(inHead ? [head(s, sp, rail(s).replace(' mo-piece', '').replace(' data-k="rail"', ''))] : l3Pair ? [rail(s)] : [head(s, sp), rail(s)]))
@@ -1014,6 +1047,8 @@ export function panelHtml(s: State, row = rowWidth): string {
   if (sp && s.entry === 'o2' && s.predictions['PR-O2-LEWIS']?.committed && s.step && A.groupOf(s.step) === 'G5') {
     const pick = s.predictions['PR-O2-LEWIS']!.pick === 'paired' ? 'paired' : 'unpaired'
     out.push(lewisBox('g5', t(deskMode ? `w.g5.pred.${pick}` : `w.g5.pred.${pick}-phone`)))
+    // W6-L07 (pm-code m5): a phone keeps G5.1's prompt under the box until H7's C, then it leaves (atC repaints)
+    if (!deskMode && h7ChipHold && h7Done(s)) out.push(p('g51-q', say(t('w.g5-1.prompt'))))
     // H7's two lines sit right under the 5.0 box, before G5.2 (§8.1; PM item 3)
     if (h7Done(s)) out.push(h7Lines(s))
   }
@@ -1159,7 +1194,8 @@ function workedHtml(s: State, w: A.Worked, sp: MoSpecies): string {
       })
       out.push(`<div class="mo-choices mo-piece" data-k="wk-picks">${chips.join('')}</div>`)
     } else out.push(good('wk-after', t(w.after)))
-  } else if (s.move >= w.lines.length && !w.predict) out.push(good('wk-after', t(w.after)))
+  // (W6-L03: L9's worked line is H5.morph's payoff; data-shotline lets mo.css time it from the shot)
+  } else if (s.move >= w.lines.length && !w.predict) out.push(good('wk-after', t(w.after)).replace('data-k="wk-after"', `data-k="wk-after"${s.lesson === 'L9' && w.at === 'G2' ? ' data-shotline="h5"' : ''}`))
   return out.join('')
 }
 
@@ -1261,7 +1297,7 @@ const RING = '<svg class="mo-chip-ring" viewBox="0 0 20 20" aria-hidden="true"><
 function checksHtml(s: State): string {
   return chipsOf(s)
     .map((c) => {
-      const aria = c.state === 'masked' ? ` aria-label="${t('w.check.masked-aria', { 'chip name': c.name.replace(/:$/, '') || t('w.g4.check.bond') })}"` : ''
+      const aria = c.state === 'masked' ? ` aria-label="${t('w.check.masked-aria', { 'chip name': c.name.replace(/:$/, '') || t(c.key === 'counts' ? 'w.g4.check.counts-aria' : 'w.g4.check.bond') })}"` : ''
       const mark = c.state === 'right' ? ICON.check : RING
       // desktop counts chip: one line of words with the two numbers in it ("? bonding · ? antibonding" while masked)
       const body = c.key === 'counts' ? `<span class="mo-chip-v">${lbl(c.state === 'masked' ? t('w.check.counts', { B: '?', A: '?' }) : c.value)}</span>` : `<span class="mo-chip-n">${lbl(c.name)}</span>${c.value ? `<span class="mo-chip-v">${lbl(c.value)}</span>` : ''}`
@@ -1373,6 +1409,10 @@ export const guidedPart = definePart({
     let lastCard = ''
     // a mount starts with H7 at rest, whatever an earlier mount left (review pm-code M1)
     h7Reset()
+    // W6 (w6-code #11, #25): and with no card-move sentence, superscript or shot of an earlier mount
+    g71Said = ''
+    supAt = -1
+    shotNow = null
     rich = makeRich(() => store.getState())
     // ---- M-EXTRAS: a foundations screen's sentences link their key terms through a finder of their own (the extras'
     // screens read it; foundations/ may not import terms.ts)
@@ -1461,7 +1501,7 @@ export const guidedPart = definePart({
       const dock = ctx.regions.dock
       const docked = dock.parentElement === panel
       const turn = swap && before?.step !== s.step && A.groupOf(before?.step ?? 'G1a') !== A.groupOf(s.step ?? 'G1a')
-      ctx.painter.paint('panel', panelHtml(s, row > 0 ? row : 358), turn)
+      ctx.painter.paint('panel', withKeys(panelHtml(s, row > 0 ? row : 358)), turn)
       if (docked && dock.parentElement !== panel) panel.prepend(dock)
       // a phone: a new sub-step starts at the panel's top, so no line of it sits cut under the pinned head (§2.9 call 9)
       if (!deskMode && before && s.step !== before.step) panel.querySelector('.mo-scroll')?.scrollTo({ top: 0 })
@@ -1563,14 +1603,8 @@ export const guidedPart = definePart({
           snapScroll(sc, !!sc.querySelector('.mo-footrow'), !GUIDED_PHONE_KEEP ? [...sc.querySelectorAll<HTMLElement>('[data-k="pr-lewis-reveal"], [data-k="pr-lewis-settle"]')] : tapped.length ? tapped : [...sc.querySelectorAll<HTMLElement>('[data-k="pr-lewis-reveal"], [data-k="pr-lewis-settle"], [data-right]'), ...lead], FOOT_ROOM_PX)
           requestAnimationFrame(() => requestAnimationFrame(() => (snapOwn = false)))
         })
-      // the head and rail stay pinned at the panel's top on a phone; what sticks under them starts below them
-      const hd = panel.querySelector<HTMLElement>('.mo-head')
-      // the rail's own row (from G4 to G6 on a phone it sits inside the head and adds nothing)
-      const rl = panel.querySelector<HTMLElement>('.mo-scroll > .mo-rail')
-      // the head sticks 16 px up (over the scroll's top padding), the rail under it, and the next pinned row under that
-      const railTop = (hd?.offsetHeight ?? 16) - 16
-      panel.style.setProperty('--mo-rail-top', `${railTop}px`)
-      panel.style.setProperty('--mo-sticky-h', `${railTop + (rl?.offsetHeight ?? 0)}px`)
+      // the head and rail stay pinned at the panel's top on a phone; what sticks under them starts below them (pinRoom)
+      pinRoom(panel)
       const c = cueOf(s, local)
       if (c !== lastCue) {
         lastCue = c
@@ -1584,6 +1618,8 @@ export const guidedPart = definePart({
 
     const onChange = (s: State, before: State) => {
       if (s.step !== before.step || s.entry !== before.entry) {
+        // W6 (w6-code #11): the last card move's sentence belongs to its own G7.1; a new step or entry starts without it
+        g71Said = ''
         local.boxes.clear()
         local.g51Moved = false
         local.g51Since = performance.now() + HAND_FREE_MS
@@ -1691,9 +1727,10 @@ export const guidedPart = definePart({
       // `end` runs before the hold lets go, so what leads on is drawn when `data-mo-right` leaves the root
       void rightMoment(ctx, { anchor, line, chips, end: after }).finally(() => {
         // whatever happened, nothing stays held (design gate r1: a throw must not strand the step)
+        // (W6, w6-code #14: no paint after the module left)
         if (token === momentRun && held) {
           held = null
-          paint(store.getState(), store.getState())
+          if (!ctx.signal.aborted) paint(store.getState(), store.getState())
         }
         release()
       })
@@ -1702,6 +1739,8 @@ export const guidedPart = definePart({
       const from = performance.now()
       let seen = false
       const tick = () => {
+        // W6 (w6-code #14): the poll stops when the module leaves
+        if (ctx.signal.aborted) return
         const g = store.getState()
         if (g.entry !== entry || !holds(g)) return
         const running = ctx.shots.running()
@@ -1798,6 +1837,14 @@ export const guidedPart = definePart({
       { capture: true, signal: ctx.signal },
     )
     panel.addEventListener('scrollend', () => snapNow(), { capture: true, signal: ctx.signal })
+    // W6-L05: the board sizes itself after the paint, which changes the panel's height (and the rail's rows with its
+    // width), so the pinned pieces are measured again on every resize of a guided step's panel
+    const pinWatch = new ResizeObserver(() => {
+      const g = store.getState()
+      if (g.mode === 'lessons' && g.step && !g.screen) pinRoom(panel)
+    })
+    pinWatch.observe(panel)
+    ctx.signal.addEventListener('abort', () => pinWatch.disconnect(), { once: true })
     for (const type of ['touchstart', 'pointerdown'] as const) panel.addEventListener(type, () => (touching = true), { capture: true, passive: true, signal: ctx.signal })
     for (const type of ['touchend', 'touchcancel', 'pointerup', 'pointercancel'] as const)
       window.addEventListener(
@@ -1993,7 +2040,7 @@ export const guidedPart = definePart({
         const n = el.value.trim() === '' ? NaN : Number(el.value)
         typing = true
         update((x) => A.setDraft(x, { step: 'G1b' }, { kind: 'number', value: Number.isFinite(n) ? n : NaN }))
-        // the input keeps its focus and caret across the redraw (the painter keeps a control with the same data-k)
+        // the input keeps its focus and caret across the redraw (the painter keeps a control with the same data-key: withKeys)
       },
       { signal: ctx.signal },
     )
@@ -2327,14 +2374,17 @@ export const guidedPart = definePart({
         }
       } else if (slot) slot.style.cssText = ''
     }
-    store.subscribe(() => requestAnimationFrame(drawMarks))
+    // W6 (w6-code #14): both subscriptions end with the mount
+    const unsubMarks = store.subscribe(() => requestAnimationFrame(() => !ctx.signal.aborted && drawMarks()))
+    ctx.signal.addEventListener('abort', unsubMarks, { once: true })
     // while G4.1 or G5.1 takes board input, the root says so: the board region takes no browser pan, and the dock
     // (collapsed over a phone's lowest row from G4 on) lets presses through to the level under it (mo.css)
     const markInput = () => {
       if (g41Open() || g51Open()) root.dataset.moBoardInput = g41Open() ? 'g41' : 'g51'
       else delete root.dataset.moBoardInput
     }
-    store.subscribe(markInput)
+    const unsubInput = store.subscribe(markInput)
+    ctx.signal.addEventListener('abort', unsubInput, { once: true })
     markInput()
     // after a resize the board redraws on its next frame; the overlay follows one frame later (review r2 N3)
     window.addEventListener('resize', () => requestAnimationFrame(() => requestAnimationFrame(drawMarks)), { signal: ctx.signal })
@@ -2383,8 +2433,9 @@ export const guidedPart = definePart({
           frame.again = cueWait({ now, cueAt, enter, handFree: false, choices: 0, g51Since: local.g51Since || null, still: false })
           return frame
         }
-        // G7: one halo around the rail, never one per card (design r1)
-        if (name === 'cards' && (g.step === 'G7.1' || g.step === 'G7.2')) {
+        // G7: one halo around the rail, never one per card (design r1); W6 GD5: a group of choices in the panel gets one
+        // halo around the group too (one per choice overlapped where the choices meet, drawn twice there)
+        if ((name === 'cards' && (g.step === 'G7.1' || g.step === 'G7.2')) || (name === 'choices' && els.length > 1 && els.every((x) => panel.contains(x)))) {
           const rs = els.map((el) => el.getBoundingClientRect())
           const l = Math.min(...rs.map((r) => r.left))
           const tp = Math.min(...rs.map((r) => r.top))
@@ -2463,6 +2514,15 @@ let shotNow: Promise<void> | null = null
 function play(ctx: PartCtx, s: State, ask: ShotAsk, step: SubStep, variant?: string, quiet = false) {
   const place = { lesson: s.lesson, phase: A.phaseOfState(s), context: contextOf(s, step), species: placeSpecies(s.species), step }
   const res = shotVersion(ask, place, s.tier)
+  // W6-L02, W6-L03 (shots must-fix; DS §4.8: a worked or non-S1 line inflates 120 ms after the impact): the panel line
+  // this shot pays off waits for the shot's C + rightLineAfter (mo.css W6-A reads --mo-line-h3 and --mo-line-h5, one per
+  // shot, so one shot's wait never reaches the other's line); no shot, no wait
+  if ((ask.shot === 'H3' && ask.part === 'apart') || (ask.shot === 'H5' && ask.part === 'morph')) {
+    const bt = res.play === null ? null : ctx.shots.beats(res, variant)
+    const at = `${bt && ctx.motion.fx().tier !== 'still' ? bt.C + ms('rightLineAfter') : 0}ms`
+    if (ask.shot === 'H3') ctx.root.style.setProperty('--mo-line-h3', at)
+    else ctx.root.style.setProperty('--mo-line-h5', at)
+  }
   if (res.play === null) return
   const run = ctx.shots.play(res, { variant, context: place.context, quiet })
   if (ask.shot === 'H7' && ask.part === 'main' && res.version !== 'end' && ctx.motion.fx().tier !== 'still') {
@@ -2498,6 +2558,15 @@ function play(ctx: PartCtx, s: State, ask: ShotAsk, step: SubStep, variant?: str
     h7Runs = []
   })
   shotNow = run
+  // W6 GD4 (PM-2026-11-28-mguided §F; w6-code #5): a skip ends the shot early; the spotlight this shot started and the
+  // film's own animations (the magnet runs past the shot's clock) end with it, on their end frame
+  const spotAt = spotRun
+  const anims: Animation[] = []
+  void run.then(() => {
+    if (!ctx.shots.stamp()?.skipped) return
+    if (spotRun === spotAt + 1) spotOff(ctx.root)
+    for (const a of anims) a.finish()
+  })
   // the film's subject (the pair view in the head or on the G7 cards) moves on the director's beats; it starts after
   // the paint that follows this change, so its elements are on the page, and the sync leaves them alone meanwhile
   const beats = ctx.shots.beats(res, variant)
@@ -2507,7 +2576,7 @@ function play(ctx: PartCtx, s: State, ask: ShotAsk, step: SubStep, variant?: str
     ctx.regions.panel.dataset.moFilm = String(stage.film)
     let done: () => void = () => undefined
     const filmed = new Promise<void>((r) => (done = r))
-    queueMicrotask(() => void film(ctx, s, ask, res.version, beats).finally(() => {
+    queueMicrotask(() => void film(ctx, s, ask, res.version, beats, anims).finally(() => {
       if (stage) {
         stage.film--
         if (stage.film > 0) ctx.regions.panel.dataset.moFilm = String(stage.film)
@@ -2642,14 +2711,31 @@ function syncStage(s: State) {
  *  the row says so (H-BOND). `keep` names board pieces that are the subject and stay lit (H7's π*2p pair). */
 function spotlight(ctx: PartCtx, ask: ShotAsk, b: Beats, keepPi = false) {
   if (!b || !b.end || ctx.motion.fx().tier === 'still' || shotRow(ask.shot, ask.part)?.spotlight === false) return
+  // W6 GD4: a shot skipped before its film got here dims nothing
+  if (ctx.shots.stamp()?.done) return
   // a state on the root, eased by CSS (mo.css [data-mo-spot]): down over t.fade at A, back over SHOT.restore at D
   const root = ctx.root
   root.style.setProperty('--mo-spot-back', `${SHOT.restore}ms`)
   const on = ++spotRun
-  window.setTimeout(() => on === spotRun && (root.dataset.moSpot = keepPi ? 'pi' : 'all'), b.A)
+  // W6 GD4 (w6-code #5): the timers write nothing after the module leaves
+  if (!spotAbort.has(ctx.signal)) {
+    spotAbort.add(ctx.signal)
+    ctx.signal.addEventListener('abort', () => spotOff(root), { once: true })
+  }
+  window.setTimeout(() => on === spotRun && !ctx.signal.aborted && (root.dataset.moSpot = keepPi ? 'pi' : 'all'), b.A)
   window.setTimeout(() => on === spotRun && delete root.dataset.moSpot, b.D)
 }
 let spotRun = 0
+const spotAbort = new WeakSet<AbortSignal>()
+/** W6 GD4: the spotlight off now, and its pending timers with it (a skip, or the module leaving). A skip has already
+ *  run D's 200 ms, so the board comes back at once (data-mo-spot-cut drops the restore fade for two frames). */
+function spotOff(root: HTMLElement) {
+  spotRun++
+  if (root.dataset.moSpot === undefined) return
+  root.dataset.moSpotCut = '1'
+  delete root.dataset.moSpot
+  requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.moSpotCut))
+}
 /** Keyframes of a translate on a spring (theme tokens motion.spring), sampled, and the spring's settle time in ms. */
 function springFrames(params: { k: number; c: number }, from: string, to: (x: number) => string): { frames: Keyframe[]; ms: number } {
   const dur = settleTime(params)
@@ -2660,7 +2746,7 @@ function springFrames(params: { k: number; c: number }, from: string, to: (x: nu
 }
 const nextFrames = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))
 /** One step shot's film on its subject. The end state is the sync's resting state, so a skip or Still lands there. */
-async function film(ctx: PartCtx, s: State, ask: ShotAsk, version: string, b: Beats): Promise<void> {
+async function film(ctx: PartCtx, s: State, ask: ShotAsk, version: string, b: Beats, anims: Animation[] = []): Promise<void> {
   const st = stage
   if (!st) return
   const sp = A.speciesOf(s)
@@ -2698,6 +2784,9 @@ async function film(ctx: PartCtx, s: State, ask: ShotAsk, version: string, b: Be
         const arcs = mag.querySelector('.mo-mag-arcs')
         if (arcs) runs.push(arcs.animate([{ opacity: 0 }, { opacity: 0.6 }], { duration: motion.t.fade, delay: C, easing: motion.ease.ease, fill: 'backwards' }))
       } else runs.push(mag.animate([{ opacity: 1 }, { opacity: 0.45 }], { duration: motion.t.fade, delay: C, easing: motion.ease.ease, fill: 'backwards' }))
+      // W6 GD4: a skip finishes them (play() holds the list); a skip already over finishes them now
+      anims.push(...runs)
+      if (ctx.shots.stamp()?.skipped) for (const a of runs) a.finish()
       await Promise.all(runs.map((a) => a.finished.catch(() => undefined)))
     }
     // the head's resting state, on whatever view the head holds now (PM item 1)
@@ -2784,6 +2873,8 @@ async function h7Film(ctx: PartCtx, s: State, b: Beats, still: boolean): Promise
     if (token !== h7Run || !h7ChipHold) return
     h7ChipHold = false
     repaint?.checks()
+    // W6-L07: a phone's G5.1 prompt leaves now
+    if (!deskMode) repaint?.panel()
     for (const k of ['pr-lewis-reveal', 'pr-lewis-settle']) panel.querySelector(`[data-k="${k}"]`)?.removeAttribute('aria-hidden')
   }
   const clock = runs[runs.length - 1]
@@ -2812,6 +2903,25 @@ function stepDone(ctx: PartCtx, feel = true) {
       button.animate([{ scale: '1 1' }, { scale: '1.06 0.9', offset: 0.3 }, { scale: '0.97 1.08', offset: 0.6 }, { scale: '1 1' }], { duration: motion.t.celebrate, easing: motion.ease.ease })
     } else celebrate({ layer: ctx.fx, origin: ctx.root, button, stage: ctx.root, last: false })
   })
+}
+/** A phone: the head and rail pinned at the panel's top, and what sticks under them starts below them
+ *  (`--mo-rail-top`, `--mo-sticky-h`; the head sticks 16 px up over the scroll's top padding, the rail under it). From
+ *  G4 to G6 the rail sits inside the head and adds nothing. W6-L05: when the pinned pieces leave no room for the foot's
+ *  Next under them (L12's worked step at 320x568: a 28 px head and a three-row 130 px rail in a 155 px panel), both
+ *  scroll with the content (`data-mo-pinfree`, mo.css) and nothing counts as pinned, since `--mo-sticky-h` is the
+ *  scroll's top padding: at 303 px it sent the browser's scroll-into-view for Next back to scroll 0. */
+function pinRoom(panel: HTMLElement) {
+  const sc = panel.querySelector<HTMLElement>('.mo-scroll')
+  const hd = panel.querySelector<HTMLElement>('.mo-head')
+  const rl = panel.querySelector<HTMLElement>('.mo-scroll > .mo-rail')
+  const railTop = (hd?.offsetHeight ?? 16) - 16
+  const pinned = railTop + (rl?.offsetHeight ?? 0)
+  const btn = sc?.querySelector<HTMLElement>('.mo-footrow [data-act]')
+  const free = !deskMode && !!sc && sc.clientHeight > 0 && sc.clientHeight - pinned - PIN_EDGE_PX < (btn?.offsetHeight || 44) + FOOT_ROOM_PX
+  if (free) panel.dataset.moPinfree = '1'
+  else delete panel.dataset.moPinfree
+  panel.style.setProperty('--mo-rail-top', `${railTop}px`)
+  panel.style.setProperty('--mo-sticky-h', `${free ? 0 : pinned}px`)
 }
 /** The bottom of the panel's pinned pieces stuck at its top (the head, the rail, the count boxes, the 5.0 box). */
 function stickyEdge(sc: HTMLElement): number {

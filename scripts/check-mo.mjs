@@ -27,7 +27,7 @@ const mode = process.argv[2] ?? 'desktop'
 // `land` alone takes --every-tier (every row in every tier; otherwise layout rows run in Still, film rows in Full).
 const ARGS = process.argv.slice(3).filter((a) => !a.startsWith('--'))
 ARGS.flags = process.argv.slice(3).filter((a) => a.startsWith('--'))
-const USAGE = 'usage: node scripts/check-mo.mjs desktop|phone|guided|motion|extras|predict|still|lite|land|3d|found|found-motion|found-items|map|practice|right|free|shots|extras-x|terms [sizes] [tiers] (3d: desktop|phone [tiers]; land: [--every-tier]; shots: [--only=<block>,...])'
+const USAGE = 'usage: node scripts/check-mo.mjs desktop|phone|guided|motion|extras|predict|still|lite|land|3d|found|found-motion|found-items|map|practice|right|free|shots|extras-x|found-w6|terms [sizes] [tiers] (3d: desktop|phone [tiers]; land: [--every-tier]; shots: [--only=<block>,...])'
 if (ARGS.flags.some((f) => !(mode === 'land' && f === '--every-tier') && !((mode === 'right' || mode === 'shots') && f.startsWith('--only=')))) {
   console.log(`check-mo ${mode} takes no ${ARGS.flags.join(' ')}\n${USAGE}`)
   process.exit(2)
@@ -36,7 +36,7 @@ if (ARGS.flags.some((f) => !(mode === 'land' && f === '--every-tier') && !((mode
 if (mode === 'terms') process.exit(await termsCheck(ARGS[0] ?? 'desktop', ARGS[1]))
 /** Subcommands each W4b package adds in its own section at the end of this file (MO11): name -> async (args) => sessions. */
 const SUBCOMMANDS = {}
-if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion', 'extras', 'predict', 'still', 'lite', 'land', '3d', 'found', 'found-motion', 'found-items', 'map', 'practice', 'right', 'free', 'shots', 'extras-x'].includes(mode)) {
+if (mode !== 'desktop' && mode !== 'phone' && !['guided', 'motion', 'extras', 'predict', 'still', 'lite', 'land', '3d', 'found', 'found-motion', 'found-items', 'map', 'practice', 'right', 'free', 'shots', 'extras-x', 'found-w6'].includes(mode)) {
   console.log(USAGE)
   process.exit(2)
 }
@@ -240,7 +240,9 @@ async function fillStep(s, { lesson = 'L10', species = 'o2', bank = 12, app = {}
       placed[k] = n === 2 ? ['up', 'down'] : ['up']
       owner[k] = Array(n).fill('app')
     }
-    st.set({ ...g, mode: 'lessons', lesson, set: 'main', entry: species, species, member: null, screen: null, step: 'G3', history: [], board: { placed, owner, marks: [], selected: null, bank } })
+    // (W6-A W6-L06: a new entry starts with no answers, as openEntry gives it; a G3 judged right on the last species
+    // kept its record here and now locks the board)
+    st.set({ ...g, mode: 'lessons', lesson, set: 'main', entry: species, species, member: null, screen: null, step: 'G3', history: [], answers: {}, draft: {}, lastWrong: {}, board: { placed, owner, marks: [], selected: null, bank } })
   }, { lesson, species, bank, app })
   await s.wait(350)
 }
@@ -842,6 +844,21 @@ SUBCOMMANDS.motion = boardMotion
 // that opens nothing until its question is answered, the tallest card's sheet at 390x844 and 375x548, and the σ
 // in card text drawn with the .mo-orb glyph.
 
+// ---- W6-D (code review 3): a tap during a shot, or in the 250 ms after it, skips it and is used up whole, its click
+// included (kit/shot.ts listen). A row that means to press a word waits for the shot the store write started to end.
+async function shotQuiet(s, max = 6000) {
+  for (let t = 0; t < max; t += 100) {
+    const q = await s.eval(() => {
+      const st = window.__mo.shot()
+      return !st || (st.done && performance.now() - (st.endedAt ?? 0) > 300)
+    })
+    if (q) return true
+    await s.wait(100)
+  }
+  return false
+}
+// ---- end W6-D
+
 async function termsCase(s, tag, phone) {
   // 1. open by a press on the word: G4.3 on N2 in L9's independent phase
   await setScreen(s, { lesson: 'L9', entry: 'n2', step: 'G4.3', answered: ['G1a', 'G1b', 'G2', 'G3', 'G4.1', 'G4.2'] })
@@ -925,6 +942,8 @@ async function termsCase(s, tag, phone) {
     c = await cardState(s)
     s.ok(!c.open, `${tag}: ${h.name}: a press on held "${h.phrase}" opens nothing (${c.term})`)
     await setScreen(s, { ...h.screen, answered: [...(h.screen.answered ?? []), ...(h.after.answered ?? [])], predictions: h.after.predictions ?? h.screen.predictions ?? {} })
+    // W6-D: the answer set here can start its shot (G5.2's magnet); a press during it would skip the shot, not open
+    await shotQuiet(s)
     await writeSentence(s, h.row, h.slots, h.term, h.phrase)
     await s.press('.mo .mo-terms-check .mb-term', { after: 450 })
     c = await cardState(s)
@@ -1395,6 +1414,26 @@ async function shapeCloseReduced(s, tag) {
   const hit = await s.hitTest(name, '.mo [data-cue="name:sigma2s-star"]')
   s.ok(opened === 'sigma2s' && r.shape === null && r.sheet && r.scrim && hit.ok, `${tag}: with reduced motion turned on mid-session, a closed card goes at once and the board takes a press (opened ${opened}, sheet hidden ${r.sheet}, dim layer hidden ${r.scrim}, a press on σ*2s's name lands ${hit.ok})`)
 }
+
+// ---- W6-D (3R4)
+/** W6 3R4 (PM-2026-12-07-m3dr §D): OS reduced motion turns on during the 250 ms close. The close's transition and
+ *  animation are cancelled (no end event), and the sheet, the dim layer and the card must still go, so the board takes a
+ *  press again. Runs on the 3D card and on the poster card (SHOW_3D off). */
+async function shapeCloseReducedMid(s, tag) {
+  await s.eval((b) => window.__mo.store.set({ ...window.__mo.store.getState(), ...b }), build())
+  await s.wait(600)
+  await s.press('.mo [data-cue="name:sigma2s"]', { after: 1200 })
+  const opened = await s.eval(() => window.__mo.store.getState().view.shape)
+  await s.press('.mo [data-act="shape-close"]', { after: 0 })
+  await s.wait(40)
+  const midway = await s.eval(() => !document.querySelector('.mo [data-host="sheet"]').hidden)
+  await s.page.emulateMedia({ reducedMotion: 'reduce' })
+  await s.wait(900)
+  const r = await s.eval(() => ({ sheet: document.querySelector('.mo [data-host="sheet"]').hidden, scrim: document.querySelector('.mo .mo-card3d-scrim')?.hidden ?? true, shape: window.__mo.store.getState().view.shape }))
+  const hit = await s.hitTest(await s.centerOf('.mo [data-cue="name:sigma2s-star"]'), '.mo [data-cue="name:sigma2s-star"]')
+  s.ok(opened === 'sigma2s' && midway && r.shape === null && r.sheet && r.scrim && hit.ok, `${tag}: reduced motion turned on during the close: the card and dim layer still go and the board takes a press (opened ${opened}, still closing at 40 ms ${midway}, sheet hidden ${r.sheet}, dim layer hidden ${r.scrim}, a press on σ*2s's name lands ${hit.ok})`)
+}
+// ---- end W6-D (3R4)
 
 /** M-3D-R round 3R-F (code r2 N5): a level's name says whether its card is open only where a card can open: at G4.1
  *  (the names sort, no card) and on a board whose labels are masked (a prediction open) no name carries aria-expanded;
@@ -1978,6 +2017,13 @@ async function shape3d(which, tiers) {
       tally(r2)
       await r2.close()
     }
+    // ---- W6-D (3R4): on the 3D card and on the poster card students get
+    for (const poster of [false, true]) {
+      const r3 = await shapeRun(size, 'full', shapeCloseReducedMid, { poster })
+      tally(r3)
+      await r3.close()
+    }
+    // ---- end W6-D (3R4)
     if (which !== 'phone') {
       for (const body of [shapeHover, shapeClosingInput, shapeSkip]) {
         const h = await shapeRun(size, 'full', body)
@@ -2740,9 +2786,15 @@ async function demoItems(s, tag, tier) {
     s.ok(!leakText(open.screen) && open.lines === 0, `${tag}: L10 ${x}: no count, verdict or line on screen while the pick is open`)
     { const v = await allInView('.mo .mo-dilewis-pic, .mo .mo-dimo .mo-difit'); s.ok(v.ok, `${tag}: L10 ${x}: both pictures in view${tag.includes('390') ? ', above the panel' : ''} ${v.boxes}`) }
     { const v = await allInView('.mo [data-region="panel"] .mo-fprompt, .mo [data-region="panel"] .mo-fchoice'); s.ok(v.ok, `${tag}: L10 ${x}: the question and both choices are in view without a scroll ${v.boxes}`) }
-    if (tier === 'full' && !tag.includes('390')) {
+    // W6 DI-D1: on any phone (881 px wide or less, foundations/part.ts phone()) a panel question gets the glow alone and
+    // no hand (D-0026); the row skipped only 390 wide, so it failed at 375x548
+    const deskW = await s.eval(() => window.matchMedia('(min-width: 881px)').matches)
+    if (tier === 'full' && deskW) {
       const v = await handVisits('.mo [data-region="panel"] .mo-fchoice')
       s.ok(v.includes('agree') && v.includes('disagree'), `${tag}: L10 ${x}: the hand taps both choices in turn (${v.join()})`)
+    } else if (tier === 'full') {
+      const v = await handVisits('.mo [data-region="panel"] .mo-fchoice')
+      s.ok(v.every((h) => h === 'none'), `${tag}: L10 ${x}: on a phone the panel's choices glow with no hand (D-0026) (${v.join()})`)
     }
     if (x === 'O2') await shoot('agree-O2-open')
     await s.press(`.mo [data-region="panel"] .mo-fchoice[data-value="${w.press}"]`, { after: tier === 'still' ? 400 : 900 })
@@ -2872,7 +2924,23 @@ async function closeGate(s, { lesson, entries = [], again = null, start = 'worke
   }, { lesson, streak })
 }
 
-async function mapCase(s, size, tier) {
+// W6-L33: the number of rows the map draws, from the module's own list (map/model.ts ROW_IDS: lessons 0 to 14 and
+// the extras), loaded through Vite as check-mo-demo.mjs loads its judges, so a new row never makes the check stale.
+async function mapRowCount() {
+  const { createServer } = await import('vite')
+  const { fileURLToPath } = await import('node:url')
+  const root = fileURLToPath(new URL('..', import.meta.url))
+  const v = await createServer({ root, configFile: false, logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] }, resolve: { alias: { '@': `${root}src` } } })
+  try {
+    const { ROW_IDS } = await v.ssrLoadModule('/src/modules/mo/map/model.ts')
+    if (!Array.isArray(ROW_IDS) || !ROW_IDS.length) throw new Error('check-mo map: map/model.ts has no ROW_IDS')
+    return ROW_IDS.length
+  } finally {
+    await v.close()
+  }
+}
+
+async function mapCase(s, size, tier, rowCount) {
   const tag = `${size} ${tier}`
   const desk = sizeOf(size).width > 880
   const portraitPhone = !desk && sizeOf(size).height >= 500
@@ -2882,7 +2950,7 @@ async function mapCase(s, size, tier) {
   await mapOpen(s, tier, [])
   await s.wait(1500)
   let m = await mapState(s)
-  s.ok(m.rows.length === 15 && m.rows.filter((r) => r.next).map((r) => r.id).join() === 'L0', `${tag}: 15 rows, the ready check is the one Up next (${m.rows.filter((r) => r.next).map((r) => r.id)})`)
+  s.ok(m.rows.length === rowCount && m.rows.filter((r) => r.next).map((r) => r.id).join() === 'L0', `${tag}: ${rowCount} rows (map/model.ts ROW_IDS), the ready check is the one Up next (${m.rows.length} rows; Up next ${m.rows.filter((r) => r.next).map((r) => r.id)})`)
   s.ok(m.target === 'L0' && m.cue === 'next', `${tag}: the Start button on the ready check is the target (${m.target}, cue ${m.cue})`)
   s.ok(m.glow, `${tag}: the glow sits on the Start button`)
   s.ok(m.inView, `${tag}: the ready check's Start is on screen on a first visit`)
@@ -2912,6 +2980,25 @@ async function mapCase(s, size, tier) {
     return p && (p.left < c.left - 0.5 || p.right > c.right + 0.5 || p.top < c.top - 0.5 || p.bottom > c.bottom + 0.5)
   }).map((r) => r.dataset.lesson))
   s.ok(pillsOut.length === 0, `${tag}: every status pill sits inside its card (${pillsOut.join(',')})`)
+  // ---- W6-C (W6-L23; w5-mmap-design-r2.md): each green rail piece sits on the rail, centered on the nodes, so a phone
+  // shows one line, not two side by side
+  const railX = await s.eval(() => {
+    const mid = (r) => r.left + r.width / 2
+    const node = mid(document.querySelector('.mo .mo-maprow .mo-node').getBoundingClientRect())
+    return { node, segs: [...document.querySelectorAll('.mo .mo-rail-seg[data-on]')].map((e) => Math.round((mid(e.getBoundingClientRect()) - node) * 10) / 10) }
+  })
+  s.ok(railX.segs.length > 0 && railX.segs.every((d) => Math.abs(d) <= 1), `${tag}: the green rail is centered on the nodes (offsets ${railX.segs.join(',')}) (W6-L23)`)
+  // ---- W6-C (W6-L22; w5-mmap-design-r2.md major): a row's press eases on t.press; only the Up next lift takes t.slide
+  if (tier === 'full') {
+    const press = await s.eval(() => {
+      const root = getComputedStyle(document.querySelector('.mo'))
+      const dur = (v) => parseFloat(v) * (/ms$/.test(v.trim()) ? 1 : 1000)
+      const row = document.querySelector('.mo .mo-maprow:not([data-next]) .mo-rowcard')
+      return { row: row ? dur(getComputedStyle(row).transitionDuration.split(',')[0]) : -1, press: dur(root.getPropertyValue('--t-press')) }
+    })
+    s.ok(press.row === press.press && press.press > 0, `${tag}: a map row's press moves in t.press (${press.row} ms, t.press ${press.press} ms) (W6-L22)`)
+  }
+  // ---- end W6-C
   await s.aim('.mo .mo-link[data-v="practice"]')
   const before = await s.eval(() => [document.querySelector('.mo [data-region="board"]').getBoundingClientRect().top, document.querySelector('.mo .mo-maprow').getBoundingClientRect().top])
   await s.press('.mo .mo-link[data-v="practice"]', { after: 60 })
@@ -2921,6 +3008,30 @@ async function mapCase(s, size, tier) {
   await s.wait(tier === 'still' ? 50 : 450)
   await s.press('.mo .mo-lockline [data-act="lock-go"]')
   s.ok((await s.eval(() => window.__mo.store.getState().lesson)) === 'L4', `${tag}: the lock line's "Go to Lesson 4" opens Lesson 4`)
+
+  // ---- W6-C (W6-L21, lead ruling 2026-12-09): the map links to Waves next to free build and practice; it opens after
+  // Lesson 1, its screen opens on a real press, and the screen's back link returns to the map
+  await mapOpen(s, tier, ['L0'])
+  await s.wait(1200)
+  const wLocked = await s.eval(() => document.querySelector('.mo .mo-link[data-act="link"][data-v="waves"]')?.dataset.locked ?? null)
+  if (wLocked === '1') {
+    await s.press('.mo .mo-link[data-v="waves"]', { after: 60 })
+    const wl = await s.eval(() => ({ text: document.querySelector('.mo .mo-lockline p')?.textContent ?? '', mode: window.__mo.store.getState().mode }))
+    s.ok(/Waves opens after Lesson 1/.test(wl.text) && wl.mode === 'lessons', `${tag}: before Lesson 1 the Waves link is locked and says when it opens (${wl.text.slice(0, 40)}) (W6-L21)`)
+  } else s.ok(false, `${tag}: before Lesson 1 the map has a locked Waves link (${wLocked}) (W6-L21)`)
+  await mapOpen(s, tier, upTo(3))
+  await s.wait(1200)
+  const wOpen = await s.eval(() => document.querySelector('.mo .mo-link[data-act="link"][data-v="waves"]')?.dataset.locked ?? null)
+  s.ok(wOpen === '0', `${tag}: after Lesson 1 the map's Waves link is open (${wOpen}) (W6-L21)`)
+  if (wOpen === '0') {
+    await s.press('.mo .mo-link[data-v="waves"]', { after: 1200 })
+    const ws = await s.eval(() => ({ mode: window.__mo.store.getState().mode, screen: window.__mo.store.getState().screen, panel: !!document.querySelector('.mo [data-region="panel"] [data-screen="waves"]') }))
+    s.ok(ws.mode === 'waves' && ws.screen === 'waves' && ws.panel, `${tag}: a press on the Waves link opens the Waves screen (${JSON.stringify(ws)}) (W6-L21)`)
+    await s.press('.mo [data-region="panel"] [data-act="map"]', { after: 1200 })
+    const back = await s.eval(() => ({ mode: window.__mo.store.getState().mode, lesson: window.__mo.store.getState().lesson, view: document.querySelector('.mo').dataset.moView }))
+    s.ok(back.mode === 'lessons' && back.lesson === null && back.view === 'map', `${tag}: the Waves screen's back link returns to the map (${JSON.stringify(back)}) (W6-L21)`)
+  }
+  // ---- end W6-C
 
   // ---- H9: Lesson 4's gate closes on its second clean try (§9.6, DS §5.2, T-SHOT)
   await mapOpen(s, tier, upTo(3))
@@ -2946,6 +3057,18 @@ async function mapCase(s, size, tier) {
     return { chip: vis('.mo .mo-donechip'), bar: vis('.mo .mo-mergebar'), main: vis('.mo .mo-donemain') }
   })
   s.ok(endView.chip && endView.bar && endView.main, `${tag}: H9's end frame shows the check, the bar and the main button (${JSON.stringify(endView)})`)
+  // ---- W6 fix-map (w6-design.md major 11): the main button and its glow ring (kit .mb-halo: the box plus a 5.5 px
+  // ring) stay clear of the end line, so the line saying what the student finished can be read (at 844 x 340 the ring
+  // sat over its second line)
+  const clear = await s.eval(() => {
+    const end = document.querySelector('.mo .mo-doneend')?.getBoundingClientRect()
+    const main = document.querySelector('.mo .mo-donemain')?.getBoundingClientRect()
+    const halo = document.querySelector('.mo .mb-fx .mb-halo.is-on')?.getBoundingClientRect()
+    const ring = halo ? halo.top - 5.5 : null
+    return { end: end && Math.round(end.bottom * 10) / 10, main: main && Math.round(main.top * 10) / 10, ring: ring === null ? null : Math.round(ring * 10) / 10 }
+  })
+  s.ok(clear.end !== null && clear.main !== null && clear.ring !== null && clear.end <= clear.main && clear.end <= clear.ring, `${tag}: H9's end line sits clear of the main button and its glow ring (line ends ${clear.end}, ring from ${clear.ring}, button from ${clear.main}) (w6-design major 11)`)
+  // ---- end W6 fix-map
   const d9 = await s.eval(() => ({ rows: document.querySelectorAll('.mo .mo-donetable tbody tr').length, line: document.querySelector('.mo .mo-doneend')?.textContent ?? '', bar: getComputedStyle(document.querySelector('.mo .mo-mergebar')).opacity, chip: getComputedStyle(document.querySelector('.mo .mo-donechip')).opacity, cue: window.__mo.cue() }))
   s.ok(d9.rows === 2 && /Lesson 4 finished: you found the bond order of H2\+ and He2/.test(d9.line.replace(/−/g, '-')), `${tag}: the done table lists H2+ and He2 and the end line names them (${d9.rows}, ${d9.line})`)
   s.ok(d9.bar === '1' && d9.chip === '1' && d9.cue === 'next', `${tag}: end frame: the merged bar, the mint check and the main button the target (${JSON.stringify(d9)})`)
@@ -3130,6 +3253,22 @@ async function mapCase(s, size, tier) {
   await s.wait(900)
   m = await mapState(s)
   s.ok(m.cue === 'next' && (await s.eval(() => !!document.querySelector('.mo .mo-link[data-v="practice"][data-cue="next"]'))) && m.glow, `${tag}: with every lesson finished, Open practice carries the glow`)
+  // ---- W6 fix-map (w6-design.md major 9): the tray's lineup picture (map/picture.ts L14) draws ten pairs, two atoms
+  // each in order; each pair's box (both balls and their letters) overlaps no other pair's box
+  const lp = await s.eval(() => {
+    const atoms = [...document.querySelectorAll('.mo .mo-mp[data-lesson="L14"]:not(.is-leaving) .mo-mp-atom')]
+    const boxOf = (a) => [a.querySelector('.mb-ball'), a.querySelector('.mb-ball > b')].filter(Boolean).map((e) => e.getBoundingClientRect())
+    const pairs = []
+    for (let i = 0; i + 1 < atoms.length; i += 2) {
+      const rs = [...boxOf(atoms[i]), ...boxOf(atoms[i + 1])]
+      pairs.push({ name: atoms[i].textContent + '2', l: Math.min(...rs.map((r) => r.left)), r: Math.max(...rs.map((r) => r.right)), t: Math.min(...rs.map((r) => r.top)), b: Math.max(...rs.map((r) => r.bottom)) })
+    }
+    const hits = []
+    pairs.forEach((a, i) => pairs.forEach((b, j) => { if (j > i && a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5) hits.push(`${a.name}/${b.name}`) }))
+    return { n: pairs.length, hits }
+  })
+  s.ok(lp.n === 10 && lp.hits.length === 0, `${tag}: the map's lineup picture draws 10 pairs and no two overlap (${lp.n} pairs; overlapping ${lp.hits.join(',') || 'none'}) (w6-design major 9)`)
+  // ---- end W6 fix-map
   // a finished lesson done again closes on its end frame with no paper (code review H4)
   await closeGate(s, { lesson: 'L4', entries: ['h2-p1', 'he2'] })
   const re = await followChain(s, ['H9'], 3000)
@@ -3154,7 +3293,13 @@ async function mapCase(s, size, tier) {
   nudge.shut = (await s.eval(() => window.__mo.store.getState().lesson)) === 'L4'
   s.ok(/Lesson 4 starts from filled diagrams/.test(nudge.text) && /Try 2 fills/.test(nudge.text) && /Go to Lesson 3/.test(nudge.text), `${tag}: Lesson 4 opens with the nudge (${nudge.text.slice(0, 50)})`)
   s.ok(nudge.shut === true, `${tag}: the nudge's buttons wait 0.7 s`)
+  // ---- W6-C (W6-L24; w5-mmap-code.md r3 debt 3): while they wait the buttons look it (disabled), then turn live
+  const noteBtns = () => s.eval(() => [...document.querySelectorAll('.mo .mo-mapnote button')].map((b) => b.disabled))
+  const waitLook = await noteBtns()
   await s.wait(800)
+  const liveLook = await noteBtns()
+  s.ok(waitLook.length === 2 && waitLook.every(Boolean) && liveLook.length === 2 && liveLook.every((d) => !d), `${tag}: the nudge's buttons are disabled while they wait and live after (${JSON.stringify(waitLook)} then ${JSON.stringify(liveLook)}) (W6-L24)`)
+  // ---- end W6-C
   await s.press('.mo .mo-mapnote [data-act="test"]')
   const to = await s.eval(() => ({ lesson: window.__mo.store.getState().lesson, phase: window.__mo.store.getState().ladder.main?.phase }))
   s.ok(to.lesson === 'L3' && to.phase === 'independent', `${tag}: "Try 2 fills" runs Lesson 3's test-out (${JSON.stringify(to)})`)
@@ -3193,18 +3338,19 @@ async function mapCase(s, size, tier) {
   await s.page.waitForFunction(() => !!window.__mo && document.querySelector('.mo')?.dataset.moView === 'map', null, { timeout: 15000 }).catch(() => {})
   await s.wait(900)
   const again2 = await s.eval(() => ({ url: location.pathname, rows: document.querySelectorAll('.mo .mo-maprow').length, view: document.querySelector('.mo')?.dataset.moView, sameDocument: window.__mountMark === 1 }))
-  s.ok(again2.rows === 15 && again2.sameDocument, `${tag}: the map draws again on the module's second mount (${JSON.stringify(again2)})`)
+  s.ok(again2.rows === rowCount && again2.sameDocument, `${tag}: the map draws again on the module's second mount (${JSON.stringify(again2)})`)
 }
 
 async function* mapCheck(args) {
   const sizes = args[0] ? args[0].split(',').map((x) => sizeOf(x).name) : [SIZES.desktop, ...PHONE_HEIGHTS]
   const tiers = tiersOf(args[1])
   console.log(`check-mo map (M-MAP) against ${baseUrl()} (${sizes.join(', ')}; ${tiers.join(', ')})`)
+  const rowCount = await mapRowCount()
   for (const size of sizes)
     for (const tier of tiers) {
       const s = await launch({ size, reducedMotion: tier === 'still' })
       try {
-        await mapCase(s, size, tier)
+        await mapCase(s, size, tier, rowCount)
       } catch (e) {
         s.failed.push(`${size} ${tier}: ${String(e).split('\n')[0]}`)
         console.log(`  FAIL ${size} ${tier}: ${String(e).split('\n')[0]}`)
@@ -3277,7 +3423,7 @@ async function* rightCheck(args) {
             console.log(`  ${tag} ${row.name}: a guided row on a phone, moved to W6 (RW1)`)
             continue
           }
-          const bad = judgeMoment(ev, tier, { hold: row.hold !== false, guidedPhone, place })
+          const bad = judgeMoment(ev, tier, { hold: row.hold !== false, guidedPhone, place, noLine: !!row.noLine })
           s.ok(bad.length === 0, `${tag} ${row.name} (${rowOf(ev)}; ${row.L} ${row.entry}): ${bad.join('; ') || 'ok'}`)
           if (bad.length) await R.shot(`fail-${row.name.replace(/[^A-Za-z0-9.-]+/g, '_')}`)
           // R-R3 (PM-2026-12-06-mright C1): on the short phones the why-line and its reveal lines stay whole and the cue
@@ -3288,6 +3434,9 @@ async function* rightCheck(args) {
             const r = await readCue(s)
             const bad = cueClear({ ...r, lines: r.lines.slice(0, 1) })
             s.ok(bad.length === 0, `${tag} ${row.name}: the why-line whole, the cue clear of it and its reveal lines (${bad.join('; ') || 'ok'})`)
+            // W6-A RD1 (PM-2026-12-06-mright §D): no control shows cut under the pinned head after the right answer
+            const cut = await cutUnderHead(s)
+            s.ok(cut.length === 0, `${tag} ${row.name}: W6 RD1: no control or chip shows cut under the pinned head (${cut.join('; ') || 'ok'})`)
           }
           // (the turn test leaves the row at a new layout: its tap is the other rows' and the other sizes')
           const turned = row.name === 'F2-6 h2-b' && size === '320x568' && tier === 'full'
@@ -3315,6 +3464,33 @@ async function* rightCheck(args) {
     }
   await E.close()
 }
+// ---- W6-A (package A) --------------------------------------------------------------------------------------------
+/** RD1: the controls and chips of the panel's scroll that sit part under the pinned pieces' edge (more than 0.5 px each
+ *  side of it): a cut sliver. The edge is the lowest sticky piece near the scroll's top, as readPlace reads it. */
+async function cutUnderHead(s) {
+  return s.eval(() => {
+    const sc = document.querySelector('.mo [data-region="panel"] .mo-scroll')
+    if (!sc) return []
+    const top = sc.getBoundingClientRect().top
+    let edge = top
+    const sticky = []
+    for (const x of sc.querySelectorAll('*')) {
+      if (getComputedStyle(x).position !== 'sticky') continue
+      sticky.push(x)
+      const r = x.getBoundingClientRect()
+      if (r.height && r.top <= top + 80) edge = Math.max(edge, r.bottom)
+    }
+    if (edge <= top + 0.5) return []
+    const out = []
+    for (const el of sc.querySelectorAll('button, input, [data-cue], .mo-chip, .mo-fpill')) {
+      if (sticky.some((x) => x.contains(el)) || el.closest('.mo-footrow')) continue
+      const r = el.getBoundingClientRect()
+      if (r.height > 2 && r.top < edge - 0.5 && r.bottom > edge + 0.5) out.push(`${el.tagName.toLowerCase()}${el.dataset.cue ? `[${el.dataset.cue}]` : ''} ${Math.round(r.top)}..${Math.round(r.bottom)} at edge ${Math.round(edge)}`)
+    }
+    return out
+  })
+}
+// ---- end W6-A
 /** R-R3 C3: with Next pinned, the hit at 9 points across the panel's width on 5 rows from 12 px above the pinned button
  *  to the panel's visible bottom is never a text piece (a paragraph or panel piece with words, other than the pinned
  *  row and its button). Null when no Next is pinned. */
@@ -3774,6 +3950,19 @@ async function freeCase(s, size, tier) {
   s.ok(f.nums === '1,2,3,4,5,6' && f.note === '', `${tag}: Fill for me numbers the six levels in filling order and takes the refusal line off (${f.nums})`)
   s.ok(f.cut.length === 0, `${tag}: after Fill for me the pinned head cuts no row (${f.cut.join(', ')}) (gate r2 NM2)`)
   s.ok(f.numsOnLines.length === 0, `${tag}: no order number sits on a dashed line or the order box's edge (${f.numsOnLines.join(',')}) (gate r2 n2)`)
+  // ---- W6-C (FD1 free): on a phone and held sideways no check chip, with its 3 px lip, covers any part of an electron
+  // arrow, with 1.5 px to spare (the 2 px gap less rounding); Ne2 fills σ*2p, the top row, right under the strip (PM-2026-12-05-mfree §D FD1)
+  if (!desk) {
+    const under = await s.eval(() => {
+      const chips = [...document.querySelectorAll('.mo [data-region="checks"] [data-chip]')].map((c) => c.getBoundingClientRect())
+      return [...document.querySelectorAll('.mo .mo-stage .mo-e')].filter((e) => {
+        const b = e.getBoundingClientRect()
+        return b.width > 0 && chips.some((r) => b.left < r.right && b.right > r.left && b.top < r.bottom + 3 + 1.5 && b.bottom > r.top)
+      }).map((e) => `${e.dataset.k} top ${Math.round(e.getBoundingClientRect().top)}, chips end ${Math.round(Math.max(...chips.map((r) => r.bottom + 3)))}`)
+    })
+    s.ok(under.length === 0, `${tag}: Ne2 filled, no check chip covers an electron arrow (${under.join('; ')}) (FD1 free)`)
+  }
+  // ---- end W6-C
   await snap('bo0')
   // a refused third electron on a top orbital: on a phone the line sits clear of the orbital it names (gate r2 n3)
   await tap('sigma2s')
@@ -3871,6 +4060,13 @@ async function freeCase(s, size, tier) {
   f = await freeState(s)
   s.ok(f.lines.some((l) => /^MO configuration/.test(l)) && f.nums === '1,2,3,4', `${tag}: after L11 the configuration shows; N2's four levels are numbered (${f.nums})`)
   s.ok(f.cut.length === 0, `${tag}: after Fill for me on N2 the pinned head cuts no row (${f.cut.join(', ')}) (gate r2 NM2)`)
+  // ---- W6-C (w6-code.md item 9): a tap on empty σ*2p with the bank empty dips its bar for a moment, in Still too,
+  // and the bar comes back up (Still waited for an animationend that never came)
+  await tap('sigma2p-star')
+  await s.wait(900)
+  const dipped = await s.eval(() => document.querySelectorAll('.mo .mo-bar-ov[data-kind="dip"].is-shown, .mo .mo-bar-ov[data-kind="dip"].is-down').length)
+  s.ok(dipped === 0, `${tag}: after a tap on empty σ*2p with the bank empty, no bar stays pressed (${dipped}) (w6-code item 9)`)
+  // ---- end W6-C
   await s.press('.mo [data-act="free-q"][data-v="1"]')
   await settle()
   f = await freeState(s)
@@ -4012,6 +4208,12 @@ async function freeCase(s, size, tier) {
     onBoard = await s.eval(() => !!document.activeElement?.classList.contains('mo-hit'))
   }
   s.ok(onBoard, `${tag}: Tab reaches the diagram`)
+  // ---- W6-C (FD2 free): after Tab walks the panel, no row stays cut at the scroll's top or the pinned head (844x340
+  // left the how-to box's first line under the dock, 320x568 a sliver of its edge)
+  await s.wait(400)
+  const tabCut = (await freeState(s)).cut
+  s.ok(tabCut.length === 0, `${tag}: after Tab reaches the diagram, no panel row is cut at its top (${tabCut.join(', ')}) (FD2 free)`)
+  // ---- end W6-C
   if (onBoard) {
     await s.key('Enter')
     await s.wait(300)
@@ -4089,3 +4291,12 @@ SUBCOMMANDS['extras-x'] = async function* (args) {
   yield* extrasSessions(args)
 }
 // ---- end M-EXTRAS
+
+// W6 package B: `found-w6`, the foundations and extras fixes of W6 with real input (scripts/check-mo-found-w6.mjs), each
+// block named by its W6-LIST id, at 1360x840 and 390x664 in Full and Still by default.
+//   MB_URL=http://localhost:5241 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs found-w6 [sizes] [tiers]
+SUBCOMMANDS['found-w6'] = async function* (args) {
+  const { foundW6Sessions } = await import('./check-mo-found-w6.mjs')
+  yield* foundW6Sessions(args)
+}
+// ---- end W6 package B

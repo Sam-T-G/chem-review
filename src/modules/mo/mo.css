@@ -241,7 +241,9 @@
   .mo .mo-coach[data-sheet='always'] { position: fixed; z-index: 6; top: 54px; left: 24px; right: 24px; max-height: calc(var(--mo-board-h, 50vh) - 54px); overflow-y: auto; margin: 0; padding: 4px 4px 0; border-radius: 0 0 18px 18px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink), 0 4px 0 var(--paper-lip), var(--drop); }
   .mo .mo-coach[data-sheet='always'] .mb-fb { background: transparent; box-shadow: none; }
 }
-@media (max-width: 880px) and (max-height: 599px) {
+/* (W6-fix, design blocker 4: upright only; held sideways the card sits in the panel, or at 844x340 L12's G3c card hung
+   over the dock's Undo, the control it asks for, with its last line cut) */
+@media (max-width: 880px) and (min-height: 500px) and (max-height: 599px) {
   .mo .mo-coach[data-sheet='short'] { position: fixed; z-index: 6; top: 54px; left: 24px; right: 24px; max-height: calc(var(--mo-board-h, 50vh) - 54px); overflow-y: auto; margin: 0; }
 }
 .mo .mo-sheet-h { display: none; }
@@ -3737,9 +3739,11 @@
   from { opacity: 0; }
 }
 
-/* a phone: the map keeps a 150 px strip at the top and the list takes the rest (§9.5 Layout) */
+/* a phone: the map keeps a 150 px strip at the top and the list takes the rest (§9.5 Layout). (W6-fix, design major 6:
+   never once the board has sized itself for a lesson: on lesson entry the board placed its tray in this 150 px row
+   before the map part changed data-mo-view, so L7, L8, L9 and L12's first period 2 board sat in a 112 px tray) */
 @media (max-width: 880px) and (min-height: 500px) {
-  .mo.mo[data-mo-view='map'] {
+  .mo.mo[data-mo-view='map']:not(.mo-sized) {
     grid-template-rows: auto 150px minmax(0, 1fr);
     grid-template-areas: 'top' 'board' 'panel';
   }
@@ -4015,7 +4019,7 @@
   .mo .mo-head .mo-pv-slot { height: 36px; }
   .mo .mo-panel .mo-rail { position: sticky; top: var(--mo-rail-top, 28px); z-index: 4; margin: 0 -16px 10px; padding: 2px 16px 6px; background: var(--paper); }
   .mo .mo-panel .mo-rail.is-compact .mo-rail-dot:not([data-state='now']) { padding: 0; background: none; }
-  .mo .mo-panel .mo-rail.is-compact .mo-rail-dot:not([data-state='now']) em { display: none; }
+  .mo .mo-panel .mo-rail.is-compact .mo-rail-dot:not([data-state='now']) em { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* W6 GD7: hidden from sight, still read */
   .mo .mo-panel .mo-rail.is-compact .mo-rail-dot:not([data-state='now']) span { width: 12px; height: 12px; font-size: 0; }
   .mo .mo-panel .mo-rail.is-compact { flex-wrap: nowrap; align-items: center; }
   .mo .mo-lewis[data-where='g5'] { position: sticky; top: var(--mo-sticky-h, 0px); z-index: 3; padding: 4px; }
@@ -4087,7 +4091,7 @@
   .mo .mo-head .mo-rail { position: static; flex: 0 1 auto; min-width: 0; margin: 0; padding: 0; background: none; flex-wrap: nowrap; align-items: center; gap: 4px; }
   .mo .mo-head .mo-rail .mo-rail-dot[data-state='now'] { white-space: nowrap; }
   .mo .mo-head .mo-rail .mo-rail-dot:not([data-state='now']) { padding: 0; background: none; }
-  .mo .mo-head .mo-rail .mo-rail-dot:not([data-state='now']) em { display: none; }
+  .mo .mo-head .mo-rail .mo-rail-dot:not([data-state='now']) em { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* W6 GD7: hidden from sight, still read */
   .mo .mo-head .mo-rail .mo-rail-dot:not([data-state='now']) span { width: 10px; height: 10px; font-size: 0; }
   /* the 5.0 box and the PR-O2-LEWIS drawing pin under the head (5.0: 40 px row, 96 × 32 drawing) */
   .mo .mo-lewis[data-where] { position: sticky; top: var(--mo-sticky-h, 0px); z-index: 3; min-height: 40px; padding: 4px 8px; }
@@ -4117,7 +4121,8 @@
 /* the spotlight (DS §5.1 Framing): the board's groups dim to 0.45 over t.fade, and come back over SHOT.restore;
    H7 keeps the π*2p pair lit (steps-g4-g7.md §8.1) */
 .mo .mo-board svg.mo-diagram, .mo .mo-board .mo-ledger, .mo .mo-board .mo-checks, .mo .mo-board .mo-e-in { transition: opacity var(--mo-spot-back, var(--t-fade)) var(--ease-ease); }
-.mo[data-mo-spot] .mo-board svg.mo-diagram, .mo[data-mo-spot] .mo-board .mo-ledger, .mo[data-mo-spot] .mo-board .mo-checks, .mo[data-mo-spot='all'] .mo-board .mo-e-in, .mo[data-mo-spot='pi'] .mo-board .mo-e:not([data-k^='pi2p-star']) .mo-e-in { opacity: 0.45; transition: opacity var(--t-fade) var(--ease-ease); }
+/* W6 GD2: in H7 ('pi') the π*2p level's bars and label stay lit with its electrons; every other row dims */
+.mo[data-mo-spot='all'] .mo-board svg.mo-diagram, .mo[data-mo-spot='pi'] .mo-board svg.mo-diagram > g[data-row]:not([data-level='pi2p-star']), .mo[data-mo-spot] .mo-board .mo-ledger, .mo[data-mo-spot] .mo-board .mo-checks, .mo[data-mo-spot='all'] .mo-board .mo-e-in, .mo[data-mo-spot='pi'] .mo-board .mo-e:not([data-k^='pi2p-star']) .mo-e-in { opacity: 0.45; transition: opacity var(--t-fade) var(--ease-ease); }
 @media (max-width: 880px) and (min-height: 500px) {
   /* PR-O2-LEWIS on a phone: the empty board folds away (no species sizes the board there), so the drawing, the count
      and the choices are in view (design r2) */
@@ -4187,7 +4192,7 @@
 /* a phone held sideways (under 500 px tall) has no top sheet: the coach card sits in the panel, at most the room under
    the pinned pieces tall, and scrolls inside, so the whole card is in view (land check at 844x340) */
 @media (max-width: 880px) and (max-height: 499px) {
-  .mo .mo-panel .mo-coach:not([data-sheet='short']) { max-height: var(--mo-coach-room, calc(100vh - 140px)); overflow-y: auto; overscroll-behavior: contain; }
+  .mo .mo-panel .mo-coach { max-height: var(--mo-coach-room, calc(100vh - 140px)); overflow-y: auto; overscroll-behavior: contain; }
 }
 
 /* ---- DEMO-ITEMS: L7's hold item and L10's compare items (foundations/items.ts) ----
@@ -4361,6 +4366,17 @@
   .mo .mo-psheet > .mo-pfootchk { position: sticky; bottom: -16px; z-index: 3; margin: 0 -16px; padding: 6px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--paper); box-shadow: 0 -6px 6px -6px var(--paper-lip); }
   .mo .mo-panel .mo-scroll.mo-practice.mo-psheet:has(> .mo-pfootchk) { padding-bottom: 16px; }
   .mo .mo-psheet > .mo-footrow { position: sticky; bottom: -16px; z-index: 3; margin: 0 -16px -16px; padding: 6px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--paper); }
+  /* W6 fix-practice (design review blocker 5): part 6's foot holds one 40 px orbital row (44 px hit boxes) or the number
+     keys, then the count beside Check, as guided G6's dock; it shrinks to the panel's width at 320 px */
+  .mo .mo-psheet > .mo-pg6foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding-top: 4px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .mo .mo-pg6foot > * { min-width: 0; }
+  .mo .mo-pg6foot .mo-g6tray { flex-wrap: nowrap; gap: 2px; margin: 0; justify-content: space-between; }
+  .mo .mo-pg6foot .mo-g6trayl { position: relative; flex: 0 1 40px; min-width: 0; width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 10px; font-size: 14px; }
+  .mo .mo-pg6foot .mo-g6trayl::after { content: ''; position: absolute; inset: -2px; }
+  .mo .mo-pg6foot .mo-nums { margin: 0; }
+  .mo .mo-pg6row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .mo .mo-pg6row .mo-small { flex: 1 1 auto; min-width: 0; margin: 0; }
+  .mo .mo-pg6row .mb-btn { flex: 0 1 auto; min-width: 0; min-height: 44px; white-space: normal; line-height: 1.15; }
 }
 /* a phone held sideways (under 500 px tall, two columns): a practice card stays in the panel; hung from the top bar it
    would cover the board and its dock (check-mo practice at 844x340) */
@@ -4662,13 +4678,10 @@
 .mo .mo-xpic.is-carried { position: relative; z-index: 5; scale: 1.06; cursor: grabbing; }
 .mo .mo-xpic:focus-visible { outline: 3px solid var(--grape-deep); outline-offset: 2px; }
 .mo .mo-xbtns { display: flex; gap: 10px; }
-.mo .mo-xflash { position: relative; }
-.mo .mo-xflash::after { content: ''; position: absolute; inset: -3px; border-radius: 16px; box-shadow: 0 0 0 3px var(--mint-deep); pointer-events: none; animation: mo-pflash var(--t-celebrate) var(--ease-ease) both; }
 .mo.fx-still .mo-xao,
 .mo.fx-still .mo-xtag,
 .mo.fx-still .mo-xlinks { transition: none; }
-.mo.fx-still .mo-xe.is-in,
-.mo.fx-still .mo-xflash::after { animation: none; }
+.mo.fx-still .mo-xe.is-in { animation: none; }
 @media (max-width: 880px) {
   .mo .mo-xs { gap: 6px; padding-top: 10px; }
   .mo .mo-xlewis-pic { width: 210px; }
@@ -4800,10 +4813,10 @@
 @media (max-width: 880px) {
   .mo .mo-head { container: mohead / inline-size; }
   .mo .mo-head .mo-streak { flex: none; overflow: visible; }
-  .mo .mo-head[data-magroom] .mo-rail .mo-rail-dot[data-state='now'] em { display: none; }
+  .mo .mo-head[data-magroom] .mo-rail .mo-rail-dot[data-state='now'] em { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* W6 GD7: hidden from sight, still read */
   @container mohead (max-width: 330px) {
     .mo .mo-head .mo-rail { flex: none; }
-    .mo .mo-head .mo-rail .mo-rail-dot[data-state='now'] em { display: none; }
+    .mo .mo-head .mo-rail .mo-rail-dot[data-state='now'] em { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* W6 GD7: hidden from sight, still read */
     .mo .mo-head .mo-rail .mo-rail-dot:not([data-state='now']) span { width: 8px; height: 8px; }
     .mo .mo-head .mo-pv-slot { flex: 0 1 132px; width: auto; min-width: 64px; }
     .mo .mo-head .mo-streak { gap: 3px; }
@@ -4814,3 +4827,187 @@
    sooner. The painter's --wait gave it 0.14 s only while some piece was leaving; once the head was kept on the answer
    (MS-2), nothing left on a desktop and the line's words came 90 ms before S1 + 120. Still has no animation. */
 .mo .mo-panel [data-k="right-G5.2"].mb-fb { animation-delay: max(var(--wait, var(--mo-right-line-after)), var(--mo-right-line-after)); }
+/* ---- W6-D (W6-L28): the term card's refused arrow drops in from motion.px.hop (6 px) above and its cross fades in
+   (terms.ts spinPic); the keyframes live here instead of a <style> written into every picture ---- */
+@keyframes mo-term-drop { from { opacity: 0; translate: 0 -6px; } to { opacity: 1; translate: 0 0; } }
+@keyframes mo-term-show { from { opacity: 0; } to { opacity: 1; } }
+/* ---- end W6-D ---- */
+/* ---- W6-D (3R3): under 500 px tall the card lies on its side and fills the room under the top bar, so the shared
+   mb-inflate's overshoot (about 1.2x on the spring) ran past the window for about 100 ms. That card grows from its
+   level's name to its size on the ease curve, with no overshoot (Still never sets is-in, orbital3d/part.ts) */
+.mo .mo-sheet.is-wide.is-in:not(.is-sheet) {
+  animation: mo-inflate-wide var(--mo-sheet-slide) var(--ease-ease) both;
+}
+@keyframes mo-inflate-wide { from { opacity: 0; scale: 0.4 0.3; } to { opacity: 1; scale: 1 1; } }
+/* ---- end W6-D (3R3) ---- */
+/* ---- W6-C (W6-L22; w5-mmap-design-r2.md major): a map row's press moves on t.press as every kit button's does; only
+   the Up next card's lift and its way back take t.slide, and a press on that card is quick too */
+.mo .mo-rowcard {
+  transition: translate var(--t-press) var(--ease-ease);
+}
+.mo .mo-maprow[data-next] .mo-rowcard:not(:active) {
+  transition-duration: var(--t-slide);
+}
+/* W6-L20: practice's mini diagrams place their electron arrows with their own class, so foundations' mo-fe is its own */
+.mo .mo-pfe {
+  position: absolute;
+  line-height: 0;
+}
+/* W6-L19: a wrong practice choice carries a ✕ mark on its corner, so the verdict is not color alone */
+.mo .mo-practice .mo-choice, .mo .mo-ppick { position: relative; }
+.mo .mo-wrongx { position: absolute; top: -7px; right: -7px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--straw-deep); color: var(--paper); box-shadow: 0 0 0 2px var(--paper); pointer-events: none; }
+.mo .mo-wrongx > svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+/* FD1 free: on a phone and held sideways the check strip starts at the board's top edge, 2 px higher, so the top row's
+   arrows have room under it (diagram/board.ts place() moves the stage under the strip) */
+@media (max-width: 880px) {
+  .mo .mo-checks { top: 0; }
+}
+/* W6-L18: the Practice tab's empty tray, as free build's (.mo-freetray) */
+.mo .mo-ptray { position: absolute; inset: 0; z-index: 1; padding: 18px; pointer-events: none; }
+.mo .mo-ptray-pic { display: block; opacity: 0.35; }
+/* W6-L23 (w5-mmap-design-r2.md): the green rail between two finished rows. Each piece sits on the tint-2 rail (34 px
+   in, 28 on a phone), and it runs node to node whatever the rows' heights: a row's piece covers its upper half and the
+   10 px gap above it, the row above draws its lower half, and a group heading between them draws its own height and
+   the 20 px gap above it. */
+.mo .mo-rail-seg { top: -10px; bottom: 50%; height: auto; }
+.mo .mo-maprow:has(+ .mo-maprow .mo-rail-seg[data-on])::after,
+.mo .mo-maprow:has(+ .mo-group + .mo-maprow .mo-rail-seg[data-on])::after,
+.mo .mo-group:has(+ .mo-maprow .mo-rail-seg[data-on])::before {
+  content: '';
+  position: absolute;
+  left: 34px;
+  top: 50%;
+  bottom: 0;
+  width: 4px;
+  background: var(--mint-deep);
+  pointer-events: none;
+}
+.mo .mo-group:has(+ .mo-maprow .mo-rail-seg[data-on])::before { left: -30px; top: -20px; bottom: 0; z-index: -1; }
+@media (max-width: 880px) and (min-height: 500px) {
+  .mo .mo-rail-seg,
+  .mo .mo-maprow:has(+ .mo-maprow .mo-rail-seg[data-on])::after,
+  .mo .mo-maprow:has(+ .mo-group + .mo-maprow .mo-rail-seg[data-on])::after { left: 28px; }
+  .mo .mo-group:has(+ .mo-maprow .mo-rail-seg[data-on])::before { left: -28px; }
+}
+/* ---- end W6-C */
+
+/* ---- W6 package B: the keyboard path of F1-2, F1-3 and the label sorts (w6-code blockers 1 and 2) */
+.mo .mo-fwave-b:focus-visible, .mo .mo-fface:focus-visible { outline: 3px solid var(--grape-deep); outline-offset: 2px; border-radius: 12px; }
+.mo .mo-fpicture[tabindex]:focus-visible, .mo .mo-flzone[tabindex]:focus-visible { outline: 3px solid var(--grape-deep); outline-offset: 2px; }
+/* FD10: the tapped spot's verdict as a check or a cross in its ring, besides the ring's color */
+.mo .mo-faxis-mark { position: absolute; left: 13px; top: 13px; display: none; pointer-events: none; }
+.mo .mo-faxis.is-right .mo-faxis-mark[data-mark='right'] { display: block; color: var(--ink); }
+.mo .mo-faxis.is-wrong .mo-faxis-mark[data-mark='wrong'] { display: block; color: var(--straw-deep); }
+/* FD11: while a finger is down on the spots row, the spot a release takes shows its name */
+.mo .mo-faxis.is-aim .mo-faxis-label { opacity: 1; }
+.mo .mo-faxis.is-aim i { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4.5px var(--grape); }
+/* FD16: F2-6's strip holds "Electrons placed" too; it wraps rather than run off a phone */
+.mo .mo-f26strip { flex-wrap: wrap; }
+/* held sideways the third chip's row would push the diagram under the viewport's foot (check-mo found, 844x340): the
+   strip keeps the two count chips there */
+@media (max-height: 499px) { .mo .mo-f26strip [data-chip$='-placed'] { display: none; } }
+/* FD5: F1-2's flat-line strip as a reference thumbnail at the stage's top left on F1-4 and F1-5 (no row of its own) */
+.mo .mo-fwaves[data-screen='F1-4'], .mo .mo-fwaves[data-screen='F1-5'] { position: relative; }
+.mo .mo-fthumb.is-ref { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
+@media (max-width: 880px) {
+  .mo .mo-fthumb.is-ref { width: 96px; height: 44px; border-radius: 10px; }
+  .mo .mo-fthumb.is-ref .mo-frows { transform: scale(0.107); }
+}
+/* FD6 (part): the halfway tick sits above the overlapping discs and the density, so F1-4 and F1-5 show it */
+.mo .mo-forb .mo-ftick { z-index: 7; }
+/* W6-L10: X1's electrons bob at rest on their own phases (the bob rule above; Full only) */
+.mo .mo-xbob { display: block; }
+.mo.fx-full .mo-screen .mo-xbob[data-bob] { animation-delay: calc(var(--j, 0) * var(--mo-bob-phase) * -1); }
+.mo .mo-fconfig.is-empty { visibility: hidden; }
+/* FD9: "A + B" sits at the sum row's bottom left: at the top left it hid the sum's first crest (it rises there) */
+.mo .mo-fwell[data-row='sum'] .mo-fwell-name { top: auto; bottom: 5px; }
+/* FD1: a scroll that brings Next or Check in leaves its lip and a little room under it */
+.mo .mo-fpanel [data-fact='next'], .mo .mo-fpanel [data-fact='check'] { scroll-margin-bottom: 10px; }
+/* FD8: the pair view over L3's board on a phone: its letters sized to the ball, as in a head's pair view (they sat on the
+   ball's bottom edge), and the pair inside the board's floor, clear of the top and right rim */
+.mo .mo-fpvboard .mo-pv-atom .mb-ball { font-size: calc(var(--d) * 0.37); }
+.mo .mo-fpvboard .mo-pv-atom .mb-ball > b { translate: 0 calc(var(--d) * 0.17); }
+@media (max-width: 880px) {
+  .mo .mo-fpvboard { right: 38px; top: 36px; }
+}
+/* ---- end W6 package B */
+/* W6-A ---------------------------------------------------------------------------------------------------------------
+   W6-L04 (shots must-fix, BUILD-LOG lead S1 ruling): G2's right line inflates at S1 + 120 ms, as G5.2's does above; it
+   came about 30 ms after the commit, 90 ms before S1 + 120. Still has no animation. */
+.mo .mo-panel [data-k="right-G2"].mb-fb { animation-delay: max(var(--wait, var(--mo-right-line-after)), var(--mo-right-line-after)); }
+/* W6-L02 (shots must-fix): G4.4's line is H3.apart's payoff, so it inflates at the shot's C + 120 ms (DS §4.8); it came
+   about 570 ms before C. ui/panel.ts play() writes --mo-line-h3 (0 with no shot or in Still; it is set before the line can show). */
+.mo .mo-panel [data-k="right-G4.4"].mb-fb { animation-delay: max(var(--wait, var(--mo-line-h3)), var(--mo-line-h3)); }
+/* W6-L03 (shots must-fix): L9's worked line is H5.morph's payoff and inflates at its C + 120 ms (DS §4.8); it came about
+   834 ms before C. play() writes --mo-line-h5 as the shot starts. */
+.mo .mo-panel [data-k="wk-after"][data-shotline="h5"].mb-fb { animation-delay: max(var(--wait, var(--mo-line-h5)), var(--mo-line-h5)); }
+/* W6 GD4: a skipped shot's spotlight ends at once (ui/panel.ts spotOff), with no restore fade */
+.mo[data-mo-spot-cut] .mo-board svg.mo-diagram, .mo[data-mo-spot-cut] .mo-board .mo-ledger, .mo[data-mo-spot-cut] .mo-board .mo-checks, .mo[data-mo-spot-cut] .mo-board .mo-e-in { transition: none; }
+/* end W6-A */
+/* W6 fix-map ---------------------------------------------------------------------------------------------------------
+   w6-design major 9: a picture's letter is at most 0.52 of its ball (--ad, the ball's size in the 240 box), so the small
+   balls of the L14 lineup picture keep their letters inside (at 5.5cqw "He" ran past a d 12 ball onto H2's) */
+.mo .mo-mp-atom .mb-ball { font-size: min(5.5cqw, calc(var(--ad, 26) * 0.2167cqw)); }
+/* w6-design major 11: the main button's glow ring reaches 10.5 px above it (kit .mb-halo), so the buttons sit at least
+   11 px under the end line (desktop's 14 px gap already does) and the ring stays off its last line (at 844 x 340 the 6 px
+   gap put the ring over it); a phone gets only 1 px more, so H9's check chip stays on screen at 390 x 664 */
+@media (max-width: 880px) {
+  .mo .mo-donebtns { margin-top: 1px; }
+}
+@media (max-width: 880px) and (max-height: 600px) {
+  .mo .mo-donebtns { margin-top: 10px; }
+}
+/* end W6 fix-map */
+/* ---- W6 fix-found (w6-design) */
+/* blocker 3: held sideways (under 500 px tall) the PR-O2-LEWIS drawing stays in the flow. Pinned, its 72 px box covered
+   the prompt and, at the panel's end, the Next that leads on to O2 */
+@media (max-width: 880px) and (max-height: 499px) {
+  .mo .mo-lewis[data-where='pr'] { position: relative; top: 0; }
+}
+/* major 8: the Waves tab on a phone (foundations/waves.ts tight): the rows, the H pair and "Flip the sign"
+   fit the board's height, so both atoms and the button show as the tab opens. The density and the node scale to the
+   88 px view and its 56 px discs; the button takes its own row under the pair */
+.mo .mo-fwaves.is-tight { gap: 6px; padding-top: 6px; padding-bottom: 6px; }
+.mo .mo-fwaves.is-tight .mo-frows { gap: 5px; }
+.mo .mo-fwaves.is-tight .mo-fwavesorb { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.mo .mo-forb.is-tight .mo-fdens { top: calc(50% - 28px); height: 56px; }
+.mo .mo-forb.is-tight .mo-fnode { top: calc(50% - 30px); height: 60px; }
+.mo .mo-forb.is-tight .mo-fnode-word { top: -15px; font-size: 12px; }
+.mo .mo-forb.is-tight .mo-ftick { top: calc(50% - 6px); height: 12px; }
+.mo .mo-fflip.is-row { position: relative; bottom: auto; left: auto; translate: none; flex: none; }
+/* held sideways the button sits at the right end of the pair's axis */
+.mo .mo-fflip.is-side { left: auto; right: 0; bottom: auto; top: 50%; translate: 0 -50%; z-index: 8; }
+/* ---- end W6 fix-found */
+/* ---- W6-fix (W6-L05): a phone whose pinned head and rail leave no room for the foot's Next under them (ui/panel.ts
+   pinRoom; L12's worked step at 320x568: a 158 px pin in a 155 px panel): both scroll with the content ---- */
+@media (max-width: 880px) {
+  .mo .mo-panel[data-mo-pinfree] .mo-head, .mo .mo-panel[data-mo-pinfree] .mo-scroll > .mo-rail { position: relative; top: auto; }
+  .mo .mo-panel[data-mo-pinfree] .mo-head::after { opacity: 0; }
+}
+/* ---- end W6-fix ---- */
+/* ---- W6-fix (design major 12): on a phone L14's 15 streak marks (3 runs of 5) stand in three rows of five, 8 px marks,
+   so every mark stays whole in the head (DS §6.1 rule 6); in one row they ran off the head's right edge at 390 and 320 */
+@media (max-width: 880px) {
+  .mo .mo-head .mo-streak[data-n='15'] { display: inline-grid; grid-template-columns: repeat(5, 8px); gap: 3px; flex: none; overflow: visible; }
+  .mo .mo-head .mo-streak[data-n='15'] i { width: 8px; height: 8px; }
+}
+/* ---- W6-fix (design major 13): the head's name line wraps onto a second line instead of ending in an ellipsis, so an
+   ion's charge stays in it ("2 hydrogen atoms, 1– charge" was cut to "1– cha..." at 390x664) */
+@media (max-width: 880px) {
+  .mo .mo-head .mo-hname { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: normal; line-height: 1.15; font-size: 13px; }
+}
+/* ---- end W6-fix ---- */
+/* ---- W6-fix (design major 10): a phone chip shrank below its longest word ("Bondin", "Antibondi", "Magnetism" past the
+   edge at 320, 375 and 390), as the phone rule's min-width 0 let the row squeeze it; a chip now keeps its words' width.
+   Under 341 px the mark, padding, gaps and name size also give the names about 45 px back, with no extra line, so the
+   strip keeps its 48 px height (b20128c's hyphens made it taller and predict's "clear of the levels" row went red) */
+@media (max-width: 880px) {
+  .mo .mo-checks .mo-chip { min-width: auto; }
+}
+@media (max-width: 340px) {
+  .mo .mo-checks { gap: 4px; }
+  .mo .mo-chip { padding: 0 4px; gap: 3px; }
+  .mo .mo-chip > svg, .mo .mo-chip > .mo-chip-ring { width: 10px; height: 10px; }
+  .mo .mo-chip-n { font-size: 10px; }
+}
+/* ---- end W6-fix ---- */

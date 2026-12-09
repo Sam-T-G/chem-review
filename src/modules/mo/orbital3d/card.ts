@@ -50,6 +50,16 @@ const before41 = (s: State) => {
   return SUB_STEPS.indexOf(s.step) < SUB_STEPS.indexOf('G4.1')
 }
 
+// W6 words review B2: until the fill is settled the board is the student's half-built diagram, not the molecule's, so
+// the card says nothing about an empty level. Settled: free build; otherwise a step past G3 (the practice sheet sets
+// step G3 while its fill is open and G1b while its count is). A lesson's screen with no step (its end) counts as
+// settled; a practice screen with no step does not.
+function fillSettled(s: State): boolean {
+  if (s.mode === 'build') return true
+  if (!s.step) return s.mode !== 'practice'
+  return SUB_STEPS.indexOf(s.step) > SUB_STEPS.indexOf('G3')
+}
+
 /** While G4.1 is open the level names are its drag source, and the card does not open (§8.1, §5.3). */
 export function cardBlocked(s: State): boolean {
   return s.step === 'G4.1' && s.mode !== 'build'
@@ -93,7 +103,7 @@ export function cardWords(s: State, level: LevelId, words: typeof Words): CardWo
   if (level.startsWith('pi')) lines.push(words.text('w.shape3d.twin', { lvl }))
   const S = speciesSlot(s.species)
   const anyPlaced = Object.values(s.board.placed).some((e) => (e?.length ?? 0) > 0)
-  if (dots && S && anyPlaced && levelCount(s.board.placed, level) === 0) lines.push(words.text('w.shape3d.empty', { lvl, S }))
+  if (dots && S && anyPlaced && fillSettled(s) && levelCount(s.board.placed, level) === 0) lines.push(words.text('w.shape3d.empty', { lvl, S }))
   return { title, line: lines.join(' '), aoRow, dots, predict, frozen: false }
 }
 
@@ -147,3 +157,37 @@ export function combineAt(t: number, o: { b: BeatTable | null; full: boolean; bo
   const tip = b && o.full ? o.tipStart + (VIEW.tip - o.tipStart) * move(clamp01(t / b.C)) : VIEW.tip
   return { sep, pA, aoIn: 1 - pB, moIn: pB, grow, pull, nodeIn: ease(nodeIn), dotsIn: ease(pC), tip, hand: ease(clamp01((rawB - 0.45) / 0.1)), moMarks: rawB >= 0.55 }
 }
+
+// ---- W6-D (3R2): the desktop card never cuts a label in half (PM-2026-12-07-m3dr §D)
+export type Box = { x: number; y: number; w: number; h: number }
+const GAP = 4
+const cutBy = (c: Box, l: Box): boolean => {
+  const ix = Math.min(l.x + l.w, c.x + c.w) - Math.max(l.x, c.x)
+  const iy = Math.min(l.y + l.h, c.y + c.h) - Math.max(l.y, c.y)
+  return ix > 0 && iy > 0 && ix * iy < l.w * l.h - 0.5
+}
+/** Moves along one axis that leave label `l` clear of the card or whole under it, with a 4 px gap. */
+function movesFor(c0: number, size: number, l0: number, lsize: number): number[] {
+  const out = [l0 - GAP - (c0 + size), l0 + lsize + GAP - c0]
+  const lo = l0 + lsize + GAP - (c0 + size)
+  const hi = l0 - GAP - c0
+  if (lo <= hi) out.push(lo > 0 ? lo : hi < 0 ? hi : 0)
+  return out
+}
+/**
+ * Where the card goes so that each label (level names, AO labels) is under it whole or clear of it: the least move
+ * along one axis, inside `bounds` (the card's least and greatest x and y). With no such move the card stays put.
+ */
+export function clearOfLabels(card: Box, labels: readonly Box[], bounds: { minX: number; maxX: number; minY: number; maxY: number }): { x: number; y: number } {
+  const ok = (c: Box) => c.x >= bounds.minX - 0.5 && c.x <= bounds.maxX + 0.5 && c.y >= bounds.minY - 0.5 && c.y <= bounds.maxY + 0.5 && !labels.some((l) => cutBy(c, l))
+  if (!labels.some((l) => cutBy(card, l))) return { x: card.x, y: card.y }
+  const moves: { dx: number; dy: number }[] = []
+  for (const l of labels) {
+    for (const dx of movesFor(card.x, card.w, l.x, l.w)) moves.push({ dx, dy: 0 })
+    for (const dy of movesFor(card.y, card.h, l.y, l.h)) moves.push({ dx: 0, dy })
+  }
+  moves.sort((a, b) => Math.abs(a.dx) + Math.abs(a.dy) - (Math.abs(b.dx) + Math.abs(b.dy)))
+  const best = moves.find((m) => ok({ ...card, x: card.x + m.dx, y: card.y + m.dy }))
+  return best ? { x: card.x + best.dx, y: card.y + best.dy } : { x: card.x, y: card.y }
+}
+// ---- end W6-D

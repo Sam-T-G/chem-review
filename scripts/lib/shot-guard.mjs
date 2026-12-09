@@ -71,8 +71,22 @@ export function earlyOf(t, k, o, s1, cfg) {
  */
 export const LEADS = { 'H9.lead': 'terms-and-nav.md §9.6: the hand-off into H10; its words are H10\'s payoff' }
 
+/** At rest: no shot, tween, film or finite animation in the module (the `skip` layers and endless idle loops aside), and
+ *  no right answer's moment holding what leads on (M-RIGHT `data-mo-right`: the end frame is drawn when it lets go).
+ *  `m` is `window.__mo`, `r` the module root. Pure over its arguments, so it is stringified into the page and unit
+ *  tested here (W6 RD5). */
+export function restRule(m, r, skip) {
+  if (!m || !r) return true
+  if (m.motion.busy) return false
+  if (r.dataset.moRight !== undefined) return false
+  const st = m.shot()
+  if (st && !st.done) return false
+  if (r.querySelector('[data-mo-film]')) return false
+  return !r.getAnimations({ subtree: true }).some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity && !a.effect?.target?.closest?.(skip))
+}
+
 /** Runs in the page (stringified into an init script): the watcher. `cfg` carries the selectors above. */
-function installShotGuard(win, cfg, earlyOf) {
+function installShotGuard(win, cfg, earlyOf, restRule) {
   if (win.__shotGuard) return
   const doc = win.document
   const now = () => win.performance.now()
@@ -178,15 +192,7 @@ function installShotGuard(win, cfg, earlyOf) {
   /** At rest: no shot, tween, film or finite animation in the module (the fx layer and endless idle loops aside), and no
    *  right answer's moment holding what leads on (M-RIGHT `data-mo-right`: the end frame is drawn when it lets go). */
   function restNow() {
-    const m = handle()
-    const r = root()
-    if (!m || !r) return true
-    if (m.motion.busy) return false
-    if (r.dataset.moRight !== undefined) return false
-    const st = m.shot()
-    if (st && !st.done) return false
-    if (r.querySelector('[data-mo-film]')) return false
-    return !r.getAnimations({ subtree: true }).some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity && !a.effect?.target?.closest?.(cfg.skip))
+    return restRule(handle(), root(), cfg.skip)
   }
   const frameP = () => new Promise((res) => raf(() => res(now())))
   /** Resolves once the page has been at rest for `hold` ms, or after `max` ms (then `calm` is false). */
@@ -343,7 +349,7 @@ function installShotGuard(win, cfg, earlyOf) {
  */
 export async function guardSession(s) {
   const cfg = { skip: GUARD_SKIP, holders: HOLDERS, payoff: PAYOFF, tolerance: EARLY_TOLERANCE_MS, leads: Object.keys(LEADS), afterS1: Object.keys(AFTER_S1) }
-  await s.page.addInitScript({ content: `(${installShotGuard})(window, ${JSON.stringify(cfg)}, ${earlyOf});` })
+  await s.page.addInitScript({ content: `(${installShotGuard})(window, ${JSON.stringify(cfg)}, ${earlyOf}, ${restRule});` })
   s.shotRecords = []
   const idle = () => s.page.evaluate(() => window.__shotGuard?.idle()).catch(() => undefined)
   const pull = async () => {

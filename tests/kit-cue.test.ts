@@ -410,3 +410,62 @@ describe('createCue with motion on (M-0032)', () => {
     cue.stop()
   })
 })
+
+// W6 3R6 and code review 13: the cue watches the size of the root's children and grandchildren. It lets go of every
+// box that leaves the root (a removed child's children too), and observes a box once, not again on every paint.
+describe('the boxes the cue watches for size (W6 3R6, code 13)', () => {
+  class Box extends FakeEl {
+    get isConnected(): boolean {
+      let up: FakeEl | null = this
+      while (up?.parent) up = up.parent
+      return up === top
+    }
+    querySelectorAll(sel: string) {
+      if (sel !== ':scope > *, :scope > * > *') throw new Error(sel)
+      return this.children.flatMap((c) => [c, ...c.children])
+    }
+    remove(child: FakeEl) {
+      this.children = this.children.filter((c) => c !== child)
+      child.parent = null
+    }
+  }
+  let top: Box
+  it('lets go of a removed child and its children, and observes each box once', async () => {
+    const seen = new Map<unknown, number>()
+    const watched = new Set<unknown>()
+    vi.stubGlobal('ResizeObserver', class {
+      observe(el: unknown) {
+        seen.set(el, (seen.get(el) ?? 0) + 1)
+        watched.add(el)
+      }
+      unobserve(el: unknown) {
+        watched.delete(el)
+      }
+      disconnect() {}
+    })
+    top = new Box()
+    const layer = new Box()
+    const a = new Box()
+    const a1 = new Box()
+    const b = new Box()
+    a.append(a1)
+    top.append(layer, a, b)
+    top.classList.add('fx-still')
+    createCue({ root: top as unknown as HTMLElement, layer: layer as unknown as HTMLElement, target: () => glowAt(10) })
+    expect(watched.has(a) && watched.has(a1) && watched.has(b)).toBe(true)
+    const mo = observers[0] as unknown as { cb: (r: unknown[]) => void }
+    // a paint adds a box next to the others: only the new one is observed
+    const c = new Box()
+    top.append(c)
+    mo.cb([{ type: 'childList', target: top, addedNodes: [c], removedNodes: [] }])
+    expect(watched.has(c)).toBe(true)
+    for (const el of [a, a1, b, c]) expect(seen.get(el), 'observed once').toBe(1)
+    // a is removed: a and its child a1 are let go
+    top.remove(a)
+    mo.cb([{ type: 'childList', target: top, addedNodes: [], removedNodes: [a] }])
+    expect(watched.has(a)).toBe(false)
+    expect(watched.has(a1)).toBe(false)
+    expect(watched.has(b) && watched.has(c)).toBe(true)
+    await flush()
+  })
+})

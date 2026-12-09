@@ -906,7 +906,7 @@ const wrongTotalG3: CardFn = (c) => {
       `The diagram has ${count(t, 'electron')}, ${d} more than ${S.S} has.`,
       `${S.S} has the ${count(S.n, 'electron')} counted at the start and no others.`,
       `Take the ${d} extra ${noun(d)} off the top.`,
-      `Electrons placed should read ${S.n} of ${S.n}; right now it reads ${t} of ${S.n}.`,
+      `${S.S} has ${S.n} valence electrons, and your diagram has ${t}.`, // W6 w6-words minor 2: no chip narration
       '',
       pic,
     )
@@ -918,7 +918,7 @@ const wrongTotalG3: CardFn = (c) => {
       `The diagram has ${count(t, 'electron')}, ${d} fewer than ${S.S} has.`,
       `All ${count(S.n, 'electron')} counted at the start go on the diagram.`,
       `Put the ${d} missing ${noun(d)} on.`,
-      `Electrons placed should read ${S.n} of ${S.n}; right now it reads ${t} of ${S.n}.`,
+      `${S.S} has ${S.n} valence electrons, and your diagram has ${t}.`, // W6 w6-words minor 2: no chip narration
       '',
       pic,
     )
@@ -1228,7 +1228,7 @@ const card30: CardFn = (c) => {
     return {
       id: 'W-MO-30',
       try1: {
-        what: `${s.n} is all of ${s.S}'s electrons.`,
+        what: `${s.n} is all of ${s.S}'s valence electrons.`, // W6 w6-words B3 (X-08)
         why: 'Only electrons in bonding orbitals hold the atoms together. Electrons in antibonding orbitals, the ones with a star, cancel bonding electrons one for one.',
         ask: `How many of ${s.S}'s electrons are in orbitals without a star?`,
       },
@@ -1423,12 +1423,17 @@ function fallback94g43(c: CoachCase): Card {
   const has = (i: MoIdea) => c.ideas.includes(i)
   const why = 'Bond order counts the bonding electrons left after each antibonding electron cancels one, in pairs.'
   const askStar = `How many of ${s.S}'s electrons are in orbitals with a star?`
-  const askPair = 'Is one bond 1 electron or a pair of electrons?'
+  // W6-L14: a reason and a smaller question that fit both of a two-mistake answer
+  const twoSteps = (x: number | string) => `Bond order takes two steps: take away the antibonding electrons, then count what is left in pairs. Each way of getting ${x} skips one of them.`
+  const askTwo = 'Did you take away the antibonding electrons, and did you count what was left in pairs?'
   let try1 = { what: `${s.S}'s bond order isn't ${b}.`, why, ask: askStar }
   if (has('not-halved') && has('antibonding-ignored')) {
-    try1 = { what: `${b} is how many more bonding electrons than antibonding electrons ${s.S} has, and also half of its ${s.B} bonding electrons.`, why: `Bond order counts bonds, and ${b} is a number of electrons.`, ask: askPair }
+    // W6-L14: the what names two mistakes, so the why and the ask fit both (half of the bonding electrons leaves out the
+    // antibonding ones, and bonding minus antibonding skips the pairs), never the answer
+    try1 = { what: `${b} is how many more bonding electrons than antibonding electrons ${s.S} has, and also half of its ${s.B} bonding electrons.`, why: twoSteps(b), ask: askTwo }
   } else if (has('not-halved') && has('antibonding-added')) {
-    try1 = { what: `${b} is how many more bonding electrons than antibonding electrons ${s.S} has, and also half of all ${s.n} electrons on the diagram.`, why: `Bond order counts bonds, and ${b} is a number of electrons.`, ask: askPair }
+    // (W6-L14: the same two mistakes' reason; half of all the electrons adds the antibonding ones instead of taking them away)
+    try1 = { what: `${b} is how many more bonding electrons than antibonding electrons ${s.S} has, and also half of all ${s.n} electrons on the diagram.`, why: twoSteps(b), ask: askTwo }
   } else if (has('low-star-bonding') && has('antibonding-added') && s.sStar > 0) {
     try1 = { what: `${b} is half of all ${s.n} electrons on the diagram, so it counts the ${s.sStar === 1 ? 'electron' : 'electrons'} in ${orb(lowStar(s))} as bonding.`, why, ask: askStar }
   }
@@ -1469,14 +1474,17 @@ const card37or38: CardFn = (c) => {
   if (c.predictedPaired && s.S === 'O2') {
     return {
       id: 'W-MO-37',
+      // W6 ARIA-1 (w6-words B1): try 1 comes while G5.1's marks are open, so it names the no-marks pick and its link to
+      // the Lewis structure, and hands back a question; no count, no level ringed. The draft's why ("... So O2 has 2
+      // unpaired electrons") is the reveal after G5.1 settles, which H7 shows.
       try1: {
-        what: 'In O2\'s Lewis structure, every electron is in a pair.',
-        why: 'On O2\'s diagram, the 2 π*2p electrons sit one per orbital, because the 2 π*2p orbitals have the same energy. So O2 has 2 unpaired electrons, and its Lewis structure shows none.',
-        ask: '',
+        what: 'You left every electron unmarked, the same as O2\'s Lewis structure, where every electron is in a pair.',
+        why: 'O2\'s MO diagram can leave electrons alone in an orbital even when its Lewis structure pairs every electron.',
+        ask: 'Go up O2\'s diagram one orbital at a time. Which orbitals hold only 1 electron?',
       },
       try2: try2Unpaired(c),
       answer: answerUnpaired(c),
-      picture: { kind: 'lewis', levels: ['pi2p-star'] },
+      picture: { kind: 'ring-diagram' },
     }
   }
   return {
@@ -1499,7 +1507,7 @@ const card38two: CardFn = (c) => {
   return {
     id: 'W-MO-38',
     try1: {
-      what: `${s.S} has ${s.n} electrons, an even number, and 2 of them are still unpaired.`,
+      what: `${s.S} has ${s.n} valence electrons, an even number, and 2 of them are still unpaired.`, // W6 w6-words B3
       why: `${s.S}'s last 2 electrons go into the 2 ${orb(s.pair)} orbitals, one in each, because those orbitals have the same energy. An even count can still leave electrons unpaired.`,
       ask: '',
     },
@@ -1530,7 +1538,7 @@ const card39: CardFn = (c) => {
     return {
       id: 'W-MO-39',
       try1: {
-        what: `${s.S} has ${count(s.n, 'electron')}, an odd number.`,
+        what: `${s.S} has ${count(s.n, 'valence electron')}, an odd number.`, // W6 w6-words B3
         why: 'Electrons pair two at a time, so an odd number always leaves at least 1 without a partner, and a molecule or ion with only 1 unpaired electron is still paramagnetic.',
         ask: '',
       },
@@ -1557,7 +1565,9 @@ const card40: CardFn = (c) => {
     },
     try2: '',
     answer: `${s.S} is ${s.U === 0 ? 'diamagnetic' : 'paramagnetic'}.`,
-    picture: { kind: 'magnet' },
+    // W6 W-MO-40: kind 'magnet' is no card renderer's: it names the board's H7 magnet, which ui/panel.ts plays when
+    // G5.2 settles (a wrong pick is handed over, so it settles too). Bond order 0 plays no magnet (BOND_ORDER_0_MAGNET).
+    ...(fill(c.s).bondOrder > 0 ? { picture: { kind: 'magnet' } } : {}),
   }
 }
 
@@ -1659,7 +1669,7 @@ function fallback95(c: CoachCase): Card | null {
       id: 'W-MO-95',
       // learning review r2 m3: an answer below the level's count missed arrows (one π line counted), so its why names every
       // arrow; an answer above it keeps the room why (the student assumed a full level)
-      try1: { what: `${s.S}'s ${o} level doesn't hold ${count(Number(c.given ?? 0), 'electron')}.`, why: Number(c.given ?? 0) < t ? `${o}'s count takes every arrow on its ${lines}.` : 'A level holds only the electrons drawn on it, which can be fewer than it has room for.', ask: `How many arrows sit on ${o}'s ${c.level.startsWith('pi') ? 'lines' : 'line'}?` },
+      try1: { what: `${s.S}'s ${o} level doesn't hold ${count(Number(c.given ?? 0), 'electron')}.`, why: Number(c.given ?? 0) < t ? `Count every arrow on ${o}'s ${lines}.` : 'A level holds only the electrons drawn on it, which can be fewer than it has room for.', ask: `How many arrows sit on ${o}'s ${c.level.startsWith('pi') ? 'lines' : 'line'}?` },
       // learning review r2 m2: a π level has 2 lines
       try2: `Each arrow on ${o}'s ${lines} is 1 electron. A line with one arrow holds 1 electron, and a line with an up and a down arrow holds 2.`,
       answer: `${s.S}'s ${o} level holds ${count(t, 'electron')}.`,
@@ -2402,14 +2412,21 @@ const RULE_ASK: Record<Part, string> = {
   d: 'Does a higher bond order make a bond shorter or longer?',
   d0: 'Does a higher bond order make a bond shorter or longer?',
 }
+/** W6 (w6-chem F1): a G7.2 list that mixes elements. Bond order gives only the MO prediction of strength and
+ *  stability there (CRC: Be2+ 196 kJ/mol beats Li2 105), so every line stating a member's result says so. */
+const mixedList = (c: CoachCase): boolean => !!c.list && new Set(c.list.map((x) => x.atoms[0])).size > 1
 /** The step's right lines (words-steps.ts w.g7-2.right.*), the answer WI 1.4 gives on the answer try. */
 function rightLine(c: CoachCase, Y: readonly MoSpecies[]): string {
   const part = c.part!
   const S = formula(Y[0]!)
   const b = bo(boOf(Y[0]!))
+  // W6 F1: the .mix rows of words-steps.ts
+  if (mixedList(c) && part === 'b') return `A higher bond order means a stronger bond, so bond order predicts ${S}, with ${b}, has the strongest bond.`
+  if (mixedList(c) && part === 'c') return `With the highest bond order, ${b}, bond order predicts ${S} is the most stable.`
   if (part === 'a') return `${S} has the highest bond order, ${b}, so it has the shortest bond.`
-  if (part === 'b') return `${S} has the highest bond order, ${b}, so it has the strongest bond.`
-  if (part === 'c') return `${S} has the highest bond order, ${b}, so it is the most stable.`
+  // (W6 RD2: b opens with the rule, so a, b and c never start with the same words)
+  if (part === 'b') return `A higher bond order means a stronger bond, so ${S}, with ${b}, has the strongest bond.`
+  if (part === 'c') return `With the highest bond order, ${b}, ${S} is the most stable.`
   if (part === 'd0') return `${S} has the lowest bond order of the ones that bond, so it has the longest bond.`
   if (Y.length > 1) return `${list(Y.map(formula))} both have the lowest bond order, ${b}, so they tie for the longest bond.`
   return `${S} has the lowest bond order, ${b}, so it has the longest bond.`
@@ -2476,7 +2493,7 @@ const w42g7: CardFn = (c) => {
       ion.charge > 0
         ? `The ${e(kk)} ${Pf} loses ${kk === 1 ? 'comes' : 'come'} from the top of its diagram, ${o}, an antibonding orbital, so fewer electrons cancel the bonding ones.`
         : `The ${e(kk)} ${Pf} gains ${kk === 1 ? 'goes' : 'go'} into ${o}, an antibonding orbital, so more electrons cancel the bonding ones.`
-    const answer = `${Yf}'s bond order is ${bo(boOf(Y))} and ${Xf}'s is ${bo(boOf(X))}, so ${Yf} has the stronger bond.`
+    const answer = `${Yf}'s bond order is ${bo(boOf(Y))} and ${Xf}'s is ${bo(boOf(X))}, so ${mixedList(c) ? 'bond order predicts ' : ''}${Yf} has the stronger bond.`
     return card('W-MO-42', { what, why, ask: '' }, answer, answer, { picture: { kind: ion.charge > 0 ? 'cancel-pair-leave' : 'cancel-pair-arrive', levels } })
   }
   return w42c(c)
@@ -2570,7 +2587,7 @@ const w43g7: CardFn = (c) => {
   if (!Yt || isStar(Yt)) return null
   const Xf = formula(X)
   const Yf = formula(Y)
-  const answer = `${Xf}'s bond order is ${bo(boOf(X))} and ${Yf}'s is ${bo(boOf(Y))}, so ${Yf} has the stronger bond.`
+  const answer = `${Xf}'s bond order is ${bo(boOf(X))} and ${Yf}'s is ${bo(boOf(Y))}, so ${mixedList(c) ? 'bond order predicts ' : ''}${Yf} has the stronger bond.`
   return card(
     'W-MO-43',
     {
@@ -2619,7 +2636,8 @@ const w48: CardFn = (c) => {
       : `${formula(g.Y[0]!)} has the ${high ? 'longest' : 'shortest'} bond: its bond order is ${bo(yb)}, the ${high ? 'lowest' : 'highest'} here.`
   return card(
     'W-MO-48',
-    { what: `${Xf} has the ${high ? 'highest' : 'lowest'} bond order of the ${WORD[g.lst.length] ?? g.lst.length}.`, why: '', ask: RULE_ASK[g.part] },
+    // W6 (w6-words M7; coach-draft r1 B8): try 1 names the student's pick and what they picked it as
+    { what: `For the ${high ? 'longest' : 'shortest'} bond you picked ${Xf}, and ${Xf} has the ${high ? 'highest' : 'lowest'} bond order of the ${WORD[g.lst.length] ?? g.lst.length}.`, why: '', ask: RULE_ASK[g.part] },
     RULE[g.part],
     lastTry(g, answer),
     { picture: { kind: 'pair-views', answerOnly: [] } },
@@ -2633,7 +2651,8 @@ const w48b: CardFn = (c) => {
   if (boOf(g.X) === 0 || boOf(g.X) !== least(bonding, boOf)) return null
   return card(
     'W-MO-48',
-    { what: `${formula(g.X)} has the lowest bond order of the ones that bond.`, why: '', ask: RULE_ASK.b },
+    // W6 (w6-words M7): try 1 names the student's pick and what they picked it as
+    { what: `For the strongest bond you picked ${formula(g.X)}, and it has the lowest bond order of the ones that bond.`, why: '', ask: RULE_ASK.b },
     RULE.b,
     lastTry(g, rightLine(c, g.Y)),
   )
@@ -2675,11 +2694,12 @@ const g7Collision: CardFn = (c) => {
   if (g.pair) {
     const word = g.part === 'a' ? 'shorter' : g.part === 'd' ? 'longer' : g.part === 'b' ? 'stronger' : null
     if (!word) return null
-    const answer = `${Yf}'s bond order is ${bo(boOf(Y))} and ${Xf}'s is ${bo(xb)}, so ${Yf} has the ${word} bond.`
+    const answer = `${Yf}'s bond order is ${bo(boOf(Y))} and ${Xf}'s is ${bo(xb)}, so ${mixedList(c) ? 'bond order predicts ' : ''}${Yf} has the ${word} bond.`
     return card('G7-collision', try1, answer, answer, { picture: { kind: 'pair-views' } })
   }
   const what = { a: 'shortest bond', b: 'strongest bond', c: 'most stable molecule', d: 'longest bond' }[g.part]
-  const line = g.Y.length > 1 ? rightLine(c, g.Y) : `${Yf} has the ${what}: its bond order is ${bo(boOf(Y))}, the ${high ? 'lowest' : 'highest'} here.`
+  // W6 F1: on a mixed list (b, c only; no length part is asked there) the line is the bond order's prediction
+  const line = g.Y.length > 1 || mixedList(c) ? rightLine(c, g.Y) : `${Yf} has the ${what}: its bond order is ${bo(boOf(Y))}, the ${high ? 'lowest' : 'highest'} here.`
   return card('G7-collision', try1, RULE[g.part], lastTry(g, line), { picture: { kind: 'pair-views', answerOnly: [] } })
 }
 

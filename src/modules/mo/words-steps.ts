@@ -98,6 +98,8 @@ export const STEP_WORDS = {
   'w.board.snap-full': '{orb}: full',
   'w.board.full': '{orb} already holds 2 electrons. An orbital holds 2 at most, one pointing up and one pointing down.',
   'w.board.empty-bank': 'All {n} electrons are on the diagram.',
+  // W6-C (w6-code.md item 7): one electron (H2+)
+  'w.board.empty-bank.one': 'The {n} electron is already on the diagram.',
   'w.g3.toast.ao': 'The 2s and 2p lines at the sides are each {X} atom\'s own orbitals. {S}\'s electrons go on the orbitals in the middle.',
   'w.g3.toast.ao-p1': 'The 1s lines at the sides are each {X} atom\'s own orbitals. {S}\'s electrons go on the orbitals in the middle.',
   'w.g3.toast.given': 'This lesson fills {list} for you.',
@@ -259,7 +261,7 @@ export const STEP_WORDS = {
   'w.g4-3.aria.value': '{bo spoken}',
   'w.g4-3.toast.halves': 'Bond orders here come in halves: 0, ½, 1, 1½ and so on.',
   'w.g4-3.toast.neg': 'Bond order starts at 0.',
-  'w.g4-3.toast.max': 'Bond orders here go up to 4.',
+  'w.g4-3.toast.max': 'Bond orders here go up to 3.',
   'w.g4-3.right.calc': 'Bond order = ½ × ({b} − {a}) = {bo}.',
   'w.g4-3.right.whole': 'That counts as a {kind} bond between the 2 {X} atoms.',
   'w.g4-3.right.frac': 'Bond orders can be fractions: {bo} is between a {lo} and a {hi} bond.',
@@ -323,12 +325,12 @@ export const STEP_WORDS = {
   'w.g5.fold.unpaired': 'Unpaired electrons {u}',
   'w.g6.prompt': 'Write the MO configuration of {S}, from the lowest level up.',
   'w.g6.howto.add': 'Tap an orbital to add it to the end of the configuration.',
-  'w.g6.howto.number': 'Tap the number on a term, then tap how many electrons. With a keyboard, type the number.',
+  'w.g6.howto.number': 'Tap the small number on an orbital in your configuration, then tap how many electrons. With a keyboard, type the number.',
   'w.g6.live': 'Electrons written: {w} of {n}',
   'w.g6.toast.empty': '{orb} is empty, so it isn\'t written.',
   'w.g6.toast.written': '{orb} is already written.',
   'w.g6.btn.check': 'Check the configuration',
-  'w.g6.aria.backspace': 'Take off the last term',
+  'w.g6.aria.backspace': 'Take off the last orbital',
   'w.g6.aria.sup.masked': 'Number of electrons in {orb}, not set',
   'w.g6.right': '{config} lists {S}\'s {n} valence electrons from the lowest level up.',
   'w.g6.right.p1': '{config} lists {S}\'s {n} electrons from the lowest level up.',
@@ -389,8 +391,8 @@ export const STEP_WORDS = {
   'w.g7-2.q.d': 'Which one has the longest bond?',
   'w.g7-2.howto': 'Tap a card to pick it. With a keyboard, Tab to a card and press Enter.',
   'w.g7-2.right.a': '{S} has the highest bond order, {bo}, so it has the shortest bond.',
-  'w.g7-2.right.b': '{S} has the highest bond order, {bo}, so it has the strongest bond.',
-  'w.g7-2.right.c': '{S} has the highest bond order, {bo}, so it is the most stable.',
+  'w.g7-2.right.b': 'A higher bond order means a stronger bond, so {S}, with {bo}, has the strongest bond.',
+  'w.g7-2.right.c': 'With the highest bond order, {bo}, {S} is the most stable.',
   'w.g7-2.right.d0': '{S} has the lowest bond order of the ones that bond, so it has the longest bond.',
   'w.g7-2.right.d': '{S} has the lowest bond order, {bo}, so it has the longest bond.',
   'w.g7-2.right.d.tie': '{S2} and {S3} both have the lowest bond order, {bo}, so they tie for the longest bond.',
@@ -412,7 +414,7 @@ export const STEP_WORDS = {
   'w.g7.btn.next': 'Next lesson',
   'w.pr-lewis.warm.prompt': 'How many unpaired electrons does this Lewis structure of O2 have?',
   'w.pr-lewis.warm.btn': 'Check',
-  'w.pr-lewis.warm.right': '0. In the Lewis structure, every electron is in a bond pair or a lone pair.',
+  'w.pr-lewis.warm.right': 'None of them. In the Lewis structure, every electron is in a bond pair or a lone pair.',
   'w.pr-lewis.warm.lead': '{n} would mean {n} electrons sit alone in this Lewis structure.',
   'w.pr-lewis.warm.lead.one': '1 would mean 1 electron sits alone in this Lewis structure.',
   'w.pr-lewis.warm.why': 'Each line in a Lewis structure is a pair of electrons, and the dots on each oxygen come in pairs.',
@@ -433,4 +435,19 @@ export const STEP_WORDS = {
   'w.pr-plus.match': 'Your prediction matches.',
   'w.g47.btn.next-step': 'Next step',
   'w.g47.btn.hint': 'Hint',
+  // ---- W6-A (w6-chem F1, F2; lead rulings 2026-12-09): G7.2 on a series that mixes elements (Li2, Be2+, Be2). Bond
+  // order ranks only a prediction there (OpenStax 2e ch 8 Q41c), and no length is claimed across elements.
+  'w.g7-2.q.b.mix': 'Which one does bond order predict has the strongest bond?',
+  'w.g7-2.q.c.mix': 'Which one does bond order predict is the most stable?',
+  // (RD2: b starts with the rule, so it never opens with the same words as a and c)
+  'w.g7-2.right.b.mix': 'A higher bond order means a stronger bond, so bond order predicts {S}, with {bo}, has the strongest bond.',
+  'w.g7-2.right.c.mix': 'With the highest bond order, {bo}, bond order predicts {S} is the most stable.',
+  'w.g7-2.summary.mix': 'Bond order predicts {top} has the strongest bond and is the most stable.',
+  // w6-code #10: a set superscript's name says its number (the label overrides the visible text)
+  'w.g6.aria.sup.set': 'Number of electrons in {orb}, {n}',
+  // W6-L41 (give-away ruling): G4.1's one why-line, once every filled level is sorted
+  'w.right.g4-1.done': 'Every level without a star is bonding, and every level with a star is antibonding.',
+  // w6-words minor 13: the desktop counts chip holds both counts
+  'w.g4.check.counts-aria': 'Bonding and antibonding electrons',
+  // ---- end W6-A
 } as const

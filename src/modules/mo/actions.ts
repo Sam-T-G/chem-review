@@ -507,10 +507,13 @@ export const ITEM_JUDGES: Record<string, Judge> = {
 }
 const fromCheck = (c: Check, extra: Partial<Verdict> = {}): Verdict => (c.right ? { right: true, ideas: [], ...extra } : { right: false, ideas: c.ideas, facts: c.facts, ...extra })
 
+/** W6 (w6-chem F1, F2): a series that mixes elements, where bond order gives only the MO prediction of strength and
+ *  stability and no length is ranked (mo.ts I-03). */
+export const g72Mixed = (list: readonly MoSpecies[]): boolean => new Set(list.map((x) => x.atoms[0])).size > 1
 /** G7.2's parts for a series (steps-g4-g7.md §7.2): the length questions only when every member is one element;
  *  'd0' when a member has bond order 0. */
 export function g72Parts(list: readonly MoSpecies[]): ('a' | 'b' | 'c' | 'd' | 'd0')[] {
-  const one = new Set(list.map((x) => x.atoms[0])).size === 1
+  const one = !g72Mixed(list)
   const zero = list.some((x) => fill(x).bondOrder === 0)
   return one ? ['a', 'b', 'c', zero ? 'd0' : 'd'] : ['b', 'c']
 }
@@ -705,6 +708,8 @@ function guidedAnswer(s: State, ask: Ask, value: Answer): State {
   let out = record(s, key, { tries, right, answer: value, given, ...(parts ? { parts } : {}) })
   out = { ...out, lastWrong: right ? omit(out.lastWrong, key) : { ...out.lastWrong, [key]: value } }
   if (right || given) {
+    // W6-L06: the board's undo steps end with its judgement, so the dock's Undo goes off
+    out = { ...out, history: [] }
     if (step === 'G3' && given) out = withFill(out)
     if (step === 'G5.1' && given) out = { ...out, board: { ...out.board, marks: rightMarks(out) } }
     out = settlePredictions(out, step)
@@ -736,6 +741,8 @@ function answerG3c(s: State, value: Answer, v: Verdict): State {
   out = { ...out, lastWrong: v.right ? omit(out.lastWrong, key) : { ...out.lastWrong, [key]: value } }
   // a handed-over electron: the board shows the change made, every electron the app's
   if (!part.right && part.tries >= 3) out = { ...out, board: g3cBoard(out, i + 1) }
+  // W6-L06: an electron judged (right or handed over) is off the undo list: Undo goes back no further than this move
+  if (part.right || part.tries >= 3) out = { ...out, history: [] }
   if (all) out = advanceInGroup(settlePredictions(out, 'G3c.move'))
   return out
 }
@@ -1256,7 +1263,8 @@ function orderOn(s: State): MoOrder | null {
 }
 /** Student moves are allowed in the fill steps and in free build (board-and-sim.md §3.8's input map). */
 // F2-4's app move and its line hold the board until the student's move opens (W4)
-const boardOpen = (s: State) => s.mode === 'build' || (s.step === 'G3' && f24Part(s) !== 'move1' && f24Part(s) !== 'line') || s.step === 'G3c.move'
+// W6-L06: a guided board judged right is done; Clear and a removal leave it as it is (free build is never judged)
+const boardOpen = (s: State) => s.mode === 'build' || (s.step === 'G3' && f24Part(s) !== 'move1' && f24Part(s) !== 'line' && !settled(s.answers.G3)) || (s.step === 'G3c.move' && !settled(s.answers['G3c.move']))
 /** The board before a student move, for Undo. */
 const remember = (s: State) => [...s.history, { board: s.board, atom: s.atom }]
 /** One orbital's spins written again after an electron leaves: one left points up at the left spot (§3.3). */
@@ -1387,7 +1395,8 @@ export function clearBoard(s: State): State {
 /** The board before the last student move on this step (board-and-sim.md §3.4 Undo). */
 export function undo(s: State): State {
   const last = s.history[s.history.length - 1]
-  if (!last) return s
+  // W6-L06: never past a judged board (a settled step, or a G3c electron already judged; `judged` clears history)
+  if (!last || (s.mode !== 'build' && s.step !== null && settled(s.answers[s.step]))) return s
   return { ...s, board: last.board, atom: last.atom, history: s.history.slice(0, -1) }
 }
 
@@ -2290,7 +2299,7 @@ function freeTakeTop(b: Board, order: MoOrder, n: number): Board {
  *  element keeps the electrons where they still fit and takes the extra ones off from the top; an added electron
  *  goes to the bank (§10.2). Another element starts an empty diagram with every electron in the bank. A species
  *  outside the engine's core scope changes nothing (M-0012). Undo starts again, as on any species change. */
-export function pickFree(s: State, key: string | null): State {
+export function pickFree(s: State, key: string | null, shown?: MoOrder): State {
   if (s.mode !== 'build') return s
   if (key === null) return s.species === null ? s : { ...s, ...STEP_FRESH, species: null, entry: null, board: EMPTY_BOARD }
   const p = parseMoKey(key)
@@ -2300,7 +2309,11 @@ export function pickFree(s: State, key: string | null): State {
   let board: Board = { ...EMPTY_BOARD, bank: total }
   if (was?.ok && was.s.atoms[0] === p.s.atoms[0]) {
     const on = placedCount(s.board.placed)
-    const kept = on > total ? freeTakeTop(s.board, orderFor(p.s), on - total) : { ...s.board, marks: [] }
+    // W6 (w6-code #17): off the top of the order the board shows (`shown`, the what-if order), as freeFillSteps fills;
+    // the species' own when left out. (diagram/board.ts keeps the switch and passes its order: package C.)
+    const own = orderFor(p.s)
+    const order = shown && shown !== '1s' && own !== '1s' ? shown : own
+    const kept = on > total ? freeTakeTop(s.board, order, on - total) : { ...s.board, marks: [] }
     board = { ...kept, bank: total - Math.min(on, total) }
   }
   return { ...s, ...STEP_FRESH, species: key, entry: key, board }

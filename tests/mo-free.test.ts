@@ -387,9 +387,16 @@ describe('the pair view\'s distance (board-and-sim.md §9.1 "Free build"; Q37 ru
     expect(a.pair).toMatchObject({ distance: 2.1, scale: true })
     a = step(a.memo, 'o2-p2')
     expect(a.pair).toMatchObject({ distance: 2, scale: true, magnet: 'diamagnetic' })
-    // C2 to C2- moves closer under the course model (bond order 2 to 2½), kept by the Q37 ruling
-    const c = step(step(null, 'c2').memo, 'c2-m1')
-    expect(c.pair.distance).toBe(2.1)
+  })
+  // W6-C (chemistry review minor 4, lead ruling 2026-12-09, superseding the Q37 note that kept C2- closer): NIST
+  // (SOURCES-2026-11-30 Q37 table) gives C2 1.24253 Å and C2- 1.26821 Å, so bond order 2 to 2½ would draw C2- shorter
+  // than its measured length; a carbon charge change keeps the distance it had
+  it('a carbon charge change keeps the pair\'s distance, so C2- never draws shorter than C2', () => {
+    const c2 = step(null, 'c2')
+    const c = step(c2.memo, 'c2-m1')
+    expect(c.pair.distance).toBe(c2.pair.distance)
+    expect(c.pair).toMatchObject({ look: 'bonded', scale: false })
+    expect(step(c.memo, 'c2').pair.distance).toBe(c2.pair.distance)
   })
   it('an element change, or a change up from bond order 0, starts at the middle distance', () => {
     expect(step(step(null, 'o2-p2').memo, 'n2').pair.distance).toBe(MIDDLE)

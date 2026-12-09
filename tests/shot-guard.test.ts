@@ -114,3 +114,33 @@ describe('early pieces after an S1 step (lead ruling 2026-12-05)', () => {
     expect(earlyOf(S1 + 590, 'No. He2 does not form.', shot('H3.apart', S1 + 600), S1, cfg)).toBeNull()
   })
 })
+
+// W6 RD5 (PM-2026-12-06-mright §D): the guard's rest rule, pinned. The page is not at rest while the right answer's
+// moment holds what leads on (`data-mo-right` on the module root), even with no shot, tween, film or animation.
+import { restRule } from '../scripts/lib/shot-guard.mjs'
+describe('the rest rule (W6 RD5)', () => {
+  const page = (o: { busy?: boolean; moRight?: boolean; shot?: { done: boolean } | null; film?: boolean; anims?: { playState: string; iterations: number }[] } = {}) => {
+    const m = { motion: { busy: !!o.busy }, shot: () => o.shot ?? null }
+    const r = {
+      dataset: o.moRight ? { moRight: '' } : {},
+      querySelector: (sel: string) => (sel === '[data-mo-film]' && o.film ? {} : null),
+      getAnimations: () => (o.anims ?? []).map((a) => ({ playState: a.playState, effect: { getTiming: () => ({ iterations: a.iterations }), target: { closest: () => null } } })),
+    }
+    return { m, r }
+  }
+  const rest = (o: Parameters<typeof page>[0]) => {
+    const { m, r } = page(o)
+    return restRule(m, r, '.mb-fx')
+  }
+  it('a quiet page is at rest', () => expect(rest({})).toBe(true))
+  it('data-mo-right holds it, with nothing else moving', () => expect(rest({ moRight: true })).toBe(false))
+  it('a busy tween, a shot not done, a film, or a finite running animation hold it; an endless loop does not', () => {
+    expect(rest({ busy: true })).toBe(false)
+    expect(rest({ shot: { done: false } })).toBe(false)
+    expect(rest({ shot: { done: true } })).toBe(true)
+    expect(rest({ film: true })).toBe(false)
+    expect(rest({ anims: [{ playState: 'running', iterations: 1 }] })).toBe(false)
+    expect(rest({ anims: [{ playState: 'running', iterations: Infinity }] })).toBe(true)
+  })
+  it('no module mounted counts as rest', () => expect(restRule(undefined, null, '.mb-fx')).toBe(true))
+})

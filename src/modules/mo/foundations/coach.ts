@@ -233,7 +233,7 @@ export function slotsFor(c: FoundCase): Slots {
   return out
 }
 /** The five-way p-pair picks as the board names them. */
-const PICK_NAMES: Readonly<Record<string, string>> = { sigma: 'σ2p', 'sigma-star': 'σ*2p', pi: 'π2p', 'pi-star': 'π*2p', none: 'No orbital' }
+const PICK_NAMES: Readonly<Record<string, string>> = { sigma: 'σ2p', 'sigma-star': 'σ*2p', pi: 'π2p', 'pi-star': 'π*2p', none: "They don't combine" }
 
 /** The card a try shows: try 1 the what, why and ask; try 2 the what and the try 2 line (or the try 1 rows again);
  *  the answer try the what and the answer. A final card (first pick final) shows its what and why once. */

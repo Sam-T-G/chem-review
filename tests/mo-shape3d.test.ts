@@ -3,7 +3,8 @@
 // masks (MO7, §5.3, §8.3), when the card may open at all, and the combine's beat times kept equal to the shot row.
 import { describe, expect, it } from 'vitest'
 
-import type { LevelId } from '../src/chem/mo'
+import { levelText, type LevelId } from '../src/chem/mo'
+import { OPEN_KIND } from '../src/modules/mo/practice/status'
 import { initialState, type State } from '../src/modules/mo/actions'
 import * as THREE from 'three'
 
@@ -246,6 +247,17 @@ describe('the card words (board-and-sim.md §8.3, §8.5, §8.7; MO7)', () => {
     // before any electron is placed, nothing says Empty
     expect(cardWords(free, 'sigma2p-star', words).line).not.toContain('Empty')
   })
+  // W6 words review B2: mid-fill the student's half-built board is not the molecule, so "Empty" waits until the fill is
+  // settled (in a lesson, from G4.1 on; in practice, while no fill, count or change part is open; free build always)
+  it('says nothing about an empty level while the fill is still open (W6 words B2)', () => {
+    const board = { placed: { sigma2s: ['up', 'down'] as const }, owner: {}, marks: [], selected: null, bank: 0 }
+    const empty = words.text('w.shape3d.empty', { lvl: 'π*2p', S: 'O2' })
+    for (const step of ['G1b', 'G2', 'G3c.move', 'G3c.dir', 'G3'] as const) expect(cardWords(at({ lesson: 'L10', step, species: 'o2', board }), 'pi2p-star', words).line, step).not.toContain('Empty')
+    expect(cardWords(at({ lesson: 'L10', step: 'G4.2', species: 'o2', board }), 'pi2p-star', words).line).toContain(empty)
+    // the practice sheet sets step G3 while its fill is open and G1b while its count is (practice/part.ts sync)
+    for (const step of ['G1b', 'G3', null] as const) expect(cardWords(at({ mode: 'practice', lesson: null, step, species: 'o2', board }), 'pi2p-star', words).line, String(step)).not.toContain('Empty')
+    expect(cardWords(at({ mode: 'practice', lesson: null, step: 'G4.3', species: 'o2', board }), 'pi2p-star', words).line).toContain(empty)
+  })
   it('before G4.1 is answered: the name only, and the source line', () => {
     // L4 asks G4.1; the student is on G3
     const early = at({ lesson: 'L4', step: 'G3', species: 'o2' })
@@ -306,6 +318,14 @@ describe('the combine beats (board-and-sim.md §8.5; lead ruling: short 1250 ms 
 describe('the 3D switch (PM-2026-11-28-m3d)', () => {
   it('is off: the card opens the flat poster until M-3D-R passes its gate and Sam has seen it on his phone', () => {
     expect(SHOW_3D).toBe(false)
+  })
+  // W6 code review 8: the two ways in say what opens. Off, the flat card: no "3D". The 3D words wait in the .3d rows,
+  // and turning the switch on fails this test until the two rows take them (orbital3d/AGENTS.md 3D0)
+  it('the F1-P button and free build\'s How-to line promise 3D only when the switch is on (W6 code 8)', () => {
+    const lines = [words.text('w.f1-p.btn.3d'), words.text('w.shape3d.howto', { lvl: 'σ2s' })]
+    for (const line of lines) expect(line.includes('3D'), line).toBe(SHOW_3D)
+    expect(words.text('w.f1-p.btn.3d.3d' as words.WordId)).toMatch(/3D/)
+    expect(words.text('w.shape3d.howto.3d' as words.WordId, { lvl: 'σ2s' })).toMatch(/3D/)
   })
 })
 
@@ -463,14 +483,17 @@ describe('the combine’s frames (card.ts combineAt; PM-2026-11-28-m3d D4, D5)',
   })
 })
 
-describe('the card in practice (PM-2026-11-28-m3d D15, for the W6 give-away review)', () => {
-  // PROVISIONAL (code review m8): this pins today's behavior with its reason for the W6 give-away review, where learning
-  // decides; a ruling there may change it without that counting as loosening a test
-  it('a practice sheet (lesson null, no G4.1 sort) shows the kind word: the sheet never asks which levels are bonding, and the star in the name already says it (provisional, awaits W6)', () => {
+describe('the card in practice (PM-2026-11-28-m3d D15, W6 give-away review)', () => {
+  // W6 D15 ruling (package D, for the lead and learning to confirm): the kind word stays in practice. No practice part
+  // asks which levels are bonding (OPEN_KIND has no G4.1 row), and every level's name on the board already carries the
+  // kind: a star for antibonding, none for bonding. Hiding the word would hide nothing the name does not show.
+  it('a practice sheet (lesson null, no G4.1 sort) shows the kind word, and the star in the name says the same', () => {
     const s = at({ mode: 'practice', lesson: null, step: 'G4.3', species: 'o2', masked: [] })
     const w = cardWords(s, 'sigma2s-star', words)
     expect(w.title).toMatch(/antibonding/)
     expect(cardBlocked(s)).toBe(false)
+    for (const id of LEVELS) expect(levelText(id).includes('*'), id).toBe(!SHAPES[id].bonding)
+    expect(Object.values(OPEN_KIND).flat()).not.toContain('G4.1')
   })
 })
 
@@ -596,5 +619,42 @@ describe('M-3D-R fix round 1: the poster lit as the canvas (design m3) and dots 
               expect(inside(d.at, lobeOutline(d.lobe, 48)), `${id} dot ${i} of ${n} at step ${k} inside its lobe`).toBe(true)
             }
       }
+  })
+})
+
+// W6 3R2 (PM-2026-12-07-m3dr §D): the desktop card never cuts a label in half. Each level name and AO label is either
+// under the card whole or clear of it; the card moves the least it can, inside its bounds, to get there.
+import { clearOfLabels } from '../src/modules/mo/orbital3d/card'
+describe('the desktop card and the labels (W6 3R2)', () => {
+  const box = (x: number, y: number, w: number, h: number) => ({ x, y, w, h })
+  const cuts = (c: { x: number; y: number; w: number; h: number }, ls: { x: number; y: number; w: number; h: number }[]) =>
+    ls.filter((l) => {
+      const ix = Math.min(l.x + l.w, c.x + c.w) - Math.max(l.x, c.x)
+      const iy = Math.min(l.y + l.h, c.y + c.h) - Math.max(l.y, c.y)
+      return ix > 0 && iy > 0 && ix * iy < l.w * l.h
+    })
+  const bounds = { minX: 100, maxX: 400, minY: 50, maxY: 500 }
+  it('a label across the right edge: the card moves left to clear it, or right to cover it, whichever is less', () => {
+    const card = box(168, 300, 300, 260)
+    const label = box(458, 600 - 300 + 300, 20, 16) // straddles x = 468
+    const got = clearOfLabels(card, [label], bounds)
+    expect(cuts({ ...card, ...got }, [label])).toEqual([])
+    expect(Math.abs(got.x - card.x) + Math.abs(got.y - card.y)).toBeLessThanOrEqual(16)
+  })
+  it('a label across the top edge moves the card vertically when that is the smaller move', () => {
+    const card = box(168, 300, 300, 260)
+    const label = box(250, 295, 20, 16)
+    const got = clearOfLabels(card, [label], bounds)
+    expect(cuts({ ...card, ...got }, [label])).toEqual([])
+    expect(got.x).toBe(card.x)
+  })
+  it('labels already whole or clear leave the card where it is', () => {
+    const card = box(168, 300, 300, 260)
+    expect(clearOfLabels(card, [box(200, 320, 20, 16), box(600, 320, 20, 16)], bounds)).toEqual({ x: 168, y: 300 })
+  })
+  it('stays inside its bounds even when a cut cannot be mended there', () => {
+    const card = box(100, 50, 300, 260)
+    const got = clearOfLabels(card, [box(92, 40, 20, 16)], { minX: 100, maxX: 100, minY: 50, maxY: 50 })
+    expect(got).toEqual({ x: 100, y: 50 })
   })
 })

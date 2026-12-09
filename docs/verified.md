@@ -2,6 +2,25 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-09: W6 fix-found (L10 Lewis Next held sideways, demo F0-3i, Waves on a phone) (builder session, team mo)
+
+On `w6/fix-found` from 285add3, served on 5248 through `scripts/lib/browser.mjs --locked`; base 285add3 built into scratch and served on the same port for the comparison runs (logs in the w6/ff scratch folder).
+- `CI=true pnpm verify` exit 0 (3454 tests).
+- Red on 285add3 first: found-w6 B3 at 844x340 Full and Still (Next under `div.mo-lewis`); found-w6 M8 at 390x664, 375x548 and 320x568 Full and Still (left atom below the board); check-mo-demo 390x664 Full L0 to L0 with the old script (dead end on F0-3i). M8 at 844x340 Full and Still red on 7b2df45, before the sideways layout.
+- Green: found-w6 352/0 at 390x664, 375x548, 320x568 Full and Still; 118/0 at 844x340 Full and Still; found-items 200/0 at 1360x840 and 390x664 Full and Still; check-mo-demo 60/0 at 390x664 Full and 1360x840 Full (15 of 15 lessons), 60/3 at 390x664 Still (15 of 15 lessons); found-w6 114/0 at 1360x840 Full and Still on the final build (FD5, a frame-timing row, missed once at load about 10 and passed on the rerun at load 2.6; 285add3 60/0 at 1360x840 Full).
+- Same failures on 285add3: found's F1-P1 row (H3.apart read instead of H2.bloom, then no Flip) at every size in Full; predict's six G5.1 and H7 rows at 390x664 Full (at 844x340 285add3 stops earlier, on Next under the Lewis drawing); found-items' L7-hold and L10 compare rows at 844x340 Full (5); the Still demo's three cue rows at 390x664 (G3, G3c.move and G3c.dir: Next under the step rail, run on 285add3 for L7 and L12).
+- Demo at 844x340 Full: 53/3, L10 passes; L12 and L14 stop at G3c.move with the coach card over Undo (design blocker 4, the same L12 dead end on 285add3 in the design review's run).
+- Not covered: found-motion and the shots mode; the guided, still and land modes for the one mo.css rule (it applies only to PR-O2-LEWIS under 500 px tall).
+
+## 2026-12-09: W6-C (free build, practice, map, shared board) round-end (builder session, team mo)
+
+On `w6/c-board` from e26f731, served on 5242 through `scripts/lib/browser.mjs --locked`, base e26f731 built into scratch and run with this branch's scripts (logs in the W6-C scratch folder). Shared load (other W6 builders' runs at the same time), so timing rows are not judged here.
+- `CI=true pnpm verify` exit 0 (3255 tests).
+- New rows, each red on e26f731 first: free FD1 (chips over σ*2p at 390x664, 320x568, 844x340 Full and 390x664 Still), w6-code 9 (390x664 Still), FD2 (a row cut after Tab at 320x568, 844x340, 375x548 Full, on the build before the FD2 fix); practice W6-L16, L19 (1360x840 and 390x664 Full), L18 (1360x840 Full); map W6-L22, L24 (1360x840, 390x664 Full), L23 (390x664 Full).
+- Green on the fixed build: free 263/0 at 1360x840 and 390x664 Full and Still, 204/0 at 844x340, 320x568 and 375x548 Full; practice 258/0 at 1360x840 and 390x664 Full and Still; guided 280/0 and still 47/0; desktop 33/0; phone 217/0; found 130/0 and terms 28/0 at 390x664 Full; map 224/6 at 1360x840, 390x664 and 320x568 Full, the 6 the base's own (15 rows expected, 17 drawn: W6-L33, package E).
+- Final build (the W6-L21 Waves link, after the lead's rulings): the Waves rows red on e26f731 (no link); map 280/8 at 1360x840 and 390x664 Full and Still, the 8 the base's own W6-L33 rows; found 257/0 at 1360x840 and 390x664 Full; practice 254/1, the one a press on a quiz choice still arriving at 1360x840 Full under shared load (the same rows passed on the earlier build, 258/0; the rerun at 1360x840 Full on the final build, 66/0).
+- Not covered: motion, land and the shots mode (solo timing modes, the lead's landing run); RD6's land W4 row was probed four times at 1360x840 Full and did not show the offer over the counters.
+
 ## 2026-12-09: M-RIGHT round-end against 077a495 (builder session, team mo)
 
 On `mo/right-feedback` at e8efe69 (code d161ee5), served on 5235 through `scripts/lib/browser.mjs --locked`; base 077a495 built in a scratch worktree and run with its own scripts. Load average about 6.

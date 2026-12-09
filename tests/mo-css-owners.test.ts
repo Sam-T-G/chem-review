@@ -12,9 +12,8 @@ const BASE = join(__dirname, '../src/modules/mo')
 const PACKAGES = new Set(['free', 'foundations', 'map', 'practice', 'orbital3d'])
 /** Deliberate reuse across packages, each with its reason. */
 const SHARED: Readonly<Record<string, string>> = {
-  'mo-maptray': "free build's empty board before a pick is the map's mint tray (board-and-sim.md §10.1 V 14)",
+  'mo-maptray': "free build's empty board before a pick, and the Practice tab's home and picker (W6-L18), are the map's mint tray (board-and-sim.md §10.1 V 14)",
   'mo-maptray-floor': 'as mo-maptray',
-  'mo-fe': "practice's mini diagrams draw their electron arrows with foundations' arrow (practice adds mo-pfe for its own rules; lead at the M-FREE tip merge)",
 }
 const files = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? files(join(d, f)) : /\.tsx?$/.test(f) ? [join(d, f)] : []))
 const TOKEN = /(?<![\w-])(mo-[a-z0-9]+(?:-[a-z0-9]+)*)(?![\w-])/g

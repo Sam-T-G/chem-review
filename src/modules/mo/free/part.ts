@@ -740,7 +740,8 @@ export function createFreePart() {
       if (r.ok) {
         // a step past a charge not open yet says why it jumped, with its Go to Lesson button
         setNote(r.skipped ? { k: `q-skip-${r.skipped.charge}`, text: lockLine(w(), { sp: { atoms: sp.atoms, charge: r.skipped.charge } }, r.skipped.lesson), lesson: r.skipped.lesson } : null)
-        const next = ctx.actions.pickFree(s, keyOf(sp.atoms[0], r.charge))
+        // W6-fix: electrons come off the top of the order the board shows (the what-if order while the switch is on)
+        const next = ctx.actions.pickFree(s, keyOf(sp.atoms[0], r.charge), shownOrder(sp))
         // a step past an L12 ion before L12 lands at once: no ghost, no electron leaving (lead ruling M3)
         const after = r.film ? chargeFilm(s, next) : undefined
         ctx.store.set(next)
@@ -968,6 +969,34 @@ export function createFreePart() {
         { passive: true, signal: c.signal },
       )
       window.addEventListener('keydown', () => (userScrollAt = performance.now()), { capture: true, signal: c.signal })
+      // ---- W6-C (FD2 free): a keyboard focus move scrolls the panel by the browser's own rule, which can stop with a row
+      // cut at the scroll's top (844x340: the how-to box under the dock). On the next frame after a Tab the cut row comes
+      // down whole, unless that would push the focused control out of view
+      let tabbed = false
+      window.addEventListener('keydown', (e) => (tabbed = e.key === 'Tab'), { capture: true, signal: c.signal })
+      window.addEventListener('pointerdown', () => (tabbed = false), { capture: true, signal: c.signal })
+      c.root.addEventListener(
+        'focusin',
+        () => {
+          // only the focus move of a Tab press: a redraw puts focus back too, and that never scrolls
+          if (!on || !tabbed) return
+          tabbed = false
+          requestAnimationFrame(() => {
+            const sc = c.regions.panel.querySelector<HTMLElement>('.mo-scroll.mo-free')
+            if (!alive || !on || !sc || pointerDown || touchDown) return
+            const was = sc.scrollTop
+            unclip()
+            const a = document.activeElement
+            if (a instanceof HTMLElement && sc.contains(a)) {
+              const r = a.getBoundingClientRect()
+              const box = sc.getBoundingClientRect()
+              if (r.bottom > box.bottom + 1 || r.top < box.top - 1) setTop(sc, was)
+            }
+          })
+        },
+        { signal: c.signal },
+      )
+      // ---- end W6-C
       c.regions.panel.addEventListener(
         'scroll',
         (e) => {

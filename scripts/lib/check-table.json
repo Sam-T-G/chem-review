@@ -115,7 +115,10 @@
     "right": {
       "why": "M-RIGHT: every right answer's why-line and moment, one row per answer kind of the flow (scripts/lib/mo-right.mjs)"
     },
-    "extras-x": {}
+    "extras-x": {},
+    "found-w6": {
+      "why": "W6 package B: the foundations and extras fixes of W6 (scripts/check-mo-found-w6.mjs)"
+    }
   },
   "checks": {
     "lewis": [
@@ -212,6 +215,9 @@
         "found-motion",
         "found-items",
         "shots"
+      ],
+      "release": [
+        "found-w6"
       ],
       "demo": true,
       "vitest": [
@@ -513,6 +519,9 @@
     ],
     "scripts/check-mo-extras.mjs": [
       "extras-x"
+    ],
+    "scripts/check-mo-found-w6.mjs": [
+      "found-w6"
     ]
   },
   "sections": {
@@ -596,6 +605,12 @@
         "from": "^// M-EXTRAS: `extras-x`",
         "modes": [
           "extras-x"
+        ]
+      },
+      {
+        "from": "^// W6 package B: `found-w6`",
+        "modes": [
+          "found-w6"
         ]
       }
     ]

@@ -115,7 +115,8 @@ export interface FilledDiagram {
   config: readonly ConfigTerm[]
   /** Electrons per level, for "how it is built" (D-0018). */
   tally: readonly { level: LevelId; n: number; bonding: boolean }[]
-  /** Highest level with an electron; lowest level with an empty orbital. */
+  /** Highest level with an electron; lowest level with no electrons in it (SOURCES Q57, lead W6 2026-12-09: a
+   *  half-filled level is the HOMO, never the LUMO), as mo-ext.ts frontier() reads it. */
   homo: LevelId | null
   lumo: LevelId | null
 }
@@ -485,7 +486,7 @@ export function fill(s: MoSpecies, conv?: MoConvention): FilledDiagram {
   const unpaired = unpairedCount(f)
   const ls = LEVELS[order]
   const homo = [...ls].reverse().find((l) => l.orbitals.some((k) => cnt(f, k) > 0))
-  const lumo = ls.find((l) => l.orbitals.some((k) => cnt(f, k) === 0))
+  const lumo = ls.find((l) => l.orbitals.every((k) => cnt(f, k) === 0))
   return {
     species: { atoms: [s.atoms[0], s.atoms[1]], charge: s.charge },
     order,

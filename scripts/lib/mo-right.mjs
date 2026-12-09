@@ -282,10 +282,13 @@ export const readPause = (chars) => Math.min(1400, 600 + 8 * Math.max(0, chars -
  *  - Still: no sparks, and the line and the control that leads on are there at once (400 ms: a paint and a frame).
  * Returns the failures, each a line that says what is wrong.
  */
-export function judgeMoment(ev, tier, { hold = true, guidedPhone = false, place = null } = {}) {
+export function judgeMoment(ev, tier, { hold = true, guidedPhone = false, place = null, noLine = false } = {}) {
   const out = []
-  const said = ev.inViewTexts?.[0] ?? ev.lines?.[0] ?? ''
-  if (!guidedPhone) {
+  const said = noLine ? '' : (ev.inViewTexts?.[0] ?? ev.lines?.[0] ?? '')
+  // W6-A W6-L41: a G4.1 level's drop states nothing until the sort is done (its line handed over the other levels)
+  if (noLine) {
+    if (ev.markedInView !== null) out.push(`W6-L41: a why-line showed after one level's drop (${JSON.stringify(ev.lines.slice(0, 1))})`)
+  } else if (!guidedPhone) {
     if (ev.markedInView === null) out.push(`no why-line (data-right) in view (lines drawn: ${JSON.stringify(ev.lines.slice(0, 2))})`)
     if (ev.markedInView !== null && ev.gone !== null) out.push(`the why-line left the view at ${ev.gone} ms, before the student moved on`)
   } else {
@@ -363,7 +366,8 @@ export function rightRows(E) {
           const base = { L, entry, ph, solved }
           // L3's fills are F2-4's and F2-5's (the line lands with H3), rows of their own
           add({ ...base, name: `${step} ${mode}${L === 'L3' && step === 'G3' && ph !== 'independent' ? ` (${ph === 'worked' ? 'F2-4' : 'F2-5'})` : ''}`, match: (at) => at.step === step && at.keys.includes(step) })
-          if (step === 'G4.1') add({ ...base, name: 'G4.1 one level', hold: false, match: (at) => at.step === 'G4.1' && !at.keys.includes('G4.1') && at.keys.some((k) => k.startsWith('G4.1:')) })
+          // (W6-A W6-L41, give-away ruling 2026-12-09: a level's drop shows no line; `noLine` asks for none)
+          if (step === 'G4.1') add({ ...base, name: 'G4.1 one level', hold: false, noLine: true, match: (at) => at.step === 'G4.1' && !at.keys.includes('G4.1') && at.keys.some((k) => k.startsWith('G4.1:')) })
           if (step === 'G5.1' && mode === 'faded') add({ ...base, name: 'G5.1 level counts', match: (at) => at.step === 'G5.1' && !at.keys.includes('G5.1') && at.keys.some((k) => k.startsWith('G5.1:')) })
           if (step === 'G3c.move' && (A.changesOf(s0)?.length ?? 0) > 1) add({ ...base, name: 'G3c.move one electron', hold: false, match: (at) => at.step === 'G3c.move' && !at.keys.includes('G3c.move') })
           if (step === 'G7.2') add({ ...base, name: 'G7.2 one question', match: (at) => at.step === 'G7.2' && !at.keys.includes('G7.2') })

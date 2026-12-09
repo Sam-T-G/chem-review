@@ -252,6 +252,8 @@
 .kit.fx-still .mb-halo::after { animation: none; opacity: 0.7; }
 .kit.fx-still .mb-finger.is-poking svg,
 .kit.fx-still .mb-finger.is-poking::before { animation: none; }
+/* W6-L35: and the hand shows and goes at once, with no 0.2 s fade */
+.kit.fx-still .mb-finger { transition: none; }
 /* the atom the hand carries while it acts out a drag, and the line it draws while it acts out an arrow */
 .kit .mb-cue-ball { position: absolute; left: 0; top: 0; width: 46px; height: 46px; transform-origin: 23px 23px; opacity: 0; transition: opacity 0.15s; }
 .kit .mb-cue-ball.is-on { opacity: 0.78; }

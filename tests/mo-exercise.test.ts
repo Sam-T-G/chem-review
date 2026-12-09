@@ -390,3 +390,14 @@ describe('planted faults (tests/fixtures/planted-mo-exercise.ts): the sweep catc
     })
   }
 })
+// ---- W6-C (W6-L13; HANDOFF 2026-11-30 M-PRACTICE asks): O2's 16 matches two ideas, every electron counted (W-MO-07)
+// and two full shells of 8, and fell to the plain W-MO-91 card; 16 is every electron in two oxygen atoms, so the card
+// names that (W-MO-07, the 1s electrons too)
+describe('W6-C: O2\'s count of 16 gets the 1s card', () => {
+  it('a sheet\'s part 1 answer of 16 on O2 shows W-MO-07, which says 16 counts the 1s electrons too', () => {
+    const r = X.answer(X.openSheet('o2', ALL), 1, '16')
+    expect(r.card!.id).toBe('W-MO-07')
+    expect(r.card!.lines.join(' ')).toMatch(/16 is every electron in two oxygen atoms, the 1s electrons too/)
+  })
+})
+// ---- end W6-C

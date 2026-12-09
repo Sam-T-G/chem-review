@@ -22,7 +22,8 @@ export const OWN_WORDS = {
   'w.g3.aria.add': '{orb spoken}, {electrons}. {m} of {n} placed.',
   'w.g3.aria.remove': '{orb spoken}, {electrons}. {m} of {n} placed.',
   'w.aria.pi': '{spoken} {left / right} orbital, {electrons}',
-  'w.shape3d.howto': "Tap a level's name, for example {lvl}, to see its shape in 3D.",
+  // W6-E (code review 8): with SHOW_3D off a level's name opens a flat picture; the 3D wording is w.shape3d.howto.3d
+  'w.shape3d.howto': "Tap an orbital's name, for example {lvl}, to see a picture of its shape.",
   'w.mo.aria.board': 'Diagram',
   'w.mo.aria.checks': 'Checks',
   'w.mo.aria.panel': 'Steps',
@@ -32,8 +33,8 @@ export const OWN_WORDS = {
   'w.g5.pred.paired': "Your prediction: every electron on O2's MO diagram is paired.",
   'w.g6.howto.worked': "Tap the lowest orbital with electrons that the configuration doesn't list yet.",
   'w.worked.g6.2': "Tap the lowest orbital with electrons that the configuration doesn't list yet.",
-  'w.map.aria.afterlesson': 'Lesson {N} finished. The Start button now opens Lesson {N2}: {title}.',
-  'w.map.aria.afterprobe': 'Lessons {N} to {N2} finished. The Start button now opens Lesson {N3}: {title}.',
+  'w.map.aria.afterlesson': 'Lesson {N} finished. The Start button now opens Lesson {N2}, {title}.',
+  'w.map.aria.afterprobe': 'Lessons {N} to {N2} finished. The Start button now opens Lesson {N3}, {title}.',
   // M-GUIDED: panel rows the draft has no line for (first wording, learning review)
   'w.g47.check.counts-btn': 'Check my counts',
   'w.g5-1.faded.btn': 'Check my counts',
@@ -78,9 +79,9 @@ export const OWN_WORDS = {
   'w.l13.end': 'Lesson 13 finished: you put each series in order of bond order and used it to compare their bonds.',
   'w.map.probe.intro': "The check starts with the ready check, then asks questions from Lessons 1 to 13 with no examples and no hints. A question counts only when your first try is right. The first one you miss ends the check, and you start at the first lesson the check didn't finish.",
   // MF5 (lead 2026-11-29): the stop line names the lesson the student starts at
-  'w.map.probe.stop': 'Your first try at {step} was wrong, so the check stopped there. The check marked Lessons {N} to {N2} finished. You start at Lesson {N3}: {title}.',
-  'w.map.probe.stop.one': 'Your first try at {step} was wrong, so the check stopped there. The check marked Lesson {N} finished. You start at Lesson {N3}: {title}.',
-  'w.map.probe.stop.none': 'Your first try at {step} was wrong, so the check stopped there. You start at Lesson {N3}: {title}.',
+  'w.map.probe.stop': 'Your first try at {step} was wrong, so the check stopped there. The check marked Lessons {N} to {N2} finished. You start at Lesson {N3}, {title}.',
+  'w.map.probe.stop.one': 'Your first try at {step} was wrong, so the check stopped there. The check marked Lesson {N} finished. You start at Lesson {N3}, {title}.',
+  'w.map.probe.stop.none': 'Your first try at {step} was wrong, so the check stopped there. You start at Lesson {N3}, {title}.',
   'w.map.probe.step.picture': 'a phase picture',
   'w.map.probe.step.l2': 'a 1s diagram question',
   'w.map.probe.step.pair': 'a p orbital pair',
@@ -90,11 +91,12 @@ export const OWN_WORDS = {
   'w.map.probe.step.g3c': 'adding or taking away an electron',
   'w.map.probe.step.g7': 'ranking a series',
   'w.map.again.why': 'Your first try at {step} was wrong on 2 of your last 3 molecules, and on the extra Lesson {N} one after that. Get 2 right in a row on your own to finish it again.',
-  'w.map.aria.afterready': 'Ready check finished. The Start button now opens Lesson 1: In phase or out of phase.',
+  'w.map.aria.afterready': 'Ready check finished. The Start button now opens Lesson 1, In phase or out of phase.',
   'w.map.btn.start.ready': 'Start the ready check',
   // M-MAP fix round 1 (design minor): what a screen reader hears for each H10 pair (first wording, for learning)
-  'w.map.lu.bonded': '{S}: {lines}',
-  'w.map.lu.unpaired': '{S}: {lines}, {unpaired}',
+  // W6-C (W6-L25): the lessons name the sticks by bond order, never "bond lines"
+  'w.map.lu.bonded': '{S}: bond order {BO}',
+  'w.map.lu.unpaired': '{S}: bond order {BO}, {unpaired}',
   'w.map.lu.apart': '{S}: no bond',
   'w.map.phases.done': 'All 3 phases done',
   // M-PLAYFIX (M-0039): G5.1's how-to line after a wrong Check
@@ -111,7 +113,7 @@ export const OWN_WORDS = {
   'w.right.g3c.rm': '{orb} is the highest level of {P} that has electrons, so the electron comes off {orb}.',
   'w.right.g3c.add': '{orb} is the lowest level of {P} with room, so the new electron goes in {orb}.',
   'w.right.f0-3i.along': "That p orbital's two lobes lie on the line between the nuclei, so it points at the other nucleus.",
-  'w.right.f0-3i.across': 'Those two p orbitals stand across the line between the nuclei, so neither one points at the other nucleus.',
+  'w.right.f0-3i.across': 'Those two p orbitals cross the line between the nuclei at a right angle, so neither one points at the other nucleus.',
   'w.right.f1-6.bonding': "σ1s comes from the two 1s waves with the same sign, so it's the bonding orbital.",
   'w.right.f1-6.anti': "σ*1s comes from the two 1s waves with opposite signs, so it's the antibonding orbital.",
   'w.right.f1-6.node': 'In σ*1s the two waves cancel halfway between the nuclei, so σ*1s has the node.',
@@ -177,6 +179,31 @@ export const OWN_WORDS = {
   // the draft's count rows read "brings 1 valence electrons" on hydrogen and lithium
   'w.free.count.v1': 'Each {X} atom brings 1 valence electron, so {S} has 1 + 1 = 2 valence electrons.',
   'w.free.count.ion.v1': 'Each {X} atom brings 1 valence electron, and the {q} charge {adds / takes away} {k}, so {S} has {total}.',
+  // ---- W6-E (code review 7): the one-electron forms. text() uses a row's .one twin when its {n} is 1 (H2^+ and Li2^+)
+  'w.g1b.pop.one': '1 valence electron',
+  'w.g1b.ledger.one': '1 valence electron',
+  'w.g1b.ledger-phone.one': '1 electron',
+  'w.g1b.right.cation.one': 'Each {X} atom brings {v}, and the {q} charge takes {k} away, so {S} has 1 valence electron.',
+  'w.g1b.right.p1-ion.one': 'Each {X} atom brings {v}, and the {q} charge {adds k more / takes k away}, so {S} has 1 electron on the 1s diagram.',
+  'w.g2.right.small.one': "{S} has 1 valence electron, so the order of the 2p levels doesn't change its fill.",
+  'w.g3.prompt.one': "Put {S}'s 1 valence electron on its diagram. Each short line is one molecular orbital.",
+  'w.g3.filled.one': "{S}'s 1 valence electron is already on its diagram.",
+  'w.g3.right.one': "{S}'s 1 valence electron is on its diagram, in the lowest level.",
+  'w.board.empty-bank.one': 'The 1 electron is already on the diagram.',
+  'w.check.sr.placed.one': 'The 1 electron is on the diagram.',
+  'w.check.filled-sr.one': 'The 1 electron is placed, in the lowest level.',
+  'w.check.filled-sr.early.one': 'The 1 electron is placed, in the lowest level.',
+  'w.g3c.toast.extra.one': '{S} has 1 valence electron, and it is already on the diagram. Undo puts the last one back.',
+  'w.g6.right.one': "{config} lists {S}'s 1 valence electron, in the lowest level.",
+  'w.g6.right.p1.one': "{config} lists {S}'s 1 electron, in the lowest level.",
+  'w.pr-lewis.warm.lead.one': '1 would mean 1 electron sits alone in this Lewis structure.',
+  'w.xc.pi.pi-other.what.one': "Ozone doesn't have 1 π electron.",
+  // a hydrogen atom has one electron (the draft's H note on w.g2.right.p1)
+  'w.g2.right.p1.h': "{S} uses the 1s diagram. Hydrogen's electron is in 1s, so {S}'s diagram is built from the two atoms' 1s orbitals.",
+  // the 3D wording of the two ways into the shape card, for when SHOW_3D turns on (orbital3d/AGENTS.md 3D0)
+  'w.f1-p.btn.3d.3d': 'See it in 3D',
+  'w.shape3d.howto.3d': "Tap an orbital's name, for example {lvl}, to see its shape in 3D.",
+  // ---- end W6-E
 } as const
 /** The rows learning still has to review (all of OWN_WORDS). */
 export const NEEDS_REVIEW: readonly (keyof typeof OWN_WORDS)[] = Object.keys(OWN_WORDS) as (keyof typeof OWN_WORDS)[]
@@ -212,7 +239,9 @@ export const stub = (id: string): string => `[${id}]`
  */
 export function text(id: WordId, slots: Slots = {}): string {
   if (id in HELD) return stub(id)
-  const t = WORDS[id]
+  // W6-E (code review 7): a count of 1 takes the row's .one twin, so no "1 electrons" reaches the screen
+  const one = `${id}.one`
+  const t = slots.n !== undefined && Number(slots.n) === 1 && WORDS[one] !== undefined ? WORDS[one] : WORDS[id]
   if (t === undefined) throw new Error(`words: no row ${id}`)
   return t.replace(/\{([^}]+)\}/g, (_, name: string) => {
     const v = slots[name]

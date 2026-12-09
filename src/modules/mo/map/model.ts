@@ -65,9 +65,10 @@ export function needsOf(id: LessonId, ids: readonly string[]): LessonId | null {
   return need && !known(ids, need) ? need : null
 }
 
-/** The open tabs' gates (§9.4): free build after L3, practice after L4. */
-export type Link = 'build' | 'practice'
-export const LINK_OPENS: Readonly<Record<Link, LessonId>> = { build: 'L3', practice: 'L4' }
+/** The open tabs' gates (§9.4): free build after L3, practice after L4; Waves after L1 (W6-C, lead 2026-12-09: no saved
+ *  id marks F1-6, so the map's link opens with the finished lesson). */
+export type Link = 'build' | 'practice' | 'waves'
+export const LINK_OPENS: Readonly<Record<Link, LessonId>> = { build: 'L3', practice: 'L4', waves: 'L1' }
 export const tabOpen = (link: Link, ids: readonly string[]): boolean => known(ids, LINK_OPENS[link])
 
 /** The lesson a student is part way through, kept by the part in memory when the student leaves for the map. */
@@ -268,7 +269,9 @@ const END_LIST: readonly LessonId[] = ['L3', 'L4', 'L5', 'L7', 'L8', 'L9', 'L11'
 export function endLine(lesson: LessonId, keys: readonly string[]): Words {
   if (lesson === 'L0') return { word: 'w.map.end.ready', slots: {} }
   if (lesson === 'X1' || lesson === 'X2') return { word: lesson === 'X1' ? 'w.x1.end' : 'w.x2.end', slots: {} }
-  const ran = [...new Set(keys)].map(notation)
+  // W6-C (W6-L25): L7's line says the period 2 diagram, so a spiral's period 1 species (He2, H2-) stay out of it
+  const period2 = (k: string) => lesson !== 'L7' || orderFor(species(k)) !== '1s'
+  const ran = [...new Set(keys)].filter(period2).map(notation)
   const pool = molsOf(lesson)
   const list = listOf(ran.length ? ran : pool === 'sim' ? [] : pool.slice(0, 3))
   if (lesson === 'L4') return { word: 'w.nav.end.line', slots: { N: 4, 'S list': list } }

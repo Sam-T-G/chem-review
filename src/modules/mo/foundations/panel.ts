@@ -119,6 +119,15 @@ function promptOf(s: State, p: FoundPart | null, a: A): { id: WordId; slots?: Sl
 }
 
 /** The how-to lines of a part (one per gesture, learning-apps). */
+/** The how-to lines: on a phone under 600 px tall only the first, with "More" for the rest until it is pressed (DS §6.1
+ *  rule 5; W6 FD13). */
+function howtoHtml(env: Env, ids: readonly WordId[]): string[] {
+  const w = env.ctx.words
+  const row = (h: WordId) => `<p class="mo-piece mb-how mo-fhow"><span class="mb-how-mark" aria-hidden="true"></span>${w.html(h)}</p>`
+  const short = env.phone() && typeof window !== 'undefined' && window.innerHeight < 600 && ids.length > 1 && !env.ui.howMore
+  if (!short) return ids.map(row)
+  return [row(ids[0]!), `<button type="button" class="mo-piece mb-btn mb-btn-quiet mo-fhowmore" data-fact="howmore" aria-expanded="false">${w.html('w.g4-1.btn.more')}</button>`]
+}
 function howtoOf(s: State, p: FoundPart | null): WordId[] {
   const sc = s.screen
   if (!p || p.kind === 'next' || p.kind === 'move') return []
@@ -308,14 +317,15 @@ export function panelHtml(env: Env, s: State): string {
   const open = a.openPart(s)
   const out: string[] = []
   const line = (id: WordId, slots?: Slots, cls = 'mo-fline') => `<p class="mo-piece ${cls}">${w.html(id, slots)}</p>`
-  // the Waves tab: free play, nothing asked (foundations.md §3)
-  if (s.screen === 'waves') return `<div class="mo-scroll mo-fpanel" data-screen="waves">${line('w.f1-2.free', undefined, 'mo-fprompt')}${line('w.f1-3.howto.drag', undefined, 'mo-fhow')}${line('w.f1-5.howto', undefined, 'mo-fhow')}</div>`
+  // the Waves tab: free play, nothing asked (foundations.md §3); W6-C (W6-L21): its back link to the map, which the map
+  // part answers (data-act="map")
+  if (s.screen === 'waves') return `<div class="mo-scroll mo-fpanel" data-screen="waves">${line('w.f1-2.free', undefined, 'mo-fprompt')}${line('w.f1-3.howto.drag', undefined, 'mo-fhow')}${line('w.f1-5.howto', undefined, 'mo-fhow')}<p class="mo-piece mo-footrow"><button type="button" class="mb-btn mb-btn-soft" data-act="map" data-key="waves-map">${w.html('w.nav.end.map')}</button></p></div>`
   // DEMO-ITEMS: the hold item's and a compare item's question stays on top, over the pills and lines it gathers
   const topAsk = s.screen === 'L7-hold' || s.screen === 'L10-agree'
   if (topAsk) {
     const pr = promptOf(s, open ?? parts[0] ?? null, a)
     if (pr) out.push(`<p class="mo-piece mo-fprompt">${w.html(pr.id, pr.slots)}</p>`)
-    if (open && !env.ui.busy) for (const h of howtoOf(s, open)) out.push(`<p class="mo-piece mb-how mo-fhow"><span class="mb-how-mark" aria-hidden="true"></span>${w.html(h)}</p>`)
+    if (open && !env.ui.busy) out.push(...howtoHtml(env, howtoOf(s, open)))
   }
   if (s.screen === 'F0-0' || (s.lesson === 'L0' && s.screen === a.screensOf(s)[0] && s.set === 'boxes' && s.screen === 'F0-0')) out.push(line('w.l0.header', undefined, 'mo-flede'))
   // the worked moves of F0-0: each press's own line (electron 4 keeps electron 3's line)
@@ -369,7 +379,7 @@ export function panelHtml(env: Env, s: State): string {
     const pr = topAsk ? null : promptOf(s, open, a)
     if (pr) out.push(`<p class="mo-piece mo-fprompt">${w.html(pr.id, pr.slots)}</p>`)
     if (s.screen === 'F2-3' && !s.solved.includes('L0')) out.push(line('w.f2-3.reminder', undefined, 'mo-fnote'))
-    for (const h of topAsk ? [] : howtoOf(s, open)) out.push(`<p class="mo-piece mb-how mo-fhow"><span class="mb-how-mark" aria-hidden="true"></span>${w.html(h)}</p>`)
+    out.push(...howtoHtml(env, topAsk ? [] : howtoOf(s, open)))
     const key = a.askKey(open.ask)
     const rec = s.answers[key]
     if (open.kind === 'ask') {

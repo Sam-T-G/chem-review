@@ -153,9 +153,11 @@ export function createMapPart() {
   let segIds: readonly string[] = []
   const segOn = (id: LessonId) => segIds.includes(id)
 
+  /** W6-C (W6-L21, lead ruling 2026-12-09): the map's links, Waves added until the tab row comes. */
+  const LINK_WORD: Readonly<Record<Link, WordId>> = { waves: 'w.nav.waves.link', build: 'w.map.link.build', practice: 'w.map.link.practice' }
   function linkHtml(link: Link, ids: readonly string[], cue = false): string {
     const open = tabOpen(link, ids)
-    return `<button type="button" class="mo-piece mo-link" data-k="link-${link}" data-act="link" data-v="${link}" data-locked="${open ? '0' : '1'}"${cue ? ' data-cue="next"' : ''}${open ? '' : ` aria-describedby="mo-lock-${link}"`}><span class="mo-link-word">${h(link === 'build' ? 'w.map.link.build' : 'w.map.link.practice')}</span>${LOCK}</button><span id="mo-lock-${link}" class="mo-sr">${open ? '' : h('w.nav.lock.aria')}</span>`
+    return `<button type="button" class="mo-piece mo-link" data-k="link-${link}" data-act="link" data-v="${link}" data-locked="${open ? '0' : '1'}"${cue ? ' data-cue="next"' : ''}${open ? '' : ` aria-describedby="mo-lock-${link}"`}><span class="mo-link-word">${h(LINK_WORD[link])}</span>${LOCK}</button><span id="mo-lock-${link}" class="mo-sr">${open ? '' : h('w.nav.lock.aria')}</span>`
   }
 
   /** The map for the saved ids `ids` (the after-lesson film draws the old ids first, then each change). */
@@ -170,7 +172,7 @@ export function createMapPart() {
         ? ''
         : `<button type="button" class="mo-piece mo-link mo-link-place" data-k="place-q" data-act="place-check">${h('w.map.place.check')}</button>`
     const list = GROUPS.map((g) => `<li class="mo-piece mo-group" data-k="g-${g.ids[0]}">${h(g.word)}</li>${g.ids.map((id) => rowHtml(rows.find((r) => r.id === id)!, target)).join('')}`).join('')
-    return `<div class="mo-scroll mo-map" data-k="map"><h2 class="mo-piece" data-k="map-h">${h('w.map.title')}</h2><p class="mo-piece mo-lede" data-k="map-l">${h('w.map.lede')}</p><p class="mo-piece mo-howto" data-k="map-how">${h('w.map.howto')}</p>${place}<ol class="mo-ladder">${list}</ol><div class="mo-links">${linkHtml('build', linkIds)}${linkHtml('practice', linkIds, target === null && tabOpen('practice', linkIds))}</div></div>`
+    return `<div class="mo-scroll mo-map" data-k="map"><h2 class="mo-piece" data-k="map-h">${h('w.map.title')}</h2><p class="mo-piece mo-lede" data-k="map-l">${h('w.map.lede')}</p><p class="mo-piece mo-howto" data-k="map-how">${h('w.map.howto')}</p>${place}<ol class="mo-ladder">${list}</ol><div class="mo-links">${linkHtml('waves', linkIds)}${linkHtml('build', linkIds)}${linkHtml('practice', linkIds, target === null && tabOpen('practice', linkIds))}</div></div>`
   }
 
   /** The picture of the lesson the glow points at (or Up next), in the tray. */
@@ -414,8 +416,8 @@ export function createMapPart() {
     const lay = lineupLayout(inner.w, inner.h, dsk)
     const pairs = LINEUP.map((p, i) => {
       const S = notation(p.key)
-      const lines = ctx.words.plural(p.sticks, 'bond line')
-      const spoken = p.sticks === 0 ? ctx.words.text('w.map.lu.apart', { S }) : p.rings ? ctx.words.text('w.map.lu.unpaired', { S, lines, unpaired: ctx.words.plural(p.rings, 'unpaired electron') }) : ctx.words.text('w.map.lu.bonded', { S, lines })
+      const BO = p.sticks
+      const spoken = p.sticks === 0 ? ctx.words.text('w.map.lu.apart', { S }) : p.rings ? ctx.words.text('w.map.lu.unpaired', { S, BO, unpaired: ctx.words.plural(p.rings, 'unpaired electron') }) : ctx.words.text('w.map.lu.bonded', { S, BO })
       const el = p.key.slice(0, -1).replace(/^./, (c) => c.toUpperCase())
       const sticks = Array.from({ length: p.sticks }, (_, k) => `<i class="mo-lu-stick" style="--k:${k - (p.sticks - 1) / 2}"></i>`).join('')
       const rings = Array.from({ length: p.rings }, (_, k) => `<i class="mo-lu-ring" style="--k:${k - 0.5}"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="mo-mp-shaft" d="M8 12.5V6"/><polygon points="5.2,6.8 8,3 10.8,6.8"/></svg></i>`).join('')
@@ -622,7 +624,10 @@ export function createMapPart() {
       return
     }
     visit = { lesson: id, firstPhase: null, probe: how === 'probe', species: [], testOut: how === 'test' }
-    if (how === 'start' && !s.solved.includes(id)) setNote({ lesson: id, entry: null, html: nudgeHtml(id), liveAt: now() + ms('handFree') })
+    if (how === 'start' && !s.solved.includes(id)) {
+      setNote({ lesson: id, entry: null, html: nudgeHtml(id), liveAt: now() + ms('handFree') })
+      noteLive()
+    }
     ctx.store.set(how === 'again' || how === 'test' ? testOut(s, id) : openLesson(s, id))
   }
   /** The first line of a lesson opened from the map (ladder §2.5, §2.6; code review H1): the nudge when an earlier
@@ -630,8 +635,9 @@ export function createMapPart() {
    *  0.7 s after the panel opens (M-0006), Still included. */
   function nudgeHtml(id: LessonId): string {
     const need = needsOf(id, st().solved)
-    // the buttons take presses 0.7 s after the panel opens: onPress drops an earlier press (M-0006)
-    const wait = ''
+    // the buttons take presses 0.7 s after the panel opens: onPress drops an earlier press (M-0006), and until then they
+    // are drawn disabled, so a press that does nothing shows why (W6-C, W6-L24); noteLive turns them on
+    const wait = ' disabled'
     if (need) {
       const k = isExtra(id) ? `w.x${id.slice(1)}` : `w.l${id.slice(1)}`
       const M = lessonNumber(need)
@@ -643,6 +649,17 @@ export function createMapPart() {
   }
   /** The note at the top of the lesson's panel, kept there while its entry runs. M-GUIDED's panel owns the lesson's
    *  first screen; at the merge it renders this note itself (merge seam). */
+  /** W6-C (W6-L24): at the note's liveAt its buttons lose `disabled`, in the note M-GUIDED's panel paints from and on
+   *  screen (a plain timer, so Still waits the same 0.7 s as Full, as onPress's guard does). */
+  function noteLive() {
+    const n = note
+    if (!n) return
+    window.setTimeout(() => {
+      if (!alive || note !== n) return
+      setNote({ ...n, html: n.html.replaceAll(' disabled>', '>') })
+      for (const b of ctx.regions.panel.querySelectorAll<HTMLButtonElement>('.mo-mapnote button')) b.disabled = false
+    }, Math.max(0, n.liveAt - now()))
+  }
   /** Set the note and publish it for M-GUIDED's panel (seam 12). */
   function setNote(n: Note | null) {
     note = n
@@ -805,7 +822,7 @@ export function createMapPart() {
   function lockLine(el: HTMLElement, link: Link) {
     lockOff?.()
     const opens = LINK_OPENS[link]
-    const line = ctx.words.text(link === 'build' ? 'w.nav.lock.build' : 'w.nav.lock.practice')
+    const line = ctx.words.text(`w.nav.lock.${link}` as WordId)
     el.classList.remove('is-no')
     void el.offsetWidth
     el.classList.add('is-no')
@@ -818,7 +835,7 @@ export function createMapPart() {
     box.setAttribute('role', 'alert')
     box.style.setProperty('--mo-origin-x', `${r.left + r.width / 2 - root.left - 16}px`)
     box.style.top = `${top.bottom - root.top}px`
-    box.innerHTML = `<p>${ctx.words.markup(line)}</p><button type="button" class="mb-btn mb-btn-soft" data-act="lock-go" data-v="${opens}">${h(link === 'build' ? 'w.nav.lock.build.btn' : 'w.nav.lock.practice.btn')}</button>`
+    box.innerHTML = `<p>${ctx.words.markup(line)}</p><button type="button" class="mb-btn mb-btn-soft" data-act="lock-go" data-v="${opens}">${h(`w.nav.lock.${link}.btn` as WordId)}</button>`
     ctx.root.appendChild(box)
     say(loud, line)
     const btn = box.querySelector<HTMLButtonElement>('button')!

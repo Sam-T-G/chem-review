@@ -26,7 +26,7 @@ export function diagramPicture(key: string, f: Fill, frame: { width: number; hei
       const spins = f[orb.key] ?? []
       spins.forEach((spin, i) => {
         const x = spins.length === 1 ? (orb.spots[0] + orb.spots[1]) / 2 : orb.spots[i]!
-        arrows.push(`<span class="mo-fe mo-pfe" data-level="${v.level}" style="left:${n(x - look.arrowHeadW / 2 - 1)}px;top:${n(v.y - look.arrowH - 2)}px">${arrowSvg(look, spin, 'app')}</span>`)
+        arrows.push(`<span class="mo-pfe" data-level="${v.level}" style="left:${n(x - look.arrowHeadW / 2 - 1)}px;top:${n(v.y - look.arrowH - 2)}px">${arrowSvg(look, spin, 'app')}</span>`)
       })
     }
   const el = s.atoms[0]

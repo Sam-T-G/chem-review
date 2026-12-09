@@ -25,6 +25,7 @@ import { arrowSvg, tagHtml } from '../diagram/glyphs'
 import { layout, type MoLayout } from '../diagram/layout'
 import { diagramSvg } from '../diagram/svg'
 import { ms } from '../timing'
+import type { WordId } from '../words'
 import { cardOf, cardText, revealOf } from './extras-panel'
 import { roundOf, type CueSpec, type Env, type Stage } from './env'
 import { lobe } from './look'
@@ -220,7 +221,9 @@ export function createExtras(env: Env): Stage {
               return Array.from({ length: c }, (_, i) => {
                 const x = o.spots[c === 1 ? 0 : i]!
                 const top = o.y - look.bar / 2 + look.arrowDrop - look.arrowH
-                return `<span class="mo-fe mo-xe" style="left:${n(x - aw / 2)}px;top:${n(top)}px;--i:${li}">${arrowSvg(look, i === 0 ? 'up' : 'down', 'app')}</span>`
+                // W6-L10: the electrons bob at rest (Full only, mo.css), and hold still while a level is a target (DS §4.11)
+                const arrow = arrowSvg(look, i === 0 ? 'up' : 'down', 'app')
+                return `<span class="mo-fe mo-xe" style="left:${n(x - aw / 2)}px;top:${n(top)}px;--i:${li}">${v.open ? arrow : `<span class="mo-xbob" data-bob style="--j:${li + i}">${arrow}</span>`}</span>`
               }).join('')
             }),
           )
@@ -306,7 +309,7 @@ export function createExtras(env: Env): Stage {
           ? `<button type="button" class="mo-xbar${(wrongType?.kind === 'choice' && wrongType.value === lv) || fillWrong ? ' is-wrong' : ''}" data-xlevel="${lv}" data-cue="level:${lv}" aria-label="${esc(aria)}"><i class="mo-xbar-line" aria-hidden="true"></i><span class="mo-xpes">${e}</span></button>`
           : `<span class="mo-xbar" role="img" aria-label="${esc(aria)}"><i class="mo-xbar-line" aria-hidden="true"></i><span class="mo-xpes">${e}</span></span>`
         const has = nodesOf(slot)
-        const pic = has !== undefined ? `<span class="mo-xpic is-placed" data-xpic="${has}" aria-label="${esc(w.text('w.x2.aria.pic', { nodes: w.plural(Number(has), 'node') }))}" role="img">${piPicture(NODE_LEVEL[Number(has)]!)}</span>` : ''
+        const pic = has !== undefined ? `<span class="mo-xpic is-placed" data-xpic="${has}" aria-label="${esc(w.text('w.x2.aria.pic', { nodes: w.text(`w.xc.nodes.n${Number(has)}` as WordId) }))}" role="img">${piPicture(NODE_LEVEL[Number(has)]!)}</span>` : ''
         const slotWrong = nodesOpen && wrongNodes && has !== undefined && wrongNodes[Number(has)] === slot && SLOTS[Number(has)] !== slot
         const slotEl = nodesOpen
           ? `<button type="button" class="mo-xslot${has !== undefined ? ' is-full' : ''}${slotWrong ? ' is-wrong' : ''}" data-xslot="${slot}" data-cue="level:${slot}" aria-label="${esc(aria)}">${pic}</button>`
@@ -318,7 +321,7 @@ export function createExtras(env: Env): Stage {
     const left = [0, 1, 2].filter((p) => places[p] === undefined)
     const order = (TRAY as readonly number[]).filter((p) => left.includes(p))
     const tray = nodesOpen && order.length
-      ? `<div class="mo-xtray" role="group" aria-label="${esc(w.text('w.x2.aria.tray'))}">${order.map((p) => `<button type="button" class="mo-xpic${picked === p ? ' is-picked' : ''}" data-xpic="${p}" data-cue="label:n${p}" aria-label="${esc(w.text('w.x2.aria.pic', { nodes: w.plural(p, 'node') }))}" aria-pressed="${picked === p}"><span class="mo-xpic-in" data-bob>${piPicture(NODE_LEVEL[p]!)}</span></button>`).join('')}</div>`
+      ? `<div class="mo-xtray" role="group" aria-label="${esc(w.text('w.x2.aria.tray'))}">${order.map((p) => `<button type="button" class="mo-xpic${picked === p ? ' is-picked' : ''}" data-xpic="${p}" data-cue="label:n${p}" aria-label="${esc(w.text('w.x2.aria.pic', { nodes: w.text(`w.xc.nodes.n${p}` as WordId) }))}" aria-pressed="${picked === p}"><span class="mo-xpic-in" data-bob>${piPicture(NODE_LEVEL[p]!)}</span></button>`).join('')}</div>`
       : ''
     const intro = open?.id === 'intro'
     const refuse = fillOpen && refusal ? `<p class="mo-xrefuse" role="status">${w.html(refusal)}</p>` : ''

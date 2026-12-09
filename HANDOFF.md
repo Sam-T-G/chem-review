@@ -2,6 +2,36 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-09 (mo) W6 fix-practice: Practice no longer blank before L14, part 6 on a phone, the sheet's tray
+
+On `w6/fix-practice` from 285add3, from `plan/reviews/w6-design.md` blockers 1 and 5 and the practice half of major 6.
+- Blocker 1: a locked practice row asked the practice word list for the nav word `w.nav.lock.aria` (behind an `as never` cast), so the Practice tab threw while drawing and stayed blank for every student between L4 and L14. It now reads the nav words; the other casts on word ids in `practice/part.ts` are typed, so tsc catches the next one. New `tests/mo-practice-dom.test.ts` mounts the real practice part in the small test DOM at L4 alone and L0 to L4 up to L0 to L14, phone and desktop, and works home, picker, every open sheet, the quiz and a series sheet from presses (72 tests; red on 285add3 at every progress below L13). `check-mo practice` gets L0 to L4 and L0 to L8 rows.
+- Blocker 5: on a phone part 6's orbital row (or its number keys) and the count sit in the pinned foot with Check, as guided G6's dock; the well stays in the scroll. New rows: every orbital button, number key and Check take a tap where drawn, no scroll.
+- Major 6 (practice half): the practice part sets its view marks before the store write, so the board sizes its tray from the sheet's grid row, not the folded picker's. New row: the tray holds O2's diagram when the sheet opens. The guided half (L7, L8, L9, L12 first screens) is not touched here.
+- Next: the lead merges; the guided half of major 6 goes to the diagram or guided owner.
+## 2026-12-09 (mo) W6 fix-found: L10's Lewis Next held sideways, the demo's F0-3i taps, Waves on a phone
+
+On `w6/fix-found` from 285add3 (the lead's items from `reviews/w6-design.md`). Shared files only in marked sections: `mo.css` "W6 fix-found", the new rows at the end of `check-mo-found-w6.mjs`, the F0-3i case of `check-mo-demo.mjs`.
+- Blocker 3: held sideways (under 500 px tall) the PR-O2-LEWIS drawing stays in the panel's flow. Pinned, it covered the prompt and, after the count and the prediction, the Next that opens O2, so the student was stuck at 844x340.
+- Major 7: `check-mo-demo.mjs` taps each F0-3i lobe once and waits up to 3 s for the verdict. It re-tapped every 230 ms, and each tap restarts the 360 ms wait before the rings are judged (`foundations/l0.ts` tapP), so L0 never got an answer. Asserts unchanged.
+- Major 8: on a phone the Waves tab draws 40 to 56 px rows, a 56 px H pair and "Flip the sign" on its own row, so both atoms and the button fit the board's height (`foundations/waves.ts` tight). Under 654 px tall the outline profile is left out. Held sideways the rows are 36 px and the button sits at the right end of the pair's axis.
+- Major 14 not done: the hollow circles are the kit painter's leave bursts (`src/kit/painter.ts` drop, about 0.6 s after a redraw), drawn in the effects layer over the whole page. Moving them behind the panel is a kit change (Lewis suites, check-ghost, snap-dom diff); left for the lead.
+- Checked: see `docs/verified.md` (2026-12-09, W6 fix-found).
+- Next: the lead merges `w6/fix-found`. Blocker 4 (the L12 and L14 coach over Undo at 844x340) still stops the demo there.
+
+## 2026-12-09 (mo) W6-C: free build, practice, the map and the shared board
+
+On `w6/c-board` from e26f731 (plan `final/W6-BRIEF.md`, Package C rows of `final/W6-LIST.md`, the lead's items from `reviews/w6-code.md` and `reviews/w6-words.md`). Each change carries a `W6-C` comment; shared files (`mo.css`, `check-mo.mjs`, `mo-words.test.ts`, `mo-flow.test.ts`) only in marked W6-C sections or rows.
+- FD1 free: on a phone and held sideways `diagram/board.ts` place() moves the stage down until the top row's arrows clear the check chips and their lip (σ*2p on Ne2 was half covered); the phone strip starts at the board's top edge (`top: 0`). The §13.1 pitch table is unchanged.
+- Practice: O2's 16 gets W-MO-07 (W6-L13); Placed turns green at 12 of 12 (L16); the home and picker board shows the empty mint tray (L18); a wrong choice carries a ✕ mark (L19, badge half); its arrows use `mo-pfe` only (L20). Words: valence counts say "valence electrons" (w6-words B3, minor 16); quiz right lines drop "Right." and give the reason (M6); "They don't combine" (M3, practice rows); σ or π asks (minor 7).
+- Map: the nudge note's buttons are disabled until they take presses (L24); a row's press moves on t.press (L22); the green rail sits on the rail on a phone and runs node to node (L23); H10's pairs are named by bond order and L7's end line names period 2 species only (L25).
+- Board: Still lets a dipped bar back up (w6-code 9); the live lines repeat a repeated refusal (20); "The 1 electron" for H2+ (7); free build's shape how-to names an orbital and no 3D (8, words minor 3).
+- Chemistry minor 4: free build's pair view keeps carbon's distance, so C2- never draws shorter than C2 (NIST 1.26821 vs 1.24253 Å).
+- Checked: see `docs/verified.md` (2026-12-09, W6-C).
+- W6-L21 (lead ruling 2026-12-09: no tab bar tonight): the map links to Waves ("Open Waves", locked until Lesson 1 is finished, since no saved id marks F1-6), and the Waves screen gets a "Back to all lessons" link (`foundations/panel.ts`, one marked line, package B's file).
+- Lead rulings: FD4 and FD7 kept as built; RD6 goes with W6-L43; W6-L14 and w6-code 17 to package A; W6-L15, the W6-L19 ghost outline, W6-L26, items 23 and 24 after the release; the tab bar is post-release design work.
+- Next: the lead merges A, B, C, D; W6-L43 after B and C.
+
 ## 2026-12-09 (mo) M-RIGHT: the guided panel on a phone runs as before M-RIGHT until W6; zero new failures
 
 On `mo/right-feedback` after the lead's merge of 077a495 (abdc3b7). Plan `final/PM-2026-12-08-mright-scope.md`; Sam approved the scope on 2026-12-08 (S1).

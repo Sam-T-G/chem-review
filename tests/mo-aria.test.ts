@@ -267,12 +267,6 @@ afterAll(restore)
  *  P-SHOTS). Each is matched exactly, and 'each known finding still happens' fails once it is fixed, so its row goes then.
  *  Never add a row to make a new finding pass: route it to its owner first (the lead's call). */
 const KNOWN_FINDINGS: readonly { id: string; owner: string; what: string; match: (finding: string) => boolean }[] = [
-  {
-    id: 'ARIA-1',
-    owner: 'team mo (M-GUIDED, coach.ts card37or38, W-MO-37), learning reviews; fix in W6',
-    what: "L10's O2 G5.1: a wrong first try on the marks shows W-MO-37, whose why line says \"So O2 has 2 unpaired electrons\" while the unpaired count is still open (try 1, before the answer try). The card is a status region, so it is announced too. mo-words' coach sweep never renders W-MO-37: its G5.1 cases do not set predictedPaired.",
-    match: (f) => /^L10 o2 G5\.1 \[guided panel\] live at .* names the open unpaired 2: "In O2's Lewis structure, every electron is in a pair\. .*So O2 has 2 unpaired electrons/.test(f),
-  },
 ]
 const seenKnown = new Set<string>()
 const isKnown = (f: string) => {

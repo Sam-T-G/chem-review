@@ -720,11 +720,13 @@ function build(renderer: THREE.WebGLRenderer, opts: { tier: Tier; phone: boolean
     /** Holds the running combine at its first frame until `isReady()` (read every frame) says the canvas's own fade-in
      *  over the poster has ended, then starts A in that frame. The browser starts that fade on a later frame than the
      *  one that asked for it, and may restart it, so no clock taken here can stand for it (code m1, D1). */
-    startAfter(isReady: () => boolean) {
-      if (!combine || combineDone || held) return
+    /** True when it gated A; false when there is nothing to hold (no combine, already done or skipped, or held). */
+    startAfter(isReady: () => boolean): boolean {
+      if (!combine || combineDone || held) return false
       gated = true
       ready = isReady
       schedule()
+      return true
     },
     skip(): boolean {
       if (!combine || combineDone || held || !active) return false

@@ -386,8 +386,13 @@ describe('fill: every row of the hand key', () => {
   it('gives HOMO and LUMO per orbital (S33, read per orbital: D)', () => {
     // engine.md §5.14: in O2, π*2p is the HOMO and σ*2p the LUMO
     expect(fill(sp('O'))).toMatchObject({ homo: 'pi2p-star', lumo: 'sigma2p-star' })
-    // D: B2+ holds one π2p electron, so π2p is both; Ne2 is full
-    expect(fill(sp('B', 1))).toMatchObject({ homo: 'pi2p', lumo: 'pi2p' })
+    // B2+ holds one π2p electron: π2p is the HOMO, and the LUMO is the next level with no electrons, σ2p (SOURCES Q57,
+    // lead W6 2026-12-09: a half-filled level is the HOMO, the LUMO is the next empty level up; replaces S33's per
+    // orbital reading). Ne2 is full
+    expect(fill(sp('B', 1))).toMatchObject({ homo: 'pi2p', lumo: 'sigma2p' })
+    // O2+ and N2-: the half-filled π*2p is the HOMO, σ*2p the LUMO
+    expect(fill(sp('O', 1))).toMatchObject({ homo: 'pi2p-star', lumo: 'sigma2p-star' })
+    expect(fill(sp('N', -1))).toMatchObject({ homo: 'pi2p-star', lumo: 'sigma2p-star' })
     expect(fill(sp('Ne'))).toMatchObject({ homo: 'sigma2p-star', lumo: null })
   })
   it('fillCount fills any count on a diagram and refuses counts that do not fit', () => {

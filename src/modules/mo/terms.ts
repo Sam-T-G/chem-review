@@ -25,7 +25,6 @@ import { LESSON_IDS, LESSONS, SUB_STEPS, type LessonId, type SubStep } from './f
 import { probeStatus } from './map/status'
 import { practiceStatusOf } from './practice/status'
 import { definePart, type PartCtx } from './plug'
-import { motion } from '../../theme/tokens'
 
 // ---------------------------------------------------------------------------------------------
 // the term list (terms-and-nav.md §5; EXT rows 39 to 45 wait on D4)
@@ -586,10 +585,10 @@ const BUILD: Record<MoTermId, Builder> = {
       p,
       'Two waves are in phase where they have the same sign. There they add up to a bigger wave. Two waves are out of phase where their signs are opposite, and there they cancel.',
       [
-        { text: 'Two 2p orbitals end to end, with same-sign lobes facing, overlap in phase. Turn one of them around and the facing lobes are out of phase.', about: { pair: ['p-end'] }, pic: { kind: 'waves' }, label: 'Two rows of waves with their sums: in phase they add to a bigger wave, out of phase they cancel to a flat line.' },
+        { text: 'Two 2p orbitals end to end, with same-sign lobes facing, overlap in phase. Flip the sign of one of them and the facing lobes are out of phase.', about: { pair: ['p-end'] }, pic: { kind: 'waves' }, label: 'Two rows of waves with their sums: in phase they add to a bigger wave, out of phase they cancel to a flat line.' },
         { text: 'Two 1s orbitals with the same sign overlap in phase. Flip the sign of one and they overlap out of phase.', about: { pair: ['s-s'] }, pic: { kind: 'waves' }, label: 'Two rows of waves with their sums: in phase they add to a bigger wave, out of phase they cancel to a flat line.' },
       ],
-      [fixed('Turning one orbital around puts opposite-sign lobes face to face, which changes in phase into out of phase.')],
+      [fixed('Flipping the sign of one orbital puts opposite-sign lobes face to face, so in phase becomes out of phase.')],
       { pic: { kind: 'waves' }, label: '' },
     ),
   overlap: (p) =>
@@ -843,7 +842,7 @@ const BUILD: Record<MoTermId, Builder> = {
     card(
       p,
       'A pi orbital is made by two p orbitals side by side. Its electron density sits above and below the line between the nuclei, with a node along that line.',
-      [{ text: 'Two side-by-side 2p orbitals with same-sign lobes on the same side make a pi bonding orbital. Turn one around and they make a pi antibonding orbital.', about: { pair: ['p-side'] }, pic: { kind: 'combine', pair: 'p-side', sign: 'both', result: 'two' }, label: 'Two side-by-side 2p orbitals, an arrow, and the bonding and antibonding pi orbitals they make.' }],
+      [{ text: 'Two side-by-side 2p orbitals with same-sign lobes on the same side make a pi bonding orbital. Flip the sign of one and they make a pi antibonding orbital.', about: { pair: ['p-side'] }, pic: { kind: 'combine', pair: 'p-side', sign: 'both', result: 'two' }, label: 'Two side-by-side 2p orbitals, an arrow, and the bonding and antibonding pi orbitals they make.' }],
       [fixed('Side-by-side overlap is smaller than end-to-end overlap, so a pi bond is weaker than a sigma bond.')],
       { pic: { kind: 'names' }, label: '' },
     ),
@@ -961,7 +960,7 @@ const BUILD: Record<MoTermId, Builder> = {
     const zero = p.species.some((k) => boOf(k) === 0)
     return card(
       p,
-      'Bond length is the distance between the nuclei of two bonded atoms. A higher bond order means a shorter bond.',
+      'Bond length is the distance between the nuclei of two bonded atoms. For the same two elements, a higher bond order means a shorter bond.',
       [
         { text: 'H2 has bond order 1 and H2^+ has bond order ½, so the bond in H2 is shorter.', about: { sp: ['h2', 'h2-p1'], bo: [1, 0.5] }, pic: { kind: 'bars', rows: [{ label: 'H2', bo: '1' }, { label: 'H2^+', bo: '½' }] }, label: 'Bars for H2 (bond order 1) and H2^+ (bond order ½), ranked by bond length.' },
         { text: 'O2^2+ has bond order 3 and O2 has bond order 2, so the bond in O2^2+ is shorter.', about: { sp: ['o2-p2', 'o2'], bo: [3, 2], known: 'L10' }, pic: { kind: 'bars', rows: [{ label: 'O2^2+', bo: '3' }, { label: 'O2', bo: '2' }] }, label: 'Bars for O2^2+ (bond order 3) and O2 (bond order 2), ranked by bond length.' },
@@ -975,13 +974,13 @@ const BUILD: Record<MoTermId, Builder> = {
   'bond-energy': (p) =>
     card(
       p,
-      'Bond energy is the energy it takes to break a bond. A higher bond order means a stronger bond, which takes more energy to break.',
+      'Bond energy is the energy it takes to break a bond. For the same two elements, a higher bond order means a stronger bond, which takes more energy to break.',
       [
         { text: 'O2^2+ has bond order 3 and O2 has bond order 2, so the bond in O2^2+ is stronger.', about: { sp: ['o2-p2', 'o2'], bo: [3, 2], known: 'L10' }, pic: { kind: 'bars', rows: [{ label: 'O2^2+', bo: '3' }, { label: 'O2', bo: '2' }], strength: true }, label: 'Strength bars for O2^2+ (bond order 3) and O2 (bond order 2).' },
         { text: 'B2 has bond order 1 and B2^+ has bond order ½, so the bond in B2 is stronger.', about: { sp: ['b2', 'b2-p1'], bo: [1, 0.5], known: 'L8' }, pic: { kind: 'bars', rows: [{ label: 'B2', bo: '1' }, { label: 'B2^+', bo: '½' }], strength: true }, label: 'Strength bars for B2 (bond order 1) and B2^+ (bond order ½).' },
         { text: 'Between two atoms of the same element, a bond with bond order 3 takes more energy to break than a bond with bond order 2.', about: { bo: [3, 2] }, noname: true, pic: { kind: 'bars', rows: [{ label: 'bond order 3', bo: '3' }, { label: 'bond order 2', bo: '2' }], strength: true }, label: 'Strength bars labeled bond order 3 and bond order 2.' },
       ],
-      [fixed('Bond energy goes up as bond order goes up, and bond length goes down.')],
+      [fixed('For the same two elements, bond energy goes up as bond order goes up, and bond length goes down.')],
       { pic: { kind: 'bars', rows: [], strength: true }, label: '' },
     ),
 }
@@ -1472,8 +1471,8 @@ function spinPic(refused: { from: string; to: string } | undefined, o: PictureOp
   // the delays are the root's timing variables, the side's settle first (DS §4.4, §7 G-m7)
   const settle = `var(--mo-term-settle-${o.side === 'sheet' ? 'sheet' : 'beside'})`
   const lift = 'var(--mo-refuse-lift)'
-  const keys = `<style>@keyframes mo-term-drop { from { opacity: 0; translate: 0 -${motion.px.hop}px; } to { opacity: 1; translate: 0 0; } } @keyframes mo-term-show { from { opacity: 0; } to { opacity: 1; } }</style>`
-  body += `${keys}<g style="animation: mo-term-drop ${lift} var(--ease) ${settle} both"><g style="animation: mb-no var(--t-enter) var(--ease) calc(${settle} + ${lift}) both">${third}</g></g>`
+  // the keyframes mo-term-drop and mo-term-show sit in mo.css (W6-L28), not in a <style> in every picture
+  body += `<g style="animation: mo-term-drop ${lift} var(--ease) ${settle} both"><g style="animation: mb-no var(--t-enter) var(--ease) calc(${settle} + ${lift}) both">${third}</g></g>`
   body += `<g style="animation: mo-term-show var(--t-quick) var(--ease) calc(${settle} + ${lift} + var(--t-enter)) both">${cross}</g>`
   return { w: 220, h: 110, body }
 }
@@ -1624,6 +1623,8 @@ function open(c: PartCtx, id: string, from: HTMLElement | null): boolean {
     const side = el.dataset.side === 'sheet' ? 'sheet' : 'beside'
     const width = side === 'beside' ? 278 : c.root.clientWidth - 78
     el.innerHTML = decorateHtml(termCardHtml(card, (pic, label) => termPicture(pic, label, { tier: c.motion.fx().tier, side, width })), c.words.markup)
+    // what the picture was drawn for, so a resize can tell when it has to be drawn again (W6-L29)
+    el.dataset.picFor = `${side} ${width}`
     el.setAttribute('aria-labelledby', 'mb-term-name')
     el.setAttribute('aria-modal', String(el.dataset.side === 'sheet'))
     c.terms.place()
@@ -1632,16 +1633,39 @@ function open(c: PartCtx, id: string, from: HTMLElement | null): boolean {
   // M-3D-R (PM-2026-12-07-m3dr C1): a timer of TERM_WRITE_FALLBACK ms backs the frame up; whichever fires first writes
   // and clears the other. A browser drawing frames gives one in 16 to 33 ms, so the timer wins only where none is drawn
   // (a page the browser does not draw); it is never the press's own task
-  if (s.view.term !== id) {
-    const write = () => {
-      cancelAnimationFrame(frame)
-      clearTimeout(timer)
+  if (s.view.term !== id)
+    afterFrame(c.signal, () => {
       if (c.terms.open()?.id === id && c.store.getState().view.term !== id) c.store.update((x) => c.actions.setView(x, { term: id }))
-    }
-    const frame = requestAnimationFrame(write)
-    const timer = setTimeout(write, TERM_WRITE_FALLBACK)
-  }
+    })
   return true
+}
+
+/** Whether a store change closes the open card `id`: view.term cleared (M-0017), or the card held on the new screen.
+ *  W6-L29: before open()'s deferred view.term write lands, view.term is null on both sides, so a change of mode, lesson,
+ *  molecule, screen or step closes it too. */
+export function termCloses(s: State, before: State, id: string): boolean {
+  if (before.view.term !== null && s.view.term === null) return true
+  if (!termCard(id, s)) return true
+  const pending = before.view.term === null && s.view.term === null
+  return pending && (s.mode !== before.mode || s.lesson !== before.lesson || s.entry !== before.entry || s.species !== before.species || s.screen !== before.screen || s.step !== before.step)
+}
+
+/** Runs `write` once, on the next frame or after `fallback` ms, whichever comes first. The part's unmount (`signal`)
+ *  cancels both, so a write never lands on a dead store (W6 3R10). */
+export function afterFrame(signal: AbortSignal, write: () => void, fallback = TERM_WRITE_FALLBACK): void {
+  if (signal.aborted) return
+  const cancel = () => {
+    cancelAnimationFrame(frame)
+    clearTimeout(timer)
+    signal.removeEventListener('abort', cancel)
+  }
+  const go = () => {
+    cancel()
+    write()
+  }
+  const frame = requestAnimationFrame(go)
+  const timer = setTimeout(go, fallback)
+  signal.addEventListener('abort', cancel)
 }
 /** M-3D-R: the most the view.term write waits for a frame before a timer does it (open's write, above). */
 const TERM_WRITE_FALLBACK = 100
@@ -1707,7 +1731,24 @@ export const termsPart = definePart({
       () => {
         c.terms.place()
         const el = c.root.querySelector<HTMLElement>('.mb-termcard')
-        if (el && c.terms.open()) el.setAttribute('aria-modal', String(el.dataset.side === 'sheet'))
+        const o = c.terms.open()
+        if (!el || !o) return
+        el.setAttribute('aria-modal', String(el.dataset.side === 'sheet'))
+        // W6-L29: the picture is laid out for its side and its well's width (two diagrams stack under 292 px, G-m4); when
+        // either changes, only the picture is drawn again, as its end frame, so no film replays and focus stays put
+        const side = el.dataset.side === 'sheet' ? 'sheet' : 'beside'
+        const width = side === 'beside' ? 278 : c.root.clientWidth - 78
+        if (el.dataset.picFor === `${side} ${width}`) return
+        const card = termCard(o.id, c.store.getState())
+        const old = el.querySelector('.mb-term-ex .mb-term-pic')
+        if (!card || !old) return
+        const box = document.createElement('div')
+        box.innerHTML = decorateHtml(termPicture(card.picture, card.pictureLabel, { tier: 'still', side, width }), c.words.markup)
+        const pic = box.firstElementChild
+        if (!pic) return
+        old.replaceWith(pic)
+        el.dataset.picFor = `${side} ${width}`
+        c.terms.place()
       },
       { signal: c.signal },
     )
@@ -1716,7 +1757,7 @@ export const termsPart = definePart({
     const stop = c.store.subscribe((s, before) => {
       const o = c.terms.open()
       if (!o) return
-      if ((before.view.term !== null && s.view.term === null) || !termCard(o.id, s)) c.terms.hide(false)
+      if (termCloses(s, before, o.id)) c.terms.hide(false)
     })
     return () => {
       stop()

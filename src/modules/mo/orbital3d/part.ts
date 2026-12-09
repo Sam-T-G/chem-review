@@ -12,7 +12,7 @@ import type { LevelId } from '../../../chem/mo'
 import type { State } from '../actions'
 import { definePart, type PartCtx, type ShapeReport } from '../plug'
 import { ms } from '../timing'
-import { cardBlocked, cardWords, combineBeats, SHOW_3D, shownOrbital, type CardWords } from './card'
+import { cardBlocked, cardWords, clearOfLabels, combineBeats, SHOW_3D, shownOrbital, type CardWords } from './card'
 import type { OrbitalScene } from './scene'
 import { SHOT } from '../../../kit/shot'
 import { aoPairSvg, nucleiPx, posterSvg, posterTagSpots, TAG, type CardVersion } from './shapes'
@@ -327,12 +327,17 @@ function createShapeCard(ctx: PartCtx) {
     const cardH = Math.max(SIZE.cardH, host.offsetHeight)
     let x: number
     let y: number
+    // W6 3R2: how far the card may move to keep from cutting a label in half (null: over the panel, no labels there)
+    let roam: { minX: number; maxX: number } | null = null
     // the lowest the card's foot may go: the window's edge, or beside the diagram its foot (below)
     let limit = root.bottom - 12
     if (side >= SIZE.cardW) {
       // the side with more room: away from the label when it sits off center, else the right
       const right = !label || label.left + label.width / 2 <= midX
       x = right ? board.right - SIZE.inset - SIZE.cardW : board.left + SIZE.inset
+      const moLeft = midX - SIZE.moColumn / 2
+      const moRight = midX + SIZE.moColumn / 2
+      roam = right ? { minX: moRight + 8, maxX: board.right - 12 - SIZE.cardW } : { minX: board.left + 12, maxX: moLeft - 8 - SIZE.cardW }
       const cy = label ? label.top + label.height / 2 : board.top + board.height / 2
       // its foot stays inside the drawn diagram and above the dock (the board section also holds the ledger, the checks
       // and the dock): a low level's card sits higher than its row rather than cover the dock (design r2 N1, §8.2)
@@ -356,6 +361,18 @@ function createShapeCard(ctx: PartCtx) {
       canvasH = Math.max(SIZE.canvasFloorDesktop, SIZE.canvasH - (h - room))
       if (st) st.style.height = `${canvasH}px`
       h = Math.min(host.offsetHeight, room)
+    }
+    // W6 3R2: every level name and AO label is under the card whole or clear of it (the raised σ2s card cut the left
+    // 2p label in half at 1360x840, the poster card too); the card makes the least move that does it, never onto the MO
+    // column, out of the board or below its foot
+    if (roam) {
+      const boxes = [...ctx.root.querySelectorAll<Element>('.mo-ao-label, [data-cue^="name:"]')].map((el) => {
+        const b = el.getBoundingClientRect()
+        return { x: b.left, y: b.top, w: b.width, h: b.height }
+      }).filter((b) => b.w > 0 && b.h > 0)
+      const to = clearOfLabels({ x, y, w: SIZE.cardW, h }, boxes, { ...roam, minY: board.top + SIZE.inset / 2, maxY: limit - h })
+      x = to.x
+      y = to.y
     }
     // the card inflates from the level's name and deflates back into it (board-and-sim.md §8.1, like the term card)
     const origin = label ? `${(label.left + label.width / 2 - x).toFixed(0)}px ${(label.top + label.height / 2 - y).toFixed(0)}px` : '50% 50%'
@@ -516,9 +533,10 @@ function createShapeCard(ctx: PartCtx) {
       // A starts when the canvas's fade over the poster has ended, not on a clock: the browser starts that transition on
       // a later frame, as late as the next one after a slow first render (code m1, D1)
       if (hold > 0) {
-        sc.startAfter(() => card.classList.contains('is-live') && sc.canvas.getAnimations().every((a) => a.playState !== 'running') && Number(getComputedStyle(sc.canvas).opacity) >= 0.999)
-        // this frame reported the start the clock gave; A has not started, and its real start is written when it does
-        delete card.dataset.t0
+        const gated = sc.startAfter(() => card.classList.contains('is-live') && sc.canvas.getAnimations().every((a) => a.playState !== 'running') && Number(getComputedStyle(sc.canvas).opacity) >= 0.999)
+        // this frame reported the start the clock gave; A has not started, and its real start is written when it does.
+        // After an early skip nothing is gated and the start stands (W6 3R5)
+        if (gated) delete card.dataset.t0
       }
     }, { hold })
     if (v === 'end') o.done = true
@@ -647,6 +665,13 @@ function createShapeCard(ctx: PartCtx) {
     },
     { signal: ctx.signal },
   )
+  // W6 3R4: OS reduced motion turning on during the close cancels the close's animation and transition, so no end event
+  // comes; once nothing on the card is running, the close ends now and takes the dim layer with it
+  const cancelled = (e: Event) => {
+    if (closing && e.target === host && !host.getAnimations().some((a) => a.playState === 'running')) finishHide()
+  }
+  host.addEventListener('animationcancel', cancelled, { signal: ctx.signal })
+  host.addEventListener('transitioncancel', cancelled, { signal: ctx.signal })
 
   const close = () => store.update((s) => ctx.actions.setView(s, { shape: null }))
 

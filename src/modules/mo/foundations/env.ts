@@ -19,6 +19,8 @@ export type Ui = {
   openedAt: number
   /** A label picked by a tap, waiting for the tap on its place (F1-6 part 3 on a phone, where the tray is in the panel). */
   picked: string | null
+  /** W6 FD13: "More" was pressed on a short phone, so every how-to line of the screen shows. */
+  howMore?: boolean
   /** M-RIGHT: the answer whose moment is running (foundations/right.ts): what leads on (the next part, Next) waits. */
   held?: string | null
   /** M-RIGHT: the newest right label drop of a label sort still open, so its why-line shows until the next drop. */
@@ -91,4 +93,28 @@ export function commitFeel(screen: string | null, key: string, right: boolean): 
   const shot = ['F1-1', 'F1-2', 'F1-4', 'F1-5', 'F1-I', 'F1-P1', 'F1-P2', 'F1-P3', 'L6-pair'].includes(screen ?? '') && !key.endsWith(':count') && !key.endsWith(':sort')
   if (shot) return null
   return screen === 'F2-1' || key.endsWith(':labels') || key === 'item:label' ? 'land' : 'bond'
+}
+
+/** Text for an HTML attribute. */
+export const attr = (x: string): string => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
+
+/** W6 code review blocker 2: after a label dropped by Enter or Space, focus goes back to a label still in the tray (the
+ *  screen or the panel), once the drop's repaint (and a right drop's moment) has drawn it. It stops when the student
+ *  focuses something else, when no label is left (the part's own focus move takes Next), or after 4 s. */
+export function refocusChip(ctx: PartCtx, host: () => HTMLElement | null): void {
+  focusWhenShown(ctx, () => host()?.querySelector<HTMLElement>('.mo-fsortchip') ?? ctx.regions.panel.querySelector<HTMLElement>('.mo-fsortchip'))
+}
+/** While focus is lost to the page (the control a key acted on left in a redraw), focus `find()`'s element once it is
+ *  drawn; stops when the student focuses something else, or after 4 s (W6 code review blockers 1 and 2). */
+export function focusWhenShown(ctx: PartCtx, find: () => HTMLElement | null | undefined): void {
+  const until = performance.now() + 4000
+  const look = () => {
+    if (ctx.signal.aborted || performance.now() > until) return
+    const act = document.activeElement
+    if (act && act !== document.body && act.isConnected) return
+    const el = find()
+    if (el) return el.focus({ preventScroll: true })
+    requestAnimationFrame(look)
+  }
+  requestAnimationFrame(look)
 }

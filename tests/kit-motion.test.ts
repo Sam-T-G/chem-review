@@ -1026,3 +1026,12 @@ describe('review fixes', () => {
     expect(applyCuts({ cuts: 'lite', spotlight: false }).spotlight).toBe(false)
   })
 })
+
+// W6-L35 (BUILD-LOG:204): in Still the hand appears and goes at once, so kit.css drops its 0.2 s opacity fade there
+describe('the hand in Still (W6-L35)', () => {
+  it('kit.css gives .fx-still .mb-finger no transition', async () => {
+    const { readFileSync } = await import('node:fs')
+    const kit = readFileSync(new URL('../src/kit/kit.css', import.meta.url), 'utf8')
+    expect(kit).toMatch(/\.kit\.fx-still \.mb-finger\s*\{[^}]*transition:\s*none/)
+  })
+})

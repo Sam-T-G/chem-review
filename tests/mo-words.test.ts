@@ -682,9 +682,9 @@ describe('M-GUIDED fix round 3 (learning review r2)', () => {
   })
   it('R2-m3: a faded stepper answer that is too low gets the "every arrow" why; too high keeps the room why', () => {
     const low = coachShown({ face: 'G5.1.count', s: sp('c2'), ideas: [], given: 2, level: 'pi2p' }, 1).lines.join(' ')
-    expect(low).toContain("π2p's count takes every arrow on its 2 lines.")
+    expect(low).toContain("Count every arrow on π2p's 2 lines.") // W6-A: w6-words minor 14's rewrite
     const lowSigma = coachShown({ face: 'G5.1.count', s: sp('c2'), ideas: [], given: 1, level: 'sigma2s' }, 1).lines.join(' ')
-    expect(lowSigma).toContain("σ2s's count takes every arrow on its line.")
+    expect(lowSigma).toContain("Count every arrow on σ2s's line.") // W6-A: w6-words minor 14's rewrite
     const high = coachShown({ face: 'G5.1.count', s: sp('h2-p1'), ideas: [], given: 2, level: 'sigma1s' }, 1).lines.join(' ')
     expect(high).toContain('A level holds only the electrons drawn on it, which can be fewer than it has room for.')
   })
@@ -909,7 +909,7 @@ describe('M-FOUND: the foundations cards never give away the answer still open (
         const v = FOUND_JUDGES['p-pair']!(s, { item: 'p-pair' }, { kind: 'choice', value: pick })!
         const shown = foundCoach({ screen: 'L6-pair', part: 'p-pair', given: pick, ideas: v.ideas, setup: pair }, 3, 3)!
         const t = cardText(shown, (wid, sl) => text_(wid, sl)).join(' ')
-        if (right === 'none') expect(t, `${pair} ${pick}`).toMatch(/no molecular orbital/)
+        if (right === 'none') expect(t, `${pair} ${pick}`).toMatch(/don't combine: their overlap comes to zero/)
         else expect(t, `${pair} ${pick}`).toContain(`make ${pairName[right]}.`)
         // a What that names how a σ or π orbital forms names the pick's own geometry, never a false one
         expect(t, `${pair} ${pick}`).not.toMatch(/π\*?2p forms from two p orbitals that meet end to end|σ\*?2p forms from two p orbitals that meet side|σ\*?2p comes from two p orbitals side by side|π\*?2p comes from two p orbitals end to end/)
@@ -1086,13 +1086,13 @@ describe('DEMO-ITEMS: the hold item and compare item cards', () => {
   it('Be2^+ "Doesn\'t hold together": W-MO-71 in three lines, and nothing about Be2', () => {
     const { shown, text: t } = render({ screen: 'L7-hold', part: 'be2p', given: 'no' }, { item: 'hold-be2', part: 'be2p' }, 'no')
     expect(shown?.gives).toBe(true)
-    expect(t).toEqual(['Be2^+ has 1 electron in σ*2s, an antibonding orbital.', 'That 1 antibonding electron cancels only 1 of the 2 bonding electrons in σ2s. 1 bonding electron is left.', 'Be2^+\'s bond order is ½, so the two beryllium atoms hold together.'])
+    expect(t).toEqual(['Be2^+ has 1 electron in σ*2s, an antibonding orbital, and 1 antibonding electron isn\'t enough to break the bond.', 'That 1 antibonding electron cancels only 1 of the 2 bonding electrons in σ2s. 1 bonding electron is left.', 'Be2^+\'s bond order is ½, so the two beryllium atoms hold together.'])
     expect(t.join(' ')).not.toMatch(be2Open.re)
     expect(text('w.l7.hold.right.be2p')).not.toMatch(be2Open.re)
   })
   it('Be2 "Holds together": W-MO-32 in three lines', () => {
     const { text: t } = render({ screen: 'L7-hold', part: 'be2', given: 'yes' }, { item: 'hold-be2', part: 'be2' }, 'yes')
-    expect(t[0]).toBe('Be2\'s π*2p and σ*2p orbitals are empty.')
+    expect(t[0]).toBe('Be2\'s π*2p and σ*2p orbitals are empty, and empty orbitals don\'t count toward the bond order.')
     expect(t[2]).toBe('Be2\'s bond order is 0, so the two beryllium atoms don\'t hold together.')
     expect(t).toHaveLength(3)
   })
@@ -1417,3 +1417,131 @@ describe('M-PRACTICE: practice/words.ts', () => {
 })
 // ---- end M-PRACTICE
 // ======================================================================================
+// ---- W6-E (code review 7): a count of 1 reads "1 electron", never "1 electrons" (H2^+ and Li2^+ have 1)
+describe('a count of one electron (W6 code review 7)', () => {
+  // rows whose {n} is 2 or more on every species: a neutral molecule has 2 or more electrons, and an anion adds some;
+  // G3's mixed and π* lines need filled π levels; w.g3.right.p1 needs electrons in σ*1s; one electron on the 1s diagram
+  // gets w.right.g3.p1-one before w.g3.right.p1-one is reached (ui/panel.ts G3)
+  const NEVER_ONE = new Set(['w.g1b.right', 'w.g1b.right.short', 'w.g1b.right.anion', 'w.g1b.right.p1-neutral', 'w.g3.right.mixed', 'w.g3.right.pistar', 'w.g3.right.p1', 'w.g3.right.p1-one'])
+  const fillAll = (id: string, n: number) => Object.fromEntries(slotsOf(id as WordId).map((k) => [k, k === 'n' ? n : `{${k}}`]))
+  const counted = Object.keys(WORDS).filter((id) => !id.endsWith('.one') && /\{n\}[^.]*?\belectrons?\b/.test(WORDS[id]!))
+  it('finds the rows that count electrons with {n}', () => {
+    expect(counted.length).toBeGreaterThan(15)
+    for (const id of ['w.g1b.pop', 'w.g1b.ledger', 'w.g3.prompt', 'w.board.empty-bank', 'w.g6.right.p1']) expect(counted).toContain(id)
+  })
+  it('every such row, with n = 1, reads in the singular', () => {
+    const bad = counted
+      .filter((id) => !NEVER_ONE.has(id))
+      .map((id) => [id, text(id as WordId, fillAll(id, 1)).replace(/ \(n = 1:.*$/, '')] as const)
+      .filter(([, t]) => /\b1 (?:[a-zπ]+ )?electrons\b|\bAll 1\b|\b1 of 1\b/.test(t))
+    expect(bad).toEqual([])
+  })
+  it('n = 2 keeps the plural row', () => {
+    expect(text('w.g1b.pop', { n: 2 })).toBe('2 valence electrons')
+    expect(text('w.g1b.pop', { n: 1 })).toBe('1 valence electron')
+  })
+  it('H2 and its ions say a hydrogen atom has one electron, in 1s (w.g2.right.p1.h)', () => {
+    const h = text('w.g2.right.p1.h' as WordId, { S: 'H2' })
+    expect(h).toContain("Hydrogen's electron is in 1s")
+    expect(h).not.toMatch(/electrons are all/)
+  })
+})
+
+// ---- W6-E (W6-L38): a lesson's title can hold a colon ("Oxygen: Lewis structure and MO diagram"), so the practice
+// lines that name a lesson put a comma after its number, as free build's w.free.more does
+describe('practice lines that name a lesson (W6-L38)', () => {
+  it('never put two colons in one line', () => {
+    for (const id of ['w.sheet.set.more', 'w.sheet.picker.none'] as const) {
+      const line = pt(id, { N: 10, title: lessonTitle('L10') })
+      expect(line, id).toContain('Lesson 10, Oxygen: Lewis structure and MO diagram')
+      expect(line.split(':').length, line).toBe(2)
+    }
+  })
+})
+
+// ---- W6-E (N5 di, demo-items-review.md): the three Lewis aria rows are fixed strings while the picture comes from
+// the Lewis engine (foundations/items.ts lewisOf), so their bond word and lone pairs must match what is drawn
+describe('the Lewis aria rows match the drawn structure (N5 di)', () => {
+  it('bond word and lone pairs per atom, for N2, F2 and O2', async () => {
+    const { lewisOf } = await import('../src/modules/mo/foundations/items')
+    const BOND = { 1: 'single', 2: 'double', 3: 'triple' } as Record<number, string>
+    for (const x of ['N2', 'F2', 'O2'] as const) {
+      const d = lewisOf(x)
+      const row = text(`w.di.aria.lewis.${x}` as WordId)
+      const order = d.outer[0]!.order
+      expect(row, x).toContain(`a ${BOND[order]} bond`)
+      // lone electrons on each atom, as pairs; the two atoms match
+      expect(d.lone, x).toBe(d.outer[0]!.lone)
+      const pairs = d.lone / 2
+      expect(row, x).toContain(`${pairs} lone pair${pairs === 1 ? '' : 's'} on each`)
+    }
+  })
+})
+
+// ---- W6-E (W6-L39): the probe's stop lines name the lesson the student starts at, which can be Lesson 10 ("Oxygen:
+// Lewis structure and MO diagram"), so a comma follows the number there too
+describe('the probe stop lines (W6-L39)', () => {
+  it('never put two colons in one line', () => {
+    for (const id of ['w.map.probe.stop', 'w.map.probe.stop.one', 'w.map.probe.stop.none'] as const) {
+      const line = text(id as WordId, { step: 'ranking a series', N: 1, N2: 9, N3: 10, title: lessonTitle('L10') })
+      expect(line, id).toContain('Lesson 10, Oxygen: Lewis structure and MO diagram')
+      expect(line.split(':').length, line).toBe(2)
+    }
+  })
+})
+
+// ---- W6-E (lead 2026-12-09): every row that names a lesson by number and title puts a comma between them
+describe('lesson names in nav and map lines (W6-E)', () => {
+  it('the nav, map and practice rows with {title} never put two colons in one line', () => {
+    const ten = lessonTitle('L10')
+    for (const id of ['w.map.btn.start.aria', 'w.nav.end.main', 'w.nav.build.more', 'w.map.aria.afterlesson', 'w.map.aria.afterprobe'] as const) {
+      const line = text(id as WordId, { N: 10, N2: 10, N3: 10, title: ten })
+      expect(line.split(':').length, line).toBe(2)
+    }
+    expect(pt('w.practice.coach.lesson', { N: 10, title: ten }).split(':').length).toBe(2)
+    expect(Object.entries(WORDS).filter(([, t]) => /Lesson \{N\d?\}: \{title\}/.test(t)).map(([id]) => id)).toEqual([])
+  })
+})
+// ======================================================================================// ---- W6-C: practice rows from the W6 words review (plan/reviews/w6-words.md B3, M6, minor 16)
+describe('W6-C: practice/words.ts counts and right lines', () => {
+  it('a period 2 count says "valence electrons", never reads as all of the molecule\'s electrons (B3, X-08)', () => {
+    expect(pt('w.pc.paired.odd.what', { S: 'N2^+', n: 9, electrons: 'electrons' })).toMatch(/\b9 valence electrons, an odd number/)
+    expect(pt('w.pc.count.both.ask', { S: 'B2' })).toMatch(/B2's 6 valence electrons/)
+    // the series cards: "C2 has 8." and the like carry the noun (minor 16)
+    const bare = Object.keys(ALL_PRACTICE_WORDS).filter((id) => id.startsWith('w.quiz.cards.') && /\bhas \d+[.,]/.test(ALL_PRACTICE_WORDS[id]!))
+    expect(bare).toEqual([])
+  })
+  it('no quiz right line starts with "Right." (M6: lesson right lines carry the reason, no praise word)', () => {
+    // w.quiz.right.pick is the fallback no quiz question kind reaches (practice/quiz.ts rightLine's default)
+    const ids = Object.keys(ALL_PRACTICE_WORDS).filter((id) => id.startsWith('w.quiz.right.') && id !== 'w.quiz.right.pick')
+    expect(ids.length).toBeGreaterThan(20)
+    expect(ids.filter((id) => /^Right\b/.test(ALL_PRACTICE_WORDS[id]!))).toEqual([])
+  })
+  it('the board\'s full-bank line reads singular for one electron, and free build\'s shape how-to promises no 3D (w6-code items 7 and 8)', () => {
+    expect(text('w.board.empty-bank.one', { n: 1 })).toBe('The 1 electron is already on the diagram.')
+    expect(text('w.shape3d.howto', { lvl: 'σ2s' })).not.toMatch(/3D|level's/)
+  })
+  it('the H10 lineup names each pair by bond order, as the lessons do (W6-L25)', () => {
+    expect(text('w.map.lu.unpaired', { S: 'O2', BO: 2, unpaired: '2 unpaired electrons' })).toBe('O2: bond order 2, 2 unpaired electrons')
+    expect(text('w.map.lu.bonded', { S: 'N2', BO: 3 })).not.toMatch(/bond line/)
+  })
+})
+// ---- end W6-C
+describe('W6 package B: ozone node wording (reviews/w6-chem.md F3, minor 1)', () => {
+  // Every π orbital has the molecular plane as a node (terms.ts node card, L6), so ozone's lowest π orbital has no
+  // node between the atoms, never "no node". The nonbonding orbital's one node runs through the middle oxygen, so a
+  // line about all three node counts can't say "a node between two atoms".
+  const ozone = ids.filter((id) => /^w\.(x2|xc\.(nodes|type|where))\./.test(id))
+  it('finds the ozone rows', () => expect(ozone.length).toBeGreaterThan(20))
+  it.each(ozone)('%s never says "no node" without "between the atoms"', (id) => {
+    expect(bare(id)).not.toMatch(/\bno node\b(?! between the atoms)/i)
+  })
+  it.each(ozone)('%s never says "a node between two atoms" about every node count', (id) => {
+    expect(bare(id)).not.toMatch(/node between two atoms/i)
+  })
+  it('the picture names read the node rows, so the lowest π orbital reads "no node between the atoms"', () => {
+    const src = readFileSync(fileURLToPath(new URL('../src/modules/mo/foundations/extras.ts', import.meta.url)), 'utf8')
+    expect(src).not.toMatch(/w\.x2\.aria\.pic'[^)]*plural\(/)
+    expect(text('w.x2.aria.pic', { nodes: text('w.xc.nodes.n0') })).toBe('A π orbital with no node between the atoms')
+  })
+})

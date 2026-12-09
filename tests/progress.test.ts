@@ -3,7 +3,7 @@
 // fake storage, in plain Node (TS6). Cases from the MO plan's platform.md §3.2, §3.4 and §3.5.
 import { describe, expect, it } from 'vitest'
 
-import { createProgressStore, listKey, placeKey, splitByPrefix, type KeyValueStorage } from '../src/shell/progressStore'
+import { createProgressStore, listKey, placeKey, splitByPrefix, watchPage, type KeyValueStorage } from '../src/shell/progressStore'
 
 /** A storage that can fail reads, hold a read until the test lets it go, and slow down writes. */
 function fakeStorage(start: Record<string, string> = {}) {
@@ -379,5 +379,137 @@ describe('the saved place', () => {
     expect(s.sets().map((w) => w.key)).toEqual([placeKey('mo'), listKey('mo')])
     expect(read(s, placeKey('mo'))).toEqual(P2)
     expect(store.list('mo').ids).toEqual(['L0', 'L1'])
+  })
+})
+
+// W6-L31: two tabs share one storage. Each write reads the saved list again and merges it first, and a tab that
+// hears the web `storage` event merges the other tab's list into its own.
+describe('two tabs on one storage (W6-L31)', () => {
+  it('tab A records x, tab B records y: the saved list holds both', async () => {
+    const s = fakeStorage({ [listKey('mo')]: '["a"]' })
+    const tabA = createProgressStore(s.storage)
+    const tabB = createProgressStore(s.storage)
+    await tabA.load('mo')
+    await tabB.load('mo')
+    await tabA.record('mo', ['x'])
+    await tabB.record('mo', ['y'])
+    expect(read(s, listKey('mo'))).toEqual(['a', 'x', 'y'])
+    expect(tabB.list('mo').ids).toEqual(expect.arrayContaining(['a', 'x', 'y']))
+    // tab A's next write keeps tab B's y
+    await tabA.record('mo', ['z'])
+    expect(read(s, listKey('mo'))).toEqual(['a', 'x', 'y', 'z'])
+  })
+
+  it('a record whose ids the other tab already saved writes nothing', async () => {
+    const s = fakeStorage({ [listKey('mo')]: '["a"]' })
+    const tabA = createProgressStore(s.storage)
+    const tabB = createProgressStore(s.storage)
+    await tabA.load('mo')
+    await tabB.load('mo')
+    await tabA.record('mo', ['x'])
+    const before = s.sets().length
+    await tabB.record('mo', ['x'])
+    expect(s.sets()).toHaveLength(before)
+    expect(read(s, listKey('mo'))).toEqual(['a', 'x'])
+  })
+
+  it('heard(key, value) from the other tab merges its ids into memory without writing', async () => {
+    const s = fakeStorage({ [listKey('mo')]: '["a"]' })
+    const tabB = createProgressStore(s.storage)
+    await tabB.load('mo')
+    let told = 0
+    tabB.subscribe(() => told++)
+    s.data.set(listKey('mo'), '["a","x"]')
+    tabB.heard(listKey('mo'), '["a","x"]')
+    await tabB.settled('mo')
+    expect(tabB.list('mo')).toEqual({ state: 'read', ids: ['a', 'x'] })
+    expect(told).toBeGreaterThan(0)
+    expect(s.sets()).toHaveLength(0)
+  })
+
+  it('heard ignores other keys, a cleared storage (key null) and lists this tab has not read', async () => {
+    const s = fakeStorage({ [listKey('mo')]: '["a"]' })
+    const tab = createProgressStore(s.storage)
+    tab.heard(listKey('mo'), '["x"]')
+    expect(tab.list('mo')).toEqual({ state: 'loading', ids: [] })
+    await tab.load('mo')
+    tab.heard(null, null)
+    tab.heard('something-else', '["y"]')
+    tab.heard(listKey('mo'), null)
+    expect(tab.list('mo')).toEqual({ state: 'read', ids: ['a'] })
+  })
+
+  it('watchPage hands a window storage event to heard', async () => {
+    const s = fakeStorage({ [listKey('mo')]: '["a"]' })
+    const tab = createProgressStore(s.storage)
+    await tab.load('mo')
+    const win = new EventTarget()
+    const stop = watchPage(tab, win)
+    win.dispatchEvent(Object.assign(new Event('storage'), { key: listKey('mo'), newValue: '["a","x"]' }))
+    expect(tab.list('mo').ids).toEqual(['a', 'x'])
+    stop()
+    win.dispatchEvent(Object.assign(new Event('storage'), { key: listKey('mo'), newValue: '["a","x","y"]' }))
+    expect(tab.list('mo').ids).toEqual(['a', 'x'])
+  })
+})
+
+// W6-L32: ids still waiting to be written go to storage when the page or app goes to the background.
+describe('saving when the app goes to the background (W6-L32)', () => {
+  it('flush writes ids held in memory after failed reads, once a read works', async () => {
+    const s = fakeStorage({ [listKey('mo')]: '["a"]' })
+    const store = createProgressStore(s.storage)
+    s.failNextReads(2)
+    await store.load('mo')
+    await store.record('mo', ['b'])
+    expect(s.sets()).toHaveLength(0)
+    await store.flush()
+    expect(read(s, listKey('mo'))).toEqual(['a', 'b'])
+  })
+
+  it('flush writes a place held in memory after failed reads', async () => {
+    const s = fakeStorage({ [placeKey('mo')]: '{"step":1}' })
+    const store = createProgressStore(s.storage)
+    s.failNextReads(2)
+    await store.loadPlace('mo')
+    await store.savePlace('mo', { step: 4 })
+    expect(s.sets()).toHaveLength(0)
+    await store.flush()
+    expect(read(s, placeKey('mo'))).toEqual({ step: 4 })
+  })
+
+  it('flush with nothing waiting writes nothing', async () => {
+    const s = fakeStorage({ [listKey('mo')]: '["a"]' })
+    const store = createProgressStore(s.storage)
+    await store.record('mo', ['b'])
+    await store.settled('mo')
+    const before = s.log.length
+    await store.flush()
+    expect(s.log).toHaveLength(before)
+  })
+
+  it('pagehide, and visibilitychange to hidden, flush; visibilitychange to visible does not', async () => {
+    const s = fakeStorage({ [listKey('mo')]: '["a"]' })
+    const store = createProgressStore(s.storage)
+    const doc = { visibilityState: 'visible' }
+    const win = Object.assign(new EventTarget(), { document: doc })
+    watchPage(store, win)
+    s.failNextReads(2)
+    await store.load('mo')
+    await store.record('mo', ['b'])
+    win.dispatchEvent(new Event('visibilitychange'))
+    await store.settled('mo')
+    expect(s.sets()).toHaveLength(0)
+    doc.visibilityState = 'hidden'
+    win.dispatchEvent(new Event('visibilitychange'))
+    await store.settled('mo')
+    expect(read(s, listKey('mo'))).toEqual(['a', 'b'])
+    s.failNextReads(2)
+    const other = createProgressStore(s.storage)
+    watchPage(other, win)
+    await other.load('lewis')
+    await other.record('lewis', ['c'])
+    win.dispatchEvent(new Event('pagehide'))
+    await other.settled('lewis')
+    expect(read(s, listKey('lewis'))).toEqual(['c'])
   })
 })

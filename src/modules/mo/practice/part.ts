@@ -4,7 +4,7 @@
 // store so M-DIAG's board draws it (diagram/model.ts practiceBoard), paints the panel and the check strip, and saves
 // the finished ids through the store's solved list (the map part's onSolved, lead ruling 1). Every press is a real
 // control with `data-px`; the practice part never acts on another part's `data-act`.
-import { fill, levelText, moKey, type Fill, type LevelId, type OrbitalKey } from '../../../chem/mo'
+import { diagram, fill, levelText, moKey, type Fill, type LevelId, type OrbitalKey } from '../../../chem/mo'
 import { celebrate } from '../../../kit/celebrate'
 import { coachHtml } from '../../../kit/coach'
 import { orbHtml } from '../../../kit/greek'
@@ -13,11 +13,13 @@ import { motion } from '../../../theme/tokens'
 import type { State } from '../actions'
 import { formula } from '../coach'
 import { boardCue, boardCueFrame } from '../diagram/part'
+import { miniLayout } from '../diagram/layout'
 import { miniPicks } from '../diagram/mini'
+import { miniSvg } from '../diagram/svg'
 import { definePart, type PartCtx } from '../plug'
 import { decorateHtml, makeRich } from '../terms'
 import { ms } from '../timing'
-import { markup } from '../words'
+import { markup, type WordId } from '../words'
 import { type Shown } from './cards'
 import { lessonOfAsk, type Ask } from './items'
 import { EXERCISE_SETS, has, knownOf, lessonTitle, nextSet, openRows, openSets, openSheets, PRACTICE_OPENS, savedPractice, SERIES_SHEETS, seriesOpen, sp, type Known, type PartNo } from './pool'
@@ -25,7 +27,7 @@ import { createQuiz, type QuizUi } from './quiz'
 import { createRightMoment, readPause, type RightMoment } from './right'
 import * as X from './sheet'
 import { setPracticeStatus } from './status'
-import { ph, pt, type PracticeWordId } from './words'
+import { ALL_PRACTICE_WORDS, ph, pt, type PracticeWordId } from './words'
 
 // ---------------------------------------------------------------------------------------------
 // what the tab shows
@@ -173,7 +175,7 @@ export function createPracticePart() {
     const rowsKnown = rows.filter((r) => saved.known.has(r)).length
     const series = SERIES_SHEETS.filter((x) => saved.series.has(x.id)).length
     const row = (id: string, name: PracticeWordId, sub: PracticeWordId, count: string, locked: boolean, extra = '') =>
-      `<button type="button" class="mo-piece mo-prow" data-k="row-${id}" data-px="open" data-v="${id}" data-locked="${locked ? 1 : 0}"${locked ? '' : ` data-cue="next"`}><span class="mo-prow-n">${h(name)}</span><span class="mo-prow-s">${lbl(pt(sub))}</span><span class="mo-prow-c" data-kv="${count}">${count}</span>${extra}${locked ? `<span class="mo-prow-lock" aria-label="${h('w.nav.lock.aria' as never)}">${ICON.cross}</span>` : ''}</button>`
+      `<button type="button" class="mo-piece mo-prow" data-k="row-${id}" data-px="open" data-v="${id}" data-locked="${locked ? 1 : 0}"${locked ? '' : ` data-cue="next"`}><span class="mo-prow-n">${h(name)}</span><span class="mo-prow-s">${lbl(pt(sub))}</span><span class="mo-prow-c" data-kv="${count}">${count}</span>${extra}${locked ? `<span class="mo-prow-lock" aria-label="${esc(ctx.words.text('w.nav.lock.aria'))}">${ICON.cross}</span>` : ''}</button>`
     const lines: string[] = [`<h2 class="mo-piece" data-k="ph">${h('w.practice.title')}</h2>`]
     if (!open) {
       lines.push(para('plock', ctx.words.html('w.nav.lock.practice')), piece('plock-b', `<button type="button" class="mb-btn mb-btn-main" data-px="lesson" data-v="L4" data-cue="next">${ctx.words.html('w.nav.lock.practice.btn')}</button>`))
@@ -323,10 +325,11 @@ export function createPracticePart() {
     const r = X.askAt(sh, p)
     if (!r) return ''
     const live = `data-kv=""`
-    const how = (id: string) => para(`ph-${p}-${id}`, say(id.startsWith('w.g') ? ctx.words.text(id as never) : pt(id as PracticeWordId)), 'mo-small mo-how')
+    // a how-to line from the lesson words (w.g...) or practice's own; typed, so an id neither list has fails tsc
+    const how = (id: WordId | PracticeWordId) => para(`ph-${p}-${id}`, say(id in ALL_PRACTICE_WORDS ? pt(id as PracticeWordId) : ctx.words.text(id as WordId)), 'mo-small mo-how')
     const choices = (vals: { value: string; label: string }[], ask: string) =>
       `<div class="mo-choices mo-piece" data-k="pch-${p}-${ask}" data-kv="">${vals
-        .map((c, i) => `<button type="button" class="mb-btn mb-btn-soft mo-choice" data-px="pick" data-p="${p}" data-v="${c.value}" data-cue="choice:${c.value}" aria-keyshortcuts="${i + 1}" data-state="${r.last === c.value ? 'wrong' : ''}">${lbl(c.label)}</button>`)
+        .map((c, i) => `<button type="button" class="mb-btn mb-btn-soft mo-choice" data-px="pick" data-p="${p}" data-v="${c.value}" data-cue="choice:${c.value}" aria-keyshortcuts="${i + 1}" data-state="${r.last === c.value ? 'wrong' : ''}">${lbl(c.label)}${r.last === c.value ? `<span class="mo-wrongx" aria-hidden="true">${ICON.cross}</span>` : ''}</button>`)
         .join('')}</div>`
     switch (r.ask.kind) {
       case 'valence': {
@@ -368,15 +371,16 @@ export function createPracticePart() {
         const nums = supFor ? `<div class="mo-nums">${supRange(supFor.level).map((n) => `<button type="button" class="mo-num-b" data-px="supn" data-v="${n}">${n}</button>`).join('')}</div>` : ''
         const tray = `<div class="mo-g6tray">${ctx.actions.G6_TRAY.map((l) => `<button type="button" class="mo-g6trayl" data-px="term" data-v="${l}" aria-pressed="${used.has(l)}"${used.has(l) ? ' data-used="1"' : ''}>${lbl(levelText(l))}</button>`).join('')}</div>`
         const written = terms.reduce((a, x) => a + (x.count ?? 0), 0)
-        return [
-          para(`pq-${p}`, say(pt('w.sheet.6.prompt', { S }))),
-          how('w.g6.howto.add'),
-          how('w.g6.howto.number'),
-          piece(`pwell-${p}`, `<div class="mo-well" data-cue="well">${chips || '&nbsp;'}<button type="button" class="mo-back-key" data-px="back" data-v="" data-cue="backspace" aria-label="${ctx.words.html('w.g6.aria.backspace')}">⌫</button></div>${nums}${tray}<p class="mo-small">${lbl(ctx.words.text('w.g6.live', { w: written, n: fill(s).electrons }))}</p>`, '', ''),
-          // Check is pinned in the foot on a phone, where the term line, the number keys and the tray outgrow the panel
-          // (PM ruling A1: the only way to answer must be on screen when the part opens)
-          piece(`pchk-${p}`, btn('check', String(p), ctx.words.html('w.g6.btn.check'), 'mb-btn mb-btn-main', 'data-cue="check"'), 'mo-pfootchk', ''),
-        ].join('')
+        const liveLine = `<p class="mo-small">${lbl(ctx.words.text('w.g6.live', { w: written, n: fill(s).electrons }))}</p>`
+        const well = `<div class="mo-well" data-cue="well">${chips || '&nbsp;'}<button type="button" class="mo-back-key" data-px="back" data-v="" data-cue="backspace" aria-label="${ctx.words.html('w.g6.aria.backspace')}">⌫</button></div>`
+        const check = btn('check', String(p), ctx.words.html('w.g6.btn.check'), 'mb-btn mb-btn-main', 'data-cue="check"')
+        const head = [para(`pq-${p}`, say(pt('w.sheet.6.prompt', { S }))), how('w.g6.howto.add'), how('w.g6.howto.number')]
+        // Check is pinned in the foot (PM ruling A1: the only way to answer must be on screen when the part opens). On a
+        // phone the foot also holds the orbital row (or the number keys while a term waits for its number) and the count,
+        // as guided G6's dock does: in the scroll they sat under the pinned Check and the board (W6 design review blocker
+        // 5, at 390x664, 375x548 and 320x568)
+        if (!desktop()) return [...head, piece(`pwell-${p}`, well, '', ''), piece(`pchk-${p}`, `${supFor ? nums : tray}<div class="mo-pg6row">${liveLine}${check}</div>`, 'mo-pfootchk mo-pg6foot', '')].join('')
+        return [...head, piece(`pwell-${p}`, `${well}${nums}${tray}${liveLine}`, '', ''), piece(`pchk-${p}`, check, 'mo-pfootchk', '')].join('')
       }
       case 'move': {
         const ch = X.recordsOf(sh, 7)[0]!.ask
@@ -406,7 +410,7 @@ export function createPracticePart() {
         const s = sp(sh.key)
         const f = fill(s)
         // the filled-in diagram's line; the small sheet's states the count, so it waits for part 1 (§6.1)
-        const line = f.order === '1s' ? pt('w.sheet.2.pre.p1') : f.electrons <= 4 ? (X.settled(sh, 1) ? (f.electrons === 1 ? pt('w.sheet.2.pre.set2.one', { S: formula(s) }) : pt('w.sheet.2.pre.set2', { S: formula(s), n: f.electrons })) : '') : ctx.words.text('w.l8.g2.filled' as never, { S: formula(s) } as never)
+        const line = f.order === '1s' ? pt('w.sheet.2.pre.p1') : f.electrons <= 4 ? (X.settled(sh, 1) ? (f.electrons === 1 ? pt('w.sheet.2.pre.set2.one', { S: formula(s) }) : pt('w.sheet.2.pre.set2', { S: formula(s), n: f.electrons })) : '') : ctx.words.text('w.l8.g2.filled', { S: formula(s) })
         if (line) out.push(para(`pfill-${p}`, say(line), 'mo-small mo-pp-line'))
         continue
       }
@@ -447,7 +451,10 @@ export function createPracticePart() {
     }
     if (!X.partOpen(sh, 3)) return ''
     const count = X.settled(sh, 1) ? pt('w.sheet.3.check.placed.val', { k: placed, n }) : String(placed)
-    return [chip('placed', 'wait', pt('w.sheet.3.check.placed'), count), chip('lowest', v.chips.lowest, pt('w.sheet.3.check.lowest')), chip('one', v.chips.one, pt('w.sheet.3.check.oneeach'))].join('')
+    // W6-C (W6-L16): green once every electron is on the board, as guided's chip (board-and-sim.md §5.1); the count's
+    // total shows only after part 1, so before that it stays a ring
+    const all = X.settled(sh, 1) && placed === n
+    return [chip('placed', all ? 'right' : 'wait', pt('w.sheet.3.check.placed'), count), chip('lowest', v.chips.lowest, pt('w.sheet.3.check.lowest')), chip('one', v.chips.one, pt('w.sheet.3.check.oneeach'))].join('')
   }
 
   // -------------------------------------------------------------------------------------------
@@ -461,8 +468,7 @@ export function createPracticePart() {
     else if (screen.kind === 'picker') html = pickerHtml()
     else if (screen.kind === 'sheet') html = sheetHtml(screen)
     else html = quiz?.html(say, lbl) ?? '<div class="mo-scroll"></div>'
-    ctx.root.dataset.moView = 'practice'
-    ctx.root.dataset.moPractice = screen.kind === 'other' ? screen.name : screen.kind
+    markView()
     // held sideways the board keeps its dock (bank, undo, clear) at the panel's top (diagram/board.ts size()); a redraw
     // of the panel would drop it, so it goes back where it was (check-mo practice at 844x340: no undo to press)
     const dock = ctx.regions.dock
@@ -471,6 +477,7 @@ export function createPracticePart() {
     if (docked && dock.parentElement !== ctx.regions.panel) ctx.regions.panel.prepend(dock)
     ctx.painter.paint('checks', screen.kind === 'sheet' ? chipsHtml(screen) : screen.kind === 'other' ? (quiz?.checks() ?? '') : '')
     ctx.painter.paint('ledger', '')
+    syncTray()
     waitLine()
     applyHold()
     // a phone pins the sheet's head: a scroll that brings a control into view lands it below the head (the panel's
@@ -517,7 +524,9 @@ export function createPracticePart() {
     else if (open) [target, key] = [open, `open|${screen.focus}`]
     // the control that answers the open part: part 6's Check (the last of its controls, so the rest are above it), or the
     // glowing control
-    const ctlNow = target === open && !held ? (screen.focus === 6 ? (sc.querySelector<HTMLElement>('[data-k^="pchk-"]') ?? cueTarget()) : cueTarget()) : null
+    // (desktop keeps the orbital row in the scroll above the pinned Check, so the row is what comes into view; W6
+    // fix-practice: part 6 opened with the row below the panel at 1360x840. A phone has it in the pinned foot.)
+    const ctlNow = target === open && !held ? (screen.focus === 6 ? (sc.querySelector<HTMLElement>('[data-k^="pwell-"] .mo-g6tray') ?? sc.querySelector<HTMLElement>('[data-k^="pchk-"]') ?? cueTarget()) : cueTarget()) : null
     key = `${sh.key}|${key}`
     if (!target || pinned === key) return
     pinned = key
@@ -576,8 +585,16 @@ export function createPracticePart() {
     col.innerHTML = want ? `<span class="mo-pwait">${want}</span>` : ''
   }
 
-  /** After the sheet changed: write it into the store, paint, place the focus. */
+  /** The root's view marks, which mo.css's phone grid reads (home and the picker fold the board away). */
+  function markView() {
+    ctx.root.dataset.moView = 'practice'
+    ctx.root.dataset.moPractice = screen.kind === 'other' ? screen.name : screen.kind
+  }
+  /** After the sheet changed: write it into the store, paint, place the focus. The marks go first: the store write
+   *  draws the board, which sizes its tray from the grid row the marks set (W6 design review major 6: a sheet opened
+   *  from the folded picker drew the tray at the folded row's height). */
   function afterChange(swap = false) {
+    markView()
     sync()
     paint(swap)
     savePlace()
@@ -864,6 +881,23 @@ export function createPracticePart() {
     }
   }
 
+  // ---- W6-C (W6-L18): the Practice tab's home and the sheet picker draw no board, so the board shows the empty mint
+  // tray with a period 2 diagram's empty levels faded on its floor, as free build's does before a pick
+  let tray: HTMLElement | null = null
+  function syncTray() {
+    const show = st().mode === 'practice' && (screen.kind === 'home' || screen.kind === 'picker')
+    if (!show && !tray) return
+    if (!tray) {
+      tray = document.createElement('div')
+      tray.className = 'mo-ptray'
+      tray.setAttribute('aria-hidden', 'true')
+      ctx.root.querySelector('[data-region="board"]')!.appendChild(tray)
+    }
+    tray.hidden = !show
+    if (show && !tray.firstChild) tray.innerHTML = `<div class="mo-maptray"><div class="mo-maptray-floor"><span class="mo-ptray-pic">${miniSvg(miniLayout(diagram('unmixed'), { width: 220, height: 250, padding: 16 }))}</span></div></div>`
+  }
+  // ---- end W6-C
+
   /** The store changed outside practice's own writes: the board moved (the strip's count and its verdicts), or the tab
    *  changed. */
   function onStore(s: State, before: State) {
@@ -874,6 +908,7 @@ export function createPracticePart() {
         delete ctx.root.dataset.moPfold
         ctx.root.querySelector('.mo-plock')?.remove()
         ctx.painter.paint('checks', '')
+        syncTray()
       }
       return
     }

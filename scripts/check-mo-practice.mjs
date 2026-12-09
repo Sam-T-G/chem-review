@@ -49,9 +49,12 @@ async function pressSeen(s, sel, opts) {
       const bar = document.querySelector('.mo .mo-top')?.getBoundingClientRect()
       const barH = bar && bar.left < v.right && bar.right > v.left && bar.bottom > v.top ? bar.bottom - v.top : 0
       const top = v.top + Math.max(barH, head && getComputedStyle(head).position === 'sticky' ? head.offsetHeight - 16 : 0)
-      // the scroll that puts the control in the middle of what is left under the head
-      const dy = r.top + r.height / 2 - (top + v.bottom) / 2
-      return Math.abs(dy) < 2 ? null : { x: v.left + v.width / 2, y: (top + v.bottom) / 2, dy }
+      // W6 fix-practice: a pinned foot (part 6's orbital row and Check) covers the scroll's bottom as the head covers its top
+      const foot = [...sc.children].find((x) => x.matches('.mo-pfootchk') && getComputedStyle(x).position === 'sticky' && !x.contains(el))
+      const bottom = foot ? Math.min(v.bottom, foot.getBoundingClientRect().top) : v.bottom
+      // the scroll that puts the control in the middle of what is left between the head and the foot
+      const dy = r.top + r.height / 2 - (top + bottom) / 2
+      return Math.abs(dy) < 2 ? null : { x: v.left + v.width / 2, y: (top + bottom) / 2, dy }
     }, sel)
     if (!at) break
     await s.page.mouse.move(at.x, at.y)
@@ -59,6 +62,47 @@ async function pressSeen(s, sel, opts) {
     await s.wait(250)
   }
   return s.press(sel, opts)
+}
+
+/** W6 fix-practice: the controls matching `sel` whose center does not take a real tap where it is drawn now (another
+ *  piece over it, or off the window), with no scroll first. */
+async function untappable(s, sel) {
+  return s.eval((sel) => [...document.querySelectorAll(`.mo [data-region="panel"] ${sel}`)].filter((el) => {
+    const r = el.getBoundingClientRect()
+    if (r.width === 0 || r.height === 0) return true
+    const x = r.left + r.width / 2
+    const y = r.top + r.height / 2
+    if (y < 0 || y > innerHeight || x < 0 || x > innerWidth) return true
+    const hit = document.elementFromPoint(x, y)
+    return !hit || (hit !== el && !el.contains(hit))
+  }).map((el) => `${el.dataset.px}:${el.dataset.v} at ${Math.round(el.getBoundingClientRect().top)} under ${(() => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.className ?? 'nothing' })()}`), sel)
+}
+
+/** W6 fix-practice (design review blocker 1): a student who finished L0 to L4, or L0 to L8, opens Practice. The tab
+ *  drew nothing (a locked row asked the practice words for a nav word and threw) and every other case here seeds all
+ *  15 lessons, so no row was ever locked. */
+async function partialCase(s, tag, tier) {
+  for (const n of [4, 8]) {
+    const ids = Array.from({ length: n + 1 }, (_, i) => `L${i}`)
+    const errs = s.errors.length
+    const t = `${tag} L0 to L${n}`
+    await open(s, tier, ids).catch((e) => console.log(`  ${t}: the tab did not draw (${String(e).split('\n')[0]})`))
+    const home = await s.eval(() => ({ screen: window.__moPractice?.screen() ?? null, rows: document.querySelectorAll('.mo .mo-prow').length, series: document.querySelector('.mo [data-k="row-series"]')?.dataset.locked ?? null, lock: document.querySelector('.mo [data-k="row-series"] .mo-prow-lock')?.getAttribute('aria-label') ?? null }))
+    s.ok(home.screen === 'home' && home.rows === 3, `${t}: Practice opens on its home with its three rows (${JSON.stringify(home)})`)
+    s.ok(home.series === '1' && home.lock === 'Locked', `${t}: the series row is locked and says so to a screen reader (${home.series}, ${home.lock})`)
+    if (home.rows === 3) {
+      await pressSeen(s, '[data-px="open"][data-v="sheets"]', { after: 900 })
+      const pick = await s.eval(() => ({ screen: window.__moPractice.screen(), first: document.querySelector('.mo [data-px="sheet"]')?.dataset.v ?? null, none: !!document.querySelector('.mo [data-k="pnone"]') }))
+      s.ok(pick.screen === 'picker' && (pick.first || pick.none), `${t}: the picker draws its open sets or the lesson that opens the first (${JSON.stringify(pick)})`)
+      if (pick.first) {
+        await pressSeen(s, `[data-px="sheet"][data-v="${pick.first}"]`, { after: 1100 })
+        const p = await P(s)
+        const input = await inView(s, '.mo input[data-px-in="1"]')
+        s.ok(p.screen === 'sheet' && p.sheet?.key === pick.first && input.ok, `${t}: the ${pick.first} sheet opens with part 1's box in view (${p.screen} ${p.sheet?.key}; ${input.why})`)
+      }
+    }
+    s.ok(s.errors.length === errs, `${t}: no page error (${s.errors.slice(errs, errs + 2).join(' | ')})`)
+  }
 }
 
 const KEY = 'chem-review:progress:mo'
@@ -127,6 +171,11 @@ async function sheetCase(s, tag, tier) {
   // the tab's first screen, reached by keyboard
   const home = await s.eval(() => ({ rows: document.querySelectorAll('.mo .mo-prow').length, sideways: document.scrollingElement.scrollWidth > innerWidth }))
   s.ok(home.rows === 3 && !home.sideways, `${tag}: the Practice tab shows its three rows with no sideways scroll (${JSON.stringify(home)})`)
+  // W6-C (W6-L18): on desktop the board beside the Practice tab is the empty mint tray, never a blank area
+  if (s.size.width > 880) {
+    const tray = await s.eval(() => { const t = document.querySelector('.mo .mo-ptray'); const r = t?.getBoundingClientRect(); return !!t && !t.hidden && !!r && r.width > 200 && r.height > 200 })
+    s.ok(tray, `${tag}: the Practice tab's board shows the empty tray (W6-L18)`)
+  }
   let reached = false
   for (let i = 0; i < 25 && !reached; i++) {
     await s.key('Tab')
@@ -140,6 +189,15 @@ async function sheetCase(s, tag, tier) {
   let p = await P(s)
   s.ok(p.screen === 'sheet' && p.sheet?.key === 'o2', `${tag}: a press on O2 opens its sheet`)
   await noGiveaway(s, tag, 'the sheet opens')
+  // W6 fix-practice (design review major 6): the mint tray holds O2's whole diagram when the sheet opens (on a phone it
+  // was drawn at the folded picker's height, so the 2s rows and the Energy arrow hung below it)
+  await s.wait(1200)
+  const fit = await s.eval(() => {
+    const t = document.querySelector('.mo .mo-tray')?.getBoundingClientRect()
+    const st = document.querySelector('.mo .mo-tray .mo-stage')?.getBoundingClientRect()
+    return t && st ? { tray: [Math.round(t.top), Math.round(t.bottom)], stage: [Math.round(st.top), Math.round(st.bottom)] } : null
+  })
+  s.ok(!!fit && fit.stage[1] <= fit.tray[1] + 1 && fit.stage[0] >= fit.tray[0] - 1, `${tag}: the tray holds O2's diagram when the sheet opens (${JSON.stringify(fit)})`)
 
   // part 1: a wrong count (core electrons counted), then the right one by keyboard
   await typeIn(s, 'input[data-px-in="1"]', '16')
@@ -200,6 +258,9 @@ async function sheetCase(s, tag, tier) {
   await noGiveaway(s, tag, 'mid-fill')
   const chips0 = await s.eval(() => [...document.querySelectorAll('.mo [data-region="checks"] .mo-chip')].map((x) => x.dataset.state))
   s.ok(chips0.length === 3 && chips0[1] === 'wait' && chips0[2] === 'wait', `${tag}: the rule chips wait until the check (${chips0})`)
+  // W6-C (W6-L16): with every electron on the board the Placed chip turns green, as guided's does (board-and-sim.md §5.1)
+  const placed = await s.eval(() => { const c = document.querySelector('.mo [data-region="checks"] [data-chip="placed"]'); return { state: c?.dataset.state, text: c?.textContent.replace(/\s+/g, ' ').trim(), ring: !!c?.querySelector('.mo-ring') } })
+  s.ok(placed.state === 'right' && !placed.ring && /12 of 12/.test(placed.text ?? ''), `${tag}: at 12 of 12 the Placed chip is green with a check, no empty ring (${JSON.stringify(placed)}) (W6-L16)`)
   await pressSeen(s, '[data-px="fill"]', { after: 900 })
   c = await cardOn(s)
   s.ok(!!c?.seen && c.id === 'W-MO-22', `${tag}: the fill check names one each before pairing (${c?.id})`)
@@ -256,9 +317,22 @@ async function sheetCase(s, tag, tier) {
   await s.wait(1200)
   seen = await inView(s, '.mo [data-px="check"][data-v="6"]')
   s.ok(seen.ok, `${tag}: part 6's Check is on screen when the part opens (${seen.why})`)
+  // W6 fix-practice (design review blocker 5): on a phone every orbital button for the configuration and Check take a
+  // real tap where they are drawn when the part opens, with no scroll (they sat under the pinned Check). Desktop keeps
+  // the row in the scroll under part 5's final card, uncovered; the build below reaches it with a wheel scroll.
+  const phoneWide = s.size.width <= 880
+  let miss = phoneWide ? await untappable(s, '[data-px="term"], [data-px="check"][data-v="6"]') : []
+  if (phoneWide) s.ok(miss.length === 0, `${tag}: part 6's orbital buttons and Check take a tap where they are drawn (${miss.join('; ')})`)
+  let firstTerm = phoneWide
   const build = async (terms) => {
     for (const [lvl, n] of terms) {
       await pressSeen(s, `[data-px="term"][data-v="${lvl}"]`, { after: 120 })
+      if (firstTerm) {
+        // the number keys for the term just added, and Check, take a tap where they are drawn too
+        firstTerm = false
+        miss = await untappable(s, '[data-px="supn"], [data-px="check"][data-v="6"]')
+        s.ok(miss.length === 0, `${tag}: part 6's number keys and Check take a tap where they are drawn (${miss.join('; ')})`)
+      }
       await pressSeen(s, `[data-px="supn"][data-v="${n}"]`, { after: 120 })
     }
     await pressSeen(s, '[data-px="check"][data-v="6"]', { after: 900 })
@@ -386,6 +460,9 @@ async function quizCase(s, tag) {
       const c = await cardOn(s)
       wrongSeen = !!c?.seen
       s.ok(wrongSeen, `${tag}: a wrong quiz pick shows its card (${q.kind} ${c?.id})`)
+      // W6-C (W6-L19): the wrong choice carries a ✕ mark, so its verdict is not shown by color alone
+      const marked = await s.eval(() => [...document.querySelectorAll('.mo [data-px="qpick"][data-state="wrong"]')].map((b) => !!b.querySelector('.mo-wrongx svg')))
+      s.ok(marked.length === 1 && marked[0], `${tag}: the wrong quiz choice carries a ✕ mark (${JSON.stringify(marked)}) (W6-L19)`)
     }
   }
   s.ok(!!knownRow, `${tag}: answering right brings a quiz row to known (${knownRow})`)
@@ -411,6 +488,7 @@ export async function* practiceSessions(args) {
       const s = await launch({ size, reducedMotion: tier === 'still' })
       const tag = `${size} ${tier}`
       try {
+        await partialCase(s, tag, tier)
         await open(s, tier, ALL)
         await sheetCase(s, tag, tier)
         await reloadCase(s, tag, tier)

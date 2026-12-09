@@ -58,9 +58,9 @@ export const FOUNDATION_WORDS = {
   'w.f0-3.q2.reveal': 'One p orbital has two lobes. Together they hold at most 2 electrons.',
   'w.f0-3.q2.phase': 'The two colors show the sign of the wave in each lobe, + or −. They aren\'t electric charges.',
   'w.f0-3i.prompt.along': 'Tap the p orbital that points along the line between the two nuclei.',
-  'w.f0-3i.prompt.across': 'Tap the two p orbitals that stand across that line.',
+  'w.f0-3i.prompt.across': 'Tap the two p orbitals that cross that line at a right angle.',
   'w.f0-3i.card.across-picked': 'That p orbital stands across the line between the nuclei. / A p orbital\'s two lobes lie on one line through its nucleus. Find the one whose lobes lie on the line to the other nucleus. / Tap the p orbital whose lobes point at the other nucleus.',
-  'w.f0-3i.card.along-picked': 'That p orbital points along the line to the other nucleus. / The two that stand across the line cross it at their own nucleus, and neither lobe reaches toward the other nucleus. / Tap the two p orbitals whose lobes don\'t point at the other nucleus.',
+  'w.f0-3i.card.along-picked': 'That p orbital points along the line to the other nucleus. / The other two cross the line at a right angle at their own nucleus, and neither lobe reaches toward the other nucleus. / Tap the two p orbitals whose lobes don\'t point at the other nucleus.',
   'w.f0-3i.aria.orbital': 'p orbital {i} of 3',
   'w.l1.title': 'In phase or out of phase',
   'w.l1.howto.skip': 'Tap the board to skip ahead.',
@@ -99,9 +99,9 @@ export const FOUNDATION_WORDS = {
   'w.f1-6.prompt3': 'Drag each label to its orbital.',
   'w.f1-6.howto.drag': 'Drag a label onto an orbital.',
   'w.f1-6.howto.tap': 'Or tap a label, then tap the orbital.',
-  'w.f1-6.card.node-on-added': 'In the added orbital the waves get bigger between the nuclei, so there is no zero there. / A node is a place where the wave is zero. / Find the orbital with a node between the nuclei.',
-  'w.f1-6.card.density-on-flipped': 'In the flipped orbital the waves cancel halfway between the nuclei, so there is less electron density there. / Find the orbital where the waves add between the nuclei.',
-  'w.f1-6.card.anti-on-added': 'The added orbital has more electron density between the nuclei. / An antibonding orbital has a node between the nuclei, where the waves cancel. / Drag "antibonding" to the other orbital.',
+  'w.f1-6.card.node-on-added': 'In the in-phase orbital the waves add between the nuclei, so there is no zero there. / A node is a place where the wave is zero. / Find the orbital with a node between the nuclei.',
+  'w.f1-6.card.density-on-flipped': 'In the out-of-phase orbital the waves cancel halfway between the nuclei, so there is less electron density there. / Find the orbital where the waves add between the nuclei.',
+  'w.f1-6.card.anti-on-added': 'The in-phase orbital has more electron density between the nuclei. / An antibonding orbital has a node between the nuclei, where the waves cancel. / Drag "antibonding" to the other orbital.',
   'w.f1-i.q1': 'Bonding or antibonding?',
   'w.f1-i.q2': 'Tap where the node is.',
   'w.f1-i.right.b': 'Same signs, so the waves add and build up electron density between the nuclei: a bonding orbital.',
@@ -177,7 +177,8 @@ export const FOUNDATION_WORDS = {
   'w.l4.predict.reveal': 'He2^+ has 2 bonding electrons and 1 antibonding electron. One more bonding electron than antibonding is enough to hold the two atoms together, with a bond order of ½.',
   'w.l5.title': 'Unpaired electrons',
   'w.l6.title': 'Two ways p orbitals combine',
-  'w.f1-p.btn.3d': 'See it in 3D',
+  // W6-E (code review 8): SHOW_3D is off, so the button opens the flat picture; the 3D wording is w.f1-p.btn.3d.3d
+  'w.f1-p.btn.3d': 'See its shape',
   'w.f1-p1.prompt': 'Two 2p orbitals point at each other, end to end. The lobes that face each other have the same sign. Predict: what do you get?',
   'w.f1-p1.reveal1': 'The facing lobes have the same sign, so they add: a bonding orbital along the line between the nuclei, σ2p.',
   'w.f1-p.flip.prompt': 'Flip the sign of the right 2p orbital.',
@@ -194,14 +195,14 @@ export const FOUNDATION_WORDS = {
   'w.f1-p2.z': 'Each atom has a second p orbital standing across the line, so there is a second π2p and a second π*2p. Each one sits at the same height as the first on the MO diagram.',
   'w.f1-p2.card.same.anti': 'The lobes above the line have the same sign, and so do the lobes below it. / Same-sign lobes add, so the pair builds up electron density above and below the line between the nuclei: a bonding orbital. (final)',
   'w.f1-p2.card.same.none': 'These two p orbitals stand side by side and overlap. / Side-by-side p orbitals combine. Here the lobes on each side have the same sign, so the orbital is bonding. (final)',
-  'w.f1-p2.card.flip.b': 'The lobes that face each other have opposite signs. / Opposite-sign lobes cancel between the nuclei and leave a node there, so the pair makes an antibonding orbital. (final)',
+  'w.f1-p2.card.flip.b': 'The lobes above the line have opposite signs, and so do the lobes below it. / Opposite-sign lobes cancel between the nuclei and leave a node there, so the pair makes an antibonding orbital. (final)',
   'w.f1-p2.card.flip.none': 'These two p orbitals stand side by side and overlap. / Side-by-side p orbitals combine. Here the facing lobes have opposite signs, so the orbital is antibonding. (final)',
   'w.h4.x2': '×2',
   'w.h4.line': 'The order of σ2p and π2p depends on the element.',
   'w.h4.aria.counter': 'Molecular orbitals: {n}',
   'w.f1-p3.prompt': 'What does this pair make?',
   'w.f1-p3.reveal.a': 'The facing lobes have the same sign, so they add: a bonding orbital along the line between the nuclei, σ2p.',
-  'w.f1-p3.reveal.b': 'The standing p orbital overlaps the other one with both its signs, so the overlap cancels and no orbital forms.',
+  'w.f1-p3.reveal.b': 'The standing p orbital overlaps the other one with both its signs, so the overlap cancels and the two don\'t combine.',
   'w.f1-p3.reveal.c': 'The facing lobes have opposite signs, so they cancel and leave a node between the nuclei: an antibonding orbital, π*2p.',
   'w.f1-p3.card.b': 'The lobe on the line between the nuclei meets a lobe that points across that line. / Half of it overlaps the same sign and half the opposite sign, so the two cancel. (final)',
   'w.l6.pic.prompt': 'Which molecular orbital do these two p orbitals make?',
@@ -266,7 +267,7 @@ export const FOUNDATION_WORDS = {
   'w.l8.nudge': 'In Lesson 8 you fill the period 2 diagram, and Lesson 7 teaches it. Try 2 Lesson 7 ions first?',
   'w.l8.nudge.test': 'Try 2 Lesson 7 ions',
   'w.l8.nudge.go': 'Go to Lesson 7',
-  'w.l9.nudge': 'Lesson 9 takes each molecule from the count to magnetism, and Lesson 8 teaches the π2p pair fill. Try 2 Lesson 8 fills first?',
+  'w.l9.nudge': 'Lesson 9 takes each molecule from the count to magnetism, and Lesson 8 teaches how the two π2p orbitals fill. Try 2 Lesson 8 fills first?',
   'w.l9.nudge.test': 'Try 2 Lesson 8 fills',
   'w.l9.nudge.go': 'Go to Lesson 8',
   'w.l10.nudge': 'In Lesson 10 you pick O2\'s diagram with no help, and Lesson 9 teaches the pick. Try 3 Lesson 9 picks first?',
@@ -343,7 +344,7 @@ export const FOUNDATION_EXTRA = {
   'w.l4.predict.no': 'No, they don\'t', // choices
   'w.f1-p.choice.b': 'A bonding orbital', // choices, F1-P1, F1-P2, F1-P3
   'w.f1-p.choice.a': 'An antibonding orbital', // choices, F1-P1, F1-P2, F1-P3
-  'w.f1-p.choice.none': 'No orbital', // choices, F1-P1, F1-P2, F1-P3
+  'w.f1-p.choice.none': 'They don\'t combine', // choices, F1-P1, F1-P2, F1-P3
   'w.f1-p1.label1': 'σ2p', // end-frame labels only
   'w.f1-p1.label2': 'σ*2p', // end-frame labels only
   'w.f1-p2.label1': 'π2p', // end-frame labels only
@@ -391,7 +392,7 @@ export const FOUNDATION_COACH = {
   'w.fc.f0-4.full-shells.what': '8 is a full outer shell.',
   'w.fc.f0-4.full-shells.what.H': '2 is a full 1s, the most hydrogen\'s one shell holds.',
   'w.fc.f0-4.full-shells.why': 'On its own, one {x} atom has fewer than 8 electrons in its outer shell.',
-  'w.fc.f0-4.full-shells.why.H': 'A full shell counts the places in 1s, and one hydrogen atom on its own doesn\'t fill them.',
+  'w.fc.f0-4.full-shells.why.H': '2 is how many electrons a full 1s holds. One hydrogen atom on its own doesn\'t fill it.',
   'w.fc.f0-4.full-shells.ask': 'Count the electrons in {x}\'s 2s and 2p before any bond.',
   'w.fc.f0-4.full-shells.ask.H': 'How many electrons does one hydrogen atom have?',
   'w.fc.f0-4.p-only.what': '{a} is the number of electrons in {x}\'s 2p orbitals.',
@@ -440,13 +441,13 @@ export const FOUNDATION_COACH = {
   'w.fc.f2-1.sigma-above-atoms.why': 'σ1s is the in-phase orbital, with more electron density between the nuclei than either 1s orbital.',
   'w.fc.f2-1.sigma-above-atoms.ask': 'Does extra electron density between the nuclei give σ1s\'s electrons more energy or less than they had in the 1s orbitals?',
   'w.fc.f2-1.sigma-above-atoms.answer': 'σ1s goes below the 1s levels. A bond takes energy to break, so the bonded atoms are lower in energy than the two atoms apart.',
-  'w.fc.f2-1.sigma-level-with-atoms.what': 'Level would mean the added orbital is no different from a 1s orbital.',
+  'w.fc.f2-1.sigma-level-with-atoms.what': 'Level would mean σ1s, the in-phase orbital, sits at the same height as a 1s orbital.',
   // M-SRC (SOURCES-2026-11-30 §Q41): OS 8.4 gives the reason, so the card ships with it (its fallback row is unused)
   'w.fc.f2-1.sigma-level-with-atoms.why': 'In σ1s, more electron density sits between the nuclei, and electrons there are attracted by both nuclei at once.',
   'w.fc.f2-1.sigma-level-with-atoms.why.fallback': 'In phase, the two waves add, and σ1s has more electron density between the nuclei than either 1s orbital.',
   'w.fc.f2-1.sigma-level-with-atoms.ask': 'Pick a height above or below.',
   'w.fc.f2-1.antibonding-below.what': 'That puts σ*1s level with the 1s levels.',
-  'w.fc.f2-1.antibonding-below.why': 'σ*1s has a node between the nuclei, so it doesn\'t have the extra electron density σ1s has.',
+  'w.fc.f2-1.antibonding-below.why': 'σ*1s is the out-of-phase orbital, with a node between the nuclei. An antibonding orbital is higher in energy than the orbitals that made it, so σ*1s can\'t sit level with the 1s levels.',
   'w.fc.f2-1.antibonding-below.answer': 'σ*1s goes above the 1s levels. Up on the diagram is higher energy, and the antibonding orbital is higher in energy than the atoms\' 1s orbitals.',
   'w.fc.f2-2.q1-sigma.what': 'σ1s is the one with extra electron density between the nuclei.',
   'w.fc.f2-2.q1-sigma.why': 'A node is a place where the wave is zero, so no electrons are found there.',
@@ -480,7 +481,7 @@ export const FOUNDATION_COACH = {
   'w.fc.l6-pair.any-two-combine.what.side-by-side': '{pick} forms from two p orbitals that meet side by side.',
   'w.fc.l6-pair.any-two-combine.why': 'Where they overlap, one half adds and the other half cancels by the same amount.',
   'w.fc.l6-pair.any-two-combine.ask': 'Do these two orbitals point along the same line, side by side, or at a right angle?',
-  'w.fc.l6-pair.any-two-combine.answer': '2px and 2py make no molecular orbital.',
+  'w.fc.l6-pair.any-two-combine.answer': '2px and 2py don\'t combine: their overlap comes to zero.',
   'w.fc.l6-pair.sigma-pi-swapped.what.end-on-called-pi': '{pick} comes from two p orbitals side by side.',
   'w.fc.l6-pair.sigma-pi-swapped.what.side-on-called-sigma': '{pick} comes from two p orbitals end to end.',
   'w.fc.l6-pair.sigma-pi-swapped.why': 'σ and π name where the electron density sits: on the line between the nuclei for σ, above and below that line for π.',
@@ -507,10 +508,11 @@ export const FOUNDATION_COACH = {
   'w.fc.l6-count.pi-one-orbital.answer': 'Six 2p orbitals make 6 molecular orbitals.',
   // DEMO-ITEMS: the hold item's two wrong picks (coach-draft.md W-MO-71 "Hold item, Be2^+ \"no\"" and W-MO-32 "Be2
   // \"yes\""), row for row: what, why and the answer, all at once (first pick final)
-  'w.fc.l7-hold.be2p.what': 'Be2^+ has 1 electron in σ*2s, an antibonding orbital.',
+  // W6-E (N4 di): the first line says why the pick fails, not only the fact it rests on
+  'w.fc.l7-hold.be2p.what': 'Be2^+ has 1 electron in σ*2s, an antibonding orbital, and 1 antibonding electron isn\'t enough to break the bond.',
   'w.fc.l7-hold.be2p.why': 'That 1 antibonding electron cancels only 1 of the 2 bonding electrons in σ2s. 1 bonding electron is left.',
   'w.fc.l7-hold.be2p.answer': 'Be2^+\'s bond order is ½, so the two beryllium atoms hold together.',
-  'w.fc.l7-hold.be2.what': 'Be2\'s π*2p and σ*2p orbitals are empty.',
+  'w.fc.l7-hold.be2.what': 'Be2\'s π*2p and σ*2p orbitals are empty, and empty orbitals don\'t count toward the bond order.',
   'w.fc.l7-hold.be2.why': 'Empty orbitals hold no electrons, so they don\'t change the bond. Be2 has 2 electrons in σ2s and 2 in σ*2s, and the 2 antibonding electrons cancel the 2 bonding ones.',
   'w.fc.l7-hold.be2.answer': 'Be2\'s bond order is 0, so the two beryllium atoms don\'t hold together.',
 } as const
@@ -535,7 +537,7 @@ export const FOUNDATION_OWN = {
   'w.fo.f1-i.anti-as-b.why': 'With opposite signs the two waves cancel, so the pair makes an antibonding orbital.',
   // F2-I: the hold-together tap on σ*1s or on an atom's 1s orbital, and its answer
   'w.fo.f2-i.tap.star.what': 'σ*1s is the antibonding orbital.',
-  'w.fo.f2-i.tap.star.why': 'An electron in σ*1s spends little time between the nuclei, so it doesn\'t hold them together.',
+  'w.fo.f2-i.tap.star.why': 'An electron in σ*1s cancels a bonding electron, so it works against the bond.',
   'w.fo.f2-i.tap.1s.what': 'That is one atom\'s own 1s orbital, before the atoms combine.',
   'w.fo.f2-i.tap.1s.why': 'The electrons that hold the atoms together are in one of the molecule\'s orbitals, in the middle column.',
   'w.fo.f2-i.tap.ask': 'Which molecular orbital has more electron density between the nuclei?',
@@ -553,7 +555,7 @@ export const FOUNDATION_OWN = {
   'w.fo.f2-6.other.ask': 'Count the electrons in {orb} on {S}\'s diagram.',
   // F0-3i: the answer line after the second miss
   'w.fo.f0-3i.answer.along': 'The ringed p orbital points along the line between the nuclei, so its lobes point at the other nucleus.',
-  'w.fo.f0-3i.answer.across': 'The two ringed p orbitals stand across the line between the nuclei.',
+  'w.fo.f0-3i.answer.across': 'The two ringed p orbitals cross the line between the nuclei at a right angle.',
   // L6's count items with no named idea
   'w.fo.l6.atom.other.what': 'One atom doesn\'t have {n} 2p orbitals.',
   'w.fo.l6.atom.other.why': 'Each 2p orbital lies along its own line through the nucleus, and the lines are at right angles to each other.',
@@ -563,20 +565,20 @@ export const FOUNDATION_OWN = {
   'w.fo.l6.six.other.ask': 'How many orbitals does one pair of 2p orbitals make?',
   // fix round 1 (plan/reviews/w4b-mfound-learning.md): the reviewer's replacement lines
   'w.fc.l6-pair.sigma-pi-swapped.answer.end-flip': 'End to end with opposite signs facing, two 2px orbitals make σ*2p.',
-  'w.fo.l6-pair.none.what': 'No orbital fits only two p orbitals that meet at a right angle.',
+  'w.fo.l6-pair.none.what': 'You picked "They don\'t combine", but these two p orbitals overlap.',
   'w.fo.l6-pair.none.why': 'Two p orbitals combine when they meet end to end or side by side.',
   'w.fo.l6-pair.none.ask': 'Do these two orbitals meet end to end, side by side, or at a right angle?',
   'w.fo.l6.fewer.what': '{n} is fewer molecular orbitals than the 2p orbitals that went in.',
   'w.fo.l6.fewer.why': 'Each pair that combines makes 2 orbitals, one in phase and one out of phase.',
   'w.fo.l6.fewer.ask': 'How many orbitals does one pair of 2p orbitals make?',
-  'w.fo.l6.atom.zero.what': 'One atom doesn\'t have zero 2p orbitals.',
+  'w.fo.l6.atom.zero.what': '0 would mean a period 2 atom has no 2p orbitals.',
   'w.fo.f2-6.answer.b': '{S} has {B} electrons in bonding orbitals, in {bondList}.',
   'w.fo.f2-6.answer.a': '{S} has {A} electrons in antibonding orbitals, in {antiList}.',
   'w.fo.f2-6.answer.a0': '{S} has no electrons in antibonding orbitals. σ*1s is empty.',
   'w.fo.f2-6.try2': 'Look at {S}\'s diagram. Which orbitals have a star?',
   'w.fo.f2-6.other.what.b': '{S} doesn\'t have {nB}.',
   'w.fo.f2-6.other.what.a': '{S} doesn\'t have {nA}.',
-  'w.fo.f1-6.density-on-flipped.why': 'In the added orbital the waves add between the nuclei, so that is where the density label goes.',
+  'w.fo.f1-6.density-on-flipped.why': 'In the in-phase orbital the waves add between the nuclei, so it has more electron density there.',
   'w.fo.f0-1.try2': 'Electrons fill 1s first, then 2s, then the three 2p boxes one at a time.',
   'w.fo.f2-3.try2': 'Each hydrogen atom brings the 1 electron in its 1s orbital.',
   'w.fo.f2-l.try2': 'Each helium atom brings the electrons in its own 1s orbital.',
@@ -586,7 +588,7 @@ export const FOUNDATION_OWN = {
   'w.fo.f1-i.same-as-a.what': 'Antibonding would need the two waves to cancel between the nuclei.',
   'w.fo.f1-i.same-as-a.why': 'These two 1s orbitals have the same sign, so the waves add between the nuclei and build up electron density: a bonding orbital.',
   'w.fo.f0-0.what': 'That 2p box already has an electron, and two 2p boxes are still empty.',
-  'w.fo.f0-4.h2.why': 'A full shell counts the places in 1s, and one hydrogen atom on its own doesn\'t fill them.',
+  'w.fo.f0-4.h2.why': '2 is how many electrons a full 1s holds. One hydrogen atom on its own doesn\'t fill it.',
   'w.fo.f0-4.outer-ask': 'Which of those are in the outer shell?',
   // fix round 2 (design r1): screen-reader names that say what each picture shows, numbered in screen order, never
   // by x, y or z
@@ -597,6 +599,17 @@ export const FOUNDATION_OWN = {
   'w.fo.f0-3.aria.p': 'Picture {L}: two teardrop shapes, tips touching at a dot',
   'w.fo.f0-3i.aria.nuclei': 'Two nuclei sit side by side, left and right, with a line between them. The three p orbitals are drawn on the left nucleus.',
   'w.fo.f0-3.aria.two-s': 'Picture {L}: two round balls side by side',
+  // W6 package B (code review blockers 1 and 2): screen-reader names for the keyboard path of F1-2, F1-3 and the label sorts
+  'w.fo.f1-2.aria.between': 'between peak to peak and peak to trough',
+  'w.fo.f1-3.aria.atom': 'The right hydrogen atom',
+  'w.fo.f1-3.aria.apart': 'apart from the left hydrogen atom',
+  'w.fo.f1-3.aria.bond': 'at bond distance from the left hydrogen atom',
+  'w.fo.f1-6.aria.zone': 'Put the label {label} on the {name} picture',
+  'w.fo.f2-l.aria.zone.low': 'Put the label {label} on the lower level',
+  'w.fo.f2-l.aria.zone.high': 'Put the label {label} on the higher level',
+  // W6 FD10: F1-5's and F1-I's tapped spot names its verdict, so it is never shown by color alone
+  'w.fo.f1-5.aria.right': '{spot}, your pick, right',
+  'w.fo.f1-5.aria.wrong': '{spot}, your pick, not right',
   // H4's counter tile names what it counts (design r1)
   'w.fo.h4.count': 'molecular orbitals',
   // DEMO-ITEMS: the captions over the L10 compare item's two pictures, and screen-reader names for every picture on the

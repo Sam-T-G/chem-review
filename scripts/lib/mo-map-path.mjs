@@ -73,7 +73,7 @@ export async function mapEvidence(b, at, film) {
     await at('h9-end-lite')
   }
 
-  // the long main buttons at narrow widths (design: 'Start Lesson 8: Two orbitals at the same height' wraps)
+  // the long main buttons at narrow widths (design: 'Start Lesson 8, Two orbitals at the same height' wraps)
   await open(b, upTo(6))
   await gate(b, 'L7', ['li2', 'be2'])
   await b.wait(still ? 300 : 2800)

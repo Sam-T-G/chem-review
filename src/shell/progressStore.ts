@@ -10,6 +10,10 @@
 // - A list only grows: what is in memory is merged with what was read, and the merged list is written.
 // - A place is replaced: the last value saved wins, also over a value read later.
 // - The writes for one key run one after another, so they land in the order they were made.
+// - Two tabs share one storage (W6-L31): a list write reads the saved list again just before it writes and merges
+//   it, unless the write itself just read it, and a tab that hears the other tab write a list merges it in
+//   (`heard`, fed by the web `storage` event through `watchPage`).
+// - When the page or the app goes to the background, `flush` writes whatever is still waiting (W6-L32).
 //
 // The keys and the saved shapes are a contract (src/shell/AGENTS.md, S4): a list is a JSON list of strings at
 // chem-review:progress:<id>, and a place is one JSON value at chem-review:place:<id>.
@@ -104,6 +108,10 @@ export interface ProgressStore {
   savePlace(id: string, place: unknown): Promise<void>
   settledPlace(id: string): Promise<void>
   subscribe(fn: () => void): () => void
+  /** Another tab saved `value` at `key` (the web `storage` event). A list this tab has read takes in the ids. */
+  heard(key: string | null, value: string | null): void
+  /** Writes every list and place whose saved value is behind memory, reading first where a read failed. */
+  flush(): Promise<void>
 }
 
 export function createProgressStore(storage: KeyValueStorage): ProgressStore {
@@ -147,11 +155,21 @@ export function createProgressStore(storage: KeyValueStorage): ProgressStore {
 
   // Before a write: wait for a read in flight, and read once more if it fails; after a read that already
   // failed, read once more.
+  // Returns true when it read just now, so the caller holds what storage holds.
   async function readFirst(state: () => ReadState, read: () => Promise<void>) {
-    if (state() === 'read') return
+    if (state() === 'read') return false
     const waited = state() === 'loading'
     await read()
     if (waited && state() === 'unread') await read()
+    return true
+  }
+
+  // Merges a saved list's text into a list that has been read: the saved ids first, then the ones only memory has.
+  function takeSaved(s: Slot<ListEntry>, raw: string | null) {
+    const saved = parseList(raw)
+    const merged = union(saved, s.entry.ids)
+    s.stored = JSON.stringify(saved)
+    if (JSON.stringify(merged) !== JSON.stringify(s.entry.ids)) setList(s, { state: 'read', ids: merged })
   }
 
   function load(id: string): Promise<void> {
@@ -182,8 +200,10 @@ export function createProgressStore(storage: KeyValueStorage): ProgressStore {
 
   async function flushList(id: string) {
     const s = listSlot(id)
-    await readFirst(() => s.entry.state, () => load(id))
+    const fresh = await readFirst(() => s.entry.state, () => load(id))
     if (s.entry.state !== 'read') return
+    // another tab may have written since the last read: merge what is saved now (a failed read skips this write)
+    if (!fresh) takeSaved(s, await storage.getItem(listKey(id)))
     const text = JSON.stringify(s.entry.ids)
     if (text === s.stored) return
     await storage.setItem(listKey(id), text)
@@ -252,11 +272,61 @@ export function createProgressStore(storage: KeyValueStorage): ProgressStore {
       return queue(s, () => flushPlace(id))
     },
     settledPlace: (id) => placeSlot(id).chain,
+    heard(key, value) {
+      const prefix = listKey('')
+      if (key === null || value === null || !key.startsWith(prefix)) return
+      const id = key.slice(prefix.length)
+      const s = lists.get(id)
+      if (!s || s.entry.state !== 'read') return
+      takeSaved(s, value)
+      // ids only this tab has go back to storage
+      if (JSON.stringify(s.entry.ids) !== s.stored) void queue(s, () => flushList(id))
+    },
+    async flush() {
+      const jobs: Promise<void>[] = []
+      for (const [id, s] of lists) {
+        const behind = s.entry.state === 'read' ? JSON.stringify(s.entry.ids) !== s.stored : s.entry.ids.length > 0
+        if (behind) jobs.push(queue(s, () => flushList(id)))
+      }
+      for (const [id, s] of places) {
+        const behind = s.saved && (s.entry.state !== 'read' || JSON.stringify(s.entry.place ?? null) !== s.stored)
+        if (behind) jobs.push(queue(s, () => flushPlace(id)))
+      }
+      await Promise.all(jobs)
+    },
     subscribe(fn) {
       listeners.add(fn)
       return () => {
         listeners.delete(fn)
       }
     },
+  }
+}
+
+/** The parts of a browser window `watchPage` uses. */
+export interface PageEvents {
+  addEventListener(type: string, fn: (event: Event) => void): void
+  removeEventListener(type: string, fn: (event: Event) => void): void
+  document?: { visibilityState: string }
+}
+
+/** On the web: merges lists another tab saves (the `storage` event), and flushes when the page is hidden or left
+ *  (`visibilitychange` to hidden, which bubbles from the document to the window, and `pagehide`). Returns a stop. */
+export function watchPage(store: ProgressStore, win: PageEvents): () => void {
+  const onStorage = (event: Event) => {
+    const { key, newValue } = event as Event & { key?: string | null; newValue?: string | null }
+    store.heard(key ?? null, newValue ?? null)
+  }
+  const onHide = () => void store.flush()
+  const onVisibility = () => {
+    if (win.document?.visibilityState === 'hidden') void store.flush()
+  }
+  win.addEventListener('storage', onStorage)
+  win.addEventListener('pagehide', onHide)
+  win.addEventListener('visibilitychange', onVisibility)
+  return () => {
+    win.removeEventListener('storage', onStorage)
+    win.removeEventListener('pagehide', onHide)
+    win.removeEventListener('visibilitychange', onVisibility)
   }
 }

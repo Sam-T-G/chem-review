@@ -62,7 +62,7 @@ pnpm check:changed --write-docs          # writes the table below from scripts/l
 | an `AGENTS.md`, `CLAUDE.md` or other `.md` file | none | no browser check: check:repo in verify reads the docs |
 | `src/modules/mo/diagram/` | guided, motion, found, free, shots | nothing more |
 | the guided panel: `src/modules/mo/ui/panel.ts`, `src/modules/mo/cue.ts` | guided, extras, predict, still, land, motion, shots | lite in the release matrix; `pnpm exec vitest run mo-aria mo-shot-leak`; check-mo-demo at landing |
-| `src/modules/mo/foundations/` | found, found-motion, found-items, shots | `pnpm exec vitest run mo-aria mo-shot-leak`; check-mo-demo at landing |
+| `src/modules/mo/foundations/` | found, found-motion, found-items, shots | found-w6 in the release matrix; `pnpm exec vitest run mo-aria mo-shot-leak`; check-mo-demo at landing |
 | `src/modules/mo/map/` | map, shots | guided at 390x664 Full (the seams between the map and the lessons); check-mo-demo at landing |
 | `src/modules/mo/free/` | free | nothing more |
 | words, coach, terms: `src/modules/mo/words.ts`, `src/modules/mo/words-found.ts`, `src/modules/mo/words-nav.ts`, `src/modules/mo/words-steps.ts`, `src/modules/mo/coach.ts`, `src/modules/mo/foundations/coach.ts`, `src/modules/mo/terms.ts` | terms (at 390x664 only) | `pnpm exec vitest run mo-words mo-termcards mo-aria` |

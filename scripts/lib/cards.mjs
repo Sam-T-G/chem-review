@@ -11,10 +11,9 @@ export const CARDS = [
   { id: 'lewis', title: /Lewis structures and shapes/, route: '/lewis', mode: 'guided', word: 'molecules', page: 'Lewis structures and shapes', handle: '__mb' },
   { id: 'shapes', title: /^Shapes quiz/, route: '/shapes', mode: 'shapes', word: 'shapes', page: 'Shapes quiz', handle: '__mb' },
   { id: 'exercises', title: /^Exercises/, route: '/exercises', mode: 'exercise', word: 'molecules', page: 'Exercises', handle: '__mb' },
+  { id: 'mo', title: /^Molecular orbitals/, route: '/mo', mode: 'lessons', word: 'lessons', page: 'Molecular orbitals', handle: '__mo' },
 ]
 
 /** Cards that are built and not open yet. Opening one in the registry means moving its row up to CARDS. The
  *  shell check opens each of these by its address only. */
-export const WAITING = [
-  { id: 'mo', title: /^Molecular orbitals/, route: '/mo', mode: 'lessons', word: 'lessons', page: 'Molecular orbitals', handle: '__mo' },
-]
+export const WAITING = []

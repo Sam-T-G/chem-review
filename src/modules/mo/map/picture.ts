@@ -35,7 +35,7 @@ function svg(body: string, label = ''): string {
   return `<svg class="mo-mp-svg" viewBox="0 0 ${W} ${H}" aria-hidden="true">${rest}</svg>${layers}${label}`
 }
 /** A faced ball placed over the SVG, by its center in the 240 x 140 box (percent, so it scales with the drawing). */
-const atom = (el: BallSym, x: number, y: number, d = 26) => `<span class="mo-mp-atom" style="left:${((x - d / 2) / W) * 100}%;top:${((y - d / 2) / H) * 100}%;width:${(d / W) * 100}%">${ball(el, 'is-small')}</span>`
+const atom = (el: BallSym, x: number, y: number, d = 26) => `<span class="mo-mp-atom" style="left:${((x - d / 2) / W) * 100}%;top:${((y - d / 2) / H) * 100}%;width:${(d / W) * 100}%;--ad:${d}">${ball(el, 'is-small')}</span>`
 
 /** The 1s diagram's lines: the two atom lines at the sides and, when `mo`, the two MO bars, empty (no labels, so the
  *  heights name no orbital: F2-1 asks which line is σ1s). */
@@ -145,8 +145,11 @@ export function mapPicture(id: LessonId, finished: readonly string[] = []): stri
       )
     case 'L14': {
       // the H10 lineup as far as the student has finished it (a pair shows once the lesson that works it is finished)
+      // W6 fix-map (w6-design major 9): five pairs a row at a 48 pitch with d 10, so a pair drawn apart (4.4 d wide:
+      // He2, Be2, Ne2) clears a bonded neighbour (3.2 d) by 10 and the row stays inside the 240 box; at a 44 pitch with
+      // d 12 He2 and Be2 landed on H2, Li2 and B2
       const shown = LINEUP.filter((_, i) => finished.includes(i < 2 ? 'L4' : i < 4 ? 'L7' : i < 7 ? 'L8' : 'L9'))
-      const parts = shown.map((p, i) => pairOf(p.key.slice(0, -1).replace(/^./, (c) => c.toUpperCase()) as BallSym, 32 + (i % 5) * 44, 46 + Math.floor(i / 5) * 54, p.sticks, 12))
+      const parts = shown.map((p, i) => pairOf(p.key.slice(0, -1).replace(/^./, (c) => c.toUpperCase()) as BallSym, 24 + (i % 5) * 48, 46 + Math.floor(i / 5) * 54, p.sticks, 10))
       return svg(parts.map((p) => p.svg).join(''), parts.map((p) => p.html).join(''))
     }
     default:
