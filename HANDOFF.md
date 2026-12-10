@@ -2,6 +2,14 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-09 (mo) H3.forms: the board's spoken line lands with the press again
+
+On `fix/h3-forms` from c4b0727. The release matrix on ae48bde failed `check-mo shots` found block at 390x664, 375x548, 320x568 and 844x340 Full: H3.forms at L3/h2 G3, "sigma 1s, 2 electrons. 2 of 2 placed." 1134 ms before C. e26f731 passed.
+- Cause: not FD16's chip. W6-C's `speak()` in `diagram/board.ts` (w6-code.md item 20) emptied the board's live line (`.mo-say`) and refilled it on the next frame for every line. The tap on σ1s that places F2-4's second electron writes "2 of 2 placed" there and starts H3.forms. The shot guard takes its trigger frame at the tap's release; on e26f731 the line was already in it, and now it arrived a frame later, inside the shot. A debug dump of the guard on both builds (scratch, reverted) showed the line in e26f731's trigger frame and missing from c4b0727's. Desktop passed because the mouse press holds longer than a frame between down and up.
+- Fix: `speakLine` in `diagram/model.ts`, used by the board's `speak`. A new line is written at once, with the move; the same line said again is still emptied and filled on the next frame, so a repeated refusal is heard twice. Three new unit tests in `tests/mo-diagram.test.ts`, red before the helper existed.
+- Checked: see `docs/verified.md` (2026-12-09, H3.forms). M-0051.
+- Next: the lead merges `fix/h3-forms`.
+
 ## 2026-12-09 (mo) F2-6 on a short phone: σ1s and its arrows above the panel again
 
 On `fix/f2-6` from 7f575e8. `check-mo found` F2-6 (H2 and He2 tabs) failed at 375x548 and 320x568, Full and Still, since W6 landed (e26f731 passed).

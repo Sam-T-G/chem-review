@@ -2,6 +2,17 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-09: H3.forms on phones, fix/h3-forms (fixer session, team mo)
+
+On `fix/h3-forms` from c4b0727, served on 5290 through `scripts/lib/browser.mjs --locked`, shared load. Red first: the lead's release log on ae48bde (H3.forms at 390x664, 375x548, 320x568, 844x340 Full) and `check-mo shots 390x664 full --only=found` on c4b0727 (the same row, 1134 ms early); e26f731's build passed that run. The cause was read from a temporary dump of the guard's trigger frame on both builds, reverted before the commit.
+- `CI=true pnpm verify` exit 0.
+- `check-mo shots 1360x840,390x664,320x568,844x340 full,still --only=found`: 196 passed, 0 failed.
+- `check-mo shots 390x664 full` (every block): 77 passed, 0 failed.
+- `check-mo found 320x568,390x664 full,still`: 524 passed, 0 failed.
+- `check-mo found-w6` (its default sizes): 230 passed, 0 failed.
+- `check-mo guided 1360x840,390x664 full,still`: 289 passed, 0 failed; `check-mo free 1360x840,390x664 full,still`: 267 passed, 0 failed (both use the board's live line).
+- Not covered: shots at 375x548 (the found block passes at the three other phone sizes), motion (solo), the screen reader itself.
+
 ## 2026-12-09: F2-6 on a short phone, fix/f2-6 (fixer session, team mo)
 
 On `fix/f2-6` from 7f575e8, served on 5290 through `scripts/lib/browser.mjs --locked`, shared load. Red on 7f575e8 first: the lead's `check-mo found` log (F2-6 H2 and He2 tabs at 375x548 and 320x568, Full and Still, 8 failures), and a probe of the same build at 320x568 Still (σ1s bar at y 400, panel top at 377).

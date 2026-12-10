@@ -13,7 +13,7 @@ import { dockHtml } from './dock'
 import { ARROW_DEFS, orbMarkup, springFrames } from './glyphs'
 import { foldTransform, layout, type Frame, type MoLayout, type OrbitalBox } from './layout'
 import { createLayer, type Layer } from './layer'
-import { bankCue, boardView, demoRound, givenList, seedOf, snapName, whatIfHolds, type BoardView } from './model'
+import { bankCue, boardView, demoRound, givenList, seedOf, snapName, speakLine, whatIfHolds, type BoardView } from './model'
 import { diagramSvg } from './svg'
 import { createSparks } from '../../../kit/sparks-dom'
 import { playSwap, type Swap } from './swap'
@@ -434,14 +434,10 @@ export function createBoard(ctx: PartCtx): BoardApi {
     toast.classList.remove('is-on')
   }
   // ---- end M-FREE
-  // ---- W6-C (w6-code.md item 20): a live line is emptied first and filled on the next frame, so the same refusal said
-  // twice is heard twice (as ui/mount.ts's announce)
+  // ---- W6-C (w6-code.md item 20): the same refusal said twice is heard twice; fix/h3-forms: a new line is written at
+  // once, with the move (model.ts speakLine)
   const liveFrames = new Map<HTMLElement, number>()
-  function speak(el: HTMLElement, text: string) {
-    cancelAnimationFrame(liveFrames.get(el) ?? 0)
-    el.textContent = ''
-    liveFrames.set(el, requestAnimationFrame(() => (el.textContent = text)))
-  }
+  const speak = (el: HTMLElement, text: string) => speakLine(el, text, requestAnimationFrame, cancelAnimationFrame, liveFrames)
   const announce = (text: string) => speak(say, text)
   off.signal.addEventListener('abort', () => liveFrames.forEach((f) => cancelAnimationFrame(f)))
   // ---- end W6-C

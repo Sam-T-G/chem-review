@@ -32,6 +32,25 @@ export type BoardView = {
 const stepGroup = (step: SubStep): MoStep => (step.startsWith('G3c') ? 'G3c' : (step.slice(0, 2) as MoStep))
 const lessonNumber = (id: string | null) => (id && /^L\d+$/.test(id) ? Number(id.slice(1)) : id ? 99 : 0)
 
+/** The board's live line (`.mo-say`, `.mo-shout`). A new line is written at once, in the task of the move that says it,
+ *  so it lands with the press, before any shot the move starts (H3.forms after F2-4's second electron: written a frame
+ *  later it showed inside the shot, 1.1 s before C, check-mo shots on phones). The same line said again is emptied and
+ *  filled on the next frame, so a screen reader hears it twice (W6-C, w6-code.md item 20). `pending` holds each
+ *  element's waiting frame. */
+export function speakLine<E extends { textContent: string | null }>(el: E, text: string, raf: (f: () => void) => number, caf: (id: number) => void, pending: Map<E, number>): void {
+  caf(pending.get(el) ?? 0)
+  pending.delete(el)
+  if (el.textContent !== text) {
+    el.textContent = text
+    return
+  }
+  el.textContent = ''
+  pending.set(el, raf(() => {
+    pending.delete(el)
+    el.textContent = text
+  }))
+}
+
 /** W6-fix: free build's what-if switch, turned on at species `onKey`, still holds at `key` when both are the same
  *  element: a charge step (O2 to O2+) keeps it, another element or no species turns it off. */
 export function whatIfHolds(onKey: string | null, key: string | null): boolean {

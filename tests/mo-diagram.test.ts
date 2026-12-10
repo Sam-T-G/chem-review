@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { diagram, levelText, orderFor, type Diagram, type LevelId, type MoAtom, type MoOrder, type OrbitalKey } from '../src/chem/mo'
 import { foldCss, foldPartCss, foldTransform, layout, miniLayout, ORDER_BOX_EDGE, ORDER_BOX_RADIUS, type Box, type Frame, type MoLayout, type OrbitalBox } from '../src/modules/mo/diagram/layout'
 import { diagramSvg, miniSvg } from '../src/modules/mo/diagram/svg'
-import { answerSet, boardView, demoRound, givenList, whatIfHolds } from '../src/modules/mo/diagram/model'
+import { answerSet, boardView, demoRound, givenList, speakLine, whatIfHolds } from '../src/modules/mo/diagram/model'
 import { miniPicks } from '../src/modules/mo/diagram/mini'
 import { createPairView, PAIR, PAIR_LOOK, sticksFor } from '../src/modules/mo/diagram/pairview'
 import { skipTimes, snapOvershoot, swapTimes } from '../src/modules/mo/diagram/swap'
@@ -1221,3 +1221,39 @@ describe('W6-fix: the what-if switch holds across a charge step, not across elem
   })
 })
 // ---- end W6-fix
+
+// ---- fix/h3-forms: the board's live line
+describe('speakLine: the board says a new line at once and a repeated line on the next frame', () => {
+  const rig = () => {
+    const queue = new Map<number, () => void>()
+    let id = 0
+    const raf = (f: () => void) => (queue.set(++id, f), id)
+    const caf = (n: number) => void queue.delete(n)
+    const flush = () => { const fs = [...queue.values()]; queue.clear(); fs.forEach((f) => f()) }
+    return { el: { textContent: '' as string | null }, pending: new Map<{ textContent: string | null }, number>(), raf, caf, flush, queue }
+  }
+  it('writes a new line in the same task as the move, so it lands with the press and before any shot it starts (H3.forms)', () => {
+    const r = rig()
+    speakLine(r.el, 'sigma 1s, 2 electrons. 2 of 2 placed.', r.raf, r.caf, r.pending)
+    expect(r.el.textContent).toBe('sigma 1s, 2 electrons. 2 of 2 placed.')
+    expect(r.queue.size).toBe(0)
+  })
+  it('empties a repeated line and fills it on the next frame, so the same refusal said twice is heard twice (W6-C item 20)', () => {
+    const r = rig()
+    speakLine(r.el, 'The bank is empty.', r.raf, r.caf, r.pending)
+    speakLine(r.el, 'The bank is empty.', r.raf, r.caf, r.pending)
+    expect(r.el.textContent).toBe('')
+    r.flush()
+    expect(r.el.textContent).toBe('The bank is empty.')
+  })
+  it('a new line cancels a repeat still waiting for its frame', () => {
+    const r = rig()
+    speakLine(r.el, 'a', r.raf, r.caf, r.pending)
+    speakLine(r.el, 'a', r.raf, r.caf, r.pending)
+    speakLine(r.el, 'b', r.raf, r.caf, r.pending)
+    expect(r.el.textContent).toBe('b')
+    r.flush()
+    expect(r.el.textContent).toBe('b')
+  })
+})
+// ---- end fix/h3-forms

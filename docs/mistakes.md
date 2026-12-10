@@ -351,3 +351,10 @@ What went wrong, what it cost, and the rule or check that catches it next time. 
 - What happened: FD16 added "Electrons placed" to F2-6's strip and let the strip wrap. On a phone each chip took its own row, the head grew by 48 px, and the diagram's size, set from a fixed head height, stayed the same, so σ1s, its label and its arrows went under the panel. FD16's own rows ran in `found-w6`, which does not measure the diagram; `found` at the short phones was not run before the landing.
 - Cost: a regression on the live site and one fix round.
 - Prevention: the strip's chips pair up on two rows on an upright phone (`mo.css`, after the FD16 rules). A change to anything above F2-6's diagram runs `check-mo found` at 375x548 and 320x568, where the F2-6 rows measure σ1s against the panel's top edge.
+
+## M-0051 The board's spoken line moved a frame late and landed inside H3.forms, before its C
+
+- Date: 2026-12-09. Team: mo (W6-C). Found by the lead's release matrix on ae48bde: `check-mo shots` found block, "H3.forms at L3/h2 G3: no payoff piece before C ("sigma 1s, 2 electrons. 2 of 2 placed." 1134 ms early)" at 390x664, 375x548, 320x568 and 844x340 Full; e26f731 passed.
+- What happened: W6-C (w6-code.md item 20) made the board's live line (`.mo-say`, a payoff piece for the shot guard) empty itself and fill on the next frame every time, so a repeated refusal is heard twice. F2-4's second electron writes "2 of 2 placed" there and starts H3.forms; written a frame later, the line was no longer in the page at the release of the tap that started the shot, so it showed inside the shot, a second before C. On e26f731 it was written with the move and already there at the release.
+- Cost: four failing release rows and one fix round.
+- Prevention: `speakLine` (`diagram/model.ts`) writes a new line at once and keeps the empty-then-fill only for the same line said again; `tests/mo-diagram.test.ts` (fix/h3-forms) holds both. A change to when a live line is written runs `check-mo shots` at a phone size: the found block's H3.forms row catches a line that lands inside the shot.
