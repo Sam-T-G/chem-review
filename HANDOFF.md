@@ -21,6 +21,13 @@ On `rethink/r1` from c4b0727, package R1 of `plan/rethink/DIRECTION.md` §6 (Sam
 - Checked: see `docs/verified.md` (2026-12-10, MO rethink R1).
 - Asks: R2 mounts the tray and sky, adds Lite's sky pause through `motion.ts`'s wind-down (R1 added Still only), and measures the mounted tray's taper against a Lewis screenshot (`farNearRatio` computes 0.880 for a tray 79% of its stage, DIRECTION says 0.875 was measured). The lead: ghost's 390x664 free path stops with "free build has 2 atoms after three drags, not 3" on c4b0727 and on R1 alike (a path problem, not a ghost failure); snap-dom's 390x844 water path failed once on c4b0727 (`#mb-total` not found in 3.2 s) and passed on R1 twice.
 - Next: the lead merges `rethink/r1`; R2, R3 and R4 branch from it.
+## 2026-12-09 (mo) H3.forms: the board's spoken line lands with the press again
+
+On `fix/h3-forms` from c4b0727. The release matrix on ae48bde failed `check-mo shots` found block at 390x664, 375x548, 320x568 and 844x340 Full: H3.forms at L3/h2 G3, "sigma 1s, 2 electrons. 2 of 2 placed." 1134 ms before C. e26f731 passed.
+- Cause: not FD16's chip. W6-C's `speak()` in `diagram/board.ts` (w6-code.md item 20) emptied the board's live line (`.mo-say`) and refilled it on the next frame for every line. The tap on σ1s that places F2-4's second electron writes "2 of 2 placed" there and starts H3.forms. The shot guard takes its trigger frame at the tap's release; on e26f731 the line was already in it, and now it arrived a frame later, inside the shot. A debug dump of the guard on both builds (scratch, reverted) showed the line in e26f731's trigger frame and missing from c4b0727's. Desktop passed because the mouse press holds longer than a frame between down and up.
+- Fix: `speakLine` in `diagram/model.ts`, used by the board's `speak`. A new line is written at once, with the move; the same line said again is still emptied and filled on the next frame, so a repeated refusal is heard twice. Three new unit tests in `tests/mo-diagram.test.ts`, red before the helper existed.
+- Checked: see `docs/verified.md` (2026-12-09, H3.forms). M-0051.
+- Next: the lead merges `fix/h3-forms`.
 
 ## 2026-12-09 (mo) F2-6 on a short phone: σ1s and its arrows above the panel again
 
