@@ -37,6 +37,16 @@ export const color = {
   // soft clouds of color that drift behind the board
   skyRose: '#ffd6e6',
   skyBlue: '#cbd9ff',
+  // the far corner of the page background (the Lewis .mb gradient's last stop, styles.css)
+  skyDeep: '#e1e6ff',
+  // The board's tray, copied from the Lewis 3D tray in src/modules/lewis/scene.ts (MO rethink R1,
+  // plan/rethink/DIRECTION.md §3.1): slab 0x8fcdb0, raised rim 0xb4e2cc, floor #d3eede, the floor's dots
+  // rgba(88, 168, 134, 0.42) and its inner shadow rgba(60, 130, 100, …). The CSS tray is .mb-tray3d in kit.css.
+  traySlab: '#8fcdb0',
+  trayRim: '#b4e2cc',
+  trayFloor: '#d3eede',
+  trayDot: '#58a886',
+  trayShade: '#3c8264',
   // The two signs of a wave or an orbital lobe, for the MO module (DESIGN-SPEC §2.1). Never used on the
   // diagram, chips or anything that is not a wave or a lobe. Plum for + and amber for −: the lead's pick under Sam's
   // 2026-11-30 delegation (D-0048); tests/theme-colors.test.ts pins them and the bars below.
@@ -72,7 +82,10 @@ export const font = {
  */
 export const motion = {
   /** Durations in ms. */
-  t: { press: 120, quick: 180, fade: 200, nudge: 240, slide: 260, pop: 360, enter: 400, celebrate: 520, move: 600, confetti: 1300 },
+  // pivot: the board's turn between the atom view and the diagram view (MO rethink M1), Lewis's lift time:
+  // scene.ts moves the lift at `speed = 1 / 1.25` per second, eased in and out (its `ease`, the cubic that
+  // ease.move draws in CSS)
+  t: { press: 120, quick: 180, fade: 200, nudge: 240, slide: 260, pop: 360, enter: 400, celebrate: 520, move: 600, pivot: 1250, confetti: 1300 },
   ease: {
     ease: 'cubic-bezier(0.2, 0.7, 0.2, 1)', // arrivals, slides that end at rest, dims, settles
     spring: 'cubic-bezier(0.34, 1.56, 0.64, 1)', // pops, chips, payoffs, about 10% overshoot

@@ -3,7 +3,7 @@
 The one place where colors, radii, spacing and font names are defined, for the native shell and the web modules.
 
 ## Files
-- `tokens.ts`: `color` (with the six `phase*` colors, plum for + and amber for −, D-0048), `radius`, `space`, `font`, `motion` (DESIGN-SPEC §2.4), and `cssVars()`, which hands the colors and the `--t-*`, `--ease-*`, `--st-*` motion keys to web modules as CSS variables. `tests/kit-motion.test.ts` checks each motion key against its Lewis source.
+- `tokens.ts`: `color` (with the six `phase*` colors, plum for + and amber for −, D-0048; `skyDeep` and the five `tray*` colors, copied from the Lewis page gradient and 3D tray in the MO rethink R1), `radius`, `space`, `font`, `motion` (DESIGN-SPEC §2.4, and `t.pivot`, Lewis's 1.25 s lift, from R1), and `cssVars()`, which hands the colors and the `--t-*`, `--ease-*`, `--st-*` motion keys to web modules as CSS variables. `tests/kit-motion.test.ts` checks each motion key against its Lewis source.
 - `balls.ts`: the element ball colors and their label ink (`BALL`, keyed by `BallSym`), the faces' patch color (`faceColor`) and `ballStyle`, for the 3D board, the panels and the shell's atoms. He, Li and Ne have their own colors (D-0048) and `BALL_PLACEHOLDER` is empty; `tests/kit-balls.test.ts` checks the table and `tests/theme-colors.test.ts` the D-0048 colors and their contrast and color-difference bars.
 
 ## Read first

@@ -2,6 +2,18 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-10: MO rethink R1, the Lewis stage in the kit (builder session, team design)
+
+On `rethink/r1` from c4b0727. Baseline: c4b0727 built into scratch (`dist-before`), served on 5293 (5292 for the baseline takes); R1 built and served on 5292. Every browser run through `scripts/lib/browser.mjs --locked`, at shared load (load average 54 to 193 over the runs; other sessions' W6 and f2-6 runs at the same time). Logs in the R1 scratch folder.
+- Unit: `pnpm exec vitest run kit-tray kit-motion css-scope theme-colors kit-termcard mo-color` 151 passed; `pnpm typecheck`, `pnpm lint` clean; full `vitest run` 3552 passed (inside verify).
+- Ghost: `check-ghost.mjs take` on c4b0727 and on R1, each 197 copies, 0 failures, 1 path problem (390x664 free: 2 atoms after three drags, on both builds); `check-ghost.mjs diff` 11 files, 0 differences.
+- snap-dom: desktop pair taken back to back with nothing else running, `diff --allow root-vars` 0 differences over 14 screens (without the allowance 14, one per screen: the new token variables on the root's inline style). First pair (desktop and 390x844): the same, plus the pointing hand's `is-on` on 1360x840 methane-orbitals (ui.ts holds the hand back while the board moves; gone in the quiet pair) and 390x844 water-polar-term missing from the c4b0727 take (a path failure there).
+- Byte check: screenshots of `/lewis`, `/shapes`, `/exercises` at 1360x840 and 390x844, reduced motion, and a hash of every `.mb` element's class, box, background, font size and shadow: the same hash on c4b0727 and R1 for all six.
+- Lewis suites on R1: check-board desktop 165/0, phone 162/0; check-exercise desktop 99/0, phone 99/0; check-shapes phone 163/0, desktop 179/0 on the quiet rerun (the first, at load about 190, stopped at question 13 on a 30 s scrollIntoView timeout; c4b0727 195/0 on its rerun; the count depends on the dealt deck); check-browser phone 1530/0, desktop BROWSER_DESKTOP.
+- MO still loads: `check-mo.mjs desktop` 33/0, `phone` 217/0 (default sizes and tiers).
+- Looked at: the R1 Lewis screens above beside c4b0727's; the CSS tray in a harness page (real kit.css, cssVars(), trayHtml(), skyHtml({ page: true })) at 1360x840 in the atom view, the diagram view and Still, beside `d-extras-lewis-g1`. The atom view's far edge drew at about 0.89 of the near edge; the Lewis shot reads about 0.90.
+- Not covered: the tray mounted in MO (R2), Lite, a real phone, 844x340 and 320x568 for the Lewis suites.
+
 ## 2026-12-09: F2-6 on a short phone, fix/f2-6 (fixer session, team mo)
 
 On `fix/f2-6` from 7f575e8, served on 5290 through `scripts/lib/browser.mjs --locked`, shared load. Red on 7f575e8 first: the lead's `check-mo found` log (F2-6 H2 and He2 tabs at 375x548 and 320x568, Full and Still, 8 failures), and a probe of the same build at 320x568 Still (σ1s bar at y 400, panel top at 377).

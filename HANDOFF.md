@@ -2,6 +2,26 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-10 (lead) Paused for the move to the cloud: start at docs/mo-rethink/CLOUD-HANDOFF.md
+
+Sam paused every local agent on 2026-12-10 ("pause all and commit to th repo with a full handoff of where every agent is i want to move this to the cloud"). None is running.
+- Live: `main` at 88f8b74 on https://sam-t-g.github.io/chem-review, the MO card open; the release matrix on it is green apart from rows the pre-W6 base also fails.
+- This branch, `rethink/r1`, holds R1 of the MO redesign (the entry below) as work in progress, plus the approved direction and mockup in `docs/mo-rethink/`. `pnpm verify` passes here (3552 tests). Two desktop Lewis checks still need one quiet re-run before R1 lands.
+- `docs/mo-rethink/CLOUD-HANDOFF.md` has the state of every agent and branch, Sam's rulings word for word, his voice and app-design rules from his machine, how the lead lands and deploys, the check tooling's traps, and the open debt.
+- Next: settle R1's two desktop rows, land R1 on `main`, run R2, R3 and R4 in parallel per `docs/mo-rethink/DIRECTION.md` §6, merge, run the full matrix, and deploy once it is all green (Sam, 2026-12-10: "keep going, deploy the redesign when it's all green").
+
+## 2026-12-10 (design) MO rethink R1: the Lewis stage in the kit, the CSS tray, the sky for a module page
+
+On `rethink/r1` from c4b0727, package R1 of `plan/rethink/DIRECTION.md` §6 (Sam's direction, 2026-12-09, "Tilt + turn (Recommended)"). Reviewer: lewis (and mo for the API). Nothing a student sees changes in Lewis, Shapes, the exercises or MO.
+- Moved from `src/modules/lewis/styles.css` to `src/kit/kit.css` as `.kit` rules with the same names and weights, after every other kit rule: `.mb-back`, `.mb-modes` and `.mb-views` (their rules share selectors), `.mb-center`, `.mb-ledger`, `.mb-tile*`, `.mb-checkbar`, `.mb-chk*`, `.mb-bead`, `.mb-panel`, `.mb-head` (with `:focus-visible`), `.mb-bubbles`, `.mb-formula*`, `.mb-name`, `.mb-crew`, `.mb-rail*`, `.mb-scroll`, `.mb-title`, `.mb-body`, `.mb-foot` (with the Hint bulb), and the keyframes `mb-hop`, `mb-yes`, `mb-tick`, `mb-bob`, `mb-sway`, `mb-glow`, `mb-tip`; their 560 px and 430 px container rules and 880 px phone rules move with them. `.mb .mb-tile.is-new, .mb .mb-dock .is-new` is split: the tile half moved. Kept in Lewis: where the counter sits under the Lewis top bar (`.mb-center { top }`), `.mb-head .mb-change`, `.mb-top .mb-modes` and the view switch's own narrow rules.
+- New `src/kit/tray.ts` and `.mb-tray3d` rules: the Lewis 3D tray in CSS (slab, raised rim, dotted floor), the atom view (scene.ts tilt 0.34 rad, scale 0.9) and the diagram view (transform `none`, dots at 0.28), the camera at 1.866 times the stage's height (fov 30). No animation of its own.
+- `src/kit/sky.ts`: `skyHtml({ page: true })` paints the page gradient; `.kit.fx-still` stops the clouds and hides the bubbles. Lewis's `skyHtml()` markup is unchanged (tested).
+- Tokens: `skyDeep`, `traySlab`, `trayRim`, `trayFloor`, `trayDot`, `trayShade` (from the Lewis gradient and scene.ts) and `motion.t.pivot` 1250 (scene.ts lift `1 / 1.25`).
+- Tests: new `tests/kit-tray.test.ts`. `tests/kit-motion.test.ts`: three reads follow the moved rules to kit.css (`.mb-tile-v b` mb-tick 0.36s, `@keyframes mb-hop`, the tab press 0.94 now read as `.kit .mb-views`; values unchanged), a pivot row against scene.ts, and `pivot: 1250` added to the §2.4 list with DIRECTION's citation. No row loosened.
+- Checked: see `docs/verified.md` (2026-12-10, MO rethink R1).
+- Asks: R2 mounts the tray and sky, adds Lite's sky pause through `motion.ts`'s wind-down (R1 added Still only), and measures the mounted tray's taper against a Lewis screenshot (`farNearRatio` computes 0.880 for a tray 79% of its stage, DIRECTION says 0.875 was measured). The lead: ghost's 390x664 free path stops with "free build has 2 atoms after three drags, not 3" on c4b0727 and on R1 alike (a path problem, not a ghost failure); snap-dom's 390x844 water path failed once on c4b0727 (`#mb-total` not found in 3.2 s) and passed on R1 twice.
+- Next: the lead merges `rethink/r1`; R2, R3 and R4 branch from it.
+
 ## 2026-12-09 (mo) F2-6 on a short phone: σ1s and its arrows above the panel again
 
 On `fix/f2-6` from 7f575e8. `check-mo found` F2-6 (H2 and He2 tabs) failed at 375x548 and 320x568, Full and Still, since W6 landed (e26f731 passed).

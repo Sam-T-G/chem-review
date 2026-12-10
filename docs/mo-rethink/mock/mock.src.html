@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MO rethink: proposed look and motion (mock)</title>
+<style>
+@font-face { font-family: 'Nunito Variable'; font-weight: 200 1000; font-display: block; src: url(data:font/woff2;base64,%%NUNITO%%) format('woff2'); }
+@font-face { font-family: 'Fredoka Variable'; font-weight: 300 700; font-display: block; src: url(data:font/woff2;base64,%%FREDOKA%%) format('woff2'); }
+
+/* ---- the app's tokens (src/theme/tokens.ts at 7f575e8), written the way cssVars() writes them */
+:root {
+  --sky: #e9e7ff; --sky-2: #f7eaf5; --paper: #fffdfb; --tint: #f4f1ff; --tint-2: #e6e1fa;
+  --ink: #3a3358; --ink-2: #5f577f; --ink-dim: #9a93b8; --grape: #7467c2; --grape-deep: #5a4daa;
+  --butter: #ffd15c; --butter-soft: #fff1c4; --butter-line: #f3da8c; --butter-deep: #8a5a00;
+  --mint: #cfebdb; --mint-soft: #e6f6ed; --mint-line: #bfe3cf; --mint-deep: #256b48;
+  --straw: #ff8fa3; --straw-soft: #fff0f2; --straw-deep: #b9324f; --blue-deep: #2f4fb0;
+  --grape-lip: #40357f; --paper-lip: #d5cdf0; --butter-lip: #e3b63c; --mint-lip: #9bd0b4;
+  --sky-rose: #ffd6e6; --sky-blue: #cbd9ff;
+  /* proposed new tokens: the Lewis tray's colors, today written as numbers in src/modules/lewis/scene.ts (rim 0xb4e2cc, slab 0x8fcdb0, floor #d3eede) */
+  --tray-rim: #b4e2cc; --tray-slab: #8fcdb0; --tray-floor: #d3eede;
+  --t-press: 120ms; --t-quick: 180ms; --t-fade: 200ms; --t-slide: 260ms; --t-pop: 360ms; --t-enter: 400ms; --t-celebrate: 520ms; --t-move: 600ms;
+  --ease-ease: cubic-bezier(0.2, 0.7, 0.2, 1); --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); --ease-move: cubic-bezier(0.65, 0, 0.35, 1); --ease-fall: cubic-bezier(0.5, 0, 0.9, 0.5); --ease-ripple: cubic-bezier(0.33, 1, 0.68, 1);
+  --st-item: 60ms; --st-fly: 80ms; --st-cheer: 90ms;
+  /* proposed: the pivot takes Lewis's lift time (scene.ts: speed 1 / 1.25 s, eased in and out) */
+  --mo-pivot: 1250ms; --mo-tilt: 19.5deg;
+  --font: 'Nunito Variable', ui-rounded, system-ui, sans-serif;
+  --display: 'Fredoka Variable', 'Nunito Variable', ui-rounded, system-ui, sans-serif;
+  --r-s: 12px; --r-m: 18px; --r-l: 30px; --lip: 4px;
+  --shadow-lift: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 16px 36px -14px rgba(74, 58, 140, 0.5);
+  --drop: 0 14px 22px -14px rgba(74, 58, 140, 0.6);
+}
+
+/* ---- the page that holds the mock (not part of the app) */
+* { box-sizing: border-box; }
+body { margin: 0; background: #2b2640; color: #f4f1ff; font-family: var(--font); }
+.page-top { position: relative; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 12px 22px; background: #2b2640ee; backdrop-filter: blur(6px); }
+.page-top h1 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 20px; }
+.page-top p { margin: 0; font-size: 14px; color: #cfc9ea; max-width: 70ch; }
+.tiers { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: #3d3659; }
+.tiers button, .replay { border: 0; border-radius: 999px; padding: 7px 14px; font: 600 14px var(--display); color: #e6e1fa; background: none; cursor: pointer; }
+.tiers button[aria-pressed='true'] { background: var(--grape-deep); color: #fff; }
+.replay { background: #3d3659; }
+.shot { padding: 18px 22px 28px; }
+.shot h2 { margin: 0 0 4px; font-family: var(--display); font-weight: 600; font-size: 19px; }
+.shot .beats { margin: 0 0 12px; padding: 0; list-style: none; font-size: 13.5px; color: #cfc9ea; display: grid; gap: 2px; }
+.shot .beats b { color: #fff; font-weight: 700; }
+.frames { display: flex; gap: 22px; align-items: flex-start; flex-wrap: wrap; }
+.fbox { position: relative; flex: none; overflow: hidden; border-radius: 10px; box-shadow: 0 10px 30px -10px #000a; }
+.fbox > .app { position: absolute; left: 0; top: 0; transform-origin: 0 0; scale: var(--s, 0.6); }
+.fbox.d { width: calc(1360px * var(--s, 0.6)); height: calc(840px * var(--s, 0.6)); }
+.fbox.p { width: calc(390px * var(--s, 0.6)); height: calc(844px * var(--s, 0.6)); }
+.fbox.l { width: calc(844px * var(--s, 0.6)); height: calc(340px * var(--s, 0.6)); }
+.cap { margin: 6px 0 0; font-size: 12.5px; color: #a9a2c9; }
+
+/* =====================================================================================
+   THE APP (proposed). Desktop frame 1360 x 840, phone frame 390 x 844.
+   ===================================================================================== */
+.app { position: relative; overflow: hidden; color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.45;
+  background: radial-gradient(120% 90% at 18% 0%, var(--sky-2) 0%, var(--sky) 55%, #e1e6ff 100%); }
+.app.d { width: 1360px; height: 840px; }
+.app.p { width: 390px; height: 844px; }
+.app sub, .app sup { font-size: 0.62em; line-height: 0; }
+
+/* sky: the kit's skyHtml() (src/kit/sky.ts, .mb-sky in kit.css), which MO does not load today */
+.sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; container-type: size; }
+.sky i { position: absolute; border-radius: 50%; }
+.blob { filter: blur(56px); opacity: 0.7; animation: drift 28s ease-in-out infinite alternate; }
+.blob:nth-child(1) { width: 46%; aspect-ratio: 1; left: -10%; top: -22%; background: var(--sky-rose); }
+.blob:nth-child(2) { width: 52%; aspect-ratio: 1; right: -14%; bottom: -30%; background: var(--sky-blue); animation-duration: 34s; animation-direction: alternate-reverse; }
+.blob:nth-child(3) { width: 30%; aspect-ratio: 1; left: 42%; top: 30%; background: var(--butter-soft); opacity: 0.55; animation-duration: 40s; }
+@keyframes drift { from { translate: -4% -3%; scale: 1; } to { translate: 9% 7%; scale: 1.14; } }
+.bub { bottom: -40px; width: var(--d); height: var(--d); left: var(--x); opacity: 0;
+  background: radial-gradient(circle at 32% 30%, rgba(255,255,255,.85) 0 14%, rgba(255,255,255,.16) 30%); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.6);
+  animation: float var(--t) linear infinite; animation-delay: var(--w); }
+@keyframes float { 0% { translate: 0 0; opacity: 0; } 8% { opacity: .8; } 50% { translate: 26px -52cqh; } 92% { opacity: .8; } 100% { translate: -12px -108cqh; opacity: 0; } }
+
+/* top bar: Lewis's floating back pill and tab switch (.mb-back, .mb-modes), no strip */
+.topbar { position: absolute; z-index: 5; display: flex; align-items: center; gap: 12px; }
+.app.d .topbar { left: 16px; top: 14px; width: calc(1360px - 440px - 32px); justify-content: space-between; }
+.app.p .topbar { left: 12px; right: 12px; top: 10px; }
+.back { display: inline-flex; align-items: center; gap: 4px; height: 44px; padding: 0 15px 0 9px; border-radius: 999px; background: var(--paper); box-shadow: 0 var(--lip) 0 var(--paper-lip), var(--drop); font: 600 15.5px var(--display); white-space: nowrap; }
+.back svg { width: 18px; height: 18px; fill: none; stroke: var(--grape-deep); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.app.p .back { width: 44px; padding: 0; justify-content: center; flex: none; }
+.app.p .back span { display: none; }
+.modes { display: inline-flex; padding: 4px; gap: 2px; border-radius: 999px; background: var(--paper); box-shadow: 0 var(--lip) 0 var(--paper-lip), var(--drop); }
+.modes span { height: 36px; display: grid; place-items: center; padding: 0 15px; border-radius: 999px; font: 600 15px var(--display); color: var(--ink-2); white-space: nowrap; }
+.modes span.on { background: var(--grape-deep); color: #fff; box-shadow: inset 0 -3px 0 var(--grape-lip); }
+.app.p .modes { flex: 1; justify-content: space-between; }
+.app.p .modes span { padding: 0 9px; font-size: 14px; }
+
+/* readouts over the board: Lewis's counter tiles (.mb-tile, first one butter) and its strip of checks (.mb-checkbar, .mb-chk) */
+.center { position: absolute; z-index: 4; display: grid; justify-items: center; gap: 8px; translate: -50% 0; }
+.app.d .center { left: 466px; top: 66px; }
+.app.p .center { left: 195px; top: 62px; gap: 6px; }
+.ledger { display: flex; gap: 7px; }
+.tile { padding: 7px 14px 8px; border-radius: var(--r-m); background: var(--paper); box-shadow: 0 var(--lip) 0 var(--paper-lip), var(--drop); font: 600 16px/1.2 var(--display); white-space: nowrap; }
+.tile:first-child { background: var(--butter-soft); box-shadow: 0 var(--lip) 0 var(--butter-lip), var(--drop); }
+.app.p .tile { padding: 4px 10px 5px; font-size: 13.5px; border-radius: 12px; }
+.checks { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.chk { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 3px 12px 3px 4px; border-radius: 999px; background: var(--paper); color: var(--ink-2); box-shadow: 0 3px 0 var(--paper-lip), 0 8px 14px -10px rgba(74,58,140,.6); font-size: 13.5px; font-weight: 800; white-space: nowrap; }
+.chk i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--tint-2); font-style: normal; }
+.chk b { font-family: var(--display); font-weight: 600; color: var(--ink); }
+.chk.ok { background: var(--mint-soft); color: var(--mint-deep); box-shadow: 0 3px 0 var(--mint-lip); }
+.chk.ok i { background: var(--mint-deep); box-shadow: none; }
+.chk.ok i::after { content: ''; width: 9px; height: 5px; margin-top: -2px; border: 2.4px solid #fff; border-top: 0; border-right: 0; rotate: -45deg; }
+.chk.masked { background: var(--paper); border: 1.5px dashed var(--ink-dim); box-shadow: none; }
+.app.p .chk { min-height: 26px; padding: 2px 9px 2px 3px; font-size: 12px; }
+.app.p .chk i { width: 18px; height: 18px; }
+
+/* ---- the board: a CSS copy of the Lewis tray (scene.ts: slab, raised rim, mint floor with one dot per unit),
+        under a perspective that matches the Lewis camera (fov 30, so perspective = 1.87 x the board's height) */
+.board { position: absolute; z-index: 2; perspective: var(--persp); perspective-origin: 50% 40%; }
+.app.d .board { left: 26px; top: 150px; width: 880px; height: 600px; --persp: 1120px; }
+.app.p .board { left: 12px; top: 112px; width: 366px; height: 346px; --persp: 650px; }
+.tray { position: absolute; inset: 0; transform-style: preserve-3d; transform-origin: 50% 60%; transform: rotateX(var(--tilt, 0deg)) scale(var(--zoom, 1)); }
+/* the atom view: Lewis tilt, and the camera backs off so the near edge stays on screen */
+.atomview .tray { --zoom: 0.9; }
+.slab { position: absolute; inset: 0; border-radius: 36px; background: var(--tray-slab); transform: translateZ(-14px); box-shadow: 0 26px 40px -18px rgba(74,58,140,.55); }
+.rim { position: absolute; inset: 0; border-radius: 36px; background: linear-gradient(180deg, #d9f3e6, var(--tray-rim)); box-shadow: inset 0 2px 0 rgba(255,255,255,.8), 0 7px 0 var(--tray-slab); }
+.floor { position: absolute; inset: 16px; border-radius: 26px; overflow: hidden;
+  background:
+    radial-gradient(circle, rgba(88,168,134,.42) 0 2.6px, transparent 3.2px) 0 0 / 48px 48px,
+    radial-gradient(75% 75% at 28% 22%, rgba(255,255,255,.55), rgba(255,255,255,.12) 50%, rgba(120,190,160,.22)),
+    var(--tray-floor);
+  box-shadow: inset 0 10px 18px -10px rgba(60,130,100,.35), inset 0 -6px 14px -10px rgba(60,130,100,.3); }
+.app.p .slab, .app.p .rim { border-radius: 26px; }
+.app.p .floor { inset: 10px; border-radius: 18px; background-size: 30px 30px, auto, auto; }
+/* in the diagram view the dots go quiet so they never read as part of the diagram */
+.floor .quiet { position: absolute; inset: 0; background: var(--tray-floor); opacity: 0; }
+.dia .floor .quiet { opacity: 0.72; }
+.stage { position: absolute; left: 16px; top: 16px; }
+.app.p .stage { left: 10px; top: 10px; }
+.stage svg { position: absolute; inset: 0; overflow: visible; }
+
+/* the energy diagram, drawn by the script below from one geometry per size */
+.ln { stroke: var(--ink); stroke-linecap: round; }
+.lip { stroke: var(--mint-lip); stroke-linecap: round; }
+.dash { stroke: var(--ink-2); stroke-opacity: .8; stroke-dasharray: 6 5; fill: none; }
+.app.p .dash { stroke-dasharray: 4 4; }
+.lbl { fill: var(--ink); font-family: var(--display); font-weight: 600; }
+.lbl .ix { fill: var(--ink-2); }
+.aolbl { fill: var(--ink-2); font: 700 12px var(--font); }
+.axis { stroke: var(--ink-2); stroke-width: 2; }
+.axlbl { fill: var(--ink-2); font: 500 12px var(--display); }
+.obox { fill: var(--butter-soft); fill-opacity: .7; stroke: var(--ink-2); stroke-opacity: .75; stroke-width: 1.75; stroke-dasharray: .1 3.5; stroke-linecap: round; }
+.e .body { stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
+.e.ghost .body { fill: none; stroke: var(--ink-2); stroke-opacity: .55; }
+.glow ellipse { fill: var(--butter-soft); }
+.glow { animation: glowp 2.4s ease-in-out infinite; }
+@keyframes glowp { 0%, 100% { opacity: .25; } 50% { opacity: .6; } }
+
+/* faced atoms: the kit's .mb-ball (kit.css), with the Lewis bob */
+.atom { position: absolute; left: 0; top: 0; width: var(--sz); height: var(--sz); margin: calc(var(--sz) / -2) 0 0 calc(var(--sz) / -2); }
+.ball { position: relative; width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; font: 600 calc(var(--sz) * .37) var(--display); background: radial-gradient(circle at 34% 30%, #ffd0d9, var(--o) 58%); color: #3a2440;
+  box-shadow: inset -5px -7px 10px -4px rgba(58,51,88,.22), inset 4px 5px 8px -3px rgba(255,255,255,.75), 0 0 0 2px var(--ink); }
+.ball > b { font-weight: inherit; translate: 0 calc(var(--sz) * .17); line-height: 1; }
+.eyes { position: absolute; left: 50%; top: 14.5%; width: 56%; height: 27%; translate: -50% 0; display: flex; justify-content: center; align-items: center; gap: 13%; border-radius: 44% / 50%; background: rgba(255,255,255,.72); }
+.eyes::before, .eyes::after { content: ''; width: 16.5%; height: 70%; border-radius: 999px; background: var(--ink); animation: blink 5.4s infinite; }
+@keyframes blink { 0%, 94%, 100% { scale: 1 1; } 97% { scale: 1 .12; } }
+.atom .shadow { position: absolute; left: 50%; top: 100%; width: 120%; height: 22%; translate: -50% -30%; border-radius: 50%; background: radial-gradient(closest-side, rgba(58,51,88,.32), transparent); }
+.atom .bob { width: 100%; height: 100%; animation: bob 3.2s ease-in-out infinite; animation-delay: var(--bd, 0s); }
+@keyframes bob { 50% { translate: 0 -4px; } }
+.O { --o: #ff8fa3; }
+.H { --o: #fff6e6; }
+.H .ball { background: radial-gradient(circle at 34% 30%, #fff, var(--o) 60%); color: var(--ink); }
+.He { --o: #9bd6f3; }
+.He .ball { background: radial-gradient(circle at 34% 30%, #e2f5ff, var(--o) 60%); color: #224759; }
+.stick { position: absolute; height: 7px; border-radius: 4px; background: var(--grape); box-shadow: 0 2px 0 var(--grape-lip); }
+
+/* dock: bank and buttons, centered under the board like Lewis's bottom switch */
+.dock { position: absolute; z-index: 4; display: flex; gap: 8px; align-items: center; }
+.app.d .dock { left: 466px; top: 770px; translate: -50% 0; }
+.app.p .dock { left: 12px; right: 12px; top: 466px; justify-content: space-between; }
+.bank { display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 14px 0 10px; border-radius: var(--r-m); background: var(--paper); box-shadow: 0 var(--lip) 0 var(--paper-lip), var(--drop); }
+.bank .balls { display: flex; gap: 4px; }
+.bead { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #fff, var(--butter) 55%, var(--butter-lip)); box-shadow: 0 0 0 2px var(--ink); }
+.bead.used { background: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink-dim) 40%, transparent); }
+.bank span { font: 600 15px var(--display); color: var(--ink-2); white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 16px; border-radius: 999px; font: 600 15.5px var(--display); white-space: nowrap; }
+.btn.soft { background: var(--tint); color: var(--grape-deep); box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 1.5px var(--tint-2); }
+.btn.quiet { background: var(--paper); color: var(--ink-2); box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 1.5px var(--tint-2); }
+.btn.main { position: relative; overflow: hidden; min-height: 52px; background: var(--grape-deep); color: #fff; font-size: 17.5px; box-shadow: 0 var(--lip) 0 var(--grape-lip), 0 16px 22px -14px rgba(74,58,140,.9); }
+.btn.main.off { background: var(--tint-2); color: var(--ink-dim); box-shadow: 0 var(--lip) 0 var(--paper-lip); }
+.btn.main:not(.off)::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 44px; background: linear-gradient(100deg, transparent, rgba(255,255,255,.34), transparent); translate: -60px 0; animation: shine 4.6s ease-in-out infinite; }
+@keyframes shine { 0%, 62% { translate: -60px 0; } 100% { translate: 520px 0; } }
+.btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.app.p .dock .btn { min-height: 44px; padding: 0 12px; font-size: 14.5px; }
+.app.p .bank { height: 44px; padding: 0 10px 0 8px; }
+.app.p .bead { width: 15px; height: 15px; }
+
+/* ---- the panel: Lewis's card (.mb-panel), grape head (.mb-head with .mb-bubbles), step rail (.mb-rail), title (.mb-title), pinned foot (.mb-foot) */
+.panel { position: absolute; z-index: 6; display: flex; flex-direction: column; background: var(--paper); box-shadow: 0 6px 0 var(--paper-lip), var(--shadow-lift); overflow: hidden; }
+.app.d .panel { right: 14px; top: 14px; bottom: 14px; width: 426px; border-radius: var(--r-l); }
+.app.p .panel { left: 0; right: 0; top: 522px; bottom: 0; border-radius: 26px 26px 0 0; }
+.head { position: relative; flex: none; display: flex; align-items: center; gap: 12px; padding: 18px 18px 18px 24px; color: #fff; background: linear-gradient(118deg, var(--grape-deep) 34%, var(--grape) 130%); overflow: hidden; }
+.app.p .head { padding: 10px 14px 10px 18px; }
+.bubbles i { position: absolute; border-radius: 50%; background: rgba(255,255,255,.09); animation: sway 9s ease-in-out infinite alternate; }
+.bubbles i:nth-child(1) { width: 150px; height: 150px; right: -44px; top: -70px; }
+.bubbles i:nth-child(2) { width: 70px; height: 70px; right: 128px; bottom: -40px; animation-duration: 7s; }
+.bubbles i:nth-child(3) { width: 30px; height: 30px; left: 46%; top: 12px; animation-duration: 6s; background: rgba(255,255,255,.14); }
+.bubbles i:nth-child(4) { width: 96px; height: 96px; left: -34px; bottom: -58px; animation-duration: 11s; }
+@keyframes sway { from { translate: 0 0; } to { translate: 10px -12px; } }
+.head > div { position: relative; flex: 1; min-width: 0; }
+.formula { margin: 0; font: 600 50px/1 var(--display); text-shadow: 0 3px 0 var(--grape-lip); }
+.formula.word { font-size: 36px; line-height: 1.15; }
+.app.p .formula { font-size: 30px; }
+.app.p .formula.word { font-size: 26px; }
+.hname { margin: 6px 0 0; font-size: 15px; font-weight: 700; color: rgba(255,255,255,.9); }
+.hline { margin: 0 0 6px; font-size: 13.5px; font-weight: 800; color: rgba(255,255,255,.78); }
+.app.p .hname { margin: 2px 0 0; font-size: 13px; }
+.app.p .hline { display: none; }
+.crew { position: relative; display: flex; }
+.crew .mini { width: 44px; height: 44px; --sz: 44px; position: relative; animation: bob 3.2s ease-in-out infinite; }
+.crew .mini + .mini { margin-left: -9px; animation-delay: -1.1s; }
+.app.p .crew .mini { width: 34px; height: 34px; --sz: 34px; }
+.rail { position: relative; flex: none; display: grid; grid-template-columns: repeat(var(--n), 1fr); list-style: none; margin: 16px 10px 0; padding: 0 0 12px; }
+.rail::before, .rail::after { content: ''; position: absolute; left: calc(50% / var(--n)); top: 18px; height: 6px; border-radius: 6px; }
+.rail::before { right: calc(50% / var(--n)); background: var(--tint-2); }
+.rail::after { width: calc((100% - 100% / var(--n)) * var(--p)); background: var(--mint-lip); }
+.rail li { position: relative; z-index: 1; display: grid; justify-items: center; gap: 6px; color: var(--ink-2); }
+.rail .dot { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 2px var(--tint-2), 0 3px 0 var(--paper-lip); font: 600 16px var(--display); }
+.rail .done .dot { background: var(--mint-soft); color: var(--mint-deep); box-shadow: inset 0 0 0 2px var(--mint-lip), 0 3px 0 var(--mint-lip); }
+.rail .done .dot::after { content: ''; width: 10px; height: 5px; margin-top: -3px; border: 3px solid currentColor; border-top: 0; border-right: 0; rotate: -45deg; }
+.rail .done .dot b { display: none; }
+.rail .now { color: var(--ink); }
+.rail .now .dot { background: var(--grape-deep); color: #fff; box-shadow: 0 3px 0 var(--grape-lip), 0 0 0 5px rgba(116,103,194,.2); animation: hop 2.6s var(--ease-ease) infinite; }
+@keyframes hop { 0%, 62%, 100% { translate: 0 0; scale: 1 1; } 72% { translate: 0 -6px; scale: .96 1.06; } 84% { translate: 0 0; scale: 1.06 .94; } 92% { translate: 0 -2px; scale: 1 1; } }
+.rail em { font: 500 13px/1.15 var(--display); font-style: normal; text-align: center; max-width: 84px; }
+.rail .now em { font-weight: 600; }
+.app.p .rail { margin: 10px 6px 0; padding-bottom: 8px; }
+.app.p .rail::before, .app.p .rail::after { top: 13px; height: 5px; }
+.app.p .rail .dot { width: 26px; height: 26px; font-size: 13px; }
+.app.p .rail em { font-size: 11px; max-width: 64px; }
+.app.p .rail .done .dot::after { width: 8px; height: 4px; border-width: 2.5px; }
+.scroll { flex: 1; min-height: 0; overflow: hidden; padding: 14px 24px 12px; border-top: 2px dashed var(--tint-2); }
+.app.p .scroll { padding: 10px 18px 8px; }
+.title { margin: 4px 0 10px; font: 600 27px/1.2 var(--display); }
+.app.p .title { margin: 2px 0 6px; font-size: 21px; }
+.body { margin: 0 0 14px; font-weight: 600; max-width: 46ch; }
+.app.p .body { font-size: 15px; margin-bottom: 10px; }
+.how { list-style: none; margin: 0 0 14px; padding: 9px 12px 10px; display: flex; gap: 10px; align-items: flex-start; border-radius: var(--r-m); background: var(--tint); box-shadow: inset 0 0 0 1.5px var(--tint-2); font-weight: 700; font-size: 15px; }
+.how svg { flex: none; width: 34px; height: 28px; }
+.app.p .how { font-size: 13.5px; padding: 7px 10px; }
+.formline { margin: 0 0 10px; padding: 8px 12px; border-radius: var(--r-m); background: var(--tint); font-weight: 700; font-size: 15px; }
+.stepper { display: inline-flex; align-items: center; gap: 4px; padding: 3px 3px 5px; border-radius: 999px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--tint-2); }
+.stepper span { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--paper); box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 1.5px var(--tint-2); font: 600 22px var(--display); color: var(--grape-deep); }
+.stepper output { min-width: 40px; text-align: center; font: 600 28px var(--display); }
+.stepper.right { background: var(--mint-soft); box-shadow: inset 0 0 0 2px var(--mint-deep); }
+.fb { display: flex; gap: 10px; margin: 12px 0 0; padding: 10px 14px; border-radius: var(--r-m); background: var(--mint-soft); color: var(--mint-deep); box-shadow: inset 0 0 0 1.5px var(--mint-line); font-weight: 700; }
+.fb i { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; background: var(--mint-deep); }
+.fb i::after { content: ''; width: 9px; height: 5px; margin-top: -2px; border: 2.4px solid #fff; border-top: 0; border-right: 0; rotate: -45deg; }
+.app.p .fb { font-size: 14.5px; padding: 8px 12px; }
+.foot { flex: none; display: flex; gap: 8px; padding: 12px 16px 14px; border-top: 2px dashed var(--tint-2); background: var(--paper); }
+.foot .main { flex: 1; min-width: 0; }
+.app.p .foot { padding: 8px 12px 12px; }
+.app.p .foot .btn.main { min-height: 48px; font-size: 16px; }
+
+/* lesson map rows: the map's ladder, restyled as Lewis rows */
+.map { position: relative; display: grid; gap: 8px; padding-left: 46px; }
+.map::before { content: ''; position: absolute; left: 17px; top: 24px; bottom: 30px; width: 5px; border-radius: 4px; background: linear-gradient(var(--mint-deep) 0 74%, var(--tint-2) 74%); }
+.grp { margin: 6px 0 -2px; font: 600 13.5px var(--display); color: var(--ink-2); }
+.row { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-radius: var(--r-m); background: var(--paper); box-shadow: 0 3px 0 var(--paper-lip), inset 0 0 0 1.5px var(--tint-2); }
+.row .node { position: absolute; left: -46px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--mint-soft); color: var(--mint-deep); box-shadow: inset 0 0 0 2px var(--mint-lip), 0 3px 0 var(--mint-lip); font: 600 15px var(--display); }
+.row .node::after { content: ''; width: 10px; height: 5px; margin-top: -3px; border: 3px solid currentColor; border-top: 0; border-right: 0; rotate: -45deg; }
+.row.next .node { background: var(--grape-deep); color: #fff; box-shadow: 0 3px 0 var(--grape-lip), 0 0 0 5px rgba(116,103,194,.2); animation: hop 2.6s var(--ease-ease) infinite; }
+.row.next .node::after { display: none; }
+.row.todo .node { background: var(--paper); color: var(--ink-2); box-shadow: inset 0 0 0 2px var(--tint-2), 0 3px 0 var(--paper-lip); }
+.row.todo .node::after { display: none; }
+.row > div { flex: 1; min-width: 0; }
+.row b { display: block; font: 600 17px/1.25 var(--display); }
+.row small { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.pill { display: inline-flex; align-items: center; gap: 4px; margin-top: 5px; padding: 1px 9px 2px; border-radius: 999px; font-size: 12.5px; font-weight: 800; }
+.pill.fin { background: var(--mint-soft); color: var(--mint-deep); box-shadow: inset 0 0 0 1.5px var(--mint-line); }
+.pill.nx { background: var(--grape-deep); color: #fff; }
+.pill.uses { background: var(--paper); color: var(--ink-2); box-shadow: inset 0 0 0 1.5px var(--tint-2); }
+.row.next { box-shadow: 0 4px 0 var(--grape-lip), inset 0 0 0 2px var(--grape-deep); }
+.row .btn.main { min-height: 44px; padding: 0 18px; font-size: 16px; }
+.app.p .map { padding-left: 40px; gap: 6px; }
+.app.p .row { padding: 8px 10px 8px 12px; }
+.app.p .row .node { left: -40px; width: 28px; height: 28px; font-size: 13px; }
+.app.p .row b { font-size: 15.5px; }
+.app.p .map::before { left: 13px; }
+
+/* the glow and the hand (src/kit/cue.ts: .mb-halo, .mb-finger) */
+.halo { position: absolute; pointer-events: none; border-radius: 999px; box-shadow: 0 0 0 2.5px var(--butter-lip), 0 0 0 5.5px var(--butter); }
+.halo::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 22px 11px color-mix(in srgb, var(--butter) 70%, transparent); animation: halo 1.5s ease-in-out infinite; }
+@keyframes halo { 50% { opacity: .35; } }
+.hand { position: absolute; width: 38px; height: 48px; filter: drop-shadow(0 5px 4px rgba(58,51,88,.3)); pointer-events: none; z-index: 9; }
+.hand svg { width: 100%; height: 100%; overflow: visible; }
+.hand .cuff { fill: var(--grape-deep); stroke: var(--ink); stroke-width: 2; }
+.hand .skin { fill: #fff; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.hand .hl { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+.poke svg { animation: poke .95s ease-in-out infinite; }
+@keyframes poke { 50% { translate: 0 8px; } }
+
+/* sparks and confetti (src/kit/sparks-dom.ts, celebrate.ts) */
+.spark { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: radial-gradient(circle, #fff, var(--butter) 60%); box-shadow: 0 0 6px var(--butter); opacity: 0; }
+
+/* =====================================================================================
+   MOTION. Every sequence runs once per play (.run on the shot); the end state is the base style,
+   so Still (no animation at all) shows the end frame, as DESIGN-SPEC P3 asks.
+   ===================================================================================== */
+
+/* text arrives the kit's way (mb-inflate 0.38 s on the spring curve) */
+@keyframes inflate { 0% { opacity: 0; scale: .4 .3; } 50% { opacity: 1; scale: 1.05 1.09; } 74% { scale: .985 .965; } 100% { opacity: 1; scale: 1 1; } }
+@keyframes deflate { 0% { opacity: 1; scale: 1 1; } 30% { opacity: 1; scale: 1.04 .8; } 85% { opacity: 0; } 100% { opacity: 0; scale: .35 .05; } }
+@keyframes yes { 0% { scale: .9 .86; } 55% { scale: 1.07 1.1; } 100% { scale: 1 1; } }
+.run .inf { transform-origin: 12% 50%; animation: inflate .38s var(--ease-spring) both; animation-delay: var(--at, 0ms); }
+
+/* --- shot 1: the lesson map. The rows arrive one after another (st.item); the atoms drop onto the tray and bob */
+.run.s1 .row, .run.s1 .grp { animation: inflate .38s var(--ease-spring) both; animation-delay: calc(300ms + var(--i) * 60ms); transform-origin: 12% 50%; }
+@keyframes drop { 0% { translate: 0 -120px; opacity: 0; } 55% { translate: 0 6px; opacity: 1; scale: 1.08 .9; } 75% { translate: 0 -3px; scale: .97 1.04; } 100% { translate: 0 0; scale: 1 1; } }
+.run.s1 .atom .drop { animation: drop 640ms var(--ease-ease) both; animation-delay: calc(500ms + var(--i) * 90ms); }
+.atom .drop, .atom .ride, .atom .meet, .atom .hopper { width: 100%; height: 100%; }
+.run.s1 .stick { animation: stickin 220ms var(--ease-ease) both; animation-delay: 1100ms; }
+@keyframes stickin { from { scale: 0 1; } }
+.run.s1 .tray { animation: settle 900ms var(--ease-move) both; }
+@keyframes settle { from { transform: rotateX(calc(var(--tilt) + 8deg)) scale(.84); } }
+
+/* --- shot 2: G2 -> G3. The board turns to face the student (the pivot), the atoms ride up to their
+       columns, the diagram draws in from the bottom, then a student's drag lands an electron */
+.s2 .tray { --tilt: 0deg; }
+.run.s2 .tray { animation: pivot var(--mo-pivot) var(--ease-move) both; animation-delay: 400ms; }
+@keyframes pivot { from { transform: rotateX(var(--mo-tilt)) scale(.9); } to { transform: rotateX(0deg) scale(1); } }
+.run.s2 .floor .quiet { animation: quiet var(--mo-pivot) var(--ease-move) both; animation-delay: 400ms; }
+@keyframes quiet { from { opacity: 0; } }
+.run.s2 .ride { animation: ride var(--mo-pivot) var(--ease-move) both; animation-delay: calc(400ms + var(--i) * 80ms); }
+@keyframes ride { from { translate: var(--fx) var(--fy); scale: var(--fs); } }
+.run.s2 .bar { animation: bar 260ms var(--ease-ease) both; animation-delay: calc(1300ms + var(--i) * 60ms); transform-box: fill-box; transform-origin: center; }
+@keyframes bar { from { scale: 0 1; opacity: 0; } }
+.run.s2 .dash { animation: fadein 200ms var(--ease-ease) both; animation-delay: calc(1520ms + var(--i) * 60ms); }
+.run.s2 .lbl, .run.s2 .aolbl, .run.s2 .obox, .run.s2 .axis, .run.s2 .axlbl, .run.s2 .e.ghost { animation: fadein 200ms var(--ease-ease) both; animation-delay: calc(1600ms + var(--i, 0) * 60ms); }
+@keyframes fadein { from { opacity: 0; } }
+/* "8 electrons later": the placed electrons, then one carried from the bank */
+.run.s2 .placed { animation: fadein 300ms var(--ease-ease) both; animation-delay: 3000ms; }
+.run.s2 .chips2, .run.s2 .ledger { animation: inflate .38s var(--ease-spring) both; animation-delay: 2600ms; }
+.s2 .carry { position: absolute; z-index: 8; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #fff, var(--butter) 55%, var(--butter-lip)); box-shadow: 0 0 0 2px var(--ink), 0 10px 14px -6px rgba(58,51,88,.5); opacity: 0; }
+.run.s2 .carry { animation: carry 1500ms var(--ease-move) both; animation-delay: 3700ms; }
+@keyframes carry { 0% { opacity: 0; translate: var(--x0) var(--y0); scale: 1; } 8% { opacity: 1; scale: 1.15; translate: var(--x0) var(--y0); } 80% { opacity: 1; scale: 1.15; translate: var(--x1) var(--y1); } 92% { opacity: 1; scale: .9; translate: var(--x1) var(--y1); } 100% { opacity: 0; translate: var(--x1) var(--y1); } }
+.s2 .hand.carryhand { opacity: 0; }
+.run.s2 .hand.carryhand { animation: carryhand 1700ms var(--ease-move) both; animation-delay: 3500ms; }
+@keyframes carryhand { 0% { opacity: 0; translate: var(--x0) calc(var(--y0) + 30px); } 12% { opacity: 1; translate: var(--x0) var(--y0); } 20% { translate: var(--x0) calc(var(--y0) + 6px); } 82% { opacity: 1; translate: var(--x1) calc(var(--y1) + 6px); } 100% { opacity: 0; translate: var(--x1) calc(var(--y1) + 20px); } }
+.s2 .snaplbl { position: absolute; z-index: 8; padding: 2px 9px; border-radius: 8px; background: var(--ink); color: var(--paper); font: 600 14px var(--display); opacity: 0; translate: var(--x1) var(--y1); }
+.run.s2 .snaplbl { animation: snaplbl 700ms linear both; animation-delay: 4500ms; }
+@keyframes snaplbl { 0% { opacity: 0; } 20%, 80% { opacity: .9; } 100% { opacity: 0; } }
+.run.s2 .newe { animation: land 420ms var(--ease-spring) both; animation-delay: 4900ms; transform-box: fill-box; transform-origin: 50% 0%; }
+@keyframes land { 0% { opacity: 0; scale: .4; } 40% { opacity: 1; scale: 1.18 .8; } 70% { scale: .95 1.06; } 100% { scale: 1 1; } }
+.ripple { fill: none; stroke: #fff; stroke-width: 3; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.run.s2 .ripple { animation: ripple 520ms var(--ease-ripple) both; animation-delay: 4950ms; }
+@keyframes ripple { 0% { opacity: .9; scale: .3; } 100% { opacity: 0; scale: 1.6; } }
+/* the count changes: the old words leave, the new ones arrive, only the part that changed */
+.swap { position: relative; display: inline-grid; }
+.swap > * { grid-area: 1 / 1; }
+.swap .old { opacity: 0; }
+.run .swap .old { animation: deflate 200ms var(--ease-fall) backwards; animation-delay: var(--at); }
+.run .swap .new { animation: inflate .38s var(--ease-spring) both; animation-delay: calc(var(--at) + 200ms); }
+.nextbtn { place-items: center; }
+
+/* --- shot 3: the payoff (G4.3 right, the bond-order film). The board tips back toward the atom view and
+       pushes in on the atoms (A), the atoms ride to the middle and the bond lines grow (B), they hop with
+       sparks while the chip pops (C), and the camera comes back (D). 1500 ms, under the 2400 ms cap. */
+.s3 .tray { --tilt: 0deg; transform-origin: 50% 12%; }
+.run.s3 .tray { animation: push3 1500ms linear both; animation-delay: 900ms; }
+@keyframes push3 {
+  0% { transform: rotateX(0deg) scale(1); animation-timing-function: var(--ease-move); }
+  27% { transform: rotateX(12deg) scale(1.1); }
+  68% { transform: rotateX(12deg) scale(1.1); animation-timing-function: var(--ease-move); }
+  100% { transform: rotateX(0deg) scale(1); }
+}
+.run.s3 .stage svg { animation: spot 1500ms linear both; animation-delay: 900ms; }
+@keyframes spot { 0% { opacity: 1; } 13%, 80% { opacity: .45; } 100% { opacity: 1; } }
+.run.s3 .meet { animation: meet 1500ms linear both; animation-delay: 900ms; }
+@keyframes meet {
+  0% { translate: var(--fx) var(--fy); scale: var(--fs); }
+  9% { translate: calc(var(--fx) + var(--lean)) var(--fy); scale: var(--fs); animation-timing-function: var(--ease-move); }
+  27% { translate: calc(var(--fx) + var(--lean)) var(--fy); scale: var(--fs); animation-timing-function: var(--ease-move); }
+  54% { translate: 0 0; scale: 1; }
+  100% { translate: 0 0; scale: 1; }
+}
+.run.s3 .hopper { animation: hop1 560ms var(--ease-spring) both; animation-delay: calc(1990ms + var(--i) * 90ms); }
+@keyframes hop1 { 0% { translate: 0 0; } 35% { translate: 0 -10px; scale: .95 1.06; } 70% { translate: 0 0; scale: 1.06 .94; } 100% { scale: 1 1; } }
+.run.s3 .stick { animation: stickin 220ms var(--ease-ease) both; animation-delay: calc(1720ms + var(--i) * 70ms); }
+.run.s3 .spark { animation: spark 700ms var(--ease-ripple) both; animation-delay: 1990ms; }
+@keyframes spark { 0% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: var(--sx) var(--sy); } }
+.s3 .chipbo .old { opacity: 0; }
+.run.s3 .chipbo .old { animation: deflate 200ms var(--ease-fall) backwards; animation-delay: 1990ms; }
+.run.s3 .chipbo .new { animation: yes 360ms var(--ease-spring) both; animation-delay: 1990ms; }
+.run.s3 .why { animation: inflate .38s var(--ease-spring) both; animation-delay: 2110ms; }
+.run.s3 .stepper.right { animation: yes 360ms var(--ease-spring) both; animation-delay: 900ms; }
+.s3 .nextbtn .old { opacity: 0; }
+.run.s3 .nextbtn .old { animation: deflate 200ms var(--ease-fall) backwards; animation-delay: 2900ms; }
+.run.s3 .nextbtn .new { animation: inflate .38s var(--ease-spring) both; animation-delay: 3100ms; }
+.s3 .presshand { opacity: 0; }
+.run.s3 .presshand { animation: presshand 900ms var(--ease-move) both; }
+@keyframes presshand { 0% { opacity: 0; translate: 30px 30px; } 40% { opacity: 1; translate: 0 0; } 70% { translate: 0 8px; } 90% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
+
+/* ---- tiers. Lite (DESIGN-SPEC §6.4): no push-in, no idle bob, no bubbles, half the sparks; the pivot and
+        every feedback film stay. Still: nothing moves, every screen shows its end frame. */
+.fx-lite .bub, .fx-lite .blob { animation-play-state: paused !important; }
+.fx-lite .bob, .fx-lite .crew .mini { animation: none !important; }
+.fx-lite .run.s3 .tray { animation-name: push3lite !important; }
+@keyframes push3lite { 0% { transform: rotateX(0deg); } 27%, 68% { transform: rotateX(12deg); } 100% { transform: rotateX(0deg); } }
+.fx-lite .spark:nth-child(even) { display: none; }
+.fx-still *, .fx-still *::before, .fx-still *::after { animation: none !important; transition: none !important; }
+.fx-still .carry, .fx-still .carryhand, .fx-still .snaplbl, .fx-still .presshand, .fx-still .spark { display: none; }
+.fx-still .bub { display: none; }
+</style>
+</head>
+<body class="fx-full">
+<div class="page-top">
+  <h1>MO rethink: proposed look and motion</h1>
+  <div class="tiers" role="group" aria-label="Motion tier">
+    <button type="button" data-tier="full" aria-pressed="true">Full</button>
+    <button type="button" data-tier="lite" aria-pressed="false">Lite</button>
+    <button type="button" data-tier="still" aria-pressed="false">Still</button>
+  </div>
+  <button type="button" class="replay" data-replay="all">Play all again</button>
+  <p>A static mock for Sam to judge the direction. Colors, fonts and every word in the app frames come from the app (tokens.ts, words*.ts); the diagrams are drawn by hand for the mock. Each film plays on its own loop. Still shows the frame a student with reduced motion sees.</p>
+</div>
+
+<section class="shot" id="shot1">
+  <h2>1. Lesson map</h2>
+  <ul class="beats">
+    <li><b>0 to 0.9 s</b> the tray settles into the same tilt as the Lewis tray; the map rows arrive one after another, 60 ms apart</li>
+    <li><b>0.5 to 1.3 s</b> the up-next lesson's atoms drop onto the tray and bounce; the H₂ bond line grows; then the atoms bob and blink</li>
+    <li><b>after</b> the glow and the hand sit on Start in the pinned foot</li>
+  </ul>
+  <div class="frames">
+    <div class="fbox d"><div class="app d" data-screen="map"></div></div>
+    <div class="fbox p"><div class="app p" data-screen="map"></div></div>
+  </div>
+</section>
+
+<section class="shot" id="shot2">
+  <h2>2. Guided step: O₂, placing electrons (G3, mid-fill)</h2>
+  <ul class="beats">
+    <li><b>0.4 to 1.65 s</b> pivot: the tray turns from the atom view to face the student (1250 ms, the Lewis lift time), and the two oxygen atoms ride up to the tops of their columns. In the app this plays once when a new molecule opens, before G1; the mock runs it straight into G3 so one screen shows both</li>
+    <li><b>1.3 to 2.2 s</b> the diagram draws in: the levels from the bottom up, 60 ms apart, then the dashed lines, the names and the atoms' own electrons</li>
+    <li><b>3.0 s</b> cut to 8 electrons placed (the student's earlier moves are skipped in the mock)</li>
+    <li><b>3.7 to 5.4 s</b> a student drags the 9th electron from the bank to π2p; the name of the orbital under it shows; it lands with a squash and a ripple, and "8 of 12" changes to "9 of 12"</li>
+  </ul>
+  <div class="frames">
+    <div class="fbox d"><div class="app d" data-screen="fill"></div></div>
+    <div class="fbox p"><div class="app p" data-screen="fill"></div></div>
+  </div>
+</section>
+
+<section class="shot" id="shot3">
+  <h2>3. Payoff: O₂'s bond order is right (G4.3)</h2>
+  <ul class="beats">
+    <li><b>0 to 0.9 s</b> the hand presses Check the bond order; the stepper pops mint</li>
+    <li><b>A 0.9 to 1.3 s</b> the board tips back 12° toward the atom view and pushes in 1.1× on the atoms; the rest of the diagram dims to 0.45; the atoms lean toward each other</li>
+    <li><b>B 1.3 to 1.99 s</b> the atoms ride from their columns to the middle; 2 bond lines grow, 70 ms apart</li>
+    <li><b>C 1.99 to 2.35 s</b> the atoms hop in turn, 6 sparks, the Bond order chip pops to 2; the why-line arrives at C + 120 ms</li>
+    <li><b>D 2.35 to 2.4 s and on</b> the camera comes back; the molecule stays at the top of the board; Next step arrives after the read pause</li>
+  </ul>
+  <div class="frames">
+    <div class="fbox d"><div class="app d" data-screen="pay"></div></div>
+    <div class="fbox p"><div class="app p" data-screen="pay"></div></div>
+  </div>
+</section>
+
+<script>
+'use strict'
+// ---------- shared pieces
+const GREEK = {
+  'σ': { adv: 641, p: [['M545 -425.5H279.5A183.5 183.5 0 1 0 279.5 -58.5A183.5 183.5 0 1 0 279.5 -425.5', 150]] },
+  'π': { adv: 767, p: [['M86.5 -434.5H680.5', 131], ['M246 -434.5V-67', 150], ['M521 -434.5V-175Q521 -67 618 -67', 150]] },
+}
+const HAND = '<svg viewBox="0 0 48 60"><path class="cuff" d="M17 50h21a2.5 2.5 0 0 1 2.5 2.5v3A2.5 2.5 0 0 1 38 58H17a2.5 2.5 0 0 1-2.5-2.5v-3A2.5 2.5 0 0 1 17 50z"/><path class="skin" d="M16 30V8.5a5.5 5.5 0 0 1 11 0V21c.6-2.4 5.6-2.6 6 .6.8-2 5.4-1.8 6 1.2 1-1.6 5-1 5 2V38c0 9-6 15-15 15h-5c-5 0-8.5-2.5-11-7L6 36.5c-2-3.2 2.2-6.4 5-3.8l5 4.3z"/><path class="hl" d="M27 21v6M33 22v5M39 23.5v4"/></svg>'
+const BACK = '<span class="back"><svg viewBox="0 0 20 20"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg><span>Modules</span></span>'
+const HINT = '<svg viewBox="0 0 20 20"><path d="M7.5 14.5h5M8.3 17h3.4M10 3a5 5 0 00-2.8 9.1c.5.4.8.9.8 1.4h4c0-.5.3-1 .8-1.4A5 5 0 0010 3z"/></svg>'
+const DRAG = '<svg viewBox="-2 0 72 60"><path d="M50 30h14M58 23l7 7-7 7" fill="none" stroke="#5a4daa" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><g transform="translate(0 0)"><path fill="#5a4daa" stroke="#3a3358" stroke-width="2" d="M17 50h21a2.5 2.5 0 0 1 2.5 2.5v3A2.5 2.5 0 0 1 38 58H17a2.5 2.5 0 0 1-2.5-2.5v-3A2.5 2.5 0 0 1 17 50z"/><path fill="#fff" stroke="#3a3358" stroke-width="2.2" stroke-linejoin="round" d="M16 30V8.5a5.5 5.5 0 0 1 11 0V21c.6-2.4 5.6-2.6 6 .6.8-2 5.4-1.8 6 1.2 1-1.6 5-1 5 2V38c0 9-6 15-15 15h-5c-5 0-8.5-2.5-11-7L6 36.5c-2-3.2 2.2-6.4 5-3.8l5 4.3z"/></g></svg>'
+const sky = () => '<div class="sky"><i class="blob"></i><i class="blob"></i><i class="blob"></i>' + [[7,22,19,0],[18,12,24,-9],[31,30,17,-4],[46,14,22,-15],[63,24,20,-11],[78,16,26,-2],[90,34,18,-7]].map(([x,d,t,w]) => `<i class="bub" style="--x:${x}%;--d:${d}px;--t:${t}s;--w:${w}s"></i>`).join('') + '</div>'
+const ball = (el, sz, extra = '') => `<div class="ball"><span class="eyes"></span><b>${el}</b></div>`
+const atom = (el, x, y, sz, inner = '', style = '') => `<div class="atom ${el}" style="left:${x}px;top:${y}px;--sz:${sz}px;${style}">${inner || `<div class="bob"><span class="shadow"></span>${ball(el, sz)}</div>`}</div>`
+const O2 = 'O<sub>2</sub>'
+const tabs = (p) => `<span class="modes"><span class="on">Lessons</span><span>Waves</span><span>${p ? 'Build' : 'Free build'}</span><span>Practice</span></span>`
+
+/** One orbital name as SVG: the Greek letter drawn as strokes (src/kit/greek.ts), then the star and the subscript. */
+function orbLabel(name, cx, y, px) {
+  const m = /^([σπ])(\*?)(.*)$/.exec(name)
+  const g = GREEK[m[1]], s = px / 1000
+  const subPx = px * 0.62, subW = m[3].length * subPx * 0.56
+  const w = g.adv * s + subW
+  const x0 = cx - w / 2
+  const glyph = `<g transform="translate(${x0.toFixed(1)} ${y}) scale(${s.toFixed(4)})" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${g.p.map(([d, sw]) => `<path d="${d}" stroke-width="${sw}"/>`).join('')}</g>`
+  const ix = `<text class="ix" x="${(x0 + g.adv * s + 0.5).toFixed(1)}" y="${y + px * 0.28}" font-size="${subPx.toFixed(1)}">${m[3]}</text>` + (m[2] ? `<text x="${(x0 + g.adv * s + 1).toFixed(1)}" y="${y - px * 0.42}" font-size="${(px * 0.7).toFixed(1)}">*</text>` : '')
+  return `<g class="lbl" style="color:var(--ink)">${glyph}${ix}</g>`
+}
+/** One electron: a full-headed arrow, butter fill, ink outline (DESIGN-SPEC §3 Electron glyph). */
+function arrow(cx, lineY, up, h, cls = '') {
+  const w = h * 0.5, sh = h * 0.13, head = h * 0.4
+  const top = lineY + h * 0.18 - h
+  const pts = [[-sh/2, h], [-sh/2, head], [-w/2, head], [0, 0], [w/2, head], [sh/2, head], [sh/2, h]]
+  const pp = pts.map(([x, y]) => `${(x).toFixed(2)},${y.toFixed(2)}`).join(' ')
+  const tf = up ? `translate(${cx} ${top})` : `translate(${cx} ${top + h}) scale(1 -1)`
+  // the CSS films run on the inner group, so their transform-origin never moves the placing transform
+  return `<g transform="${tf}"><g class="e ${cls}"><polygon class="body" points="${pp}" fill="url(#eg)"/></g></g>`
+}
+
+/**
+ * The O2 diagram (σ2p below π2p) for one size. g: geometry. fill: electrons placed, by level.
+ */
+function diagram(g, fill, opts = {}) {
+  const L = [], E = [], D = [], LB = [], GH = []
+  const bar = (x1, x2, y, i, cls = '') => L.push(`<g class="bar ${cls}" style="--i:${i}"><line class="lip" x1="${x1}" x2="${x2}" y1="${y + g.lipPeek}" y2="${y + g.lipPeek}" stroke-width="${g.bar}"/><line class="ln" x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" stroke-width="${g.bar}"/></g>`)
+  const levels = [
+    ['σ2s', 'single', g.rows.s2s, 's2s'], ['σ*2s', 'single', g.rows.s2ss, 's2ss'], ['σ2p', 'single', g.rows.s2p, 's2p'],
+    ['π2p', 'pair', g.rows.p2p, 'p2p'], ['π*2p', 'pair', g.rows.p2ps, 'p2ps'], ['σ*2p', 'single', g.rows.s2ps, 's2ps'],
+  ]
+  const mo = g.mo
+  const ends = {}
+  // order box behind σ2p and π2p
+  const ob = g.obox
+  const obox = `<rect class="obox spot" x="${ob[0]}" y="${ob[1]}" width="${ob[2]}" height="${ob[3]}" rx="14" style="--i:3"/>`
+  levels.forEach(([name, kind, y, key], i) => {
+    if (kind === 'single') { bar(mo - g.half, mo + g.half, y, i, key === 's2ps' || key === 's2ss' ? 'spot' : ''); ends[key] = [[mo - g.half, y], [mo + g.half, y]] }
+    else { const a = mo - g.pgap / 2 - g.phalf * 2, b = mo + g.pgap / 2; bar(a, a + g.phalf * 2, y, i); bar(b, b + g.phalf * 2, y, i); ends[key] = [[a, y], [b + g.phalf * 2, y]] }
+    const lx = g.labelSide ? (kind === 'single' ? mo + g.half + 8 : mo + g.pgap / 2 + g.phalf * 2 + 8) : mo
+    LB.push(g.labelSide ? orbLabel(name, lx + 16, y + 5, g.px).replace('<g class="lbl"', `<g class="lbl spot" style="--i:${i};color:var(--ink)"`) : orbLabel(name, lx, y + g.labelDy, g.px).replace('<g class="lbl"', `<g class="lbl" style="--i:${i};color:var(--ink)"`))
+  })
+  // AO lines
+  const ao = []
+  for (const side of [-1, 1]) {
+    const c2s = side < 0 ? g.ao.l2s : g.ao.r2s, c2p = side < 0 ? g.ao.l2p : g.ao.r2p
+    bar(c2s - g.ao.h2s, c2s + g.ao.h2s, g.ao.y2s, 0, 'aoline')
+    const xs = [-1, 0, 1].map((k) => c2p + k * g.ao.step2p)
+    xs.forEach((x) => bar(x - g.ao.h2p, x + g.ao.h2p, g.ao.y2p, 0, 'aoline'))
+    ao.push({ side, s: [c2s - side * -g.ao.h2s, g.ao.y2s], p: [side < 0 ? xs[2] + g.ao.h2p : xs[0] - g.ao.h2p, g.ao.y2p], xs, c2s, c2p })
+    // the atom's own electrons, as outlines
+    const gh = g.ghostH
+    GH.push(arrow(c2s - g.aoSpot, g.ao.y2s, true, gh, 'ghost'), arrow(c2s + g.aoSpot, g.ao.y2s, false, gh, 'ghost'))
+    GH.push(arrow(xs[0] - g.aoSpot, g.ao.y2p, true, gh, 'ghost'), arrow(xs[0] + g.aoSpot, g.ao.y2p, false, gh, 'ghost'), arrow(xs[1], g.ao.y2p, true, gh, 'ghost'), arrow(xs[2], g.ao.y2p, true, gh, 'ghost'))
+    LB.push(`<text class="aolbl" x="${c2s}" y="${g.ao.y2s + 17}" text-anchor="middle">2s</text><text class="aolbl" x="${c2p}" y="${g.ao.y2p + 17}" text-anchor="middle">2p</text>`)
+  }
+  // dashed lines from the AO line ends to the MO line ends
+  let di = 0
+  for (const a of ao) {
+    const pick = (key) => (a.side < 0 ? ends[key][0] : ends[key][1])
+    for (const key of ['s2s', 's2ss']) { const [x, y] = pick(key); D.push(`<line class="dash spot" style="--i:${di++}" x1="${a.s[0]}" y1="${a.s[1]}" x2="${x}" y2="${y}" stroke-width="${g.dashW}"/>`) }
+    for (const key of ['s2p', 'p2p', 'p2ps', 's2ps']) { const [x, y] = pick(key); D.push(`<line class="dash spot" style="--i:${di++}" x1="${a.p[0]}" y1="${a.p[1]}" x2="${x}" y2="${y}" stroke-width="${g.dashW}"/>`) }
+  }
+  // electrons
+  const centers = (key) => {
+    const y = g.rows[key]
+    if (['s2s', 's2ss', 's2p', 's2ps'].includes(key)) return [[mo, y]]
+    const a = mo - g.pgap / 2 - g.phalf, b = mo + g.pgap / 2 + g.phalf
+    return [[a, y], [b, y]]
+  }
+  const glows = []
+  for (const [key, list] of Object.entries(fill)) {
+    const cs = centers(key)
+    list.forEach((spins, k) => {
+      const [cx, y] = cs[k]
+      spins.split('').forEach((sp, j) => {
+        const x = spins.length === 1 ? cx - g.spot : cx + (j ? g.spot : -g.spot)
+        E.push(arrow(x, y, sp === 'u', g.eH))
+        glows.push(`<ellipse cx="${x}" cy="${y - g.eH * 0.4}" rx="${g.eH * 0.55}" ry="${g.eH * 0.62}"/>`)
+      })
+    })
+  }
+  const axis = `<line class="axis spot" x1="${g.axis.x}" y1="${g.axis.y1}" x2="${g.axis.x}" y2="${g.axis.y2 + 6}"/><path class="axis spot" d="M${g.axis.x - 4} ${g.axis.y2 + 8}L${g.axis.x} ${g.axis.y2}L${g.axis.x + 4} ${g.axis.y2 + 8}" fill="none"/><text class="axlbl spot" transform="translate(${g.axis.x - 7} ${(g.axis.y1 + g.axis.y2) / 2}) rotate(-90)" text-anchor="middle">Energy</text>`
+  const defs = `<defs><linearGradient id="eg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1c4"/><stop offset=".55" stop-color="#ffd15c"/><stop offset="1" stop-color="#e3b63c"/></linearGradient></defs>`
+  return { svg: `${defs}${obox}${axis}<g class="spot">${D.join('')}</g>${L.join('')}${LB.join('')}<g class="spot">${GH.join('')}</g><g class="placed"><g class="glow">${glows.join('')}</g>${E.join('')}</g>`, centers }
+}
+
+const GEO = {
+  d: { w: 848, h: 568, bar: 5, lipPeek: 3, dashW: 1.75, px: 18, labelDy: 30, eH: 30, spot: 9, ghostH: 18, aoSpot: 5, mo: 424, half: 62, phalf: 50, pgap: 26, labelSide: false,
+       rows: { s2s: 512, s2ss: 438, s2p: 318, p2p: 244, p2ps: 170, s2ps: 96 },
+       ao: { l2s: 172, r2s: 676, l2p: 172, r2p: 676, y2s: 475, y2p: 207, h2s: 28, h2p: 18, step2p: 46 },
+       obox: [290, 216, 268, 140], axis: { x: 52, y1: 548, y2: 44 }, atoms: [[172, 140], [676, 140]], atomSz: 46 },
+  p: { w: 346, h: 326, bar: 4, lipPeek: 3, dashW: 1.25, px: 15, labelDy: 0, eH: 22, spot: 6, ghostH: 13, aoSpot: 4, mo: 168, half: 34, phalf: 26, pgap: 14, labelSide: true,
+       rows: { s2s: 296, s2ss: 246, s2p: 178, p2p: 134, p2ps: 90, s2ps: 46 },
+       ao: { l2s: 62, r2s: 304, l2p: 62, r2p: 304, y2s: 272, y2p: 112, h2s: 16, h2p: 9, step2p: 22 },
+       obox: [100, 112, 168, 86], axis: { x: 14, y1: 312, y2: 18 }, atoms: [[62, 70], [304, 70]], atomSz: 30 },
+}
+const MID = { s2s: ['ud'], s2ss: ['ud'], s2p: ['ud'], p2p: ['u', 'u'] }
+const FULL = { s2s: ['ud'], s2ss: ['ud'], s2p: ['ud'], p2p: ['ud', 'ud'], p2ps: ['u', 'u'] }
+
+function board(kind, g, inner, cls = '') {
+  return `<div class="board ${cls}"><div class="tray"><div class="slab"></div><div class="rim"></div><div class="floor"><div class="quiet"></div></div><div class="stage" style="width:${g.w}px;height:${g.h}px">${inner}</div></div></div>`
+}
+function rail(steps, now) {
+  const n = steps.length
+  return `<ol class="rail" style="--n:${n};--p:${now / (n - 1)}">${steps.map((s, i) => `<li class="${i < now ? 'done' : i === now ? 'now' : ''}"><span class="dot"><b>${i + 1}</b></span><em>${s}</em></li>`).join('')}</ol>`
+}
+
+// ---------- screen 1: the lesson map
+function mapScreen(p) {
+  const g = p ? { w: 346, h: 326 } : { w: 848, h: 568 }
+  const sz = p ? 56 : 92
+  const cy = p ? 150 : 270
+  const xs = p ? [44, 124, 214, 310] : [150, 330, 500, 720]
+  const atoms = [['H', xs[0]], ['H', xs[1]], ['He', xs[2]], ['He', xs[3]]].map(([el, x], i) => atom(el, x, cy, sz, `<div class="drop"><div class="bob" style="--bd:${-i * 0.7}s"><span class="shadow"></span>${ball(el, sz)}</div></div>`, `--i:${i}`)).join('')
+  const stick = `<div class="stick" style="left:${xs[0] + sz / 2 - 4}px;top:${cy - 3}px;width:${xs[1] - xs[0] - sz + 8}px"></div>`
+  const inner = stick + atoms
+  const rows = [
+    ['grp', 'Ready check'],
+    ['done', 'Ready check', '', 'fin'],
+    ['grp', 'Waves and the 1s diagram'],
+    ['done', 'In phase or out of phase', 'two atoms\' orbitals', 'fin'],
+    ['done', 'The 1s diagram', 'H<sub>2</sub>, He<sub>2</sub>', 'fin'],
+    ['grp', 'Filling and counting'],
+    ['done', 'Fill the levels', 'H<sub>2</sub>, He<sub>2</sub>, H<sub>2</sub><sup>+</sup>, H<sub>2</sub><sup>−</sup>, He<sub>2</sub><sup>+</sup>', 'fin'],
+    ['next', 'Bond order', 'H<sub>2</sub>, H<sub>2</sub><sup>+</sup>, H<sub>2</sub><sup>−</sup>, He<sub>2</sub><sup>+</sup>, He<sub>2</sub>', 'nx'],
+    ['todo', 'Unpaired electrons', '', 'uses'],
+  ]
+  let n = 0, k = 0
+  const html = (p ? rows.slice(5) : rows).map((r) => {
+    if (r[0] === 'grp') return `<div class="grp" style="--i:${k++}">${r[1]}</div>`
+    n++
+    const num = r[1] === 'Bond order' ? 4 : r[1] === 'Unpaired electrons' ? 5 : ''
+    const pill = r[3] === 'fin' ? '<span class="pill fin">✓ Finished</span>' : r[3] === 'nx' ? '<span class="pill nx">Up next</span>' : '<span class="pill uses">Uses Lesson 4</span>'
+    return `<div class="row ${r[0]}" style="--i:${k++}"><span class="node">${num}</span><div><b>${r[1]}</b>${r[2] ? `<small>${r[2]}</small>` : ''}${pill}</div></div>`
+  }).join('')
+  const panel = `<aside class="panel"><header class="head"><span class="bubbles"><i></i><i></i><i></i><i></i></span><div><p class="formula word">Lessons</p><p class="hname">Each lesson teaches one new skill and uses the skills from the lessons before it. You can open any lesson.</p></div></header>
+    <div class="scroll"><div class="map">${html}</div></div>
+    <footer class="foot"><span class="btn quiet">Open free build</span><span class="btn main">Start Lesson 4, Bond order</span></footer></aside>`
+  return { html: sky() + `<div class="topbar">${BACK}${tabs(p)}</div>` + board('map', g, inner, 'atomview') + panel, tilt: 'var(--mo-tilt)', after(el) {
+    const f = el.querySelector('.foot .main'); cue(el, f, true)
+  } }
+}
+
+// ---------- screen 2: G3 mid-fill on O2
+function fillScreen(p) {
+  const g = GEO[p ? 'p' : 'd']
+  const { svg, centers } = diagram(g, MID)
+  // the electron that lands: the second one in π2p's first orbital
+  const [cx, y] = centers('p2p')[0]
+  const tx = cx + g.spot
+  const landed = arrow(tx, y, false, g.eH, 'newe')
+  const ripple = `<ellipse class="ripple" cx="${tx}" cy="${y}" rx="${g.eH * 0.7}" ry="${g.eH * 0.35}"/>`
+  // atoms: in the atom view they stand in the middle of the floor; they ride up to the tops of their columns
+  const sz = g.atomSz
+  const atoms = g.atoms.map(([x, yy], i) => {
+    const fx = (p ? [120, 226] : [330, 518])[i] - x, fy = (p ? 160 : 300) - yy
+    return `<div class="atom O" style="left:${x}px;top:${yy}px;--sz:${sz}px"><div class="ride" style="--i:${i};--fx:${fx}px;--fy:${fy}px;--fs:${p ? 1.8 : 1.9}"><div class="bob"><span class="shadow"></span>${ball('O', sz)}</div></div></div>`
+  }).join('')
+  const inner = `<svg viewBox="0 0 ${g.w} ${g.h}" width="${g.w}" height="${g.h}">${svg}<g>${landed}${ripple}</g></svg>${atoms}`
+  // on a phone the ledger row goes from G3 on (DESIGN-SPEC §6.1 rule 2)
+  const ledger = p ? '' : '<div class="ledger"><span class="tile">Oxygen 6 each</span><span class="tile">12 valence electrons</span><span class="tile">σ<sub>2p</sub> below π<sub>2p</sub></span></div>'
+  const placed = p ? 'Placed' : 'Electrons placed'
+  const checks = `<ul class="checks chips2"><li class="chk"><i></i>${placed} <b class="swap" style="--at:4950ms"><span class="old">8 of 12</span><span class="new">9 of 12</span></b></li><li class="chk"><i></i>Lowest first</li><li class="chk"><i></i>One each</li></ul>`
+  const bank = `<div class="bank"><span class="balls">${'<i class="bead"></i>'.repeat(3)}<i class="bead used"></i></span><span class="swap" style="--at:4950ms"><span class="old">4 to place</span><span class="new">3 to place</span></span></div>`
+  const dock = `<div class="dock">${bank}${p ? '' : '<span class="btn soft">+ electron</span><span class="btn soft">− electron</span>'}<span class="btn quiet">Undo</span><span class="btn quiet">Clear</span></div>`
+  const steps = ['Count', 'Diagram', 'Fill', 'Bond order', 'Unpaired electrons']
+  const panel = `<aside class="panel"><header class="head"><span class="bubbles"><i></i><i></i><i></i><i></i></span><div><p class="hline">Lesson 5 · Unpaired electrons</p><p class="formula">${O2}</p><p class="hname">oxygen</p></div><div class="crew"><div class="mini O">${ball('O')}</div><div class="mini O">${ball('O')}</div></div></header>
+    ${rail(steps, 2)}
+    <div class="scroll"><h3 class="title inf" style="--at:1500ms">Place the electrons</h3><p class="body inf" style="--at:1530ms">Put ${O2}'s 12 valence electrons on its diagram. Each short line is one molecular orbital.</p>
+    <div class="how inf" style="--at:1560ms">${DRAG}<span>Press on an electron in the bank, drag it onto an orbital and let go. A tap on an orbital adds one too.</span></div></div>
+    <footer class="foot"><span class="btn quiet">${HINT}Hint</span><span class="btn main off">Next: bond order</span></footer></aside>`
+  const html = sky() + `<div class="topbar">${BACK}${tabs(p)}</div><div class="center">${ledger}${checks}</div>` + board('fill', g, inner, 'dia') + dock + panel +
+    `<div class="carry"></div><div class="hand carryhand">${HAND}</div><div class="snaplbl">π<sub>2p</sub></div>`
+  return { html, tilt: '0deg', after(el) {
+    // the carry runs from the bank's first full bead to the landing spot, in the frame's own pixels
+    const app = el.getBoundingClientRect(), sc = app.width / el.offsetWidth
+    const bead = el.querySelector('.bank .bead:nth-child(3)').getBoundingClientRect()
+    const stage = el.querySelector('.stage')
+    const x0 = (bead.left + bead.width / 2 - app.left) / sc, y0 = (bead.top + bead.height / 2 - app.top) / sc
+    const st = stageOrigin(el, stage)
+    const x1 = st.x + tx, y1 = st.y + y - g.eH * 0.4
+    for (const n of el.querySelectorAll('.carry, .carryhand, .snaplbl')) {
+      const dx = n.classList.contains('carryhand') ? -17 : 0, dy = n.classList.contains('carryhand') ? -3 : n.classList.contains('snaplbl') ? -12 : 0
+      const lx = n.classList.contains('snaplbl') ? -64 : 0
+      n.style.setProperty('--x0', `${x0 + dx}px`); n.style.setProperty('--y0', `${y0 + dy}px`)
+      n.style.setProperty('--x1', `${x1 + dx + lx}px`); n.style.setProperty('--y1', `${y1 + dy}px`)
+      n.style.left = '0px'; n.style.top = '0px'
+    }
+  } }
+}
+
+// ---------- screen 3: the payoff on G4.3
+function payScreen(p) {
+  const g = GEO[p ? 'p' : 'd']
+  const { svg } = diagram(g, FULL)
+  const sz = g.atomSz
+  // the atoms end in the middle of the board's top band, a bond's length apart
+  const gap = p ? 46 : 80
+  const ty = p ? 22 : 42
+  const atoms = g.atoms.map(([x, yy], i) => {
+    const ex = g.mo + (i ? gap / 2 : -gap / 2)
+    const lean = i ? '-6px' : '6px'
+    return `<div class="atom O" style="left:${ex}px;top:${ty}px;--sz:${sz}px"><div class="meet" style="--fx:${x - ex}px;--fy:${yy - ty}px;--fs:.8;--lean:${lean}"><div class="hopper" style="--i:${i}"><div class="bob" style="--bd:${-i}s"><span class="shadow"></span>${ball('O', sz)}</div></div></div></div>`
+  }).join('')
+  const sw = gap - sz + 10
+  const sticks = [0, 1].map((i) => `<div class="stick" style="--i:${i};left:${g.mo - sw / 2}px;top:${ty - 7 + i * 11}px;width:${sw}px;height:${p ? 5 : 6}px"></div>`).join('')
+  const sparks = [[-34, -30], [-14, -40], [8, -42], [28, -32], [-24, -12], [22, -14]].map(([sx, sy], i) => `<i class="spark" style="left:${g.mo}px;top:${ty}px;--sx:${sx * (p ? .6 : 1)}px;--sy:${sy * (p ? .6 : 1)}px"></i>`).join('')
+  const inner = `<svg viewBox="0 0 ${g.w} ${g.h}" width="${g.w}" height="${g.h}">${svg}</svg>${sticks}${atoms}${sparks}`
+  const ledger = p ? '' : '<div class="ledger"><span class="tile">Oxygen 6 each</span><span class="tile">12 valence electrons</span><span class="tile">σ<sub>2p</sub> below π<sub>2p</sub></span></div>'
+  const checks = p ? `<ul class="checks"><li class="chk ok"><i></i>Fill checked</li><li class="chk ok"><i></i>8 bonding · 4 antibonding</li></ul><ul class="checks"><li class="chk chipbo swap" style="padding:0;background:none;box-shadow:none"><span class="old chk masked"><i></i>Bond order ?</span><span class="new chk ok"><i></i>Bond order <b>2</b></span></li></ul>`
+                   : `<ul class="checks"><li class="chk ok"><i></i>Fill checked</li><li class="chk ok"><i></i>8 bonding · 4 antibonding</li><li class="chk chipbo swap" style="padding:0;background:none;box-shadow:none"><span class="old chk masked"><i></i>Bond order ?</span><span class="new chk ok"><i></i>Bond order <b>2</b></span></li></ul>`
+  const steps = ['Count', 'Diagram', 'Fill', 'Bond order', 'Unpaired electrons']
+  const panel = `<aside class="panel"><header class="head"><span class="bubbles"><i></i><i></i><i></i><i></i></span><div><p class="hline">Lesson 5 · Unpaired electrons</p><p class="formula">${O2}</p><p class="hname">oxygen</p></div><div class="crew"><div class="mini O">${ball('O')}</div><div class="mini O">${ball('O')}</div></div></header>
+    ${rail(steps, 3)}
+    <div class="scroll"><h3 class="title">Bond order</h3>${p ? '' : `<p class="body">What is the bond order of ${O2}?</p><p class="formline">Bond order = ½ × (bonding electrons − antibonding electrons)</p>`}
+    ${p ? `<p class="body">What is the bond order of ${O2}?</p>` : ''}<span class="stepper right"><span>−</span><output>2</output><span>+</span></span>
+    <p class="fb why"><i></i><span>Bond order = ½ × (8 − 4) = 2. That counts as a double bond between the 2 oxygen atoms.</span></p></div>
+    <footer class="foot"><span class="btn quiet">${HINT}Hint</span><span class="btn main nextbtn swap" style="display:inline-grid"><span class="old">Check the bond order</span><span class="new">Next step</span></span></footer></aside>`
+  const html = sky() + `<div class="topbar">${BACK}${tabs(p)}</div><div class="center">${ledger}${checks}</div>` + board('pay', g, inner, 'dia') + panel + `<div class="hand presshand">${HAND}</div>`
+  return { html, tilt: '0deg', after(el) {
+    const b = el.querySelector('.foot .main'); const r = rel(el, b)
+    const h = el.querySelector('.presshand'); h.style.left = `${r.x + r.w * 0.5 - 17}px`; h.style.top = `${r.y + r.h * 0.55}px`
+  } }
+}
+
+// ---------- helpers that place the glow and the hand in a frame's own pixels
+function rel(el, n) { const a = el.getBoundingClientRect(), b = n.getBoundingClientRect(), s = a.width / el.offsetWidth; return { x: (b.left - a.left) / s, y: (b.top - a.top) / s, w: b.width / s, h: b.height / s } }
+function stageOrigin(el, stage) { const tray = stage.closest('.tray'); const t = tray.style.transform; const r = rel(el, stage.closest('.board')); return { x: r.x + stage.offsetLeft, y: r.y + stage.offsetTop } }
+function cue(el, n, poke) {
+  const r = rel(el, n)
+  el.insertAdjacentHTML('beforeend', `<div class="halo" style="left:${r.x - 4}px;top:${r.y - 4}px;width:${r.w + 8}px;height:${r.h + 8}px;z-index:8"></div><div class="hand${poke ? ' poke' : ''}" style="left:${r.x + r.w * 0.62}px;top:${r.y + r.h * 0.6}px">${HAND}</div>`)
+}
+
+// ---------- build, play, loop
+const SCREENS = { map: mapScreen, fill: fillScreen, pay: payScreen }
+const LOOP = { map: 6000, fill: 8000, pay: 7000 }
+function build(el) {
+  const p = el.classList.contains('p')
+  const s = SCREENS[el.dataset.screen](p)
+  el.innerHTML = s.html
+  el.querySelector('.tray').style.setProperty('--tilt', s.tilt)
+  el._after = s.after
+}
+function play(el) {
+  el.classList.remove('run', 's1', 's2', 's3')
+  void el.offsetWidth
+  el.classList.add('run', { map: 's1', fill: 's2', pay: 's3' }[el.dataset.screen])
+}
+function fit() {
+  const w = Math.min(window.innerWidth - 44, 2200)
+  const s = Math.max(0.3, Math.min(1, (w - 30) / (1360 + 390)))
+  document.documentElement.style.setProperty('--s', s.toFixed(3))
+}
+fit()
+addEventListener('resize', fit)
+const apps = [...document.querySelectorAll('.app')]
+apps.forEach(build)
+document.fonts.ready.then(() => {
+  apps.forEach((el) => { el._after?.(el); play(el) })
+  for (const id of Object.keys(LOOP)) setInterval(() => { if (!document.body.classList.contains('fx-still')) apps.filter((a) => a.dataset.screen === id).forEach(play) }, LOOP[id])
+})
+for (const b of document.querySelectorAll('[data-tier]')) b.addEventListener('click', () => {
+  document.body.className = `fx-${b.dataset.tier}`
+  for (const o of document.querySelectorAll('[data-tier]')) o.setAttribute('aria-pressed', String(o === b))
+  apps.forEach(play)
+})
+document.querySelector('[data-replay]').addEventListener('click', () => apps.forEach(play))
+</script>
+</body>
+</html>
