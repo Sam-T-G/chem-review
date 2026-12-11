@@ -39,5 +39,6 @@ Every kind of knowledge about this repo has one home. Put a thing in its home an
 | [platform/expo.md](platform/expo.md) | Rules for Expo, pnpm and builds | platform |
 | [mo-rethink/DIRECTION.md](mo-rethink/DIRECTION.md) | The MO redesign Sam approved on 2026-12-09: the target look, the motion, the checks it touches, the build packages R1 to R4. Not on main yet | lead |
 | [mo-rethink/CLOUD-HANDOFF.md](mo-rethink/CLOUD-HANDOFF.md) | Where the MO redesign stands, every agent and branch, Sam's rulings and rules, the check tooling's traps, the open debt | lead |
+| [mo-rethink/SEAMS.md](mo-rethink/SEAMS.md) | Where the redesign packages R2, R3 and R4 meet: who owns each box, the camera contract on the root, the beat numbers, the phone geometry rule (D-0052) | lead |
 
 The rules for writing docs are in `docs/AGENTS.md`.
