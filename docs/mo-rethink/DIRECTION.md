@@ -179,3 +179,7 @@ Each has a recommendation marked (rec).
 - Release order: "Deploy now, redesign after" (8b73d89 and c4b0727 are live).
 - Lead calls (defaults, Sam not asked): step titles G4 to G7 reuse the rail names; map to lesson gets the ~1 s camera dive; tab bar Lessons, Waves, Free build, Practice; palette stays on today's tokens.
 - The pitch-table and push-in row changes this direction needs follow from these answers: each changed expectation cites this section in its comment.
+
+## Sam's answers (2026-12-11, word for word from the question picker)
+- Phone electrons: "Approve, 22 px (Recommended)". Phone electrons grow from 18 px to 22 px, and two phone rows change with them: the phone rest spots row at `tests/mo-diagram.test.ts` line 596 and the AO rest spots row at line 462 (390 and 375 wide). Each cites this section in its comment.
+- Phone payoff: "Panel head on phones (Recommended)". Phones keep the bond payoff and the magnet in the panel head. Desktop plays them on the board. Phone pitch rows do not change.
