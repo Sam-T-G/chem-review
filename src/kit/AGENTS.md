@@ -23,7 +23,7 @@ the module's elements and callbacks. K-MOTION (2026-11-27) built the exports mar
   sample and the one switch to lite with its wind-down), `tierAtMount`, `readFx`, `browserEnv`, `throttleFeel`,
   `showHud`, and the spring math (`springStep`, `dampingRatio`, `settleTime`). Built in K-MOTION.
 - `shot.ts`: `createShots` (`play`, `press`, `listen`, `stamp`), `SHOT` (the shot grammar's numbers), `shotCap`,
-  `beatProblems`, `applyCuts`, `spotlightAt`, `pushInAt`. Built in K-MOTION.
+  `beatProblems`, `applyCuts`, `spotlightAt`, `pushInAt`. K-MOTION. MO rethink R2: `pushInPose`, `PushTo`, stage `pushTo` and `tip`.
 - `sparks-dom.ts`: `createSparks` (24-element pool), `planSparks`, `sparkCount`, `SPARK`. K-MOTION. `burst` throws
   the count it is given: a shot's `onPayoff` count is already cut, and other callers cut with `sparkCount`.
 - `greek.ts`: `GREEK` (σ and π drawn to Fredoka 600), `greekPath`, `greekSvg`, `greekAdvance`, `orbHtml`,

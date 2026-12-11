@@ -8,9 +8,13 @@ import { join, relative } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { beatProblems, type BeatTable } from '../src/kit/shot'
+import { createMotion, curveOf, type MotionEnv } from '../src/kit/motion'
+import { beatProblems, createShots, pushInAt, pushInPose, SHOT, type BeatTable } from '../src/kit/shot'
+import { motion } from '../src/theme/tokens'
+import { initialState } from '../src/modules/mo/actions'
 import { TIMING } from '../src/modules/mo/timing'
-import { OVER_CAP, SHOT_ROWS } from '../src/modules/mo/ui/shots'
+import { cameraMove, cameraOf, createDirector } from '../src/modules/mo/ui/director'
+import { OVER_CAP, SHOT_ROWS, shotRow } from '../src/modules/mo/ui/shots'
 
 const ROOT = join(__dirname, '../src/modules/mo')
 const files = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? files(join(d, f)) : [join(d, f)]))
@@ -214,5 +218,163 @@ describe('timing.ts and ui/shots.ts', () => {
   })
   it('the over-cap list holds only rows the lead has been told about', () => {
     expect(Object.keys(OVER_CAP)).toEqual(['H2.combine3d'])
+  })
+})
+
+// ---- R2 (MO rethink, the stage and camera; plan/rethink/DIRECTION.md §3.2, §4 M1, M5, M6, M8; docs/mo-rethink/SEAMS.md)
+function r2Clock() {
+  let time = 1000
+  let queue: ((t: number) => void)[] = []
+  const env: MotionEnv = { now: () => time, raf: (cb) => queue.push(cb) }
+  return {
+    env,
+    now: () => time,
+    frame(ms: number) {
+      time += ms
+      const q = queue
+      queue = []
+      for (const cb of q) cb(time)
+    },
+  }
+}
+
+describe('R2: the beat tables typed from DIRECTION.md §4 M6 and M8 (SEAMS.md)', () => {
+  it('H-BOND on the board: n = 2 A 0, B 400, C 1090, D 1450, end 1950; n = 1 ends 1880; n = 3 ends 2020', () => {
+    const r = shotRow('H-BOND', null)!
+    expect(r.variants).toEqual({
+      '1': { A: 0, B: 400, C: 1020, D: 1380, end: 1880 },
+      '2': { A: 0, B: 400, C: 1090, D: 1450, end: 1950 },
+      '3': { A: 0, B: 400, C: 1160, D: 1520, end: 2020 },
+    })
+    expect(r.full).toEqual(r.variants!['1'])
+    expect(r.pushIn).toBe(true)
+    expect(r.spotlight).not.toBe(false)
+  })
+  it('H3.forms plays the same staging as one stick', () => {
+    expect(shotRow('H3', 'forms')!.full).toEqual({ A: 0, B: 400, C: 1020, D: 1380, end: 1880 })
+    expect(shotRow('H3', 'forms')!.pushIn).toBe(true)
+  })
+  it('H9: A 0 to 320, the pivot from 320 (B), C at 1820, the end at 2400; the pivot ends before C', () => {
+    const h9 = shotRow('H9', 'main')!.full!
+    expect(h9).toMatchObject({ A: 0, B: 320, C: 1820, end: 2400 })
+    expect(h9.B + motion.t.pivot).toBe(1570)
+    expect(h9.B + motion.t.pivot).toBeLessThan(h9.C)
+    expect(TIMING.h9Wait.ms).toBe(h9.B)
+  })
+})
+
+describe('R2: the generalized push-in (kit shot.ts pushInAt, pushInPose)', () => {
+  const H5: BeatTable = { A: 0, B: 400, C: 1150, D: 1500, end: 2400 }
+  it("1.1 on desktop and 1.05 on a phone (Sam's answers 2026-12-09, Turn + small zoom); the kit's default stays scale.pushIn", () => {
+    expect(SHOT.pushDesk).toBe(1.1)
+    expect(SHOT.pushPhone).toBe(1.05)
+    expect(SHOT.tipBond).toBe(12)
+    expect(pushInAt(1500, H5)).toBeCloseTo(motion.scale.pushIn, 9)
+    expect(pushInAt(1500, H5, undefined, 1.1)).toBeCloseTo(1.1, 9)
+  })
+  it('the tilt moves with the scale on one curve, both at rest together', () => {
+    const top = pushInPose(1500, H5, { scale: 1.1, tilt: 12 })
+    expect(top.scale).toBeCloseTo(1.1, 9)
+    expect(top.tilt).toBeCloseTo(12, 9)
+    const mid = pushInPose(200, H5, { scale: 1.1, tilt: 12 })
+    expect(mid.tilt / 12).toBeCloseTo((mid.scale - 1) / 0.1, 9)
+    expect(mid.scale).toBeCloseTo(1 + 0.1 * curveOf(motion.ease.move)(0.5), 9)
+    expect(pushInPose(1900, H5, { scale: 1.1, tilt: 12 })).toEqual({ scale: 1, tilt: 0 })
+  })
+  function film(desktop: boolean, name: string, live = false) {
+    const c = r2Clock()
+    const m = createMotion(c.env)
+    const wrapper = { style: { transform: '', willChange: '', transformOrigin: '' } }
+    const seen = { scale: 1, tilt: 0, tips: [] as number[], origins: new Set<string>(), dimmed: 0 }
+    const groups = [{ style: { opacity: '' } }]
+    const d = createDirector({
+      motion: m,
+      now: c.now,
+      feel: () => {},
+      desktop: () => desktop,
+      camera: { wrapper: () => wrapper, origin: () => '10px 20px', tip: (deg) => seen.tips.push(deg), dimmed: () => groups, live: () => live },
+    })
+    const row = shotRow(name.split('.')[0] as never, name.includes('.') ? name.split('.')[1]! : name === 'H-BOND' ? null : 'main')!
+    void d.play({ play: row.shot, part: row.part, version: 'full', cuts: 'none' })
+    while (d.running()) {
+      c.frame(16)
+      const sc = /scale\(([\d.]+)\)/.exec(wrapper.style.transform)
+      if (sc) seen.scale = Math.max(seen.scale, parseFloat(sc[1]!))
+      if (wrapper.style.transformOrigin) seen.origins.add(wrapper.style.transformOrigin)
+      if (groups[0]!.style.opacity) seen.dimmed = Math.max(seen.dimmed, 1 - parseFloat(groups[0]!.style.opacity))
+    }
+    return { seen, wrapper, groups }
+  }
+  it('H5.morph, H6.leave and H7 push in on the director: 1.1 desktop, 1.05 phone, from the subject, back to rest', () => {
+    for (const name of ['H5.morph', 'H6.leave', 'H7']) {
+      const desk = film(true, name)
+      expect(desk.seen.scale, name).toBeCloseTo(1.1, 3)
+      expect([...desk.seen.origins], name).toEqual(['10px 20px'])
+      expect(desk.wrapper.style, name).toEqual({ transform: '', willChange: '', transformOrigin: '' })
+      expect(desk.seen.tips, name).toEqual([])
+      expect(film(false, name).seen.scale, name).toBeCloseTo(1.05, 3)
+    }
+  })
+  it('M6 (H-BOND): the board tips 12° while it pushes in, the rest dims to 0.45, all back at rest', () => {
+    const f = film(true, 'H-BOND')
+    expect(f.seen.scale).toBeCloseTo(1.1, 3)
+    expect(Math.max(...f.seen.tips)).toBeCloseTo(12, 1)
+    expect(f.seen.tips[f.seen.tips.length - 1]).toBe(0)
+    expect(f.seen.dimmed).toBeCloseTo(1 - SHOT.dim, 2)
+    expect(f.groups[0]!.style.opacity).toBe('')
+  })
+  it("a phone keeps M6 in the panel head: no tip, dim or push-in on its board (Sam's answers 2026-12-11)", () => {
+    const f = film(false, 'H-BOND')
+    expect(f.seen.scale).toBe(1)
+    expect(f.seen.tips).toEqual([])
+    expect(f.seen.dimmed).toBe(0)
+  })
+  it('no push-in starts while a cue target on the board takes input (DIRECTION.md §3.2)', () => {
+    expect(film(true, 'H7', true).seen.scale).toBe(1)
+  })
+  it('Lite: no push-in (applyCuts)', () => {
+    const c = r2Clock()
+    const wrapper = { style: { transform: '', willChange: '' } }
+    let max = 1
+    const shots = createShots(createMotion(c.env), c.now, { wrapper: () => wrapper, pushTo: () => ({ scale: 1.1 }) })
+    void shots.play({ name: 'H7', version: 'full', cuts: 'lite', beats: { A: 0, B: 400, C: 1500, D: 1900, end: 2400 }, pushIn: true })
+    while (shots.running()) {
+      c.frame(16)
+      const sc = /scale\(([\d.]+)\)/.exec(wrapper.style.transform)
+      if (sc) max = Math.max(max, parseFloat(sc[1]!))
+    }
+    expect(max).toBe(1)
+  })
+})
+
+describe('R2: the camera view rule and its moves (SEAMS.md "The camera contract")', () => {
+  const base = initialState('lessons')
+  it('atom view: the map, a closed gate, practice home and picker, free build locked; else the diagram view', () => {
+    expect(cameraOf(base)).toBe('atom')
+    expect(cameraOf({ ...base, lesson: 'L3', entry: 'h2', species: 'h2', step: 'G1a' } as never)).toBe('diagram')
+    expect(cameraOf({ ...base, lesson: 'L3', entry: null, step: null, screen: null })).toBe('atom')
+    expect(cameraOf({ ...base, lesson: 'L1', entry: null, step: null, screen: 'F1-1' })).toBe('diagram')
+    expect(cameraOf({ ...base, mode: 'practice' }, 'home')).toBe('atom')
+    expect(cameraOf({ ...base, mode: 'practice' }, 'picker')).toBe('atom')
+    expect(cameraOf({ ...base, mode: 'practice' }, 'quiz')).toBe('diagram')
+    expect(cameraOf({ ...base, mode: 'practice', entry: 'o2' })).toBe('diagram')
+    expect(cameraOf({ ...base, mode: 'build' })).toBe('atom')
+    expect(cameraOf({ ...base, mode: 'build', solved: ['L3'] })).toBe('diagram')
+    expect(cameraOf({ ...base, mode: 'waves' })).toBe('diagram')
+  })
+  it('the pivot plays once per molecule; from the map it follows the dive; the gate turns back on H9; a tab cuts', () => {
+    const map = base
+    const g1 = { ...base, lesson: 'L3', entry: 'h2', species: 'h2', step: 'G1a' } as typeof base
+    expect(cameraMove(map, g1, 'atom')).toEqual({ to: 'diagram', how: 'dive' })
+    expect(cameraMove(g1, { ...g1, step: 'G3' } as typeof base, 'diagram')).toBeNull()
+    expect(cameraMove(g1, { ...g1, entry: 'he2', species: 'he2' }, 'diagram')).toEqual({ to: 'diagram', how: 'pivot' })
+    expect(cameraMove(g1, { ...g1, entry: null, species: null, step: null }, 'diagram')).toEqual({ to: 'atom', how: 'h9' })
+    expect(cameraMove(map, { ...map, mode: 'waves' }, 'atom')).toEqual({ to: 'diagram', how: 'cut' })
+    expect(cameraMove(null, g1, 'atom')).toEqual({ to: 'diagram', how: 'pivot' })
+  })
+  it('the pivot is Lewis\'s lift: motion.t.pivot 1250 ms; the drop and the dive come first', () => {
+    expect(motion.t.pivot).toBe(1250)
+    expect(TIMING.pivotAfter.ms).toBe(660)
+    expect(TIMING.dive.ms).toBe(SHOT.pushMin)
   })
 })

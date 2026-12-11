@@ -225,6 +225,20 @@ export const TIMING = {
   // no row is left cut under the pinned head, and never against the student's own scroll
   freeUserScroll: t(800, 'PM-2026-12-05-mfree.md §C item 4: after a wheel turn or a key the student is taken to be scrolling the panel for this long, and the settle waits'),
   freeSettleLate: t(900, 'PM-2026-12-05-mfree.md §C item 3: one settle after the films that change the layout have ended: H3 apart short (800 ms, ui/shots.ts), the pair view\'s move (t.move 600) and the finishing hop (5 x freeHopGap + t.pop = 560); longer than freeUserScroll, so a key press still gets its settle'),
+  // ---- R2 (MO rethink, the stage and camera; plan/rethink/DIRECTION.md §4, docs/mo-rethink/SEAMS.md). The pivot's own
+  // length is the token motion.t.pivot (Lewis's 1.25 s lift).
+  /** M2 before M1: a new molecule's atoms drop onto the tray and squash (spring.bouncy, about 570 ms) 90 ms apart
+   *  (st.cheer), then the pivot starts. */
+  pivotAfter: t(660, 'DIRECTION.md §4 M2 (spring.bouncy about 0.57 s, 90 ms apart) before M1'),
+  /** M9: the camera dives 1.25 into the map's up-next picture over 400 ms on ease.move (Full only). */
+  dive: t(400, 'DIRECTION.md §4 M9 (a lead call Sam was not asked, "Sam\'s answers" last bullet)'),
+  /** M5: the push-in starts this long after A, so a shot's own films start their clocks on frames with no new layer
+   *  (H7's chip comes at C on its film's clock, land item 2). It still reaches its top by 520 ms, before every
+   *  push-in shot's C, and returns from D as before. */
+  pushAfter: t(120, 'DIRECTION.md §4 M5 (R2: after the films\' first frames; DS §5.1 "at least 400 ms each way" kept)'),
+  /** M8: H9's A runs 0 to 320 while the last streak mark fills; the pivot back to the atom view starts after it. */
+  h9Wait: t(320, 'DIRECTION.md §4 M8: A 0 to 320, pivot 320 to 1570'),
+  // ---- end R2
 } as const satisfies Record<string, Timing>
 
 export type TimingName = keyof typeof TIMING

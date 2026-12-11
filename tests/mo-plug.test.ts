@@ -118,11 +118,13 @@ describe('shot haptics (ShotRow.feel; T-HAPTIC unit half, review w4a M1)', () =>
     const { log } = await feelsOf(pickOf(shotVersion({ shot: 'H7', part: 'magnet' }, at('L5', 'worked', 'step', 'G5.2'), 'full')))
     expect(log).toEqual([])
   })
+  // MO rethink R2: H9's done moved from 1000 to 1820 ms with DIRECTION.md §4 M8's beat table (ui/shots.ts H9 row);
+  // approved in "Sam's answers" (2026-12-11) in plan/rethink/DIRECTION.md, "R2's beat rows" (1)
   it('H9 fires one done, at C', async () => {
     const { log } = await feelsOf(pickOf(shotVersion({ shot: 'H9', part: 'main' }, at('L4', null, 'gate'), 'full')))
     expect(log.map((l) => l.kind)).toEqual(['done'])
-    expect(log[0]!.at).toBeGreaterThanOrEqual(1000)
-    expect(log[0]!.at).toBeLessThan(1000 + 32)
+    expect(log[0]!.at).toBeGreaterThanOrEqual(1820)
+    expect(log[0]!.at).toBeLessThan(1820 + 32)
   })
   it("L14's gate chain (H9.lead then H10) fires exactly one done, at H10's C (320 + 1540)", async () => {
     const pick = pickOf(shotVersion({ shot: 'H9', part: 'lead' }, at('L14', null, 'gate'), 'full'))
@@ -135,7 +137,10 @@ describe('shot haptics (ShotRow.feel; T-HAPTIC unit half, review w4a M1)', () =>
   it('H-BOND fires one bond at C0; H6.order fires bond on O2+ and nothing on N2+', async () => {
     const hb = await feelsOf(pickOf(shotVersion({ shot: 'H-BOND', part: null }, at('L4', 'worked', 'step', 'G4.3'), 'full')), '2')
     expect(hb.log.map((l) => l.kind)).toEqual(['bond'])
-    expect(hb.log[0]!.at).toBeGreaterThanOrEqual(430)
+    // MO rethink R2: H-BOND n = 2's bond moved from at least 430 to 1090 ms (32 ms upper bound) with DIRECTION.md §4 M6's
+    // beat table; approved in "Sam's answers" (2026-12-11) in plan/rethink/DIRECTION.md, "R2's beat rows" (2)
+    expect(hb.log[0]!.at).toBeGreaterThanOrEqual(1090)
+    expect(hb.log[0]!.at).toBeLessThan(1090 + 32)
     const order = pickOf(shotVersion({ shot: 'H6', part: 'order' }, { lesson: 'L12', phase: 'worked', context: 'step', step: 'G4.3' }, 'full'))
     expect((await feelsOf(order, 'O2+')).log.map((l) => l.kind)).toEqual(['bond'])
     expect((await feelsOf(order, 'N2+')).log).toEqual([])

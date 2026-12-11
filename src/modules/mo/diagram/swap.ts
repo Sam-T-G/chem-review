@@ -9,11 +9,12 @@
 //         with a 3 px overshoot along stage 2's travel, 6 sparks at the box corners; the four outer rows draw in
 //         from 0 to 580 in parallel. Hand-off at D + 200.
 //   morph (full, 2400): from the other order's rows; A lift, the spotlight dims every group but slots 3 and 4 to 0.45,
-//         the desktop push-in to 1.06 on the stage (the kit's spotlightAt and pushInAt, so the curves are shot.ts's);
+//         the spotlight on the kit's spotlightAt curve (the push-in on the stage is the director's, MO rethink R2: one
+//         writer for every push-in row, SEAMS.md "The camera contract");
 //         B the swap on `move`, the desktop π pair spreads to a gap of σ2p's length + 12 so σ2p falls straight
 //         through, the phone σ2p passes in front at 1.04 with the π lines at 0.55; the crossing label rule (π2p's
 //         label at 0 from 30% to 70% of B); C a 3 px overshoot; hand-off at D + 200; spotlight back by D + 300 and
-//         the push-in by D + 400. Lite: no push-in, spotlight kept.
+//         the director's push-in by D + 400. Lite: no push-in, spotlight kept.
 //   swap  (free build's what-if, 750): the morph's B compressed to 450 on `move`, then C to 750; no A, spotlight,
 //         push-in, sparks or haptic; the electrons ride with their orbitals; hand-off at C's end.
 //   drawin (DS §4.8): every row grows from its center, st.item apart from the bottom up; each row's slants fade in
@@ -23,7 +24,7 @@
 import type { LevelId, MoAtom } from '../../../chem/mo'
 import { ballStyle } from '../../../theme/balls'
 import { curveOf, springStep } from '../../../kit/motion'
-import { pushInAt, SHOT, spotlightAt, type BeatTable, type ShotStamp } from '../../../kit/shot'
+import { SHOT, spotlightAt, type BeatTable, type ShotStamp } from '../../../kit/shot'
 import { sparkCount, createSparks } from '../../../kit/sparks-dom'
 import { color, motion } from '../../../theme/tokens'
 import type { DiagramReport, PartCtx } from '../plug'
@@ -195,10 +196,9 @@ export function playSwap(ctx: PartCtx, stage: HTMLElement, l: MoLayout, from: Mo
   const spreadEach = !has ? 0 : phone ? H5_MOVES.phoneSpread : Math.max(0, (sigmaLen / n.scale + 12 - piGap) / 2)
   const box = stage.querySelector<HTMLElement>('.mo-order-box')
   const { A, B, C, D } = times ?? { A: 0, B: 0, C: 0, D: 0 }
-  // the morph's framing (DS §5.1): spotlight on slots 3 and 4, and on desktop outside Lite the push-in
+  // the morph's framing (DS §5.1): spotlight on slots 3 and 4 (the push-in is the director's, ui/mount.ts)
   const beats: BeatTable = { A, B, C, D, end: D + SHOT.pushMin }
   const spot = kind === 'morph'
-  const push = kind === 'morph' && !phone && stamp.cuts !== 'lite'
   const subjectLines = new Set(['sigma2p', 'pi2p'])
   const dimmed: { style: CSSStyleDeclaration }[] = spot
     ? [
@@ -208,21 +208,16 @@ export function playSwap(ctx: PartCtx, stage: HTMLElement, l: MoLayout, from: Mo
         ...[...layer.querySelectorAll<HTMLElement>('.mo-tag, .mo-aos, .mo-es, .mo-glow, .mo-inner1s')],
       ]
     : []
-  if (push) {
-    stage.style.transformOrigin = `${l.center}px ${(end.sigma2p.y + end.pi2p.y) / 2}px`
-    stage.style.willChange = 'transform'
-  }
   const lifted = (t: number) => motion.px.lift * EASE(clamp01((t - A) / motion.t.press)) * (t < C ? 1 : 1 - EASE(clamp01((t - C) / Math.max(1, D - C))))
 
   /** One frame. `t` ms from the shot's start for the rows; `fx` the time the spotlight, push-in and lit slants use. */
-  let skip: { at: number; spot: number; push: number; lit: number } | null = null
+  let skip: { at: number; spot: number; lit: number } | null = null
   const cut = (from: number) => (skip ? { at: skip.at, from, ms: SHOT.skipD } : undefined)
   function frame(t: number, fx: number) {
     if (spot) {
       const o = String(spotlightAt(fx, beats, skip ? cut(skip.spot) : undefined))
       for (const g of dimmed) g.style.opacity = o
     }
-    if (push) stage.style.transform = `scale(${pushInAt(fx, beats, skip ? cut(skip.push) : undefined)})`
     if (lit) lit.style.opacity = String(skip ? Math.max(0, 1 - (fx - skip.at) / SHOT.skipD) * skip.lit : clamp01((fx - A) / motion.t.fade) * clamp01(1 - (fx - D) / motion.t.fade))
     if (opts.relabel) for (const r of opts.relabel) if ((r.at === 'A' ? fx >= A : fx >= (times?.fxEnd ?? 0)) && tags[0]?.dataset.tag !== r.el && (r.at === 'end' || fx < (times?.fxEnd ?? 0))) tagTo(r.el)
     if (!times || t >= times.handOff) return
@@ -318,7 +313,7 @@ export function playSwap(ctx: PartCtx, stage: HTMLElement, l: MoLayout, from: Mo
     if (!skip && st?.skipped && st.startedAt === t0) {
       // a skip: rows to the end of C now, D in 200 ms from here; no sparks on the skip frame (DS §5.1)
       sparked = true
-      skip = { at: now, spot: spot ? spotlightAt(now, beats) : 1, push: push ? pushInAt(now, beats) : 1, lit: Number(lit?.style.opacity || 0) }
+      skip = { at: now, spot: spot ? spotlightAt(now, beats) : 1, lit: Number(lit?.style.opacity || 0) }
     }
     const rowsT = skip && times ? Math.max(times.D, now) : now
     if (!sparked && (kind === 'pick' || kind === 'morph') && now >= C && box && tier !== 'still') {
@@ -363,10 +358,6 @@ export function playSwap(ctx: PartCtx, stage: HTMLElement, l: MoLayout, from: Mo
     for (const g of dimmed) g.style.opacity = ''
     if (opts.relabel?.length) tagTo(opts.relabel[opts.relabel.length - 1]!.el)
     if (aosEl) aosEl.style.visibility = ''
-    if (push) {
-      stage.style.transform = ''
-      stage.style.willChange = ''
-    }
     if (alive) onEnd()
   }
   if (tier === 'still' || !times) finish()

@@ -5019,3 +5019,163 @@
   .mo .mo-chip-n { font-size: 10px; }
 }
 /* ---- end W6-fix ---- */
+/* ---- R2: the stage and camera (MO rethink; plan/rethink/DIRECTION.md §3.1, §3.2; docs/mo-rethink/SEAMS.md). The page
+   sky, the floating top bar (the kit's back pill and tab switch), the Lewis panel card, and the kit tray (.mb-tray3d in
+   kit.css, src/kit/tray.ts) around the board and screen hosts inside .mo-cam. R2 places the regions and paints nothing
+   inside the panel, the ledger, the checks or the dock. ---- */
+.mo {
+  /* the sky paints the page under every region: the root is its own stacking context, the sky at the back */
+  isolation: isolate;
+  background: none;
+}
+.mo .mo-skybox {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+/* the floating top bar: no strip, the back pill and the tab switch over the stage (Lewis .mb-top). It keeps the 63 px
+   the board's phone layout and the 3D sheet rows were measured with (diagram/board.ts TOP_BAR + its excess,
+   orbital3d shiftMax): 14 + 44 + 5 on a desktop, 10 + 44 + 9 on a phone and held sideways; scripts/check-mo.mjs R2
+   measures it at every size */
+.mo .mo-top {
+  container: mo-top / inline-size;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 0;
+  padding: max(14px, env(safe-area-inset-top)) 16px 5px;
+  background: none;
+}
+.mo .mo-back {
+  min-height: 44px;
+}
+/* the back arrow drawn as Lewis's (an ICON is a stroke) */
+.mo .mo-back svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mo .mo-modes {
+  flex: none;
+}
+.mo .mo-tab-narrow {
+  display: none;
+}
+/* "Build" where the bar is 430 px or narrower (w.nav.tab.build.narrow): a phone, and the 300 px column held sideways */
+@container mo-top (max-width: 430px) {
+  .mo .mo-tab-wide { display: none; }
+  .mo .mo-tab-narrow { display: inline; }
+  .mo .mo-modes { flex: 1; justify-content: space-between; min-width: 0; }
+  .mo .mo-modes .mo-tab { padding: 0 9px; font-size: 14px; }
+  .mo .mo-back { width: 44px; padding: 0; justify-content: center; }
+  .mo .mo-back span { display: none; }
+}
+@container mo-top (max-width: 330px) {
+  .mo .mo-top { gap: 6px; }
+  .mo .mo-modes { gap: 0; padding: 3px; }
+  .mo .mo-modes .mo-tab { padding: 0 6px; font-size: 13px; }
+}
+/* a desktop: the top bar spans the board's column, the panel card runs from the top (the Lewis panel) */
+@media (min-width: 881px) and (min-height: 500px) {
+  .mo {
+    grid-template-columns: minmax(0, 1fr) clamp(370px, 32vw, 452px);
+    grid-template-areas: 'top panel' 'board panel';
+  }
+  .mo .mo-panel {
+    margin: 14px 14px 14px 0;
+    border-radius: var(--r-l);
+    box-shadow: 0 6px 0 var(--paper-lip), var(--shadow-lift);
+  }
+}
+/* a phone: the top bar is its own row (10 + 44 + 9), the panel card under the board as Lewis's phone panel */
+@media (max-width: 880px) and (min-height: 500px) {
+  .mo .mo-top {
+    padding: max(10px, env(safe-area-inset-top)) 12px 9px;
+  }
+  .mo .mo-panel {
+    box-shadow: var(--shadow-lift);
+  }
+}
+@media (max-height: 499px) {
+  .mo .mo-top {
+    padding: max(10px, env(safe-area-inset-top)) 8px 9px;
+  }
+}
+/* the camera: the kit tray in the board region. The floor sits where the board draws its tray today (desktop 58 px
+   under the region's top and 100 px over its foot; a phone 24 px under the top), so the ledger and the checks sit
+   over the board above the rim and the dock under the floor. --tray3d-persp comes from mount.ts (trayPerspective) */
+.mo .mo-cam {
+  --mo-cam-t: 42px;
+  --mo-cam-r: 0px;
+  --mo-cam-b: 84px;
+  --mo-cam-l: 0px;
+  position: absolute;
+  inset: var(--mo-cam-t) var(--mo-cam-r) var(--mo-cam-b) var(--mo-cam-l);
+  pointer-events: none;
+}
+@media (max-width: 880px), (max-height: 499px) {
+  .mo .mo-cam {
+    --mo-cam-t: 14px;
+    --mo-cam-r: 6px;
+    --mo-cam-b: 0px;
+    --mo-cam-l: 6px;
+  }
+  /* the phone tray: a 10 px rim (layout.ts TRAY.rimPhone), the mock's 26 px corner and 30 px between dots */
+  .mo .mo-cam .mb-tray3d {
+    --tray3d-edge: 10px;
+    --tray3d-r: 26px;
+    --tray3d-unit: 30px;
+  }
+}
+/* the diagram view is flat: with the tray facing the student and no tip under way, the tray drops its camera and its
+   3D context, so the board draws, scales (the push-in) and takes presses as a flat page does (DIRECTION.md §3.2). In
+   a software renderer a 3D context halved the frame rate of H7's push-in (R2 probe, 65 frames in 2.5 s against 152) */
+.mo[data-mo-camera='diagram']:not([data-mo-tip]) .mo-cam .mb-tray3d {
+  perspective: none;
+}
+.mo[data-mo-camera='diagram']:not([data-mo-tip]) .mo-cam :is(.mb-tray3d-turn, .mb-tray3d-on) {
+  transform-style: flat;
+}
+/* the hosts stand on the floor's plane (they turn with the tray) and keep the board region's box: the board and the
+   screens size themselves from their host, and R3 fits the diagram to the floor (SEAMS.md). Until then the box is the
+   region's, so every hit test and box read matches the board as it was */
+/* (the fallbacks are the desktop values: .mo-cam and kit.css .mb-tray3d define the properties the host inherits) */
+.mo .mo-cam .mo-host {
+  inset: calc(-1 * (var(--mo-cam-t, 42px) + var(--tray3d-edge, 16px))) calc(-1 * (var(--mo-cam-r, 0px) + var(--tray3d-edge, 16px))) calc(-1 * (var(--mo-cam-b, 84px) + var(--tray3d-edge, 16px))) calc(-1 * (var(--mo-cam-l, 0px) + var(--tray3d-edge, 16px)));
+}
+.mo .mo-cam .mo-host[data-host='board'] {
+  transition: transform var(--mo-diagram-shift) var(--ease-ease);
+}
+.mo.fx-still .mo-cam .mo-host[data-host='board'] {
+  transition: none;
+}
+/* while a screen is open the board's own regions under it take no presses and are not seen (M-FOUND's rule, with the
+   hosts inside the camera) */
+.mo .mo-board:has(> .mo-cam [data-host='screen']:not([hidden])) > :is(.mo-dock, .mo-ledger, .mo-checks) {
+  visibility: hidden;
+}
+/* the dock: one centred row under the tray (a phone keeps its seam row) */
+.mo .mo-dock.is-board {
+  justify-content: center;
+}
+/* M9's dive: a copy of the map's screen that scales into the up-next picture and fades (Full only) */
+.mo .mo-dive {
+  position: absolute;
+  z-index: 25;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+/* Lite: the sky stands still (DIRECTION.md §4 "sky paused"); a bubble mid-rise at the switch finishes it (the
+   wind-down marks it data-finishing) */
+.mo.fx-lite .mb-sky .mb-blob {
+  animation-play-state: paused;
+}
+.mo.fx-lite .mb-sky .mb-bub:not([data-finishing]) {
+  animation: none;
+  opacity: 0;
+}
+/* ---- end R2 ---- */

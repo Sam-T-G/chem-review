@@ -5,22 +5,32 @@
 // (platform.md §5) and the test handle `window.__mo`, then mounts each part of ui/parts.ts with one PartCtx (plug.ts)
 // and asks the parts for the handle's readers. Generic: W4b packages fill their part files, never this one.
 // Frozen at W4a: the regions and hosts, the data-region and data-host names, and `MoHandle`.
+// MO rethink R2 (lead's leave, docs/mo-rethink/SEAMS.md): the stage. The page sky (kit skyHtml), the floating top bar
+// (the kit's back pill and tab switch: Lessons, Waves, Free build, Practice), the kit tray around the board and screen
+// hosts (the camera: ui/director.ts createCamera writes data-mo-camera and data-mo-pivot on the root), and the
+// director's camera half of the shots (the push-in on .mo .mo-stage, M6's tip and dim). MoHandle is unchanged: a check
+// reads the camera from the root's data-mo-camera and data-mo-pivot and the computed transforms of
+// .mo .mo-cam .mb-tray3d-turn (the tray's turn) and .mo .mo-stage (the push-in).
 import { createCue, type CueFrame } from '../../../kit/cue'
+import { ICON } from '../../../kit/html'
 import { browserEnv, createMotion, showHud, throttleFeel, type FxState, type Motion } from '../../../kit/motion'
 import { createPainter } from '../../../kit/painter'
 import type { ShotStamp } from '../../../kit/shot'
+import { skyHtml } from '../../../kit/sky'
 import { createTermCard } from '../../../kit/termcard'
+import { trayHtml, trayPerspective } from '../../../kit/tray'
 import { cssVars } from '../../../theme/tokens'
 import * as actions from '../actions'
 import { initialState, setTier, type State } from '../actions'
 import type { Feel, Mode } from '../contract'
 import { LESSON_IDS, type ShotContext } from '../flow'
 import type { CheckReport, DiagramReport, HostName, Part, PartCtx, PartMotion, PickLike, Region, ShapeReport } from '../plug'
+import { cueSelector } from '../cue'
 import { createStore, type Store } from '../store'
 import { ms, timingVars } from '../timing'
 import * as words from '../words'
 import { html, lessonTitle, markup } from '../words'
-import { createDirector } from './director'
+import { createCamera, createDirector } from './director'
 import { PARTS } from './parts'
 
 export type MountOptions = {
@@ -83,11 +93,24 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
   const off = new AbortController()
   const on = { signal: off.signal }
 
+  // the tabs (Sam's answers, lead call: Lessons, Waves, Free build, Practice; "Build" where the bar is 430 px or narrower)
+  const TABS: readonly { mode: Mode; word: string; narrow?: string }[] = [
+    { mode: 'lessons', word: 'w.nav.tab.lessons' },
+    { mode: 'waves', word: 'w.nav.tab.waves' },
+    { mode: 'build', word: 'w.nav.tab.build', narrow: 'w.nav.tab.build.narrow' },
+    { mode: 'practice', word: 'w.nav.tab.practice' },
+  ]
+  const tab = (t: (typeof TABS)[number]) =>
+    `<button type="button" role="tab" class="mo-tab" aria-selected="false" data-act="tab" data-mode="${t.mode}">` +
+    (t.narrow ? `<span class="mo-tab-wide">${html(t.word as never)}</span><span class="mo-tab-narrow" aria-hidden="true">${html(t.narrow as never)}</span>` : html(t.word as never)) +
+    '</button>'
+  // the hosts stand on the tray's floor, so they turn with it (SEAMS.md "The camera contract")
+  const hostsHtml = `<div class="mo-host" data-host="board"></div><div class="mo-host mo-screen" data-host="screen" hidden></div>`
   root.innerHTML = `
-    <header class="mo-top" data-region="top"><button type="button" class="mb-btn mb-btn-quiet mo-back" data-act="back">${html('w.nav.back')}</button><h1 class="mo-title">${html('w.home.title')}</h1></header>
+    <div class="mo-skybox" aria-hidden="true">${skyHtml({ page: true })}</div>
+    <header class="mo-top" data-region="top"><button type="button" class="mb-back mo-back" data-act="back" aria-label="${html('w.nav.back')}">${ICON.back}<span>${html('w.nav.back')}</span></button><h1 class="mo-title mb-sr" id="mo-title">${html('w.home.title')}</h1><div class="mb-modes mo-modes" role="tablist" aria-labelledby="mo-title">${TABS.map(tab).join('')}</div></header>
     <section class="mo-board" data-region="board" aria-label="${html('w.mo.aria.board')}">
-      <div class="mo-host" data-host="board"></div>
-      <div class="mo-host mo-screen" data-host="screen" hidden></div>
+      <div class="mo-cam">${trayHtml({ view: 'atom', inner: hostsHtml })}</div>
       <div class="mo-ledger" data-region="ledger"></div>
       <ul class="mo-checks" data-region="checks" aria-label="${html('w.mo.aria.checks')}"></ul>
       <div class="mo-dock" data-region="dock"></div>
@@ -108,7 +131,9 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
 
   // the tier: a ?fx= pin, then reduced motion, then the hardware hint; the kit sets fx-* on the root
   const nav = navigator as Navigator & { deviceMemory?: number }
-  const motion = createMotion(browserEnv(root), {
+  // Lite's wind-down lets the sky's bubbles finish their rise, as it does the head's bubbles (DIRECTION.md §4: "sky
+  // paused" in Lite; mo.css R2 holds the clouds and stops the bubbles under fx-lite)
+  const motion = createMotion(browserEnv(root, { bob: '[data-bob]', glow: '[data-glow]', bubble: '[data-bubble], .mb-sky .mb-bub' }), {
     search: location.search,
     reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     hardwareConcurrency: nav.hardwareConcurrency,
@@ -138,7 +163,81 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
   }
 
   const desktop = () => window.matchMedia('(min-width: 881px)').matches
-  const director = createDirector({ motion: motion as Motion, now: () => performance.now(), feel, desktop, stage: { setHand: () => cue.wake() } })
+  // ---- the camera (MO rethink R2; DIRECTION.md §3.2, §4 M1, M5, M6, M8, M9)
+  const cam = q('.mo-cam')
+  const turn = () => cam.querySelector<HTMLElement>('.mb-tray3d-turn')
+  const stageEl = () => hosts.board.querySelector<HTMLElement>('.mo-stage')
+  /** A cue target on the board or its dock takes input (an orbital, a level, the bank): the board faces the student
+   *  and nothing turns or pushes in (§3.2). */
+  let partsIn = false
+  const boardLive = () => {
+    if (!partsIn) return false
+    const name = ask(parts, (p) => p.cue?.())
+    if (!name) return false
+    // a group name ('slots', 'levels') glows each of its members (cue.ts cueSelector)
+    return [...root.querySelectorAll(cueSelector(name))].some((el) => !!el.closest('.mo-board, .mo-dock'))
+  }
+  /** The subject's centre in the stage's own px: σ2p and π2p for H5's morph (board-and-sim.md §2.8), the atoms for a
+   *  bond payoff (M6), else null (the stage's middle). Read at the shot's start, while the stage is at rest. */
+  const subjectOrigin = (name: string): string | null => {
+    // only the shots that name a subject read the page (a box read forces a layout on the commit's frame)
+    if (name !== 'H5.morph' && name !== 'H-BOND' && name !== 'H3.forms') return null
+    const st = stageEl()
+    if (!st) return null
+    const at = st.getBoundingClientRect()
+    let boxes: { x: number; y: number; w: number; h: number }[] = []
+    if (name === 'H5.morph') boxes = (ask(parts, (p) => p.diagram?.())?.levels ?? []).filter((v) => v.id === 'sigma2p' || v.id === 'pi2p').map((v) => v.box)
+    else if (name === 'H-BOND' || name === 'H3.forms')
+      boxes = [...st.querySelectorAll<HTMLElement>('[data-atom], .mo-tag')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => ({ x: r.left, y: r.top, w: r.width, h: r.height }))
+    if (!boxes.length) return null
+    const l = Math.min(...boxes.map((b) => b.x))
+    const r = Math.max(...boxes.map((b) => b.x + b.w))
+    const t = Math.min(...boxes.map((b) => b.y))
+    const b = Math.max(...boxes.map((b) => b.y + b.h))
+    return `${((l + r) / 2 - at.left).toFixed(1)}px ${((t + b) / 2 - at.top).toFixed(1)}px`
+  }
+  const director = createDirector({
+    motion: motion as Motion,
+    now: () => performance.now(),
+    feel,
+    desktop,
+    stage: { setHand: () => cue.wake(), onBeat: (beat, spec) => camera.onBeat(beat, spec.name) },
+    camera: {
+      wrapper: stageEl,
+      origin: subjectOrigin,
+      // M6: the rest of the diagram dims (the SVG levels and the electrons; the atoms stay lit)
+      dimmed: () => [...hosts.board.querySelectorAll<HTMLElement | SVGElement>('.mo-stage svg.mo-diagram, .mo-stage .mo-e-in')] as unknown as { style: { opacity: string } }[],
+      // M6: the tray tips toward the atom view, about its middle; 0 gives the turn back to the camera's pose
+      tip: (deg) => {
+        const t = turn()
+        if (!t || camera.view() !== 'diagram') return
+        // data-mo-tip gives the tray its camera back while it tips (mo.css R2: the diagram view is flat otherwise)
+        if (deg > 0) root.dataset.moTip = 'on'
+        else delete root.dataset.moTip
+        t.style.transform = deg > 0 ? `rotateX(${deg.toFixed(3)}deg)` : 'none'
+      },
+      live: boardLive,
+    },
+  })
+  const camera = createCamera({
+    root,
+    tray: () => cam.querySelector<HTMLElement>('.mb-tray3d'),
+    motion,
+    tier: () => motion.fx().tier,
+    // the map's picture: the screen host once R4 draws it there (SEAMS.md), the map's own board layer until then
+    dive: {
+      from: () => (!hosts.screen.hidden ? hosts.screen : root.querySelector<HTMLElement>('.mo-mapboard')),
+      target: () => root.querySelector<HTMLElement>('[data-host="screen"]:not([hidden]) [data-next], .mo-mapboard .mo-maptray-floor'),
+      layer: () => q('.mo-board'),
+    },
+    live: boardLive,
+    raf: (cb) => void requestAnimationFrame(cb),
+  })
+  // the camera's perspective matches the Lewis camera for the board's height (tray.ts trayPerspective)
+  const fitCam = () => cam.style.setProperty('--tray3d-persp', `${trayPerspective(q('.mo-board').clientHeight || 1).toFixed(1)}px`)
+  const sizer = new ResizeObserver(fitCam)
+  sizer.observe(q('.mo-board'))
+  fitCam()
   // the skip: a press on the board or on the panel's shot region, Space or Enter (DS §5.1; review w4a R2-m1)
   const stopSkip = [director.listen(q('.mo-board')), director.listen(regions.panel)]
 
@@ -183,6 +282,31 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
   painter.paint('panel', `<div class="mo-scroll">${mapHtml()}</div>`, true)
   q('.mo-back').addEventListener('click', () => opts.onExit(), on)
   store.subscribe(() => cue.wake())
+  // the camera hears a change before the parts draw it (the dive copies the map's picture as it stood)
+  store.subscribe((s) => camera.sync(s))
+  // the tab switch: the current tab marked; a press runs setMode (from a lesson, by way of the map, as the map's own
+  // links do)
+  const tabs = [...root.querySelectorAll<HTMLElement>('.mo-tab')]
+  const markTab = (s: State) => {
+    for (const t of tabs) {
+      const on = t.dataset.mode === s.mode
+      if (t.getAttribute('aria-selected') !== String(on)) t.setAttribute('aria-selected', String(on))
+    }
+  }
+  markTab(store.getState())
+  store.subscribe(markTab)
+  regions.top.addEventListener(
+    'click',
+    (e) => {
+      const t = (e.target as Element).closest<HTMLElement>('.mo-tab')
+      if (!t) return
+      const mode = t.dataset.mode as Mode
+      const s = store.getState()
+      if (s.mode === mode && s.lesson === null) return
+      store.set(actions.setMode(s.lesson !== null ? actions.toMap(s) : s, mode))
+    },
+    on,
+  )
 
   // M-3D-R (D13): the one polite live region; emptied first and filled on the next frame, so the same line said twice
   // is heard twice
@@ -218,6 +342,10 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
     announce,
   })
   const teardowns = parts.map((p) => p.mount(ctxFor(p)) ?? (() => {}))
+  partsIn = true
+  camera.sync(store.getState())
+  // after the parts drew: the guard for live input (DIRECTION.md §3.2)
+  store.subscribe(() => camera.guard())
 
   const px = (v: string) => parseFloat(v) || 0
   const safeArea = () => {
@@ -251,6 +379,8 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
     // leaving stops every shot, tween and haptic first, then the parts, then the kit pieces (review w4a minor 1)
     alive = false
     director.stop()
+    camera.stop()
+    sizer.disconnect()
     for (const run of [...runs]) run.stop()
     for (const t of teardowns.reverse()) t()
     off.abort()

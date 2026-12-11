@@ -25,7 +25,8 @@ export type ShotRow = {
   readonly variants?: Readonly<Record<string, BeatTable>>
   /** What a full place plays in Lite. */
   readonly lite: ShotPlay
-  /** DS §5.1: the push-in runs in H5 full, H6 part 1 and H7. */
+  /** DS §5.1: the push-in runs in H5 full, H6 part 1 and H7; MO rethink M5 and M6 add the bond payoffs (H-BOND,
+   *  H3.forms), which also tip the board 12° toward the atom view (DIRECTION.md §4). */
   readonly pushIn?: boolean
   /** Haptics the shot fires (DS §4.10, §5.2; review w4a M1): at C, or at the shot's end. Empty: none. */
   readonly feel: readonly ShotFeel[]
@@ -41,6 +42,10 @@ export type ShotRow = {
   /** A number the owning section does not give yet, and what would settle it. */
   readonly tbd?: string
 }
+
+/** The bond payoffs that play M6's camera half: the board tips toward the atom view while it pushes in on the
+ *  atoms, and the rest of the diagram dims (DIRECTION.md §4 M6). */
+export const M6_SHOTS: readonly string[] = ['H-BOND', 'H3.forms']
 
 const BOND: readonly ShotFeel[] = [{ at: 'C', kind: 'bond' }]
 const DONE: readonly ShotFeel[] = [{ at: 'C', kind: 'done' }]
@@ -66,7 +71,11 @@ export const SHOT_ROWS: readonly ShotRow[] = [
     lite: 'short',
     spotlight: false,
   },
-  { id: 'H3.forms', feel: BOND, shot: 'H3', part: 'forms', ds: 'board-and-sim.md §9.1 H3-forms', full: b(0, 300, 1000, 1450, 2200), lite: 'full', sparks: 6 },
+  // MO rethink M6 (plan/rethink/DIRECTION.md §4 M6, SEAMS.md): H3.forms plays the bond payoff's staging on the board, as
+  // H-BOND's one-stick row: the camera tips and pushes in during A (0 to 400), the atoms ride to the top band and the
+  // stick grows in B, C at 800 + 220 = 1020, D 360 later, the end 500 after D. Before: board-and-sim.md §9.1 H3-forms
+  // b(0, 300, 1000, 1450, 2200)
+  { id: 'H3.forms', feel: BOND, shot: 'H3', part: 'forms', ds: 'DIRECTION.md §4 M6 (H3 forms with the same staging); board-and-sim.md §9.1 H3-forms before it', full: b(0, 400, 1020, 1380, 1880), lite: 'full', pushIn: true, sparks: 6 },
   { id: 'H3.apart', feel: NONE, shot: 'H3', part: 'apart', ds: 'board-and-sim.md §9.1 H3-apart', full: b(0, 300, 1700, 1950, 2300), short: b(0, 100, 600, 800, 800), lite: 'full' },
   { id: 'H4', feel: NONE, shot: 'H4', part: null, ds: 'foundations.md §4.7 H4 table (RULINGS X-M7)', full: b(0, 300, 1690, 2010, 2350), lite: 'full' },
   { id: 'H5.morph', feel: BOND, shot: 'H5', part: 'morph', ds: 'board-and-sim.md §2.8 (DS §5.2 H5, X2-M3)', full: b(0, 400, 1150, 1500, 2400), lite: 'full', pushIn: true, sparks: 6 },
@@ -91,7 +100,11 @@ export const SHOT_ROWS: readonly ShotRow[] = [
   { id: 'H7.magnet', feel: NONE, shot: 'H7', part: 'magnet', ds: 'board-and-sim.md §9.2 (RULINGS X-M10)', full: b(0, 200, 800, 1200, 1400), short: b(0, 0, 300, 600, 600), lite: 'short' },
   { id: 'H8.rank', feel: BOND, shot: 'H8', part: 'rank', ds: 'steps-g4-g7.md §7.1', full: b(0, 250, 1050, 1450, 2000), short: b(0, 0, 400, 700, 900), lite: 'short' },
   { id: 'H8.length', feel: NONE, shot: 'H8', part: 'length', ds: 'steps-g4-g7.md §7.2', full: b(0, 200, 1000, 1300, 1500), short: b(0, 0, 400, 600, 600), lite: 'short' },
-  { id: 'H9', feel: DONE, shot: 'H9', part: 'main', ds: 'terms-and-nav.md §9.6', full: b(0, 320, 1000, 1500, 2400), lite: 'full', confetti: [34, 40] },
+  // MO rethink M8 (DIRECTION.md §4 M8, SEAMS.md): A 0 to 320 while the last streak mark fills, the pivot back to the
+  // atom view 320 to 1570 (B, motion.t.pivot), the lesson's molecules drop from 900 (90 ms apart), C at 1820 (the hops
+  // and the confetti), D to 2400. D's start is not in DIRECTION: 2000 is R2's choice (C's hop is spring.bouncy, about
+  // 570 ms; D keeps the push-in's 400 ms back to rest). Before: terms-and-nav.md §9.6 b(0, 320, 1000, 1500, 2400)
+  { id: 'H9', feel: DONE, shot: 'H9', part: 'main', ds: 'DIRECTION.md §4 M8; terms-and-nav.md §9.6 before it', full: b(0, 320, 1820, 2000, 2400), lite: 'full', confetti: [34, 40] },
   // M-MAP (W5): the chips' length. terms-and-nav.md §9.5 and ladder §5 item 7 give the pops 120 ms apart (2 x st.item)
   // and no pop length; M-MAP takes the map node's pop as t.pop (360 ms, the mb-yes pop of §9.5's finished row) and one
   // variant per count of lessons marked at once (a test-out marks 1, a whole placement up to 14): C at the last pop's start, the end
@@ -114,16 +127,19 @@ export const SHOT_ROWS: readonly ShotRow[] = [
     id: 'H-BOND', feel: BOND,
     shot: 'H-BOND',
     part: null,
-    ds: 'board-and-sim.md §9.1 (RULINGS X-M5)',
-    // C0 = 140 + 70 (n - 1) + 220; C to C0 + 360; end C0 + 500
-    full: b(0, 140, 360, 720, 860),
+    ds: 'DIRECTION.md §4 M6 (MO rethink, SEAMS.md); board-and-sim.md §9.1 (RULINGS X-M5) for the short',
+    // M6 on the board: A 0 to 400 (the camera tips 12°, pushes in 1.1 on the atoms, the rest dims to 0.45), the ride
+    // 400 to 800, sticks 220 ms each 70 ms apart from 800, so C0 = 800 + 70 (n - 1) + 220; C to C0 + 360; end C0 + 860.
+    // n = 2: A 0, B 400, C 1090, D 1450, end 1950; n = 1: end 1880; n = 3: end 2020. Before: C0 = 140 + 70 (n - 1) +
+    // 220, end C0 + 500, no spotlight and no push-in (DS §5.2 H-BOND, played in the panel head's pair view)
+    full: b(0, 400, 1020, 1380, 1880),
     // bond at C0; the `done` at C0 + 500 is the handle's test flag, not a haptic (board-and-sim.md §9.1 owns it)
     phoneSparks: 4,
-    variants: { '1': b(0, 140, 360, 720, 860), '2': b(0, 140, 430, 790, 930), '3': b(0, 140, 500, 860, 1000) },
+    variants: { '1': b(0, 400, 1020, 1380, 1880), '2': b(0, 400, 1090, 1450, 1950), '3': b(0, 400, 1160, 1520, 2020) },
     short: b(0, 0, 220, 580, 720),
     lite: 'short',
+    pushIn: true,
     sparks: 6,
-    spotlight: false,
   },
 ]
 

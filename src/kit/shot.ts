@@ -27,6 +27,13 @@ export const SHOT = {
   pushMin: 400,
   /** "Words start 120 ms after C begins (P2)" */
   wordsAfterC: 120,
+  /** MO rethink M5 (plan/rethink/DIRECTION.md §4, "Sam's answers" 2026-12-09, "Turn + small zoom"): the generalized
+   *  push-in's top on a desktop in Full. The kit's default stays scale.pushIn for a module that passes no `pushTo`. */
+  pushDesk: 1.1,
+  /** The same answer's phone push-in: "the turn plus a 1.05 push-in on phones", Full only. */
+  pushPhone: 1.05,
+  /** DIRECTION §4 M6 A: "the tray tips 12° toward the atom view" during a bond payoff. Degrees. */
+  tipBond: 12,
 } as const
 
 const ease = curveOf(tokens.ease.ease)
@@ -58,6 +65,10 @@ export type ShotSpec = {
   spotlight?: boolean
 }
 
+/** The generalized push-in (MO rethink M5): how far the stage scales, where it scales from, and how far the board
+ *  tips toward the atom view at the push-in's top. `origin` is a CSS transform-origin in the wrapper's own px. */
+export type PushTo = { scale: number; tilt?: number; origin?: string | null; after?: number }
+
 /** A cut-short ending (a skip, or a press during D): from the values on frame `at`, to rest over `ms`. */
 export type Cut = { at: number; from: number; ms: number }
 
@@ -66,9 +77,14 @@ export type ShotStage = {
   /** The non-subject groups the spotlight dims, as elements whose style.opacity it writes. */
   dimmed?: () => { style: { opacity: string } }[]
   /** The wrapper that holds the SVG and the electron layer, for the push-in. */
-  wrapper?: () => { style: { transform: string; willChange: string } } | null
-  /** True on a desktop layout; the push-in never runs on a phone. */
+  wrapper?: () => { style: { transform: string; willChange: string; transformOrigin?: string } } | null
+  /** True on a desktop layout; with no `pushTo`, the push-in runs on a desktop only, at scale.pushIn. */
   desktop?: () => boolean
+  /** The generalized push-in for a shot that asks for one (after Lite's cuts), or null for none. When given it
+   *  decides alone, on any layout: the module picks the scale, the tilt and the origin (MO rethink M5). */
+  pushTo?: (spec: ShotSpec) => PushTo | null
+  /** The board's tip toward the atom view in degrees, each frame while a push-in with a tilt runs; 0 at rest. */
+  tip?: (deg: number) => void
   onBeat?: (beat: Beat | 'end', spec: ShotSpec) => void
   /** At C: the sparks and confetti counts after cuts. */
   onPayoff?: (counts: { sparks: number; confetti: number[] }) => void
@@ -138,8 +154,7 @@ export function spotlightAt(t: number, b: BeatTable, cut?: Cut): number {
  * (400 ms on move)"). When D is shorter than 400 ms the return starts 400 ms before the end, so it is at
  * rest when the shot ends. After a cut it returns over `cut.ms` from where it was.
  */
-export function pushInAt(t: number, b: BeatTable, cut?: Cut): number {
-  const top = tokens.scale.pushIn
+export function pushInAt(t: number, b: BeatTable, cut?: Cut, top: number = tokens.scale.pushIn): number {
   if (cut && t >= cut.at) return cut.from + (1 - cut.from) * move(Math.min(1, (t - cut.at) / cut.ms))
   const up = (at: number) => 1 + (top - 1) * move((at - b.A) / SHOT.pushMin)
   const outStart = Math.max(b.A, Math.min(b.D, b.end - SHOT.pushMin))
@@ -147,6 +162,23 @@ export function pushInAt(t: number, b: BeatTable, cut?: Cut): number {
   if (t < outStart) return up(t)
   const peak = up(outStart)
   return peak + (1 - peak) * move((t - outStart) / SHOT.pushMin)
+}
+
+/**
+ * The generalized push-in at `t` (MO rethink M5): the scale of `pushInAt` toward `to.scale`, and the tilt in degrees
+ * that moves with it, so the board tips and pushes in on one curve and both are at rest together. `to.after` holds the
+ * push-in at rest for that many ms from A, so the shot's own first frames (a film's clock starting) are not the frames
+ * that start a new layer; the return from D is unchanged.
+ */
+export function pushInPose(t: number, b: BeatTable, to: PushTo, cut?: Cut): { scale: number; tilt: number } {
+  const scale = pushInAt(t, pushBeats(b, to), cut, to.scale)
+  const k = to.scale === 1 ? 0 : (scale - 1) / (to.scale - 1)
+  return { scale, tilt: (to.tilt ?? 0) * k }
+}
+
+/** The beats the push-in runs on: A moved later by `to.after` (never past D). */
+export function pushBeats(b: BeatTable, to: Pick<PushTo, 'after'>): BeatTable {
+  return to.after ? { ...b, A: Math.min(b.D, b.A + to.after) } : b
 }
 
 export type Shots = ReturnType<typeof createShots>
@@ -164,7 +196,8 @@ export function createShots(m: Motion, now: () => number, stage: ShotStage = {})
     if (current) current.finish()
     const t0 = now()
     const cuts = applyCuts(spec)
-    const pushIn = cuts.pushIn && (stage.desktop?.() ?? false)
+    const to: PushTo | null = !cuts.pushIn ? null : stage.pushTo ? stage.pushTo(spec) : (stage.desktop?.() ?? false) ? { scale: tokens.scale.pushIn } : null
+    const pushIn = !!to && to.scale !== 1
     stamp = { name: spec.name, version: spec.version, cuts: spec.cuts, beat: null, startedAt: t0, beats: {}, skipped: false, done: false, endedAt: null }
     const s = stamp
     if (spec.version === 'end') {
@@ -212,14 +245,26 @@ export function createShots(m: Motion, now: () => number, stage: ShotStage = {})
       }
       stage.onBeat?.(beat, spec)
     }
+    // the push-in writes only what changed since the last frame, so a frame at the top of the push-in or at rest costs
+    // the page nothing (MO rethink R2: H7's chip arrives on the film's own clock and must not wait for style work)
+    let wrote: { transform: string; origin: string; tip: number } = { transform: '', origin: '', tip: 0 }
     const write = () => {
       const { opacity, scale } = state
       if (cuts.spotlight) for (const g of stage.dimmed?.() ?? []) g.style.opacity = opacity >= 1 ? '' : opacity.toFixed(3)
-      if (!pushIn) return
+      if (!pushIn || !to) return
+      const k = to.scale === 1 ? 0 : (scale - 1) / (to.scale - 1)
+      const tip = to.tilt ? (k <= 0 ? 0 : to.tilt * k) : 0
+      if (to.tilt && tip !== wrote.tip) stage.tip?.(tip)
       const w = stage.wrapper?.()
       if (!w) return
-      w.style.transform = scale === 1 ? '' : `scale(${scale.toFixed(4)})`
-      w.style.willChange = scale === 1 ? '' : 'transform'
+      const transform = scale === 1 ? '' : `scale(${scale.toFixed(4)})`
+      const origin = scale === 1 || !to.origin ? '' : to.origin
+      if (to.origin !== undefined && origin !== wrote.origin) w.style.transformOrigin = origin
+      if (transform !== wrote.transform) {
+        if (!wrote.transform || !transform) w.style.willChange = transform ? 'transform' : ''
+        w.style.transform = transform
+      }
+      wrote = { transform, origin, tip }
     }
     let ended = false
     const end = (at: number) => {
@@ -250,7 +295,7 @@ export function createShots(m: Motion, now: () => number, stage: ShotStage = {})
           return false
         }
         state.opacity = cuts.spotlight ? spotlightAt(local, b, { at: c.at - t0, from: c.opacity, ms: c.ms }) : 1
-        state.scale = pushIn ? pushInAt(local, b, { at: c.at - t0, from: c.scale, ms: c.ms }) : 1
+        state.scale = pushIn ? pushInAt(local, pushBeats(b, to!), { at: c.at - t0, from: c.scale, ms: c.ms }, to!.scale) : 1
         write()
         return true
       }
@@ -260,7 +305,7 @@ export function createShots(m: Motion, now: () => number, stage: ShotStage = {})
         return false
       }
       state.opacity = cuts.spotlight ? spotlightAt(local, b) : 1
-      state.scale = pushIn ? pushInAt(local, b) : 1
+      state.scale = pushIn ? pushInAt(local, pushBeats(b, to!), undefined, to!.scale) : 1
       write()
       return true
     }

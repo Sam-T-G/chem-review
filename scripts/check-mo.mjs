@@ -567,6 +567,11 @@ async function* boardMotion(args) {
         await s.page.waitForFunction(() => !!window.__mo)
         // ---- idle on a filled board in G4.2 (the bob on in Full): loops, layouts, SVG paints, animated properties
         await onStep(s, { lesson: 'L10', entry: 'o2', species: 'o2', step: 'G4.2', board: filledO2 })
+        // MO rethink R2: a molecule opened from the map plays its opening film first (the dive, the atoms' drop and the
+        // pivot to the diagram view, about 2.3 s; DIRECTION.md §4 M1, M2, M9); idle is counted from the camera's rest.
+        // Before: idle from the store write. Approved in "Sam's answers" (2026-12-11) in plan/rethink/DIRECTION.md, "R2's
+        // beat rows" (3)
+        await s.page.waitForFunction(() => document.querySelector('.mo')?.dataset.moCamera === 'diagram' && !document.querySelector('.mo')?.dataset.moPivot, null, { timeout: 5000, polling: 50 }).catch(() => undefined)
         await s.wait(1500)
         const since = await s.pageNow()
         const svgIds = await s.nodeIds('.mo svg.mo-diagram')
@@ -747,8 +752,11 @@ async function* boardMotion(args) {
           s.ok(!!framing && framing.bg === 'rgb(255, 143, 163)', `${tag}: during the morph the tags take oxygen's color with its letter (${framing?.bg})`)
           s.ok(!!framing && framing.lit > 0.9 && framing.tag === 'O' && Math.abs(framing.slant - 0.45) < 0.02, `${tag}: during B σ2p's and π2p's slants are lit, other rows' slants dim with their bars, the tags read O (${JSON.stringify(framing)})`)
           s.ok(!!framing && Math.abs(framing.dim - 0.45) < 0.02 && framing.keep === 1, `${tag}: the spotlight holds every group but slots 3 and 4 at 0.45 during B (${JSON.stringify(framing)})`)
-          const wantPush = size === SIZES.desktop && tier === 'full'
-          s.ok(!!framing && (wantPush ? Math.abs(framing.scale - 1.06) < 0.01 : Math.abs(framing.scale - 1) < 0.001), `${tag}: the push-in ${wantPush ? 'holds 1.06 on desktop' : 'stays off'} (${framing?.scale})`)
+          // MO rethink R2: the push-in is 1.1 on desktop and 1.05 on a phone in Full ("Sam's answers" 2026-12-09, "Turn +
+          // small zoom", plan/rethink/DIRECTION.md §4 M5); off in Lite as before. Before: 1.06 on desktop Full only
+          const wantPush = tier === 'full'
+          const pushTop = size === SIZES.desktop ? 1.1 : 1.05
+          s.ok(!!framing && (wantPush ? Math.abs(framing.scale - pushTop) < 0.01 : Math.abs(framing.scale - 1) < 0.001), `${tag}: the push-in ${wantPush ? `holds ${pushTop} in Full` : 'stays off'} (${framing?.scale})`)
           await s.wait(300)
           const d = await s.eval(() => window.__mo.diagram())
           const rest = await s.eval(() => ({ dim: getComputedStyle(document.querySelector('.mo svg.mo-diagram [data-k="level:sigma2s"]')).opacity, scale: getComputedStyle(document.querySelector('.mo .mo-stage')).transform }))
@@ -773,6 +781,7 @@ async function* boardMotion(args) {
           }
           const glide = sk[0].dim < 0.999 && sk[0].dim > 0.44
           s.ok(glide, `${tag}: after a skip the spotlight returns over D, never in one frame (${sk.map((x) => x.dim.toFixed(2)).join(' ')})`)
+          // (MO rethink R2: wantPush is Full on desktop and on a phone, "Sam's answers" 2026-12-09, DIRECTION.md §4 M5)
           if (wantPush) s.ok(sk[0].scale > 1.001, `${tag}: after a skip the push-in returns over D (${sk.map((x) => x.scale.toFixed(3)).join(' ')})`)
           s.ok(sk.every((x) => x.sparks === 0), `${tag}: no sparks on a skip before C`)
           const last = sk[sk.length - 1]
@@ -911,9 +920,16 @@ async function termsCase(s, tag, phone) {
   // a press anywhere outside the open card closes it (Lewis's rule, terms-and-nav.md §1; design r1)
   if (!phone) {
     await s.press('.mo .mo-terms-check .mb-term', { after: 450 })
-    await s.press('.mo .mo-title', { after: 250 })
+    // MO rethink R2 (SEAMS.md "The page title"): the title is visually hidden now, so the press outside the card lands on
+    // an empty point of the floating top bar, between the back pill and the tab switch, hit-tested. Before: .mo .mo-title
+    const gap = await s.eval(() => {
+      const back = document.querySelector('.mo .mo-back').getBoundingClientRect()
+      const tabs = document.querySelector('.mo .mo-modes').getBoundingClientRect()
+      return { x: Math.round((back.right + tabs.left) / 2), y: Math.round(back.top + back.height / 2) }
+    })
+    await s.tapAt(gap, '.mo [data-region="top"]', { after: 250 })
     c = await cardState(s)
-    s.ok(!c.open && c.handle === null, `${tag}: a press outside the card (the title) closes it (${c.open})`)
+    s.ok(!c.open && c.handle === null, `${tag}: a press outside the card (the top bar) closes it (${c.open})`)
   }
   // a store write in the same task as the press (another part answering the same click) leaves the card open (design r2)
   await s.eval(() => document.addEventListener('click', () => window.__mo.store.set({ ...window.__mo.store.getState() }), { capture: true, once: true }))
@@ -1110,6 +1126,8 @@ function shapeCardState(s) {
         const m = /matrix\(([^)]*)\)/.exec(getComputedStyle(document.querySelector('.mo [data-host="board"]')).transform)
         const shift = m ? -Number(m[1].split(',')[5]) : 0
         if (!row) return false
+        // (63: the floating top bar's height, re-measured for the MO rethink by check-mo R2's `top bar` rows at every
+        // size: 14 + 44 + 5 on desktop, 10 + 44 + 9 on a phone; unchanged, and orbital3d's shiftMax)
         const held = shift >= 63 - 1 || row.top - topBar <= 1
         // and the line's first row still reads above the More cue (its top 30% is nearly clear; below, solid paper)
         const more = card.querySelector('.mo-card3d-more').getBoundingClientRect()
@@ -1837,6 +1855,7 @@ async function shapeShift(s, tag) {
     shifts[level] = r
     // lead ruling 3 (design M1): rows above the lit one may go under the top bar; the lit row stays in view
     await litRowRow(s, `${tag}: ${level}`, level)
+    // (63: the floating top bar's height, re-measured for the MO rethink by check-mo R2's `top bar` rows; unchanged)
     s.ok(r.h <= 330 + 0.5 || r.shift <= 63 + 0.5, `${tag}: ${level} the sheet grows past 330 px only while the diagram moves 63 px or less (sheet ${r.h.toFixed(1)}, shift ${r.shift})`)
     await s.press('.mo [data-act="shape-close"]', { after: 600 })
   }
@@ -3039,7 +3058,9 @@ async function mapCase(s, size, tier, rowCount) {
   const h9 = await followChain(s, ['H9'])
   const st9 = h9.seen.H9
   s.ok(st9 && st9.version === (tier === 'still' ? 'end' : 'full') && st9.cuts === (tier === 'lite' ? 'lite' : 'none'), `${tag}: __mo.shot() reports H9 ${st9?.version} cuts ${st9?.cuts}`)
-  if (tier !== 'still') beatsOk(s, tag, 'H9', rel(st9), { B: 320, C: 1000, D: 1500, end: 2400 })
+  // (MO rethink R2: H9's beats are DIRECTION.md §4 M8's, typed in ui/shots.ts (SEAMS.md): C 1820, D 2000. Before: C 1000,
+  // D 1500. Approved in "Sam's answers" (2026-12-11) in plan/rethink/DIRECTION.md, "R2's beat rows" (1))
+  if (tier !== 'still') beatsOk(s, tag, 'H9', rel(st9), { B: 320, C: 1820, D: 2000, end: 2400 })
   s.ok(h9.paper === want(74, 37), `${tag}: H9 throws ${want(74, 37)} paper pieces (${h9.paper})`)
   const inView = () => s.eval(() => {
     const r = document.querySelector('.mo .mo-donemain').getBoundingClientRect()
@@ -4300,3 +4321,205 @@ SUBCOMMANDS['found-w6'] = async function* (args) {
   yield* foundW6Sessions(args)
 }
 // ---- end W6 package B
+
+// ===============================================================================================
+// ---- R2 (MO rethink, the stage and camera; plan/rethink/DIRECTION.md §3.1, §3.2, §4 M1, M5, M8, M9, §6 row 2;
+// docs/mo-rethink/SEAMS.md). Rows added to `desktop` and `phone` (the stage: sky, the floating top bar and its 63 px,
+// the tabs by real presses, the tray's taper) and to `motion`, `lite` and `still` (the camera: data-mo-camera, the
+// pivot once per molecule, the stage at identity whenever a cue target on the board is live, H9's turn back, the dive,
+// Lite's still sky). Real presses after a hit test; setup through __mo.store where a row says so.
+//   MB_URL=http://localhost:5220 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs motion 1360x840
+//   MB_R2_ONLY=1 runs only these rows in those modes (to see them red on the base build first).
+/** The camera as a check reads it: the root's marks and the computed transforms of the tray's turn and the stage. */
+const r2Camera = (s) =>
+  s.eval(() => {
+    const root = document.querySelector('.mo')
+    const turn = document.querySelector('.mo .mo-cam .mb-tray3d-turn')
+    const stage = document.querySelector('.mo .mo-stage')
+    return { camera: root.dataset.moCamera ?? null, pivot: root.dataset.moPivot ?? null, turn: turn ? getComputedStyle(turn).transform : null, stage: stage ? getComputedStyle(stage).transform : 'none' }
+  })
+/** Counts every time data-mo-pivot appears on the root, from now on (window.__r2pivots). */
+const r2CountPivots = (s) =>
+  s.eval(() => {
+    window.__r2pivots = 0
+    const root = document.querySelector('.mo')
+    let on = !!root.dataset.moPivot
+    new MutationObserver(() => {
+      const now = !!root.dataset.moPivot
+      if (now && !on) window.__r2pivots++
+      on = now
+    }).observe(root, { attributes: true, attributeFilter: ['data-mo-pivot'] })
+  })
+/** Samples the camera every 40 ms for `ms`; each sample says whether the cue's target sits on the board or its dock. */
+async function r2Watch(s, ms) {
+  const out = []
+  for (let t = 0; t < ms; t += 40) {
+    out.push(
+      await s.eval(() => {
+        const name = window.__mo.cue()
+        // a group name glows each of its members (src/modules/mo/cue.ts cueSelector)
+        const group = { choices: 'choice', levels: 'level', slots: 'slot', axes: 'axis', ps: 'p', atomboxes: 'atombox', labels: 'label', cards: 'card', boxes: 'box' }[name]
+        const els = name ? [...document.querySelectorAll(group ? `.mo [data-cue^="${group}:"]` : `.mo [data-cue="${CSS.escape(name)}"]`)] : []
+        const onBoard = els.some((el) => !!el.closest('.mo-board, .mo-dock'))
+        const root = document.querySelector('.mo')
+        const turn = document.querySelector('.mo .mo-cam .mb-tray3d-turn')
+        const stage = document.querySelector('.mo .mo-stage')
+        return { cue: name, onBoard, camera: root.dataset.moCamera ?? null, turn: turn ? getComputedStyle(turn).transform : null, stage: stage ? getComputedStyle(stage).transform : 'none', running: !!window.__mo.shot() && !window.__mo.shot().done }
+      }),
+    )
+    await s.wait(40)
+  }
+  return out
+}
+
+/** The stage rows: the sky, the floating top bar (63 px, back pill, four tabs), a tab press, the tray's taper. */
+async function r2Stage(size, tier) {
+  const s = await launch({ size, reducedMotion: tier === 'still' })
+  const tag = `${size} ${tier} R2`
+  try {
+    await s.goto(`/mo?fx=${tier}`)
+    await s.page.waitForFunction(() => !!window.__mo, null, { timeout: 15000 })
+    await s.wait(600)
+    const st = await s.eval(() => {
+      const r = (e) => (e ? e.getBoundingClientRect() : null)
+      const top = r(document.querySelector('.mo [data-region="top"]'))
+      const back = r(document.querySelector('.mo [data-region="top"] .mo-back'))
+      const tabs = [...document.querySelectorAll('.mo [data-region="top"] [role="tab"]')].map((t) => ({ mode: t.dataset.mode, on: t.getAttribute('aria-selected'), text: t.innerText.trim(), box: r(t) }))
+      const panel = r(document.querySelector('.mo [data-region="panel"]'))
+      return {
+        sky: !!document.querySelector('.mo .mb-sky.is-page'),
+        tray: !!document.querySelector('.mo [data-region="board"] .mb-tray3d [data-host="board"]') && !!document.querySelector('.mo [data-region="board"] .mb-tray3d [data-host="screen"]'),
+        topH: top?.height ?? 0,
+        back: back && { w: back.width, h: back.height, in: back.left >= 0 && back.right <= innerWidth },
+        tabs: tabs.map((t) => ({ mode: t.mode, on: t.on, text: t.text, h: t.box.height, in: t.box.left >= -0.5 && t.box.right <= innerWidth + 0.5 })),
+        title: (() => { const h = document.querySelector('.mo h1.mo-title'); return !!h && h.getBoundingClientRect().width <= 1 && !!h.textContent.trim() })(),
+        panel: panel && { top: panel.top, right: innerWidth - panel.right },
+        iw: innerWidth,
+      }
+    })
+    console.log(`  ${tag}: top bar ${st.topH.toFixed(1)} px, tabs ${st.tabs.map((t) => t.text).join(' | ')}`)
+    s.ok(st.sky, `${tag}: the page sky is mounted (skyHtml page)`)
+    s.ok(st.tray, `${tag}: the board and screen hosts stand in the kit tray`)
+    s.ok(Math.abs(st.topH - 63) <= 0.5, `${tag}: the floating top bar is 63 px tall, the height the 3D sheet rows use (${st.topH.toFixed(1)})`)
+    s.ok(!!st.back && st.back.h >= 43.5 && st.back.w >= 43.5 && st.back.in, `${tag}: the back pill is at least 44 x 44 and on screen (${JSON.stringify(st.back)})`)
+    const narrow = st.tabs.length && (await s.eval(() => document.querySelector('.mo [data-region="top"]').getBoundingClientRect().width <= 430))
+    const want = ['Lessons', 'Waves', narrow ? 'Build' : 'Free build', 'Practice']
+    s.ok(st.tabs.map((t) => t.text).join('|') === want.join('|'), `${tag}: the tabs read ${want.join(', ')} (${st.tabs.map((t) => t.text).join(', ')})`)
+    s.ok(st.tabs.length === 4 && st.tabs.every((t) => t.in && t.h >= 33.5), `${tag}: the four tabs sit on screen (${JSON.stringify(st.tabs.map((t) => t.in))})`)
+    s.ok(st.tabs.filter((t) => t.on === 'true').map((t) => t.mode).join() === 'lessons', `${tag}: the Lessons tab is marked on the map`)
+    s.ok(st.title, `${tag}: the page title is in the page for screen readers, not drawn`)
+    if (size === SIZES.desktop) s.ok(!!st.panel && Math.abs(st.panel.top - 14) <= 0.5 && Math.abs(st.panel.right - 14) <= 0.5, `${tag}: the panel is the Lewis card, 14 px from the top and the right (${JSON.stringify(st.panel)})`)
+    // a real press on the Practice tab runs setMode; then Lessons brings the map back
+    if (st.tabs.length === 4) {
+      await s.press('.mo [data-region="top"] [role="tab"][data-mode="practice"]', { after: 500 })
+      const p = await s.eval(() => ({ mode: window.__mo.store.getState().mode, on: document.querySelector('.mo [role="tab"][aria-selected="true"]')?.dataset.mode }))
+      s.ok(p.mode === 'practice' && p.on === 'practice', `${tag}: a press on Practice opens the Practice tab and marks it (${JSON.stringify(p)})`)
+      await s.press('.mo [data-region="top"] [role="tab"][data-mode="lessons"]', { after: 500 })
+      s.ok((await s.eval(() => window.__mo.store.getState().mode)) === 'lessons', `${tag}: a press on Lessons brings the lessons back`)
+    }
+    // the tray's taper in the atom view (the map), against the Lewis tray's 0.875 (DIRECTION.md §3.1) and tray.ts
+    // farNearRatio: a probe line along the floor's far edge and one along its near edge, read as drawn
+    const taper = await s.eval(() => {
+      const on = document.querySelector('.mo .mo-cam .mb-tray3d-rim')
+      if (!on) return null
+      const line = (top) => {
+        const e = document.createElement('i')
+        e.style.cssText = `position:absolute;left:0;right:0;height:0;${top ? 'top:0' : 'bottom:0'}`
+        on.append(e)
+        const w = e.getBoundingClientRect().width
+        e.remove()
+        return w
+      }
+      return { far: line(true), near: line(false), camera: document.querySelector('.mo').dataset.moCamera }
+    })
+    if (taper) console.log(`  ${tag}: tray taper far/near ${(taper.far / taper.near).toFixed(3)} (${taper.far.toFixed(1)} / ${taper.near.toFixed(1)} px, ${taper.camera} view)`)
+    s.ok(!!taper && taper.camera === 'atom' && Math.abs(taper.far / taper.near - 0.875) <= 0.02, `${tag}: on the map the tray tapers as the Lewis tray does (0.875 ± 0.02; ${taper ? (taper.far / taper.near).toFixed(3) : 'no tray'})`)
+  } catch (e) {
+    s.failed.push(`${tag}: ${String(e).split('\n')[0]}`)
+    console.log(`  ERROR ${tag}: ${String(e).split('\n').slice(0, 3).join(' ')}`)
+  }
+  return s
+}
+
+/** The camera rows in one tier: the map in the atom view; a guided molecule opened by a real press pivots once
+ *  (Full, Lite) or not at all (Still); the stage at identity whenever a cue target on the board is live; a step change
+ *  on the same molecule does not pivot; a new molecule does; H9's turn back; the dive (Full); Lite's still sky. */
+async function r2CameraCase(size, tier) {
+  const s = await launch({ size, reducedMotion: tier === 'still' })
+  const tag = `${size} ${tier} R2 camera`
+  try {
+    await s.goto(`/mo?fx=${tier}`)
+    await s.page.waitForFunction(() => !!window.__mo && document.querySelector('.mo')?.dataset.moView === 'map', null, { timeout: 15000 })
+    await s.wait(800)
+    const map = await r2Camera(s)
+    s.ok(map.camera === 'atom' && !!map.turn && map.turn !== 'none', `${tag}: the map stands in the atom view, the tray turned (${JSON.stringify(map)})`)
+    if (tier === 'lite') {
+      const sky = await s.eval(() => ({ blobs: [...document.querySelectorAll('.mo .mb-sky .mb-blob')].flatMap((e) => e.getAnimations()).map((a) => a.playState), bubbles: [...document.querySelectorAll('.mo .mb-sky .mb-bub')].filter((e) => getComputedStyle(e).opacity !== '0' && e.getAnimations().length > 0).length }))
+      s.ok(sky.blobs.length > 0 && sky.blobs.every((p) => p === 'paused') && sky.bubbles === 0, `${tag}: Lite's sky stands still: clouds paused, no bubble rising (${JSON.stringify(sky)})`)
+    }
+    await r2CountPivots(s)
+    // L3 by a real press on its row opens H2 at G1a (as the Still census above does)
+    await s.press('.mo .mo-rowcard[data-v="L3"]', { after: 0 })
+    const dive = tier === 'full' ? await s.page.waitForFunction(() => !!document.querySelector('.mo .mo-dive'), null, { timeout: 600, polling: 20 }).then(() => true, () => false) : null
+    if (tier === 'full') s.ok(dive, `${tag}: the map's open dives into the picture (a .mo-dive copy plays, M9)`)
+    const opening = await r2Watch(s, 3200)
+    const pivots = await s.eval(() => window.__r2pivots)
+    const end = await r2Camera(s)
+    const want = tier === 'still' ? 0 : 1
+    s.ok(pivots === want, `${tag}: opening H2 ${tier === 'still' ? 'plays no pivot (the end pose at once)' : 'plays the pivot once'} (${pivots})`)
+    s.ok(end.camera === 'diagram' && end.turn === 'none' && !end.pivot, `${tag}: after the opening the camera is in the diagram view, the tray with no transform (${JSON.stringify(end)})`)
+    if (tier === 'still') s.ok(opening.every((x) => x.camera === 'diagram' && x.turn === 'none'), `${tag}: in Still the diagram view is set at once (${opening.filter((x) => x.camera !== 'diagram').length} samples in the atom view)`)
+    if (tier === 'full') {
+      const after = (await s.eval(() => !!document.querySelector('.mo .mo-dive')))
+      s.ok(!after, `${tag}: the dive's copy is gone after it plays`)
+    }
+    // the same molecule's next step: no pivot (setup: the step through the store, as the guided checks do)
+    // (on her own with an empty bank: the cue is the board's orbitals, 'slots', a target on the tray; the worked phase
+    // would lead with Next)
+    await s.eval(() => { const st = window.__mo.store; st.set({ ...st.getState(), step: 'G3', answers: {}, ladder: { main: { phase: 'independent', streak: { count: 0, on: [] }, coverage: [], known: false } }, board: { placed: {}, owner: {}, marks: [], selected: null, bank: 0 } }) })
+    const fill = await r2Watch(s, 1600)
+    s.ok((await s.eval(() => window.__r2pivots)) === want, `${tag}: a step change on the same molecule plays no pivot (${await s.eval(() => window.__r2pivots)})`)
+    const live = [...opening, ...fill].filter((x) => x.onBoard)
+    s.ok(live.length > 0 && live.every((x) => x.camera === 'diagram' && x.turn === 'none' && x.stage === 'none'), `${tag}: whenever a cue target on the board is live the camera is in the diagram view and the tray and the stage carry no transform (${live.length} live samples, ${live.filter((x) => !(x.camera === 'diagram' && x.turn === 'none' && x.stage === 'none')).map((x) => `${x.cue} ${x.camera} ${x.turn} ${x.stage}`).slice(0, 3).join('; ')})`)
+    // a new molecule in the same lesson opens at its count and pivots once more (setup: the next species through the
+    // store); a molecule opened straight at a board step does not turn, the guard above (§3.2)
+    await s.eval(() => { const st = window.__mo.store; st.set({ ...st.getState(), entry: 'he2', species: 'he2', step: 'G1a', answers: {}, draft: {}, board: { placed: {}, owner: {}, marks: [], selected: null, bank: 0 } }) })
+    await s.wait(2600)
+    s.ok((await s.eval(() => window.__r2pivots)) === want * 2, `${tag}: a new molecule plays the pivot once more (${await s.eval(() => window.__r2pivots)})`)
+    // the gate closes (setup: no entry and no step, the lesson still open): back to the atom view (M8)
+    await s.eval(() => { const st = window.__mo.store; st.set({ ...st.getState(), entry: null, species: null, step: null, screen: null, answers: {} }) })
+    await s.wait(2200)
+    const h9 = await r2Camera(s)
+    s.ok((await s.eval(() => window.__r2pivots)) === want * 3 && h9.camera === 'atom' && h9.turn !== 'none' && !h9.pivot, `${tag}: when the lesson's gate closes the board turns back to the atom view${tier === 'still' ? ' at once' : ' with one pivot'} (${JSON.stringify(h9)}, ${await s.eval(() => window.__r2pivots)} pivots)`)
+    s.ok(s.errors.length === 0, `${tag}: no page error (${s.errors[0] ?? ''})`)
+  } catch (e) {
+    s.failed.push(`${tag}: ${String(e).split('\n')[0]}`)
+    console.log(`  ERROR ${tag}: ${String(e).split('\n').slice(0, 3).join(' ')}`)
+  }
+  return s
+}
+{
+  const r2Sizes = (args, fallback) => (args[0] ? args[0].split(',').map((x) => sizeOf(x).name) : fallback)
+  // desktop and phone: the mount's rows as before, then the stage rows
+  for (const m of ['desktop', 'phone'])
+    SUBCOMMANDS[m] = async function* (args) {
+      const sizes = r2Sizes(args, m === 'desktop' ? [SIZES.desktop] : PHONE_HEIGHTS)
+      console.log(`check-mo ${m} against ${baseUrl()} (${sizes.join(', ')}; tiers ${tiersOf(args[1]).join(', ')})`)
+      // MB_R2_ONLY=1 runs the R2 rows alone (to see them on another build, such as the base)
+      if (process.env.MB_R2_ONLY !== '1') {
+        for (const size of sizes) for (const tier of tiersOf(args[1])) yield await oneSize(size, tier)
+        if (m === 'desktop') yield await failedRead()
+      }
+      for (const size of sizes) for (const tier of tiersOf(args[1])) yield await r2Stage(size, tier)
+    }
+  // motion (Full, or the tiers named), lite and still: their rows as before, then the camera rows in that tier
+  const before = { motion: SUBCOMMANDS.motion, lite: SUBCOMMANDS.lite, still: SUBCOMMANDS.still }
+  for (const m of ['motion', 'lite', 'still'])
+    SUBCOMMANDS[m] = async function* (args) {
+      if (process.env.MB_R2_ONLY !== '1') yield* before[m](args)
+      const tiers = m === 'motion' ? (args[1] ? tiersOf(args[1]) : ['full']) : [m]
+      console.log(`check-mo ${m}: R2 camera rows (${tiers.join(', ')})`)
+      for (const size of r2Sizes(args, [SIZES.desktop, SIZES.phone])) for (const tier of tiers) yield await r2CameraCase(size, tier)
+    }
+}
+// ---- end R2
