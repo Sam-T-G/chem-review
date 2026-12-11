@@ -15,10 +15,11 @@ DIRECTION §6 names each package's files but not how they meet. Three things cro
 ## Decision
 - R2 owns the root markup in `src/modules/mo/ui/mount.ts` (the page sky, the floating top bar with the tab switch, the kit tray around the `board` and `screen` hosts) and the placement of every region box in its `mo.css` section. It paints nothing inside `panel`, `ledger`, `checks` or `dock`.
 - R3 owns everything inside the `board` host and the dock's content. R4 owns everything inside `panel`, `ledger`, `checks` and the `screen` host.
-- The camera talks through the root: R2 writes `data-mo-view` (`atom` or `diagram`) and `data-mo-pivot="on"` from the store's state; R3 and R4 read them. R2 keeps the push-in on `.mo .mo-stage`. The H-BOND, H3.forms and H9 beat numbers are typed by R2 in `src/modules/mo/ui/shots.ts` from DIRECTION §4 M6 and M8.
+- The camera talks through the root: R2 writes `data-mo-camera` (`atom` or `diagram`) and `data-mo-pivot="on"` from the store's state; R3 and R4 read them. R2 is the one writer of the push-in on `.mo .mo-stage`, through the director, for every push-in row. The H-BOND, H3.forms and H9 beat numbers are typed by R2 in `src/modules/mo/ui/shots.ts` from DIRECTION §4 M6 and M8.
 - `plug.ts` does not change.
 
 ## Consequences
 - Each package can be built and checked alone; the lead's merge (R2, R3, R4 in that order) is where the three meet, and the full matrix runs there.
 - The full contract, with the beat numbers and the phone geometry rule, is in `docs/mo-rethink/SEAMS.md`.
+- Amended 2026-12-11, before any code was built on it: the camera attribute was first named `data-mo-view`, which the map and practice parts already write with other values that the map checks read (found by R2). It is `data-mo-camera`; `data-mo-view` keeps its owners. The push-in writer and the hidden page title were settled at the same time (`docs/mo-rethink/SEAMS.md`).
 - A package that finds the contract cannot work stops and reports to the lead.
