@@ -17,7 +17,7 @@ the module's elements and callbacks. K-MOTION (2026-11-27) built the exports mar
 - `cue.ts`: `createCue`, the glow and the hand on the next action; the module's `target` says what to show each frame. K2. No tier runs a rAF loop at rest: it draws on changes only, and with motion on follows per frame only while something moves (`busy()`, a finite transition or animation, a carry, an acted-out drag), stopping on the first frame where nothing moved (M-0032); in Still it never follows (M-0029). `CueFrame.again` names a wait that ends on its own. Reduced motion has no transitions (kit.css), so no transition event wakes the cue there: it watches the root's boxes, the head's style sheets and html/body class and style; a `:hover` or `:focus-visible` rule that moves a box shows at the next wake. Never wait on a transition or animation event without checking `getAnimations()` first.
 - `termcard.ts`: `termCardHtml`, `createTermCard`: a term card's markup, where it opens, opening and closing. K2. A close sets `hidden` at once and plays (`is-out` keeps it drawn: deflate beside, the sheet and scrim back down) until the card's animationend; in Still it goes at once. A card with no word has no tip (`data-tip="none"`).
 - `celebrate.ts`: `confetti`, `celebrate`, from the effects layer and a point. K2.
-- `sky.ts`: `skyHtml`, the sky blobs and rising bubbles. K2.
+- `sky.ts`, `tray.ts`: `skyHtml`, the sky blobs and rising bubbles (K2); `skyHtml({ page: true })` paints the page background too, for a module whose root has none, and `SKY_BUBBLES` (MO rethink R1). `tray.ts` (R1): the board's tray in CSS, a copy of the Lewis 3D tray: `trayHtml`, `setTrayPose`, `trayPose`, `trayTransform`, `viewPose`, `trayPerspective`, `farNearRatio`, `pivotPose`, `TRAY`. Pose 0 is the diagram view (transform `none`), 1 the atom view (scene.ts's tilt, scale 0.9); the module tweens the pose over `motion.t.pivot`.
 - `lewis-figure.ts`: `lewisFigure`, `lewisGroup` and the picture helpers: the flat Lewis drawing from plain data. K2.
 - `motion.ts`: `createMotion` (the shared ticker tagged `motion`, `tween`, `spring`, `busy`, `fx()`, the frame
   sample and the one switch to lite with its wind-down), `tierAtMount`, `readFx`, `browserEnv`, `throttleFeel`,
@@ -29,8 +29,8 @@ the module's elements and callbacks. K-MOTION (2026-11-27) built the exports mar
 - `greek.ts`: `GREEK` (σ and π drawn to Fredoka 600), `greekPath`, `greekSvg`, `greekAdvance`, `orbHtml`,
   `orbSpoken`, `FREDOKA_600` (the measured metrics), and `greekGlyph`, `GreekFace`, `FREDOKA_FACE`, `NUNITO`
   (the letter drawn to Nunito's weight for `orbHtml`). K-MOTION, D1 fix. Fredoka-drawn labels stay at 14 px or more.
-- `kit.css`: the kit's CSS, every rule under `.kit`: the base CSS moved in K2, then K-MOTION's `.mo-orb` and `.mo-spark`. The icons' stroke and size rule is here too, so an ICON draws under `.mo kit` (M-0030). A module loads it before its own sheet and puts
-  `kit` on its root beside its own class (`mb kit`).
+- `kit.css`: the kit's CSS, every rule under `.kit`: the base CSS moved in K2, then K-MOTION's `.mo-orb` and `.mo-spark`, then R1's Lewis stage (the panel card, head, rail, scroll, title, body, foot, back button, tab and view switches, counter tiles and check chips, with their keyframes), the tray (`.mb-tray3d`) and the sky's page and Still rules. The icons' stroke and size rule is here too, so an ICON draws under `.mo kit` (M-0030). A module loads it before its own sheet and puts
+  `kit` on its root beside its own class (`mb kit`). The R1 stage rules sit after every other kit rule, so they keep the order they had in Lewis's sheet.
 
 ## Read first
 - `docs/architecture.md`, "What may import what".

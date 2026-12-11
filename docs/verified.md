@@ -2,6 +2,22 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-10: MO rethink R1, the Lewis stage in the kit (builder session, team design)
+
+On `rethink/r1` from c4b0727. Baseline: c4b0727 built into scratch (`dist-before`), served on 5293 (5292 for the baseline takes); R1 built and served on 5292. Every browser run through `scripts/lib/browser.mjs --locked`, at shared load (load average 54 to 193 over the runs; other sessions' W6 and f2-6 runs at the same time). Logs in the R1 scratch folder.
+- Unit: `pnpm exec vitest run kit-tray kit-motion css-scope theme-colors kit-termcard mo-color` 151 passed; `pnpm typecheck`, `pnpm lint` clean; full `vitest run` 3552 passed (inside verify).
+- Ghost: `check-ghost.mjs take` on c4b0727 and on R1, each 197 copies, 0 failures, 1 path problem (390x664 free: 2 atoms after three drags, on both builds); `check-ghost.mjs diff` 11 files, 0 differences.
+- snap-dom: desktop pair taken back to back with nothing else running, `diff --allow root-vars` 0 differences over 14 screens (without the allowance 14, one per screen: the new token variables on the root's inline style). First pair (desktop and 390x844): the same, plus the pointing hand's `is-on` on 1360x840 methane-orbitals (ui.ts holds the hand back while the board moves; gone in the quiet pair) and 390x844 water-polar-term missing from the c4b0727 take (a path failure there).
+- Byte check: screenshots of `/lewis`, `/shapes`, `/exercises` at 1360x840 and 390x844, reduced motion, and a hash of every `.mb` element's class, box, background, font size and shadow: the same hash on c4b0727 and R1 for all six.
+- Lewis suites on R1: check-board desktop 165/0, phone 162/0; check-exercise desktop 99/0, phone 99/0; check-shapes phone 163/0, desktop 179/0 on the quiet rerun (the first, at load about 190, stopped at question 13 on a 30 s scrollIntoView timeout; c4b0727 195/0 on its rerun; the count depends on the dealt deck); check-browser phone 1530/0. Desktop: see the lead's re-run below.
+- Lead re-run, 2026-12-11 (cloud container, 4 cores, load about 1.9, nothing else running; R1 merged with main 88f8b74 at 9b1539b, served on 5210; base c4b0727 served on 5211; Chromium 158 through a `PLAYWRIGHT_BROWSERS_PATH` folder that names the installed build 1243 as 1248, since the repo pins Playwright 1.64.1 and its browser download host is blocked here):
+  - `check-shapes.mjs desktop` 148 passed, 0 failed (question 13 passed).
+  - `check-browser.mjs desktop` 1565 passed, 5 failed. XeF4's δ+ tag row passed. The 5 failures are one row, "lift finished" (`scripts/check-browser.mjs:501`, the 3D lift above 0.99 when read), on SF4 0.96, XeF2 0.88, SF6 0.88, XeF4 0.96 and SO4 2- 0.96.
+  - Each of those five alone (`check-browser.mjs desktop <index> 1`), R1 then base: SF4 R1 pass, base fail (0.96); XeF2 both pass; SF6 both fail (0.96); XeF4 both pass; SO4 2- R1 fail (0.72), base pass. The base fails the row as often as R1, and R1 changes no Lewis script or 3D code (`git diff --name-only c4b0727 479ffe0 -- src`: kit.css, sky.ts, tray.ts, tokens.ts, lewis/styles.css and two AGENTS.md files), so the row is a timing failure of this machine's software WebGL, not R1's.
+- MO still loads: `check-mo.mjs desktop` 33/0, `phone` 217/0 (default sizes and tiers).
+- Looked at: the R1 Lewis screens above beside c4b0727's; the CSS tray in a harness page (real kit.css, cssVars(), trayHtml(), skyHtml({ page: true })) at 1360x840 in the atom view, the diagram view and Still, beside `d-extras-lewis-g1`. The atom view's far edge drew at about 0.89 of the near edge; the Lewis shot reads about 0.90.
+- Not covered: the tray mounted in MO (R2), Lite, a real phone, 844x340 and 320x568 for the Lewis suites.
+
 ## 2026-12-09: H3.forms on phones, fix/h3-forms (fixer session, team mo)
 
 On `fix/h3-forms` from c4b0727, served on 5290 through `scripts/lib/browser.mjs --locked`, shared load. Red first: the lead's release log on ae48bde (H3.forms at 390x664, 375x548, 320x568, 844x340 Full) and `check-mo shots 390x664 full --only=found` on c4b0727 (the same row, 1134 ms early); e26f731's build passed that run. The cause was read from a temporary dump of the guard's trigger frame on both builds, reverted before the commit.

@@ -116,8 +116,8 @@ describe('motion tokens against their Lewis sources', () => {
     expect(found(painter, /animation:mb-deflate (0\.2s)/)).toBe(motion.t.fade)
     // slide: text that stayed slides, duration 260 on --ease (painter.ts)
     expect(found(painter, /duration: (260), delay: wait, easing: 'cubic-bezier\(0\.2, 0\.7, 0\.2, 1\)'/) ).toBe(motion.t.slide)
-    // pop: mb-tick 0.36s on a counter tile
-    expect(found(styles, /\.mb-tile-v b \{[^}]*mb-tick (0\.36s)/)).toBe(motion.t.pop)
+    // pop: mb-tick 0.36s on a counter tile (kit.css since the MO rethink R1 moved the counter tiles; was styles.css)
+    expect(found(kit, /\.mb-tile-v b \{[^}]*mb-tick (0\.36s)/)).toBe(motion.t.pop)
     // enter: mb-inflate 0.4s on the selected-atom card, and mb-no 0.4s
     expect(found(styles, /mb-inflate (0\.4s) var\(--spring\)/)).toBe(motion.t.enter)
     expect(found(styles, /mb-no (0\.4s) var\(--ease\)/)).toBe(motion.t.enter)
@@ -129,20 +129,24 @@ describe('motion tokens against their Lewis sources', () => {
     expect(found(kit, /var\(--i, 0\) \* (30ms)/)).toBe(motion.st.text)
     // st.cheer: atoms hop 0.09 s apart (scene.ts cheer)
     expect(found(scene, /this\.time \+ (0\.09) \* i\+\+/)).toBe(motion.st.cheer)
+    // pivot: the lift between the flat drawing and the 3D shape moves at 1 / 1.25 per second (scene.ts), so it
+    // takes 1.25 s; the MO board's turn between its two views takes that time (plan/rethink/DIRECTION.md §4 M1)
+    expect(found(scene, /const speed = this\.reduced \? 100 : 1 \/ (1\.25)$/m)).toBe(motion.t.pivot)
   })
   it('the distances and scales that name a Lewis value equal it', () => {
-    expect(styles).toMatch(/@keyframes mb-hop \{[^\n]*translate: 0 -6px/)
+    // mb-hop and the tab switch's press are in kit.css since the MO rethink R1 (were styles.css)
+    expect(kit).toMatch(/@keyframes mb-hop \{[^\n]*translate: 0 -6px/)
     expect(motion.px.hop).toBe(6)
     const no = /@keyframes mb-no \{ 0% \{ translate: 0 0; \} 20% \{ translate: (-?\d+)px 0; \} 45% \{ translate: (-?\d+)px 0; \} 70% \{ translate: (-?\d+)px 0; \} 100% \{ translate: 0 0; \} \}/.exec(kit)
     expect(no).not.toBeNull()
     expect([Number(no![1]), Number(no![2]), Number(no![3]), 0]).toEqual([...motion.px.shake])
-    expect(styles).toMatch(/\.mb-modes button:active, \.mb \.mb-views button:active \{ scale: 0\.94; \}/)
+    expect(kit).toMatch(/\.mb-modes button:active, \.kit \.mb-views button:active \{ scale: 0\.94; \}/)
     expect(motion.scale.press).toBe(0.94)
   })
   it('lists the keys that have no Lewis value, so a new key cannot slip in unchecked', () => {
     // move and nudge are new (DS §2.4, gate m10). quick, item, fly and count come from the MO plan
     // (critique-motion.md, board-and-sim.md §3.2), not from Lewis: Lewis has no 180, 60, 80 or 150 ms value.
-    const checked = { t: ['press', 'fade', 'slide', 'pop', 'enter', 'celebrate', 'confetti'], st: ['text', 'cheer'] }
+    const checked = { t: ['press', 'fade', 'slide', 'pop', 'enter', 'celebrate', 'pivot', 'confetti'], st: ['text', 'cheer'] }
     const noLewis = { t: ['quick', 'nudge', 'move'], st: ['item', 'fly', 'count'] }
     expect(Object.keys(motion.t).sort()).toEqual([...checked.t, ...noLewis.t].sort())
     expect(Object.keys(motion.st).sort()).toEqual([...checked.st, ...noLewis.st].sort())
@@ -150,7 +154,9 @@ describe('motion tokens against their Lewis sources', () => {
     expect(Object.keys(motion.spring).sort()).toEqual(['bouncy', 'carry', 'snap', 'soft'])
   })
   it('keeps DESIGN-SPEC §2.4 values as written', () => {
-    expect(motion.t).toEqual({ press: 120, quick: 180, fade: 200, nudge: 240, slide: 260, pop: 360, enter: 400, celebrate: 520, move: 600, confetti: 1300 })
+    // pivot is not a DESIGN-SPEC §2.4 key: the MO rethink added it (plan/rethink/DIRECTION.md §4 M1 and §5, approved
+    // by Sam 2026-12-09, "Tilt + turn (Recommended)"); the other ten are §2.4's as written
+    expect(motion.t).toEqual({ press: 120, quick: 180, fade: 200, nudge: 240, slide: 260, pop: 360, enter: 400, celebrate: 520, move: 600, pivot: 1250, confetti: 1300 })
     expect(motion.st).toEqual({ text: 30, item: 60, fly: 80, cheer: 90, count: 150 })
     expect(motion.ease.move).toBe('cubic-bezier(0.65, 0, 0.35, 1)')
     expect(motion.ease.ripple).toBe('cubic-bezier(0.33, 1, 0.68, 1)')

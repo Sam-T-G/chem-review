@@ -9,7 +9,7 @@ one DOM component.
 - `store.ts`: the state and every action a student can take. Decides when a move is allowed in the current step.
 - `scene.ts`: the 3D board. It owns no chemistry: it reports gestures and redraws what it is given.
 - `ui.ts`: everything on screen that is not the 3D board, rebuilt as HTML strings. The ball colors are in `src/theme/balls.ts`; the faces, sparks, fonts, HTML helpers and how-to lines (K1) and the text transitions, the cue layer, the term card, the term finder, the coach card, the sky, the confetti and the flat Lewis drawing (K2) are in `src/kit/`. `ui.ts` makes them with this module's regions and callbacks, and `ui.ts` and `guide.ts` still export the names that moved.
-- `styles.css`: the panel's and the board's CSS, loaded after `src/kit/kit.css`. The root is `class="mb kit"`. Design reviews it.
+- `styles.css`: the board's CSS and the rest of the panel's, loaded after `src/kit/kit.css`. The root is `class="mb kit"`. The panel card, head, rail, scroll, title, body and foot, the back button, the tab and view switches, and the counter tiles and check chips moved to `kit.css` in the MO rethink R1 (same names, `.kit` for `.mb`). Design reviews it.
 - `contract.ts`: the mode names and the prefixes of saved ids, the only values a route may import. No imports of its own.
 - `parts.ts`: the contract a part of the module follows, and the list of parts. The shapes quiz is in `shapes/` and the exercises are in `exercise/`, each with its own `AGENTS.md`.
 

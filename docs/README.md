@@ -37,5 +37,7 @@ Every kind of knowledge about this repo has one home. Put a thing in its home an
 | [design/look-and-motion.md](design/look-and-motion.md) | The palette, the type, the atoms' faces, what moves and when | design |
 | [platform/verify.md](platform/verify.md) | Every check, what it proves, and what each failure code means | platform |
 | [platform/expo.md](platform/expo.md) | Rules for Expo, pnpm and builds | platform |
+| [mo-rethink/DIRECTION.md](mo-rethink/DIRECTION.md) | The MO redesign Sam approved on 2026-12-09: the target look, the motion, the checks it touches, the build packages R1 to R4. Not on main yet | lead |
+| [mo-rethink/CLOUD-HANDOFF.md](mo-rethink/CLOUD-HANDOFF.md) | Where the MO redesign stands, every agent and branch, Sam's rulings and rules, the check tooling's traps, the open debt | lead |
 
 The rules for writing docs are in `docs/AGENTS.md`.

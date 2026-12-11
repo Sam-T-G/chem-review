@@ -2,6 +2,34 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-11 (lead) R1's last two desktop checks settled in the cloud; R1 lands
+
+Cloud lead session, from `docs/mo-rethink/CLOUD-HANDOFF.md`. Log of what lands and why:
+- 2026-12-10: merged `main` (88f8b74) into `rethink/r1` (9b1539b). One conflict, the two new entries at the top of `docs/verified.md`; both kept, R1's first.
+- 2026-12-11: the two desktop Lewis checks the handoff left open, re-run alone on this machine: `check-shapes desktop` 148/0 (question 13 passed); `check-browser desktop` 1565/5, XeF4's δ+ tag row passed. The 5 failures are one timing row, "lift finished", on SF4, XeF2, SF6, XeF4 and SO4 2-. Run alone on R1 and on c4b0727 the row fails on both builds about as often (`docs/verified.md`, R1 entry), and R1 changes no Lewis script or 3D code, so it is not R1's. Add it to the handoff's known list: "Lewis desktop `lift finished` on 5-group and 6-group molecules on a software-WebGL machine".
+- Machine notes for the next cloud session: the lockfile needs pnpm 11.5.1 (`npm i -g pnpm@11.5.1`); the repo pins Playwright 1.64.1 (browser build 1248) and its download host is blocked, so `PLAYWRIGHT_BROWSERS_PATH` points at a folder that names the installed build 1243 as 1248 (Chromium 158 runs every check). Nothing in the repo changed for either.
+- `CI=true pnpm verify` on 9b1539b plus this entry: the first run failed one test on a timeout (`tests/mo-shot-leak.test.ts` "L0 to L14 with every answer right", 5171 ms against vitest's 5000 ms, 60 files in parallel on 4 cores); the file alone passed 5/5 in 4.9 s, and the second full run exited 0 (3555 tests, check-repo ok, build ok). On a 4-core machine that test sits near its limit.
+- Why R1 lands now: the handoff's two open rows passed, and nothing else in R1 changed since its builder's checks. Next: land with the `-pre`/`-post` tags, then R2, R3 and R4 branch from it.
+
+## 2026-12-10 (lead) Paused for the move to the cloud: start at docs/mo-rethink/CLOUD-HANDOFF.md
+
+Sam paused every local agent on 2026-12-10 ("pause all and commit to th repo with a full handoff of where every agent is i want to move this to the cloud"). None is running.
+- Live: `main` at 88f8b74 on https://sam-t-g.github.io/chem-review, the MO card open; the release matrix on it is green apart from rows the pre-W6 base also fails.
+- This branch, `rethink/r1`, holds R1 of the MO redesign (the entry below) as work in progress, plus the approved direction and mockup in `docs/mo-rethink/`. `pnpm verify` passes here (3552 tests). Two desktop Lewis checks still need one quiet re-run before R1 lands.
+- `docs/mo-rethink/CLOUD-HANDOFF.md` has the state of every agent and branch, Sam's rulings word for word, his voice and app-design rules from his machine, how the lead lands and deploys, the check tooling's traps, and the open debt.
+- Next: settle R1's two desktop rows, land R1 on `main`, run R2, R3 and R4 in parallel per `docs/mo-rethink/DIRECTION.md` §6, merge, run the full matrix, and deploy once it is all green (Sam, 2026-12-10: "keep going, deploy the redesign when it's all green").
+
+## 2026-12-10 (design) MO rethink R1: the Lewis stage in the kit, the CSS tray, the sky for a module page
+
+On `rethink/r1` from c4b0727, package R1 of `plan/rethink/DIRECTION.md` §6 (Sam's direction, 2026-12-09, "Tilt + turn (Recommended)"). Reviewer: lewis (and mo for the API). Nothing a student sees changes in Lewis, Shapes, the exercises or MO.
+- Moved from `src/modules/lewis/styles.css` to `src/kit/kit.css` as `.kit` rules with the same names and weights, after every other kit rule: `.mb-back`, `.mb-modes` and `.mb-views` (their rules share selectors), `.mb-center`, `.mb-ledger`, `.mb-tile*`, `.mb-checkbar`, `.mb-chk*`, `.mb-bead`, `.mb-panel`, `.mb-head` (with `:focus-visible`), `.mb-bubbles`, `.mb-formula*`, `.mb-name`, `.mb-crew`, `.mb-rail*`, `.mb-scroll`, `.mb-title`, `.mb-body`, `.mb-foot` (with the Hint bulb), and the keyframes `mb-hop`, `mb-yes`, `mb-tick`, `mb-bob`, `mb-sway`, `mb-glow`, `mb-tip`; their 560 px and 430 px container rules and 880 px phone rules move with them. `.mb .mb-tile.is-new, .mb .mb-dock .is-new` is split: the tile half moved. Kept in Lewis: where the counter sits under the Lewis top bar (`.mb-center { top }`), `.mb-head .mb-change`, `.mb-top .mb-modes` and the view switch's own narrow rules.
+- New `src/kit/tray.ts` and `.mb-tray3d` rules: the Lewis 3D tray in CSS (slab, raised rim, dotted floor), the atom view (scene.ts tilt 0.34 rad, scale 0.9) and the diagram view (transform `none`, dots at 0.28), the camera at 1.866 times the stage's height (fov 30). No animation of its own.
+- `src/kit/sky.ts`: `skyHtml({ page: true })` paints the page gradient; `.kit.fx-still` stops the clouds and hides the bubbles. Lewis's `skyHtml()` markup is unchanged (tested).
+- Tokens: `skyDeep`, `traySlab`, `trayRim`, `trayFloor`, `trayDot`, `trayShade` (from the Lewis gradient and scene.ts) and `motion.t.pivot` 1250 (scene.ts lift `1 / 1.25`).
+- Tests: new `tests/kit-tray.test.ts`. `tests/kit-motion.test.ts`: three reads follow the moved rules to kit.css (`.mb-tile-v b` mb-tick 0.36s, `@keyframes mb-hop`, the tab press 0.94 now read as `.kit .mb-views`; values unchanged), a pivot row against scene.ts, and `pivot: 1250` added to the §2.4 list with DIRECTION's citation. No row loosened.
+- Checked: see `docs/verified.md` (2026-12-10, MO rethink R1).
+- Asks: R2 mounts the tray and sky, adds Lite's sky pause through `motion.ts`'s wind-down (R1 added Still only), and measures the mounted tray's taper against a Lewis screenshot (`farNearRatio` computes 0.880 for a tray 79% of its stage, DIRECTION says 0.875 was measured). The lead: ghost's 390x664 free path stops with "free build has 2 atoms after three drags, not 3" on c4b0727 and on R1 alike (a path problem, not a ghost failure); snap-dom's 390x844 water path failed once on c4b0727 (`#mb-total` not found in 3.2 s) and passed on R1 twice.
+- Next: the lead merges `rethink/r1`; R2, R3 and R4 branch from it.
 ## 2026-12-09 (mo) H3.forms: the board's spoken line lands with the press again
 
 On `fix/h3-forms` from c4b0727. The release matrix on ae48bde failed `check-mo shots` found block at 390x664, 375x548, 320x568 and 844x340 Full: H3.forms at L3/h2 G3, "sigma 1s, 2 electrons. 2 of 2 placed." 1134 ms before C. e26f731 passed.
