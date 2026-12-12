@@ -26,12 +26,12 @@ export function arrowSvg(look: Pick<Look, 'arrowH' | 'arrowHeadW' | 'arrowShaftW
   const top = 1.5
   const bot = h - 1.5
   const d = `M${cx} ${top}L${cx + hw} ${top + hh}H${cx + sw}V${bot - sw}A${sw} ${sw} 0 0 1 ${cx - sw} ${bot - sw}V${top + hh}H${cx - hw}Z`
+  // MO rethink R3: the app's electrons are drawn like the student's (Sam's answers 2026-12-09, DIRECTION.md §7 Q4:
+  // "Solid like the student's (Recommended)"); the `app` kind stays so the board can still tell them apart (is-app)
   const paint =
-    kind === 'student'
+    kind === 'student' || kind === 'app'
       ? `fill="url(#mo-egrad)" stroke="${color.ink}" stroke-width="1.5"`
-      : kind === 'app'
-        ? `fill="${color.butterSoft}" stroke="${color.ink2}" stroke-width="1.25" stroke-dasharray="2.5 2"`
-        : `fill="none" stroke="${color.ink2}" stroke-opacity="0.55" stroke-width="1.5"`
+      : `fill="none" stroke="${color.ink2}" stroke-opacity="0.55" stroke-width="1.5"`
   const flip = spin === 'down' ? ` transform="rotate(180 ${cx} ${h / 2})"` : ''
   return `<svg class="mo-arrow-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true" focusable="false"><path d="${d}" ${paint} stroke-linejoin="round"${flip}/></svg>`
 }
@@ -40,6 +40,15 @@ export function arrowSvg(look: Pick<Look, 'arrowH' | 'arrowHeadW' | 'arrowShaftW
 export function tagHtml(el: BallSym, x: number, y: number, size: number): string {
   return `<span class="mo-tag" data-tag="${el}" style="left:${x}px;top:${y}px;width:${size}px;height:${size}px;${ballStyle(el)}" aria-hidden="true"><b>${el}</b></span>`
 }
+
+/** R3 (DIRECTION.md §3.1 Atoms): the faced atom at the top of an AO column, in place of the letter tag. It keeps the
+ *  tag's class and `data-tag` (the browser checks read `.mo .mo-tag` and its letter, MO5) and the kit's ball face;
+ *  `data-atom` names it for R2's push-in, which centers M6 on `[data-atom]` (`ui/mount.ts`). */
+export function atomHtml(el: BallSym, x: number, y: number, size: number, side: 'left' | 'right'): string {
+  return `<span class="mo-tag mo-atomtag mb-ball" data-tag="${el}" data-atom="${el}" data-side="${side}" style="left:${x}px;top:${y}px;width:${size}px;height:${size}px;${ballStyle(el)}" aria-hidden="true">${atomFace(el)}</span>`
+}
+/** The inside of a faced atom: the eyes and the letter (swap.ts relabels a tag with it). */
+export const atomFace = (el: string): string => `<i class="mb-eyes"></i><b>${el}</b>`
 
 /** Markup with every orbital name (σ2s, σ*2p, π2p, π*2p) drawn as the kit's orbHtml, so σ and π and the stacked
  *  subscript match the board's labels (board-and-sim.md §2.5; review r1). `markup` is words.markup. */

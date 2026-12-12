@@ -5179,3 +5179,80 @@
   opacity: 0;
 }
 /* ---- end R2 ---- */
+
+/* ---- R3: the board (MO rethink R3; docs/mo-rethink/DIRECTION.md §3.1 Atoms and Dock, §3.3, §4 M2 to M6) ---- */
+/* Inside the kit tray (R2's mount) the board's own tray keeps its box for the checks and loses its flat look */
+.mo .mo-tray[data-kit] { background: none; box-shadow: none; }
+.mo .mo-tray[data-kit]::before,
+.mo .mo-tray[data-kit]::after { display: none; }
+
+/* The faced atoms at the tops of the AO columns (in place of the letter tags, which keep .mo-tag and data-tag) */
+.mo .mo-tag.mo-atomtag {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font: 600 17px/1 var(--display);
+  box-shadow: inset -5px -7px 10px -4px color-mix(in srgb, var(--ink) 22%, transparent), inset 4px 5px 8px -3px color-mix(in srgb, var(--paper) 75%, transparent), 0 0 0 2px var(--ink), 0 6px 10px -5px color-mix(in srgb, var(--ink) 60%, transparent);
+  pointer-events: none;
+  z-index: 3;
+}
+.mo .mo-tray[data-mode='phone'] .mo-tag.mo-atomtag,
+.mo .mo-tray[data-mode='landscape'] .mo-tag.mo-atomtag { font-size: 13px; box-shadow: inset -3px -4px 6px -3px color-mix(in srgb, var(--ink) 22%, transparent), 0 0 0 1.5px var(--ink); }
+.mo .mo-tag.mo-atomtag > b { translate: 0 7px; }
+.mo .mo-tray[data-mode='phone'] .mo-tag.mo-atomtag > b,
+.mo .mo-tray[data-mode='landscape'] .mo-tag.mo-atomtag > b { translate: 0 5px; }
+/* the bonded molecule in the top band is the payoff: it keeps full strength where G4 to G7 dim the AO columns */
+.mo .mo-tray[data-mode='desktop'][data-group='g47'] .mo-tag.mo-atomtag.is-bonded { opacity: 1; }
+/* M10 idle: the atoms blink in Full, one animation per atom (the eye patch closes, the kit's mb-blink; 3.2 s × 1.6875 = the kit's 5.4 s) instead
+   of one per eye, and hold still in Lite and Still. With R2's sky and tray the board's idle animations stay within
+   check-mo motion's 40 (R2 merge: the bob, 2 per board, and the per-eye blink, 4, took it to 43), so the atoms do not
+   bob; the electrons' bob (DS §4.11) stays. */
+.mo .mo-atomtag .mb-eyes::before,
+.mo .mo-atomtag .mb-eyes::after { animation: none; }
+.mo.fx-full .mo-atomtag .mb-eyes { animation: mb-blink calc(var(--mo-bob) * 1.6875) infinite; transform-origin: 50% 50%; }
+.mo.fx-full .mo-atomtag[data-side='right'] .mb-eyes { animation-delay: calc(var(--mo-bob) * -0.6); }
+
+/* The molecule's sticks and H7's magnet on the top band (molecule.ts) */
+.mo .mo-mol { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.mo .mo-mol-stick {
+  position: absolute;
+  border-radius: 999px;
+  background: var(--grape);
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+.mo .mo-mol-stick.is-half { background: repeating-linear-gradient(90deg, var(--grape) 0 9px, transparent 9px 14px); box-shadow: none; }
+.mo .mo-mol-mag { position: absolute; display: flex; align-items: center; }
+.mo .mo-mol-mag svg { height: 100%; overflow: visible; }
+.mo .mo-mol-mag .mo-mol-u { scale: -1 1; }
+.mo .mo-mol-arcs { width: 50%; fill: none; stroke: var(--grape-deep); stroke-width: 1.6; stroke-linecap: round; opacity: 0; }
+.mo .mo-mol-mag[data-mag='paramagnetic'] .mo-mol-arcs { opacity: 0.6; }
+.mo .mo-mol-mag[data-mag='diamagnetic'] { opacity: 0.45; }
+.mo .mo-mol-body { fill: none; stroke: var(--grape); stroke-width: 7; }
+.mo .mo-mol-lip { fill: none; stroke: var(--grape-lip); stroke-width: 7; }
+.mo .mo-mol-tip { fill: var(--paper); stroke: var(--ink); stroke-width: 1.2; }
+/* the atom view (R2's data-mo-camera="atom"): only the atoms stand on the floor */
+.mo .mo-stage.is-atomview > svg,
+.mo .mo-stage.is-atomview .mo-under,
+.mo .mo-stage.is-atomview .mo-layer > :not(.mo-atomtag),
+.mo .mo-stage.is-atomview .mo-hits { opacity: 0; }
+
+/* The dock (DIRECTION.md §3.1 Dock): one centered row, the bank as a tile, then + electron, − electron, Undo, Clear */
+.mo .mo-dock.is-board { justify-content: center; }
+.mo .mo-dock.is-board .mo-dock-tools { flex: none; gap: 10px; }
+.mo .mo-dock.is-board .mo-dock-gap { display: none; }
+.mo .mo-dock.is-board .mo-bank.mb-tile {
+  width: auto;
+  min-width: 150px;
+  padding: 7px 14px 7px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--paper);
+  box-shadow: 0 var(--lip) 0 var(--paper-lip), var(--drop);
+}
+.mo .mo-dock.is-board .mo-bank.mb-tile .mo-balls { grid-template-columns: repeat(6, 16px); gap: 4px; }
+.mo .mo-dock.is-board.is-drop .mo-bank.mb-tile { background: color-mix(in srgb, var(--grape) 18%, var(--paper)); }
+/* G4.1's two count boxes: two tiles in the dock row (DIRECTION.md §3.4 Guided) */
+.mo .mo-dock.is-board .mo-guided-slot .mo-countboxes { display: flex; justify-content: center; gap: 10px; width: auto; }
+.mo .mo-dock.is-board .mo-guided-slot .mo-countbox { border-radius: var(--r-m); background: var(--paper); box-shadow: 0 var(--lip) 0 var(--paper-lip), var(--drop); }
+/* ---- end R3 ---- */

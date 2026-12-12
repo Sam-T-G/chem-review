@@ -8,7 +8,8 @@ import { color, motion } from '../../../theme/tokens'
 import type { State } from '../actions'
 import type { DiagramReport, PartCtx } from '../plug'
 import { ms } from '../timing'
-import { arrowBox, arrowSvg, springFrames, tagHtml } from './glyphs'
+import { arrowBox, arrowSvg, atomHtml, springFrames } from './glyphs'
+import { FIT } from './layout'
 import { ORDER_BOX_EDGE, type MoLayout, type OrbitalBox } from './layout'
 import type { BoardView } from './model'
 
@@ -90,7 +91,16 @@ export function createLayer(ctx: PartCtx, stage: HTMLElement, l: MoLayout, view:
       : '') +
     (view.center === 'empty' ? `<span class="mo-empty-col" style="left:${l.emptyColumn.x}px;top:${l.emptyColumn.y}px;width:${l.emptyColumn.w}px;height:${emptyH}px" aria-hidden="true"></span>` : '')
   const atoms = view.species?.atoms ?? ['H', 'H']
-  const tags = l.tags.map((t, i) => tagHtml(atoms[i] as MoAtom, t.x, t.y, t.w)).join('')
+  // R3 (DIRECTION.md §3.1 Atoms): a faced atom stands at the top of each AO column in place of the letter tag: the
+  // fitted desktop's tag box is the atom (46 px); on a phone the 30 px atom sits on the 22 px tag box's bottom center
+  const tags = l.tags
+    .map((t, i) => {
+      const side = i === 0 ? 'left' : 'right'
+      if (l.fitted) return atomHtml(atoms[i] as MoAtom, t.x, t.y, t.w, side)
+      const d = FIT.phoneAtom
+      return atomHtml(atoms[i] as MoAtom, t.x + t.w / 2 - d / 2, t.y + t.h - d, d, side)
+    })
+    .join('')
   const lowest = l.levels[0]
   // "Inner 1s": desktop one tag under each atom's column, 6 px under its 2s line; phone one shared tag centered under
   // the diagram, its top 4 px under σ2s's lip (board-and-sim.md §2.9, gate p6)
@@ -113,7 +123,7 @@ export function createLayer(ctx: PartCtx, stage: HTMLElement, l: MoLayout, view:
   const arrowAt = (x: number, y: number) => ({ left: x - ab.w / 2, top: y - look.bar / 2 + look.arrowDrop - ab.h })
 
   // the atoms' own electrons: full arrows after G1, ghosts from G3 on (§2.9); at 320 wide a smaller head (layout aoArrow)
-  const aoLook = { ...look, arrowHeadW: l.aoArrow.headW, arrowShaftW: l.aoArrow.shaftW }
+  const aoLook = { ...look, arrowHeadW: l.aoArrow.headW, arrowShaftW: l.aoArrow.shaftW, arrowH: l.aoArrow.h ?? look.arrowH, arrowDrop: l.aoArrow.drop ?? look.arrowDrop }
   if (view.aoElectrons !== 'none' && view.species) {
     const parts: string[] = []
     for (const a of l.aos) {
@@ -121,7 +131,7 @@ export function createLayer(ctx: PartCtx, stage: HTMLElement, l: MoLayout, view:
       const f = aoFill(el)[a.ao]
       a.lines.forEach((ln, i) => {
         ;(f[i] ?? []).forEach((spin, j) => {
-          const p = { left: ln.spots[j]! - arrowBox(aoLook).w / 2, top: arrowAt(ln.spots[j]!, a.y).top }
+          const p = { left: ln.spots[j]! - arrowBox(aoLook).w / 2, top: a.y - look.bar / 2 + aoLook.arrowDrop - aoLook.arrowH }
           parts.push(`<span class="mo-e mo-ao-e" data-side="${a.side}" style="left:${p.left}px;top:${p.top}px">${arrowSvg(aoLook, spin, view.aoElectrons === 'ghost' ? 'ghost' : 'student')}</span>`)
         })
       })
@@ -132,6 +142,7 @@ export function createLayer(ctx: PartCtx, stage: HTMLElement, l: MoLayout, view:
   // ---- electrons on the MO column, keyed by orbital and index, patched in place (M-0004)
 
   let bob = false
+  const gk = l.fitted ? look.arrowH / 22 : 1
   function electrons(s: State, v: BoardView) {
     const want = new Map<string, { k: OrbitalKey; i: number; spin: Spin; who: string }>()
     if (v.center === 'diagram')
@@ -171,7 +182,8 @@ export function createLayer(ctx: PartCtx, stage: HTMLElement, l: MoLayout, view:
       .map((e) => {
         const o = orbitals.get(e.k)!
         const n = s.board.placed[e.k]?.length ?? 0
-        return `<i style="left:${o.spots[n === 1 ? 0 : e.i]! - 15}px;top:${o.y - look.arrowH / 2 - 17 + 2}px"></i>`
+        // R3: the glow grows with a fitted desktop's bigger arrow (30 x 34 at the W4b 22 px arrow)
+        return gk === 1 ? `<i style="left:${o.spots[n === 1 ? 0 : e.i]! - 15}px;top:${o.y - look.arrowH / 2 - 17 + 2}px"></i>` : `<i style="left:${o.spots[n === 1 ? 0 : e.i]! - 15 * gk}px;top:${o.y - look.arrowH / 2 - 17 * gk + 2}px;width:${30 * gk}px;height:${34 * gk}px"></i>`
       })
       .join('')
   }
@@ -291,6 +303,19 @@ export function createLayer(ctx: PartCtx, stage: HTMLElement, l: MoLayout, view:
     }
   }
   const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+  /** Whether a segment crosses a box (its ends inside, or it cuts one of the box's edges). */
+  function segBox(g: { x1: number; y1: number; x2: number; y2: number }, b: { x1: number; x2: number; y1: number; y2: number }): boolean {
+    const inBox = (x: number, y: number) => x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2
+    if (inBox(g.x1, g.y1) || inBox(g.x2, g.y2)) return true
+    const cut = (ax: number, ay: number, bx: number, by: number) => {
+      const d = (g.x2 - g.x1) * (by - ay) - (g.y2 - g.y1) * (bx - ax)
+      if (Math.abs(d) < 1e-9) return false
+      const t = ((ax - g.x1) * (by - ay) - (ay - g.y1) * (bx - ax)) / d
+      const u = ((ax - g.x1) * (g.y2 - g.y1) - (ay - g.y1) * (g.x2 - g.x1)) / d
+      return t >= 0 && t <= 1 && u >= 0 && u <= 1
+    }
+    return cut(b.x1, b.y1, b.x2, b.y1) || cut(b.x1, b.y2, b.x2, b.y2) || cut(b.x1, b.y1, b.x1, b.y2) || cut(b.x2, b.y1, b.x2, b.y2)
+  }
 
   function ripple(x: number, y: number) {
     const r = document.createElement('i')
@@ -420,11 +445,18 @@ export function createLayer(ctx: PartCtx, stage: HTMLElement, l: MoLayout, view:
         const tw = t.textContent!.length * 6 + 4
         return b.x1 < tx + tw / 2 && b.x2 > tx - tw / 2 && b.y1 < ty + 14 && b.y2 > ty
       })
-    let at = { x: right + 6, y: o.y - 9 }
-    if (right + 6 + w > room || hits(box(at.x, at.y))) {
+    // R3 (DIRECTION.md §3.3 "Labels and links"): the pill goes to the side of the level away from its correlation
+    // lines: past its right end, or before its left end, whichever crosses no dashed line; else above the ring
+    const segs = [...l.links, ...l.levels.flatMap((x) => x.stubs)]
+    const crosses = (b: { x1: number; x2: number; y1: number; y2: number }) => segs.some((g) => segBox(g, b))
+    const left = Math.min(...v.orbitals.map((y) => y.x1))
+    const ok = (b: { x1: number; x2: number; y1: number; y2: number }) => b.x1 >= 0 && b.x2 <= room && !hits(b) && !crosses(b)
+    const sides = [{ x: right + 6, y: o.y - 9 }, { x: left - 6 - w, y: o.y - 9 }]
+    let at = sides.find((c) => ok(box(c.x, c.y))) ?? null
+    if (!at) {
       const ringTop = o.y - look.bar / 2 + look.arrowDrop - look.arrowH - 4 - 6.5 - 2
       // phone: left-aligned with the ring, so it stays off the label column; desktop: right-aligned with the level
-      const ringLeft = Math.min(...v.orbitals.map((y) => y.x1)) - 6
+      const ringLeft = left - 6
       at = { x: l.mode === 'desktop' ? Math.max(0, Math.min(right - w, room - w)) : Math.max(0, Math.min(ringLeft, room - w)), y: ringTop - 18 }
     }
     pill.style.cssText = `left:${at.x}px;top:${at.y}px;width:${w}px`

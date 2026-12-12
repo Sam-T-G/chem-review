@@ -37,6 +37,10 @@ export interface Frame {
   orderBox?: boolean
   /** G6's give-back: the board drops to the 36 px floor where its panel budget needs it (§13.1). */
   giveBack?: boolean
+  /** MO rethink R3 (DIRECTION.md §3.3 "Fit the floor"): the floor box the board host gives the diagram on desktop, in
+   *  px, inside the tray's rim and padding. Given, the desktop pitch and column spacing fit this box and the view
+   *  carries the top band; left out, the desktop layout is the fixed W4b one (foundations and practice pictures). */
+  floor?: { width: number; height: number }
 }
 export type BoardMode = 'desktop' | 'phone' | 'landscape'
 export type BoardGroup = 'g12' | 'g3' | 'g47'
@@ -162,8 +166,15 @@ export interface MoLayout {
   links: readonly LinkLine[]
   /** Phone from G4 on: the dashed vertical in each folded AO rail. */
   rails: readonly Seg[]
-  /** Element tags above each AO column, left then right (HTML, layer.ts). */
+  /** Element tags above each AO column, left then right (HTML, layer.ts). On a fitted desktop floor (R3) each is the
+   *  faced atom's box, 46 px (DIRECTION.md §3.1 Atoms). */
   tags: readonly Box[]
+  /** R3 (DIRECTION.md §3.3 "A top band"): the room kept free above the top level for the molecule after its bond
+   *  forms, in view coordinates; one pitch tall on a fitted desktop floor. On a phone (no floor) it is the room above
+   *  the top level's arrows inside the view, which may be 0 tall. */
+  band: Box
+  /** True when the layout fits a floor box (`Frame.floor`, desktop). */
+  fitted: boolean
   axis: { x: number; y1: number; y2: number; headW: number; headH: number; wordX: number; wordY: number }
   /** Behind slots 3 and 4 (layer.ts, under the SVG); null unless asked for on a period 2 board. */
   orderBox: Box | null
@@ -172,7 +183,7 @@ export interface MoLayout {
   /** H5's neutral state (§2.8): σ2p and the π2p pair at 0.6, side by side, halfway between slots 3 and 4. */
   neutral: Neutral | null
   /** The atoms' own arrows on the AO lines: the board arrow, or a smaller head and shaft at 320 wide. */
-  aoArrow: { headW: number; shaftW: number }
+  aoArrow: { headW: number; shaftW: number; h?: number; drop?: number }
 }
 export interface Neutral {
   y: number
@@ -192,6 +203,15 @@ export interface Neutral {
 export const TRAY = { rimDesktop: 14, rimPhone: 10, floorRadiusDesktop: 24, floorRadiusPhone: 18 } as const
 /** Row pitch on a phone: target, floor, and the floor in G1 and G2 (DS §6.1 rule 4). Desktop slots 56 to 76 (§2.3). */
 export const PITCH = { target: 48, floor: 36, floorG12: 28, deskMin: 56, deskMax: 76 } as const
+/** MO rethink R3, the fitted desktop floor (DIRECTION.md §3.3, Sam's answers 2026-12-09): the pitch caps (96 px for
+ *  period 2, 120 px for the 1s diagram), the most the columns widen over their W4b widths (choice, R3: 1.2, so the
+ *  diagram keeps a margin inside a 900 px floor), the electron arrow's height (28 px, 30 px from an 86 px pitch:
+ *  DIRECTION §3.3 "28 to 30 px on desktop"), the faced atom at the top of each AO column (46 px desktop, 30 px phone,
+ *  DIRECTION §3.1 Atoms) and the top band (one pitch). */
+export const FIT = { capP2: 96, capP1: 120, kxMax: 1.2, arrow: 28, arrowTall: 30, tallFrom: 86, atom: 46, phoneAtom: 30 } as const
+/** The W4b desktop columns the fitted floor scales: axis, AO, links, lines (σ, π and the π gap), AO lines and gaps. */
+const DESK_COLS = { axis: 28, ao: 150, links: 70, lines: 220, sigma: 88, pi: 88, piGap: 22, aoLine: 32, aoGap: 12 } as const
+const DESK_COLS_W = DESK_COLS.axis + 2 * DESK_COLS.ao + 2 * DESK_COLS.links + DESK_COLS.lines
 /** Board overhead on a phone (§13.1): top bar 54, ledger 38 (G1, G2), strip 24 (G3 on), rim 20, padding 16. */
 export const OVERHEAD = { g12: 128, rest: 114 } as const
 /** Choice (the plan gives no desktop figure): top bar and ledger 112, dock 80, rim 2 × 14, padding 2 × 20. */
@@ -292,6 +312,51 @@ function desktopGeometry(boardWidth: number): Geometry {
   }
 }
 
+/** R3: the desktop columns fitted to a floor `space` px wide: every column but the axis grows with the floor up to
+ *  FIT.kxMax; a floor narrower than the W4b columns shrinks the AO and link columns as desktopGeometry does. */
+function fittedGeometry(space: number): Geometry {
+  if (space < DESK_COLS_W) return { ...desktopGeometry(space + 2 * (TRAY.rimDesktop + 24)), rim: 0, padSide: 0, space }
+  const kx = Math.min(FIT.kxMax, space / DESK_COLS_W)
+  const w = (n: number) => Math.floor(n * kx)
+  const lines = w(DESK_COLS.lines)
+  const sigma = DESK_COLS.sigma * kx
+  // the π pair and its gap fill the lines' column as in W4b (88 + 22 + 88 = 198 of 220)
+  return {
+    columns: lay({ axis: DESK_COLS.axis, ao: w(DESK_COLS.ao), links: w(DESK_COLS.links), label: 0, lines }),
+    sigma,
+    pi: DESK_COLS.pi * kx,
+    piGap: DESK_COLS.piGap * kx,
+    aoLine: DESK_COLS.aoLine * kx,
+    aoGap: DESK_COLS.aoGap * kx,
+    rim: 0,
+    padSide: 0,
+    space,
+    folded: false,
+  }
+}
+
+/** R3: the desktop look for a fitted floor: the arrow FIT.arrow or FIT.arrowTall px tall, its head, shaft, tail drop
+ *  and rest spots scaled by the same factor over the W4b 22 px arrow (DIRECTION.md §3.3 "Electrons you can read"),
+ *  and the faced atom's size in place of the 26 px tag. */
+export function fittedLook(pitch: number): Look {
+  const arrowH = pitch >= FIT.tallFrom ? FIT.arrowTall : FIT.arrow
+  const k = arrowH / DESKTOP_LOOK.arrowH
+  const half = (n: number) => Math.round(n * k * 2) / 2
+  return { ...DESKTOP_LOOK, arrowH, arrowDrop: half(DESKTOP_LOOK.arrowDrop), arrowHeadW: half(DESKTOP_LOOK.arrowHeadW), arrowShaftW: half(DESKTOP_LOOK.arrowShaftW), spot: half(DESKTOP_LOOK.spot), tag: FIT.atom }
+}
+
+/** R3 (Sam's answers 2026-12-11 in DIRECTION.md: phone electrons "Approve, 22 px (Recommended)"): on a phone board
+ *  whose pitch is 44 px or more the MO column's arrows are 22 px, their head, shaft, tail drop and rest spots scaled
+ *  by 22 / 18. The atoms' own arrows on the AO lines keep the 18 px look (`aoArrow`), so their spacing rules
+ *  (DS v1.2 r3, R2-5, R2-17) hold as they are. */
+export const PHONE_TALL = { arrow: 22, from: 44 } as const
+export function phoneLook(pitch: number): Look {
+  if (pitch < PHONE_TALL.from) return PHONE_LOOK
+  const k = PHONE_TALL.arrow / PHONE_LOOK.arrowH
+  const half = (n: number) => Math.round(n * k * 2) / 2
+  return { ...PHONE_LOOK, arrowH: PHONE_TALL.arrow, arrowDrop: half(PHONE_LOOK.arrowDrop), arrowHeadW: half(PHONE_LOOK.arrowHeadW), arrowShaftW: half(PHONE_LOOK.arrowShaftW), spot: half(PHONE_LOOK.spot) }
+}
+
 /** §2.2's width rule (G1 to G3 and free build) and the folded layout (G4 to G7), on a phone or held sideways. */
 function phoneGeometry(boardWidth: number, folded: boolean): Geometry {
   const fit = (rim: number, padSide: number) => boardWidth - 2 * rim - 2 * padSide
@@ -360,7 +425,8 @@ function nth<T>(a: readonly T[], i: number): T {
 export function layout(d: Diagram, f: Frame): MoLayout {
   const mode = modeOf(f.width, f.height)
   const group = groupOf(f.step)
-  const look = mode === 'desktop' ? DESKTOP_LOOK : PHONE_LOOK
+  const fitted = mode === 'desktop' && !!f.floor
+  let look = mode === 'desktop' ? DESKTOP_LOOK : PHONE_LOOK
   const period1 = d.order === '1s'
   const folded = mode !== 'desktop' && group === 'g47'
   // §2.3: the 1.5-slot gap between the 2s and 2p blocks closes when the AO columns fold
@@ -372,7 +438,19 @@ export function layout(d: Diagram, f: Frame): MoLayout {
   let boardHeight: number
   let pitch: number
   let bottomExtra = 0
-  if (mode === 'desktop') {
+  if (fitted) {
+    // R3 (DIRECTION.md §3.3 "Fit the floor"; Sam's answers 2026-12-09): the rows plus the top band share the floor's
+    // height, the lowest label keeps its room under its line when the slot is short, and the pitch stops at its cap
+    const fl = f.floor!
+    boardWidth = fl.width
+    boardHeight = fl.height
+    const labelRoom = look.bar / 2 + look.lipPeek + 4 + look.labelH
+    const even = fl.height / (rows + 1)
+    const raw = even >= 2 * labelRoom ? even : (fl.height - labelRoom) / (rows + 0.5)
+    pitch = Math.max(PITCH.floor, Math.min(period1 ? FIT.capP1 : FIT.capP2, raw))
+    look = fittedLook(pitch)
+    bottomExtra = Math.max(0, labelRoom - pitch / 2)
+  } else if (mode === 'desktop') {
     const panel = Math.min(452, Math.max(370, 0.32 * f.width))
     boardWidth = f.width - panel
     boardHeight = f.height
@@ -399,8 +477,12 @@ export function layout(d: Diagram, f: Frame): MoLayout {
     }
   }
 
+  // R3: a phone's arrows grow at a 44 px pitch and up (phoneLook); the AO arrows keep the 18 px look
+  if (mode !== 'desktop') look = phoneLook(pitch)
+  const aoBase = mode !== 'desktop' ? { headW: PHONE_LOOK.arrowHeadW, shaftW: PHONE_LOOK.arrowShaftW, h: PHONE_LOOK.arrowH, drop: PHONE_LOOK.arrowDrop } : null
+
   // ---- columns
-  const g = mode === 'desktop' ? desktopGeometry(boardWidth) : phoneGeometry(boardWidth, folded)
+  const g = fitted ? fittedGeometry(boardWidth) : mode === 'desktop' ? desktopGeometry(boardWidth) : phoneGeometry(boardWidth, folded)
   const c = g.columns
   const lines: Col = c.label ? { x: c.label.x + c.label.w, w: c.mo.w - c.label.w } : c.mo
   const center = lines.x + lines.w / 2
@@ -413,7 +495,9 @@ export function layout(d: Diagram, f: Frame): MoLayout {
 
   // ---- rows: slots bottom to top in units of the pitch (§2.3)
   const units = period1 ? [0, 1] : gap ? [0, 1, 2.5, 3.5, 4.5, 5.5] : [0, 1, 2, 3, 4, 5]
-  const H = r2(rows * pitch + bottomExtra)
+  // R3: a fitted floor keeps one pitch free above the top level's slot (the top band)
+  const bandH = fitted ? pitch : 0
+  const H = r2((rows + (fitted ? 1 : 0)) * pitch + bottomExtra)
   const yAt = (u: number) => H - bottomExtra - (0.5 + u) * pitch
   const ys = d.levels.map((_, i) => yAt(nth(units, i)))
 
@@ -471,7 +555,7 @@ export function layout(d: Diagram, f: Frame): MoLayout {
         const span = n * g.aoLine + (n - 1) * g.aoGap
         // DS v1.2 r3 (R2-5, R2-12, R2-17): a quarter of the line step balances the gap inside a pair against the gap
         // to the next line; the floor keeps a head (outline 1.5) 1 px clear of the partner's shaft inside a pair
-        const aa = g.aoArrow ?? { headW: look.arrowHeadW, shaftW: look.arrowShaftW }
+        const aa = g.aoArrow ?? aoBase ?? { headW: look.arrowHeadW, shaftW: look.arrowShaftW }
         const floor = ((aa.headW + 1.5) / 2 + (aa.shaftW + 1.5) / 2 + 1) / 2
         const s = Math.max((g.aoLine + g.aoGap) / 4, floor)
         const ls = Array.from({ length: n }, (_, k) => {
@@ -491,7 +575,10 @@ export function layout(d: Diagram, f: Frame): MoLayout {
       // the element tag sits above the top AO line (2p, or 1s for period 1), 4 px clear of the arrows that grow up
       // from its bar: (arrow height − tail drop) + 4 above the bar's top (DS v1.2, F17)
       const topAo = aos.filter((a) => a.side === side).reduce((a, b) => (b.y < a.y ? b : a))
-      tags.push({ x: mid - look.tag / 2, y: topAo.y - look.bar / 2 - (look.arrowH - look.arrowDrop) - 4 - look.tag, w: look.tag, h: look.tag })
+      // R3: over the AO arrows, which keep the 18 px look on a phone (aoBase)
+      const aoH = aoBase?.h ?? look.arrowH
+      const aoDrop = aoBase?.drop ?? look.arrowDrop
+      tags.push({ x: mid - look.tag / 2, y: topAo.y - look.bar / 2 - (aoH - aoDrop) - 4 - look.tag, w: look.tag, h: look.tag })
     }
   }
 
@@ -554,11 +641,17 @@ export function layout(d: Diagram, f: Frame): MoLayout {
     }
   }
 
+  // the band: a fitted floor's top pitch; elsewhere the room over the top level's arrows (layer.ts places the molecule)
+  const topArrow = nth(ys, ys.length - 1) - look.bar / 2 - (look.arrowH - look.arrowDrop) - 4
+  const band: Box = { x: 0, y: 0, w: viewWidth, h: fitted ? bandH : Math.max(0, topArrow) }
+
   return {
     mode,
     group,
     order: d.order,
     look,
+    band,
+    fitted,
     board: { width: boardWidth, height: r2(boardHeight) },
     space: g.space,
     rows,
@@ -578,7 +671,7 @@ export function layout(d: Diagram, f: Frame): MoLayout {
     orderBox,
     emptyColumn: { x: c.mo.x, y: 0, w: c.mo.w, h: H },
     neutral,
-    aoArrow: g.aoArrow ?? { headW: look.arrowHeadW, shaftW: look.arrowShaftW },
+    aoArrow: g.aoArrow ?? aoBase ?? { headW: look.arrowHeadW, shaftW: look.arrowShaftW },
   }
 }
 

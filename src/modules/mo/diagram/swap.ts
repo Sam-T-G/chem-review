@@ -30,6 +30,7 @@ import { color, motion } from '../../../theme/tokens'
 import type { DiagramReport, PartCtx } from '../plug'
 import { ms } from '../timing'
 import type { MoLayout } from './layout'
+import { atomFace } from './glyphs'
 
 const MOVE = curveOf(motion.ease.move)
 const EASE = curveOf(motion.ease.ease)
@@ -176,7 +177,8 @@ export function playSwap(ctx: PartCtx, stage: HTMLElement, l: MoLayout, from: Mo
     for (const t of tags) {
       t.style.background = bg!
       t.style.color = fg!
-      t.innerHTML = `<b>${el}</b>`
+      // R3: a faced atom keeps its face (glyphs.ts atomFace)
+      t.innerHTML = t.classList.contains('mo-atomtag') ? atomFace(el) : `<b>${el}</b>`
       t.dataset.tag = el
     }
   }

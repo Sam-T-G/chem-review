@@ -593,11 +593,16 @@ describe('labels, tags, axis, links and zones', () => {
     expect(near(a.zone.x + a.zone.w, phone.center, 0.001)).toBe(true)
   })
 
-  it('electron rest spots: line center ± 7 desktop, ± 5.5 phone (DS §3 Electron glyph)', () => {
+  it('electron rest spots: line center ± 7 desktop, ± 5.5 phone, ± 6.5 on a phone pitch of 44 px and up (DS §3 Electron glyph)', () => {
     const o = layout(MIXED, at(...DESKTOP, 'G3')).levels[0]!.orbitals[0]!
     expect(o.spots).toEqual([(o.x1 + o.x2) / 2 - 7, (o.x1 + o.x2) / 2 + 7])
+    // Changed expectation, "Sam's answers (2026-12-11)" in docs/mo-rethink/DIRECTION.md: phone electrons "Approve, 22 px
+    // (Recommended)". 390 x 664's G3 pitch is 44.9, so its arrows are 22 px and the rest spots scale by 22 / 18:
+    // 5.5 x 22 / 18 = 6.72, to the half pixel 6.5 (was ± 5.5). Under a 44 px pitch the 18 px look and ± 5.5 stay.
     const p = layout(MIXED, at(390, 664, 'G3')).levels[0]!.orbitals[0]!
-    expect(p.spots).toEqual([(p.x1 + p.x2) / 2 - 5.5, (p.x1 + p.x2) / 2 + 5.5])
+    expect(p.spots).toEqual([(p.x1 + p.x2) / 2 - 6.5, (p.x1 + p.x2) / 2 + 6.5])
+    const q = layout(MIXED, at(375, 548, 'G3')).levels[0]!.orbitals[0]!
+    expect(q.spots).toEqual([(q.x1 + q.x2) / 2 - 5.5, (q.x1 + q.x2) / 2 + 5.5])
   })
 })
 
@@ -1257,3 +1262,127 @@ describe('speakLine: the board says a new line at once and a repeated line on th
   })
 })
 // ---- end fix/h3-forms
+
+// ---- R3 (MO rethink, the board): the desktop diagram fitted to its floor (docs/mo-rethink/DIRECTION.md §3.3 and
+// §3.1 Atoms; "Sam's answers" in DIRECTION.md, 2026-12-09: board "Tilt + turn (Recommended)", payoffs "On the board
+// (Recommended)", app-placed electrons "Solid like the student's (Recommended)"). Expected numbers come from §3.3's
+// rule and the floor measured at 1360 x 840 (check-mo.mjs guided on the R3 build: tray 968 x 619 at 16, 58 in a
+// 1000 x 777 board region; its floor is that inside the 14 px rim and 20 px padding, 900 x 551), never from the code.
+// The rows of the unfitted layout above (foundations' and practice's pictures, and every phone row) do not change.
+import { arrowSvg as r3Arrow } from '../src/modules/mo/diagram/glyphs'
+// R3, Sam's answers (2026-12-11): phone electrons 22 px where the pitch is 44 or more; the atoms' own AO arrows keep 18
+describe('R3: phone electrons 22 px from a 44 px pitch ("Sam\'s answers (2026-12-11)", DIRECTION.md)', () => {
+  it('390 x 664 G3 (pitch 44.9): 22 px arrows, head 11, shaft 3.5, tail drop 5; 375 x 548 (36): 18 px', () => {
+    const l = layout(MIXED, at(390, 664, 'G3'))
+    expect([l.look.arrowH, l.look.arrowHeadW, l.look.arrowShaftW, l.look.arrowDrop]).toEqual([22, 11, 3.5, 5])
+    expect(layout(MIXED, at(375, 548, 'G3')).look.arrowH).toBe(18)
+    expect(layout(MIXED, at(...LANDSCAPE, 'G3')).look.arrowH).toBe(18)
+  })
+  it("the atoms' own AO arrows keep the 18 px look (head 9, shaft 3), so their spacing rows hold", () => {
+    const l = layout(MIXED, at(390, 664, 'G3'))
+    expect(l.aoArrow).toEqual({ headW: 9, shaftW: 3, h: 18, drop: 4 })
+  })
+})
+import { moleculeOf } from '../src/modules/mo/diagram/model'
+describe('R3: the desktop diagram fitted to its floor (DIRECTION.md §3.3)', () => {
+  const FLOOR = { width: 900, height: 551 }
+  const fit = (d: Diagram, step: Frame['step'] = 'G3', floor = FLOOR) => layout(d, at(...DESKTOP, step, { floor }))
+
+  it('1360 x 840 period 2: 6.5 rows and the one-pitch top band share the 551 px floor, 551 / 7.5 = 73.47 px (measured 73.5)', () => {
+    const l = fit(MIXED)
+    expect(l.fitted).toBe(true)
+    expect(near(l.pitch, 551 / 7.5, 0.01)).toBe(true)
+    expect(l.view.height).toBeLessThanOrEqual(551 + 0.01)
+  })
+  it('1360 x 840 period 1: the 1s diagram takes its 120 px cap (3.5 rows would give 157)', () => {
+    expect(fit(ONE_S).pitch).toBe(120)
+  })
+  it('the caps: 96 px for period 2 and 120 px for the 1s diagram on a tall floor', () => {
+    const tall = { width: 1100, height: 1400 }
+    expect(fit(MIXED, 'G3', tall).pitch).toBe(96)
+    expect(fit(UNMIXED, 'G4', tall).pitch).toBe(96)
+    expect(fit(ONE_S, 'G3', tall).pitch).toBe(120)
+  })
+  it('a short floor keeps the lowest label inside it: (h − 31) / 7 when h / 7.5 is under 62 (label room 2 + 3 + 4 + 22)', () => {
+    const l = fit(MIXED, 'G3', { width: 900, height: 420 })
+    expect(near(l.pitch, (420 - 31) / 7, 0.01)).toBe(true)
+    expect(l.view.height).toBeLessThanOrEqual(420 + 0.01)
+    const low = l.levels[0]!.label
+    expect(low.y + low.h).toBeLessThanOrEqual(l.view.height + 0.01)
+  })
+  it('the top band: one pitch above the top level slot holds no level, label, arrow or atom', () => {
+    for (const d of ALL) {
+      const l = fit(d)
+      expect(l.band).toEqual({ x: 0, y: 0, w: l.view.width, h: l.pitch })
+      const top = Math.min(...l.levels.map((v) => v.y))
+      expect(top - l.look.bar / 2 - (l.look.arrowH - l.look.arrowDrop)).toBeGreaterThanOrEqual(l.band.h)
+      for (const t of l.tags) expect(t.y).toBeGreaterThanOrEqual(l.band.h)
+    }
+  })
+  it('centered on both axes in the floor; the columns widen 1.2 times at most (688 px of W4b columns, 820 at 1360 x 840)', () => {
+    const l = fit(MIXED)
+    expect(l.view.width).toBe(28 + 2 * Math.floor(150 * 1.2) + 2 * Math.floor(70 * 1.2) + Math.floor(220 * 1.2))
+    expect(l.view.width).toBe(820)
+    expect(l.viewX).toBe((900 - 820) / 2)
+  })
+  it('electrons 28 px (30 from an 86 px pitch), head, shaft, tail drop and rest spots scaled by the same factor', () => {
+    const l = fit(MIXED)
+    expect(l.look.arrowH).toBe(28)
+    const k = 28 / 22
+    expect(l.look.arrowHeadW).toBe(Math.round(11 * k * 2) / 2)
+    expect(l.look.arrowShaftW).toBe(Math.round(3.5 * k * 2) / 2)
+    expect(l.look.arrowDrop).toBe(Math.round(5 * k * 2) / 2)
+    expect(l.look.spot).toBe(Math.round(7 * k * 2) / 2)
+    for (const o of orbitalsOf(l)) expect(near(o.spots[1] - o.spots[0], 2 * l.look.spot, 0.001)).toBe(true)
+    expect(fit(ONE_S).look.arrowH).toBe(30)
+  })
+  it('the faced atoms: 46 px at the top of each AO column, 4 px over the AO arrows (DIRECTION.md §3.1 Atoms)', () => {
+    for (const d of ALL) {
+      const l = fit(d)
+      expect(l.tags.map((t) => t.w)).toEqual([46, 46])
+      for (const [i, t] of l.tags.entries()) {
+        const side = i === 0 ? 'left' : 'right'
+        const top = l.aos.filter((a) => a.side === side).reduce((a, b) => (b.y < a.y ? b : a))
+        expect(near(t.y + t.h, top.y - l.look.bar / 2 - (l.look.arrowH - l.look.arrowDrop) - 4, 0.001)).toBe(true)
+        expect(near(t.x + t.w / 2, top.lines[0]!.x1 + (top.lines[top.lines.length - 1]!.x2 - top.lines[0]!.x1) / 2, 0.001)).toBe(true)
+      }
+    }
+  })
+  it('a floor on a phone or held sideways changes nothing: every phone row keeps its numbers', () => {
+    for (const [w, h] of [...PHONES, LANDSCAPE])
+      for (const step of STEPS) {
+        const a = layout(MIXED, at(w, h, step))
+        const b = layout(MIXED, at(w, h, step, { floor: FLOOR }))
+        expect(b.fitted).toBe(false)
+        expect([b.pitch, b.board, b.view, b.viewX]).toEqual([a.pitch, a.board, a.view, a.viewX])
+      }
+  })
+  it('targets on the fitted board stay at least 44 x 36 and never overlap', () => {
+    for (const d of ALL) {
+      const z = orbitalsOf(fit(d)).map((o) => o.zone)
+      for (const b of z) expect(b.w >= 44 && b.h >= 36).toBe(true)
+      expect(z.some((a, i) => z.some((b, j) => i < j && overlaps(a, b)))).toBe(false)
+    }
+  })
+  it("the app's electrons are drawn like the student's (Sam's answers: \"Solid like the student's (Recommended)\")", () => {
+    const look = fit(MIXED).look
+    expect(r3Arrow(look, 'up', 'app')).toBe(r3Arrow(look, 'up', 'student'))
+    expect(r3Arrow(look, 'up', 'app')).not.toContain('stroke-dasharray')
+  })
+})
+
+describe('R3: the molecule on the top band, from the state (DIRECTION.md §4 M6, M-0035)', () => {
+  const R = { tries: 1, right: true, given: false, answer: null } as never
+  const base = (patch: Partial<State>): State => ({ ...initialState('lessons'), mode: 'lessons', lesson: 'L10', set: 'main', entry: 'o2', species: 'o2', step: 'G4.3', ...patch }) as State
+  it('apart until G4.3 is settled; bonded with O2\'s bond order 2 after it; the magnet once G5.2 is settled (paramagnetic)', () => {
+    expect(moleculeOf(base({})).bonded).toBe(false)
+    expect(moleculeOf(base({ answers: { 'G4.3': R } }))).toEqual({ bonded: true, bondOrder: 2, magnet: '' })
+    expect(moleculeOf(base({ step: 'G6', answers: { 'G4.3': R, 'G5.2': R } }))).toEqual({ bonded: true, bondOrder: 2, magnet: 'paramagnetic' })
+    expect(moleculeOf(base({ species: 'n2', entry: 'n2', step: 'G6', answers: { 'G4.3': R, 'G5.2': R } })).magnet).toBe('diamagnetic')
+  })
+  it('a species with no bond never bonds (He2, bond order 0), and a practice sheet draws none', () => {
+    expect(moleculeOf(base({ species: 'he2', entry: 'he2', answers: { 'G4.3': R } })).bonded).toBe(false)
+    expect(moleculeOf(base({ mode: 'practice', answers: { 'G4.3': R } })).bonded).toBe(false)
+  })
+})
+// ---- end R3

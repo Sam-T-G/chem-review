@@ -2,6 +2,31 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-12 (mo) MO rethink R3 after the R2 merge: three integration rows fixed
+
+On `rethink/r3` after the lead's merge of main (R2, 8736b64) as da816bd. Team mo.
+- Kept the lead's `kitFloor` in `diagram/board.ts`: inside the kit tray the floor is the host less R2's camera insets (`--mo-cam-*`) and `--tray3d-edge`.
+- `diagram/molecule.ts`: R2's species-open pivot starts R3's camera films (M2 drop, M3 ride), and the R3 rows commit H-BOND while that pivot still plays. The ride used to swallow the bond and end on the pose it started with, so the redraw moved the atoms (guided R3 redraw row). Now a camera film settles to the state's pose when the bond or magnet arrives, and a camera change leaves a bond or magnet film alone.
+- mo.css R3: R2's sky and tray took motion's idle count to 43 (row: at most 40). The atoms no longer bob, and blink once per atom on the eye patch (the kit blinks each eye), so R3 adds 2 idle animations instead of 6. Choice (R3) for Sam to see: DIRECTION M10 lists an atom bob; the electrons' bob stays.
+- The column-top atoms carry `data-atom` for R2's M6 push-in.
+- Checks: `docs/verified.md` (R3 after the R2 merge).
+
+## 2026-12-11 (mo) MO rethink R3: the board fits its floor, faced atoms, solid app electrons, the bond and the magnet on the board
+
+On `rethink/r3` from main ca8e664 (R1 landed, SEAMS amended), package R3 of `docs/mo-rethink/DIRECTION.md` §6 (Sam's answers 2026-12-09). Team mo; reviewers: design (the look), lead (the shared `mo.css`, `check-mo.mjs` and `HANDOFF.md` sections).
+- `diagram/layout.ts`: `Frame.floor`. Given (the board on desktop), the pitch and columns fit the floor box: rows plus a one-pitch top band share its height, caps 96 px (period 2) and 120 px (1s), columns up to 1.2 times wider, the view centered on both axes; electrons 28 px (30 from an 86 px pitch) with heads, spots and glow scaled; atoms 46 px. Measured at 1360 x 840: pitch 73.5 (76.0 before), the 1s diagram 120. Without a floor (foundations and practice pictures, every phone and landscape board) nothing changes, so no existing test row changed.
+- `diagram/board.ts`: the floor box (inside the kit tray once R2 mounts it, `host.closest('.mb-tray3d')`; until then today's tray inside its rim and padding), a ResizeObserver on the host, `.mo-tray[data-kit]` loses the flat look (mo.css R3).
+- Faced atoms (`glyphs.ts` `atomHtml`) at the AO column tops keep `.mo-tag` and `data-tag`; `swap.ts` relabels keep the face (away from the push-in lines R2 owns).
+- The app's electrons are drawn like the student's (`glyphs.ts`); `is-app` stays. No check or test row asserted the pale dashed look (`check-mo.mjs:491` reads only the class).
+- `diagram/molecule.ts` (new) and `model.ts` `moleculeOf`: once G4.3 is settled (or L3's worked H2 fill is whole) the atoms stand bonded in the top band with their sticks; once G5.2 is settled the magnet stands beside them. Films follow the director's H-BOND, H3.forms, H6.order and H7.magnet stamps and beat tables; the end is the state's pose (M-0035). M2, M3 and M4 start from `data-mo-camera` and `data-mo-pivot` (SEAMS amended) and never run without them.
+- `diagram/dock.ts` and mo.css R3: one centered dock row, the bank a `.mb-tile`; G4.1's count boxes styled as two tiles in that row (their markup stays `ui/panel.ts`'s).
+- New check rows: `check-mo.mjs` section R3 (run after `guided`), red on the base 5210 (9 failures), green here. New test rows: `tests/mo-diagram.test.ts` section R3.
+- Checked: see `docs/verified.md` (R3).
+- Sam answered both (2026-12-11, DIRECTION.md "Sam's answers (2026-12-11)"): phone electrons "Approve, 22 px (Recommended)", built (only row 596 changed; the AO arrows keep 18 px so row 462 holds); phone payoff "Panel head on phones (Recommended)", kept as built.
+- The 844 x 340 motion row "the fold's end frame has no ... leftover copy" fails on R3 and on the base 5210, 3 of 3 runs each: confetti from the panel's step-done moment over the tray (`docs/verified.md`, R3 round 2). Ask (lead): rule on the row.
+- Asks (R4): the panel head still plays H-BOND and shows the magnet in its pair view (`ui/panel.ts` film, headMag); DIRECTION moves both to the board on desktop. The head can drop them there (`.mb-crew` only) once R3 lands. G4.1's count boxes (`countBoxes`) are styled as tiles by mo.css R3; markup changes are R4's.
+- Asks (R2): when the hosts sit on the kit tray, the board uses the host's whole box minus 20 px as its floor; if R2 wants a different inset, say so. The camera films need `data-mo-camera` set before the species' first draw so M2 can drop the atoms.
+- Next: the lead merges R2, then R3; re-run `check-mo guided motion shots` at 1360 x 840 once the kit tray is around the host (the floor changes, so the pitch row is re-measured then).
 ## 2026-12-11 (mo) MO rethink R2: the stage and camera (sky, floating top bar, kit tray, pivot, push-in, M6 and M8 beats)
 
 On `rethink/r2` from ca8e664, then 672eb33 (fast-forward). Package R2 of `plan/rethink/DIRECTION.md` §6, against `docs/mo-rethink/SEAMS.md` as amended. Reviewer: the lead (the frozen `ui/mount.ts`). What changed:

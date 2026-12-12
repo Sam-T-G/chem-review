@@ -2,6 +2,37 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-12: MO rethink R3 after the R2 merge (builder session, team mo)
+
+On `rethink/r3` 7245538 (the lead's merge of main 8736b64 as da816bd, plus R3's three fixes), built and served on 5230. All runs `1360x840,390x664 full,still` through the lock.
+- Unit: the eight MO suites 921 passed.
+- `check-mo desktop` 57/0; `guided` 313/0 (the R3 redraw row passes); `free` 267/0; `right` 286/0; `motion` 201/0 (idle 39 animations at 1360 x 840 Full, at most 40); `shots` 242/1, the one the H5.swap "chip:swap=live" row the lead lists as a base failure (the map block's H10 rest row passes; `shots 1360x840 full --only=map` alone 16/0 too).
+- `land` 92 passed, 1 failed: the handoff row at 1360 x 840 Full stopped at W4 (F2-6's h2-b counter, 2 plus then Check, not judged right). Re-run alone at 1360 x 840 Full: R3 37/0 (the handoff row passes) and the base, main 8736b64 built into scratch and served on 5210, 37/0. One failure in two R3 runs, on a foundations screen R3 does not draw; [TBD] whether it is a timing flake, a third run would tell.
+
+## 2026-12-11: MO rethink R3, round 2: phone electrons 22 px, and the 844 x 340 fold row (builder session, team mo)
+
+On `rethink/r3` d26c8ed (Sam's answers of 2026-12-11 merged from 672eb33), built and served on 5230; base 5210. Same machine and lock as the entry below.
+- Unit: the eight MO suites 908 passed. `tests/mo-diagram.test.ts:596` changed with Sam's approval (phone rest spots 6.5 at 390 x 664; 375 x 548 keeps 5.5). Row 462 did not change: the atoms' own AO arrows keep the 18 px look, so their spacing holds.
+- `check-mo guided 1360x840,390x664 full,still` 313/0; `844x340,320x568 full` 216/0. `free` 267/0 and 134/0. `right` 286/0 and 360/0. `shots 1360x840,390x664 full,still --only=bond,found,magnet` 130/0. `motion 1360x840,390x664 full,still` 162/0; `motion 320x568 full` 50/0.
+- `motion 844x340 full`, alone, three times on each build: R3 49/1, 49/1, 49/1; base 5210 49/1, 49/1, 49/1. The one row is "the fold's end frame has no bank socket or leftover copy on the board" on both builds. A script that repeats the row's steps (G4.2, the G3 carry, the filled G3, then G4.1) found on both builds the 14 confetti pieces of the panel's step-done moment (`stepDone`, `ui/panel.ts`) thrown from x 613 about 510 ms before G4.1, with 0 to 6 of them over the tray (16 to 528) at the row's read (4 runs each: R3 0, 3, 6, 1; base 0, 1, 4, 2). Confetti origin, birth time, tray box and read time match within 15 ms. The row's earlier single base pass was a draw with no piece over the tray.
+- `CI=true pnpm verify` exits 1 again: 7 tests time out at vitest's 5000 ms (mo-play, mo-shot-leak, mo-deck M4, mo-engine P14, mo-practice-dom) and the mo-aria hook at 10000 ms, with the load rising from 0.8 to 5.2 during the run; every non-timeout part passes. [TBD]: verify on a quiet machine.
+- Looked at: 390 x 664 G3 on O2 and C2 with the 22 px arrows.
+
+## 2026-12-11: MO rethink R3, the board (builder session, team mo)
+
+On `rethink/r3` from ca8e664 (main with R1 and the amended SEAMS), built with `pnpm web:build`, copied to scratch and served on 5230; the base is the lead's build of main on 5210. Cloud container, 4 cores, shared with the R2 and R4 builders; every browser run through `scripts/lib/browser.mjs --locked`. Logs in the R3 scratch folder.
+- Unit: `pnpm exec vitest run mo-diagram mo-color mo-motion css-scope mo-css-owners mo-flow mo-plug mo-imports` 906 passed (R3 rows included). `CI=true pnpm verify`: see the last line of this entry.
+- New rows red first: `check-mo guided 1360x840,390x664 full` on 5210 fails the 9 R3 rows (old 26 px and 22 px letter tags, the dashed app electron, 22 px arrows, 36 px over the top level, no tile, no molecule after H-BOND); on 5230 all pass.
+- `check-mo guided 1360x840,390x664 full,still` 313 passed, 0 failed (pitch 73.5 at 1360 x 840, 44.9 at 390 x 664); `844x340,320x568 full` 216 passed, 0 failed (43.1 and 36.0, as before).
+- `check-mo motion 1360x840,390x664 full,still` 162 passed, 0 failed (idle 33 animations on desktop Full, 0 in Still, 0 layouts, 0 SVG paints, no loop; G4 pitch 46.5 at 390 x 664). `844x340,320x568 full` 99 passed, 1 failed: "the fold's end frame has no bank socket or leftover copy" at 844 x 340, with two unnamed copies; the base passed it alone (50/0). A third solo run on R3 failed it again (4 copies). A script that repeats the row's setup (G3 then G4.1 on O2 at 844 x 340 Full) and lists what the row counts found, on both builds, class-less `<i>` confetti pieces of the panel's right-answer moment (`--dx`, `--up`, `--down`, `--rot`) launched from the panel at x 613 and flying left over the tray at 100 and 420 ms: two on R3, one on 5210. So the base meets the same race; the row counts confetti whose random path crosses the tray. Not an R3 change; [TBD] for the lead: the row could skip the confetti pieces the way it skips sparks, which needs a check change only the lead can rule on.
+- `check-mo free 1360x840,390x664 full,still` 267/0; `844x340,320x568 full` 134/0.
+- `check-mo 3d desktop full,still` 443/0; `3d phone full,still` 427/0.
+- `check-mo right 1360x840,390x664 full,still` 286/0; `844x340,320x568 full` 360/0.
+- `check-mo shots 1360x840,390x664 full,still --only=bond,found,magnet` 130 passed, 0 failed (the base 129/1: H3.forms at 390 x 664 Full, a payoff 1133 ms early, a row the lead's notes list as flaky).
+- Films sampled by script on 5230 at 1360 x 840 Full: H-BOND moves both atoms from their columns to the top band and grows two sticks by C; H7.magnet slides the magnet in at B and leans the molecule 6 px after C; with `data-mo-camera="atom"` set by hand the atoms stand on the floor, and with `data-mo-pivot` they ride to the columns, ending with no transform.
+- Looked at: G3 on O2 at 1360 x 840, 390 x 664 and 844 x 340, C2 with app electrons, H2's 1s diagram, O2 bonded and with its magnet, against `docs/mo-rethink/mock/shot2-still.png` and `shot3-still.png`.
+- Not covered: the board inside R2's kit tray (R2 not merged), a real phone, Lite, 375 x 548 and the other DS §6.2 phone sizes, `check-mo-demo`.
+- `CI=true pnpm verify` exits 1, three runs: every failure is vitest's 5000 ms limit on the long playthrough tests (`mo-play` L0 to L14, `mo-shot-leak` L0 to L14, `mo-deck` M4, once `mo-engine` P14) at a load of about 5 on 4 cores. With the src folder of ca8e664 checked out in this worktree the same three tests time out the same way (5.3 to 5.9 s), and `mo-engine` imports nothing R3 changed. typecheck, lint, check-repo and the web build pass. [TBD]: verify on a quiet machine.
 ## 2026-12-11: MO rethink R2, the stage and camera (builder session, team mo)
 
 On `rethink/r2` (eb1424e, 56cb806) from ca8e664 and 672eb33. Built with `pnpm web:build`, copied to scratch and served on 5220; the base (landed R1) served by the lead on 5210. Every browser run through `scripts/lib/browser.mjs --locked` on the shared 4-core container (three builders; load 0.8 to 4.9). Sizes 1360x840, 390x664 and 844x340 unless named.

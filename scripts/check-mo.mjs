@@ -4523,3 +4523,84 @@ async function r2CameraCase(size, tier) {
     }
 }
 // ---- end R2
+// ---- R3 (MO rethink, the board; docs/mo-rethink/DIRECTION.md §3.1 Atoms and Dock, §3.3, §4 M6): rows that run after
+// `guided` at the same sizes and tiers. Setup through __mo.store, as every guided row does (MO5); the bond's commit is
+// the store write the panel's Check makes, with the director's H-BOND, as the motion rows play H5 (onStep, followShot).
+//   desktop: the diagram fits the floor (centered on both axes in the tray, the top band free), 28 to 30 px arrows,
+//   the faced 46 px atoms at the AO column tops (.mo-tag kept, MO5), the app's electrons solid, the dock one centered
+//   row with the bank as a tile, and after H-BOND the molecule in the top band, drawn by the state (a redraw keeps it).
+//   phone: the 30 px faced atoms, the app's electrons solid, and every pitch row as before (guided's own rows).
+{
+  const before = SUBCOMMANDS.guided
+  SUBCOMMANDS.guided = async function* (args) {
+    yield* before(args)
+    const sizes = args[0] ? args[0].split(',').map((x) => sizeOf(x).name) : [SIZES.desktop, '390x664']
+    const tiers = tiersOf(args[1])
+    console.log(`check-mo guided, R3 board rows, against ${baseUrl()} (${sizes.join(', ')}; ${tiers.join(', ')})`)
+    for (const size of sizes)
+      for (const tier of tiers) {
+        const s = await launch({ size, reducedMotion: tier === 'still' })
+        const tag = `${size} ${tier} R3`
+        try {
+          await s.goto(`/mo?fx=${tier}`)
+          await s.page.waitForFunction(() => !!window.__mo)
+          await fillStep(s, { lesson: 'L8', species: 'c2', bank: 2, app: { sigma2s: 2, 'sigma2s-star': 2, 'pi2p-y': 1, 'pi2p-z': 1 } })
+          const g = await s.eval(() => {
+            const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }
+            const d = window.__mo.diagram()
+            const atoms = [...document.querySelectorAll('.mo .mo-tag')].map((e) => ({ ...box(e), atom: e.classList.contains('mo-atomtag'), face: !!e.querySelector('.mb-eyes'), tag: e.dataset.tag }))
+            const app = document.querySelector('.mo .mo-e.is-app path')
+            const tray = box(document.querySelector('.mo .mo-tray'))
+            const stage = box(document.querySelector('.mo .mo-stage'))
+            const arrow = box(document.querySelector('.mo .mo-e.is-app svg'))
+            const dock = [...document.querySelectorAll('.mo [data-region="dock"] .mo-bank, .mo [data-region="dock"] .mo-dock-tools button')].map(box)
+            return { atoms, app: app ? { dash: app.getAttribute('stroke-dasharray'), fill: app.getAttribute('fill') } : null, tray, stage, arrow, dock, mode: document.querySelector('.mo .mo-tray').dataset.mode, tile: !!document.querySelector('.mo .mo-bank.mb-tile'), top: Math.min(...d.levels.map((v) => v.box.y)), pitch: Math.abs(d.levels[1].box.y - d.levels[0].box.y) }
+          })
+          const desk = g.mode === 'desktop'
+          const size0 = desk ? 46 : 30
+          s.ok(g.atoms.length === 2 && g.atoms.every((a) => a.atom && a.face && a.tag === 'C' && Math.abs(a.w - size0) < 0.5), `${tag}: a faced ${size0} px atom at the top of each AO column keeps .mo-tag and data-tag (${JSON.stringify(g.atoms.map((a) => `${a.tag} ${a.w.toFixed(0)} ${a.atom}`))})`)
+          s.ok(!!g.app && g.app.dash === null && /url\(#mo-egrad\)/.test(g.app.fill ?? ''), `${tag}: an app-given electron is drawn solid like the student's (${JSON.stringify(g.app)})`)
+          if (desk) {
+            s.ok(g.arrow.h >= 28 - 0.5 && g.arrow.h <= 30 + 0.5, `${tag}: the electrons are 28 to 30 px tall (${g.arrow.h.toFixed(1)})`)
+            const cx = (g.stage.x + g.stage.w / 2) - (g.tray.x + g.tray.w / 2)
+            const cy = (g.stage.y + g.stage.h / 2) - (g.tray.y + g.tray.h / 2)
+            s.ok(Math.abs(cx) <= 1 && Math.abs(cy) <= 1, `${tag}: the diagram is centered on both axes in the tray (${cx.toFixed(1)}, ${cy.toFixed(1)})`)
+            s.ok(g.top - 14 - g.stage.y >= g.pitch - 0.5, `${tag}: one pitch above the top level's arrows is free for the molecule (${(g.top - g.stage.y).toFixed(1)} px over ${g.pitch.toFixed(1)})`)
+            const row = g.dock
+            const mid = (row[0].x + row[row.length - 1].x + row[row.length - 1].w) / 2
+            s.ok(g.tile && row.every((b) => Math.abs(b.y + b.h / 2 - (row[0].y + row[0].h / 2)) <= 2) && Math.abs(mid - (g.tray.x + g.tray.w / 2)) <= 2, `${tag}: the dock is one row centered under the tray, the bank a tile first (${mid.toFixed(0)} vs ${(g.tray.x + g.tray.w / 2).toFixed(0)})`)
+            // ---- H-BOND on G4.3: the molecule rides to the top band and stays there, drawn by the state
+            await onStep(s, { lesson: 'L10', entry: 'o2', species: 'o2', step: 'G4.3', answers: {}, board: filledO2 })
+            await s.wait(500)
+            await s.eval(({ still, cuts }) => {
+              const st = window.__mo.store
+              void window.__mo.play({ play: 'H-BOND', part: null, version: still ? 'end' : 'full', ...(still ? {} : { cuts }) })
+              st.set({ ...st.getState(), answers: { 'G4.3': { tries: 1, right: true, given: false, answer: { kind: 'number', value: 2 } } } })
+            }, { still: tier === 'still', cuts: tier === 'lite' ? 'lite' : 'none' })
+            await followShot(s)
+            await s.wait(400)
+            const mol = async () => s.eval(() => {
+              const t = document.querySelector('.mo .mo-tray').getBoundingClientRect()
+              const top = Math.min(...window.__mo.diagram().levels.map((v) => v.box.y))
+              const a = [...document.querySelectorAll('.mo .mo-atomtag')].map((e) => e.getBoundingClientRect())
+              // the pose is the inline transform; the idle bob (mb-bob, 4 px) moves the box, never the transform
+              const tf = [...document.querySelectorAll('.mo .mo-atomtag')].map((e) => e.style.transform)
+              return { tf, atoms: a.map((r) => ({ x: Math.round(r.x), y: Math.round(r.y), b: r.bottom, l: r.left, r: r.right })), top, inside: a.every((r) => r.left >= t.left && r.right <= t.right && r.top >= t.top), sticks: document.querySelectorAll('.mo .mo-mol-stick').length, gap: a.length === 2 ? a[1].left - a[0].right : null }
+            })
+            const m1 = await mol()
+            s.ok(m1.atoms.length === 2 && m1.atoms.every((a) => a.b <= m1.top - 14) && m1.inside, `${tag}: after H-BOND both atoms stand in the top band, above the top level's arrows and inside the tray (${JSON.stringify(m1.atoms)} over ${m1.top.toFixed(0)})`)
+            s.ok(m1.sticks === 2 && m1.gap > 0 && m1.gap < 60, `${tag}: O2's two bond sticks join the atoms (${m1.sticks} sticks, ${m1.gap?.toFixed(0)} px apart)`)
+            await s.eval(() => { const st = window.__mo.store; st.set({ ...st.getState(), view: { ...st.getState().view } }) })
+            await s.wait(300)
+            const m2 = await mol()
+            s.ok(m1.tf.every((t) => t !== '') && JSON.stringify(m2.tf) === JSON.stringify(m1.tf) && m2.sticks === m1.sticks, `${tag}: a redraw keeps the molecule where the film left it (M-0035) (${JSON.stringify(m2.tf)})`)
+            s.ok((await s.eval(() => document.getAnimations().filter((a) => a.effect?.target?.closest?.('.mo-mol') || (a.effect?.target?.classList?.contains('mo-atomtag') && a.animationName !== 'mb-bob')).length)) === 0, `${tag}: no bond film runs at rest`)
+          }
+        } catch (e) {
+          s.ok(false, `${tag}: ${e.message.split('\n')[0]}`)
+        }
+        yield s
+      }
+  }
+}
+// ---- end R3

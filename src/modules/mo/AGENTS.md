@@ -17,7 +17,7 @@ card is not in `OPEN` in `src/modules/registry.ts`, so students cannot reach it 
 - `map/model.ts`, `map/probes.ts`, `map/picture.ts`, `map/status.ts`: M-MAP's pure half: map rows, gate events and picks, done table, lineup; probes P1 to P4; tray pictures; the read-only probe status (terms.ts reads it).
 - `practice/pool.ts`, `practice/items.ts`, `practice/cards.ts`, `practice/words.ts`, `practice/sheet.ts`, `practice/series.ts`, `practice/deck.ts`, `practice/status.ts`, `practice/part.ts`, `practice/quiz.ts`, `practice/right.ts`, `practice/picture.ts`: practice (M-PRACTICE, W5; `practice/AGENTS.md`): the rules (pure) and the part.
 - `mo.css`: the root grid, the regions and the hosts, every rule under `.mo`.
-- `diagram/layout.ts`, `diagram/svg.ts`, `diagram/model.ts`, `diagram/board.ts`, `diagram/layer.ts`, `diagram/dock.ts`, `diagram/glyphs.ts`, `diagram/swap.ts`, `diagram/mini.ts`, `diagram/pairview.ts`: M-DIAG's board: layout and still SVG (pure), what shows when (model), input and films, dock, H5, G2 picks, pair view.
+- `diagram/layout.ts`, `diagram/svg.ts`, `diagram/model.ts`, `diagram/board.ts`, `diagram/layer.ts`, `diagram/dock.ts`, `diagram/glyphs.ts`, `diagram/swap.ts`, `diagram/mini.ts`, `diagram/pairview.ts`, `diagram/molecule.ts`: M-DIAG's board: layout and still SVG (pure), what shows when (model), input and films, dock, H5, G2 picks, pair view, the molecule on the top band and the camera films (R3).
 
 ## Frozen at W4a (a change goes through the lead; contract.ts lists each with its file)
 `State`, `Answer`, `Ask` and the action names; `plug.ts` whole; regions `top ledger checks dock panel` (the dock

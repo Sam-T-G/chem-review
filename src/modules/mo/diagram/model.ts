@@ -2,8 +2,9 @@
 // takes, whether the center holds G1's empty outline or the diagram, whether the board takes fill input, the G3
 // hand demo's three stops (steps-g1-g3.md §5.3, board-and-sim.md §6) and the app-given toast's list (steps-g1-g3.md
 // §5.4). Pure; tests/mo-diagram.test.ts runs it in Node. part.ts and board.ts draw from it.
-import { levelOfOrbital, levelsOf, levelText, orderFor, parseMoKey, type LevelId, type MoOrder, type MoSpecies, type MoStep, type OrbitalKey } from '../../../chem/mo'
+import { fill as moFill, levelOfOrbital, levelsOf, levelText, orderFor, parseMoKey, type LevelId, type MoOrder, type MoSpecies, type MoStep, type OrbitalKey } from '../../../chem/mo'
 import type { Board, State } from '../actions'
+import { assessFill } from '../../../chem/mo-assess'
 import type * as Words from '../words'
 import { LESSONS, type SubStep } from '../flow'
 import type { Frame } from './layout'
@@ -196,3 +197,27 @@ function practiceBoard(s: State, species: MoSpecies, none: BoardView): BoardView
   return { center, species, key: s.species, order, step: 'G3', asks: 'g1', orderBox: order !== '1s', fill: fillOn && center === 'diagram', aoElectrons, inner1s: order !== '1s' && aoElectrons !== 'none' }
 }
 // ---- end M-PRACTICE
+
+// ---- R3 (DIRECTION.md §3.3, §4 M6; Sam's answers 2026-12-09: payoffs "On the board (Recommended)")
+/** The molecule on the board's top band, from the state alone (M-0035: a shot's end frame is the state's). `bonded`:
+ *  the atoms stand together in the top band with `sticks` bond sticks (a half bond as a dashed last stick), once G4.3
+ *  is settled on a species with a bond, and on L3's worked H2 fill once it is whole and right (H3.forms, F2-4).
+ *  `magnet`: H7's magnet beside the molecule once G5.2 is settled (the head's rule, ui/panel.ts headMag). */
+export type Molecule = { bonded: boolean; bondOrder: number; magnet: '' | 'paramagnetic' | 'diamagnetic' }
+
+/** A step answered right or handed over (actions.ts `settled`; diagram/ imports no runtime value from actions.ts). */
+const settled = (r: State['answers'][string] | undefined): boolean => !!r && (r.right || r.given)
+
+export function moleculeOf(s: State): Molecule {
+  const none: Molecule = { bonded: false, bondOrder: 0, magnet: '' }
+  const parsed = s.species ? parseMoKey(s.species) : null
+  if (!parsed?.ok || s.screen || s.mode !== 'lessons') return none
+  const f = moFill(parsed.s)
+  if (f.bondOrder <= 0) return none
+  const phase = s.set ? s.ladder[s.set]?.phase : null
+  const placed = Object.values(s.board.placed).reduce((n, v) => n + (v?.length ?? 0), 0)
+  const f24 = s.lesson === 'L3' && phase === 'worked' && s.step === 'G3' && s.board.bank === 0 && placed === f.electrons && assessFill(parsed.s, orderFor(parsed.s), s.board.placed).complete
+  const bonded = f24 || settled(s.answers['G4.3'])
+  if (!bonded) return none
+  return { bonded, bondOrder: f.bondOrder, magnet: settled(s.answers['G5.2']) ? f.magnetism : '' }
+}

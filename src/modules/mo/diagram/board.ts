@@ -11,12 +11,13 @@ import type { Box, DiagramReport, PartCtx } from '../plug'
 import { ms } from '../timing'
 import { dockHtml } from './dock'
 import { ARROW_DEFS, orbMarkup, springFrames } from './glyphs'
-import { foldTransform, layout, type Frame, type MoLayout, type OrbitalBox } from './layout'
+import { foldTransform, layout, modeOf, type Frame, type MoLayout, type OrbitalBox } from './layout'
 import { createLayer, type Layer } from './layer'
 import { bankCue, boardView, demoRound, givenList, seedOf, snapName, speakLine, whatIfHolds, type BoardView } from './model'
 import { diagramSvg } from './svg'
 import { createSparks } from '../../../kit/sparks-dom'
 import { playSwap, type Swap } from './swap'
+import { createMolecule, type MoleculeApi } from './molecule'
 
 const T = motion.t
 const EASE = motion.ease
@@ -128,8 +129,46 @@ export function createBoard(ctx: PartCtx): BoardApi {
   const topExcess = () => (window.innerHeight < 500 && window.innerWidth > window.innerHeight ? 0 : Math.max(0, ctx.regions.top.getBoundingClientRect().height - TOP_BAR))
   function frameOf(v: BoardView): Frame {
     // M-GUIDED (PM-2026-11-28 item 6, lead ruling): G6 gives the board's height back to the 36 px pitch floor (§13.1)
-    return { width: window.innerWidth, height: window.innerHeight - topExcess(), step: v.step, asks: v.asks, orderBox: v.orderBox, giveBack: v.step === 'G6' }
+    const f: Frame = { width: window.innerWidth, height: window.innerHeight - topExcess(), step: v.step, asks: v.asks, orderBox: v.orderBox, giveBack: v.step === 'G6' }
+    // ---- R3 (DIRECTION.md §3.3 "Fit the floor"): on desktop the diagram fits the floor box the host gives it
+    const fb = floorBox()
+    if (fb && modeOf(f.width, f.height) === 'desktop') f.floor = { width: fb.fw, height: fb.fh }
+    // ---- end R3
+    return f
   }
+
+  // ---- R3: the floor box. Inside the kit tray (R2's mount: the host sits on `.mb-tray3d`'s floor) the whole host is
+  // the floor and the kit draws the rim; before that the board draws its own tray in today's board region (tray at
+  // 16, 58 with 100 px under it for the dock), and the floor is that tray inside its 14 px rim and 20 px padding.
+  const FLOOR_PAD = 20
+  const inKitTray = () => !!host.closest('.mb-tray3d')
+  // Lead, R3 merge (2026-12-11): R2's host keeps the board region's box (mo.css R2, `.mo .mo-cam .mo-host`), so the
+  // floor inside the kit tray is the host less the camera's insets and the tray's edge, read from the CSS that places
+  // them (`--mo-cam-t/r/b/l` on `.mo-cam`, `--tray3d-edge` on `.mb-tray3d`); the kit draws the rim outside the floor.
+  function kitFloor(hw: number, hh: number): [number, number, number, number] {
+    const cam = host.closest<HTMLElement>('.mo-cam')
+    const tray = host.closest<HTMLElement>('.mb-tray3d')
+    const px = (el: HTMLElement | null, name: string) => (el ? parseFloat(getComputedStyle(el).getPropertyValue(name)) || 0 : 0)
+    const e = px(tray, '--tray3d-edge')
+    const t = px(cam, '--mo-cam-t') + e
+    const r = px(cam, '--mo-cam-r') + e
+    const b = px(cam, '--mo-cam-b') + e
+    const l = px(cam, '--mo-cam-l') + e
+    return [l, t, hw - l - r, hh - t - b]
+  }
+  function floorBox(): { tx: number; ty: number; tw: number; th: number; fx: number; fy: number; fw: number; fh: number } | null {
+    const hw = host.clientWidth
+    const hh = host.clientHeight
+    const kit = inKitTray()
+    const [tx, ty, tw, th] = kit ? kitFloor(hw, hh) : [16, 58, hw - 32, hh - 158]
+    const inset = kit ? FLOOR_PAD : 14 + FLOOR_PAD
+    const fw = tw - 2 * inset
+    const fh = th - 2 * inset
+    // a host not laid out yet (hidden, or 0 tall) gives no floor: the W4b desktop layout draws until it is
+    if (fw < 200 || fh < 120) return null
+    return { tx, ty, tw, th, fx: inset, fy: inset, fw, fh }
+  }
+  // ---- end R3
 
   /** On a phone the board takes its height from the pitch rule (§13.1); the dock moves to the seam row from G3 on. */
   function size(v: BoardView, l: MoLayout | null) {
@@ -157,7 +196,13 @@ export function createBoard(ctx: PartCtx): BoardApi {
     let tx: number, ty: number, tw: number, th: number, sx: number, sy: number
     const rim = l.mode === 'desktop' ? 14 : l.board.width <= 288 ? 6 : 10
     const pad = l.mode === 'desktop' ? 20 : 8
-    if (l.mode === 'desktop') {
+    const fb = l.fitted ? floorBox() : null
+    if (fb) {
+      // R3: the view (the top band included) centered on both axes in the floor
+      ;({ tx, ty, tw, th } = fb)
+      sx = fb.fx + (fb.fw - l.view.width) / 2
+      sy = fb.fy + Math.max(0, (fb.fh - l.view.height) / 2)
+    } else if (l.mode === 'desktop') {
       tx = 16
       ty = 58
       tw = hw - 32
@@ -191,6 +236,8 @@ export function createBoard(ctx: PartCtx): BoardApi {
     Object.assign(stage.style, { left: `${sx}px`, top: `${sy}px`, width: `${l.view.width}px`, height: `${l.view.height}px` })
     tray.dataset.mode = l.mode
     tray.dataset.group = l.group
+    // R3: inside the kit tray the board's own tray loses its flat look (mo.css R3); the element stays for the checks
+    tray.toggleAttribute('data-kit', inKitTray())
     geo = { l, sx: tx + sx, sy: ty + sy }
   }
 
@@ -218,7 +265,7 @@ export function createBoard(ctx: PartCtx): BoardApi {
     const order = whatIf && view.order !== '1s' ? (view.order === 'mixed' ? 'unmixed' : 'mixed') : view.order
     const f = frameOf(view)
     const l = layout(diagramOf(order), f)
-    const key = [view.key, order, l.group, l.mode, f.width, f.height, view.center, view.orderBox, view.aoElectrons, view.inner1s].join('|')
+    const key = [view.key, order, l.group, l.mode, f.width, f.height, f.floor?.width, f.floor?.height, view.center, view.orderBox, view.aoElectrons, view.inner1s].join('|')
     size(view, l)
     tray.hidden = false
     if (key !== drawnKey) {
@@ -247,6 +294,8 @@ export function createBoard(ctx: PartCtx): BoardApi {
     names(s)
     paintDock(s)
     if (geo) ring(s.board.selected)
+    // R3: the atoms' pose from the state (the bond in the top band, the magnet), unless a film owns them
+    molecule?.sync(s)
   }
 
   function diagramOf(order: NonNullable<BoardView['order']>) {
@@ -1040,17 +1089,30 @@ export function createBoard(ctx: PartCtx): BoardApi {
   bd.addEventListener('pointerover', (e) => onHover(e, true), on)
   bd.addEventListener('pointerout', (e) => onHover(e, false), on)
   let resizeQueued = 0
-  window.addEventListener(
-    'resize',
-    () => {
+  const redrawSoon = () => {
+    cancelAnimationFrame(resizeQueued)
+    resizeQueued = requestAnimationFrame(() => {
+      drawnKey = ''
+      draw(S())
+    })
+  }
+  window.addEventListener('resize', redrawSoon, on)
+  // ---- R3: the floor can change size without the window (R2's tray and regions), so the host's own size redraws too
+  let hostSize = ''
+  const sizeWatch = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    const now = `${host.clientWidth}x${host.clientHeight}`
+    if (now === hostSize) return
+    const first = hostSize === ''
+    hostSize = now
+    // a floor that changed size changes the layout's key (frameOf), so draw() lays the board out again only then
+    if (!first) {
       cancelAnimationFrame(resizeQueued)
-      resizeQueued = requestAnimationFrame(() => {
-        drawnKey = ''
-        draw(S())
-      })
-    },
-    on,
-  )
+      resizeQueued = requestAnimationFrame(() => draw(S()))
+    }
+  }) : null
+  sizeWatch?.observe(host)
+  off.signal.addEventListener('abort', () => sizeWatch?.disconnect())
+  // ---- end R3
 
   // ---- the store
 
@@ -1193,6 +1255,29 @@ export function createBoard(ctx: PartCtx): BoardApi {
     }
     void s
   }
+
+  // ---- R3 (DIRECTION.md §4 M2, M3, M4, M6): the atoms' films and the molecule on the top band (molecule.ts)
+  /** M4 on demand: the diagram draws in (DS §4.8), as G2's right answer draws it when no H5 shot plays. */
+  function drawInNow() {
+    if (!geo || view.center !== 'diagram' || swap || still()) return
+    const t = performance.now()
+    swap = playSwap(ctx, stage, geo.l, null, { name: 'draw-in', version: 'short', cuts: 'none', beat: null, startedAt: t, beats: {}, skipped: false, done: false, endedAt: null }, null, () => {
+      swap = null
+      ctx.cue.wake()
+    }, 'drawin')
+  }
+  const molecule: MoleculeApi | null = createMolecule(ctx, {
+    stage: () => stage,
+    layout: () => geo?.l ?? null,
+    tier,
+    sparks,
+    drawIn: drawInNow,
+    film: (d) => {
+      films += d
+      if (films === 0) ctx.cue.wake()
+    },
+  })
+  // ---- end R3
 
   const unsubscribe = store.subscribe((s, before) => {
     const stepKey = `${s.lesson}|${s.entry}|${s.member}|${s.step}|${s.mode}`
@@ -1413,6 +1498,7 @@ export function createBoard(ctx: PartCtx): BoardApi {
     stop: () => {
       // leaving: the film first (its end calls no cue), then every frame and timer the board asked for (review r1 m7)
       swap?.stop()
+      molecule?.stop()
       unsubscribe()
       off.abort()
       cancelAnimationFrame(resizeQueued)

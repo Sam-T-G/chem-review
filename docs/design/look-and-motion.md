@@ -70,7 +70,7 @@ Design's working rule for any screen a student uses, written after M-0001. Sam a
 
 | Size | G3 pitch (px) | G4 pitch (px) | Board region + top bar (px) |
 |---|---|---|---|
-| 1360 × 840 | 76.0 | 76.0 | 777 + 63 |
+| 1360 × 840 | 73.5 (R3, fitted floor; 76.0 before) | 73.5 (R3: desktop G4 keeps the 6.5 rows, `layout.ts`; 76.0 before) | 777 + 63 |
 | 390 × 664 | 44.9 | 46.5 | 352 + 63 |
 | 390 × 763 | 48.0 | 48.0 | 372 + 63 |
 | 390 × 844 | 48.0 | [TBD] | 372 + 63 |
@@ -79,7 +79,21 @@ Design's working rule for any screen a student uses, written after M-0001. Sam a
 | 320 × 568 | 36.0 | [TBD] | 294 + 63 |
 | 844 × 340 | 43.1 | [TBD] | 340, the top bar in the panel's head |
 
-  [TBD] G4 at 390 × 844, 375 × 667, 320 × 568 and 844 × 340: `check-mo.mjs motion <sizes>` prints it. At 375 × 548 the panel under the seam row is 135 px (191 with the seam row), under §13.1's 200 px minimum, because of the 9 px top bar.
+  [TBD] G4 at 390 × 844, 375 × 667, 320 × 568 and 844 × 340: `check-mo.mjs motion <sizes>` prints it.
+
+  The 1360 × 840 row changed with the MO rethink R3 (Sam's answers in `docs/mo-rethink/DIRECTION.md`, 2026-12-09, and its §3.3 "Fit the floor"): `check-mo.mjs guided` and `motion` at 1360 × 840 on the R3 build (2026-12-11, served on 5230) print a G3 pitch of 73.5 px, 551 / 7.5 for the 6.5 rows and the top band in today's 900 × 551 floor. The phone rows did not move.
+
+## The MO board fitted to its floor (MO rethink R3)
+
+Sam picked "Full rethink" on 2026-12-09; his answers ("Tilt + turn (Recommended)", payoffs "On the board (Recommended)", app-placed electrons "Solid like the student's (Recommended)") are in `docs/mo-rethink/DIRECTION.md`. R3 builds the board's half (`src/modules/mo/diagram/`).
+
+- **Fit the floor (desktop).** `layout()` takes the floor box the board host gives it (`Frame.floor`: the tray inside its 14 px rim and 20 px padding today, the host itself once R2 puts it on the kit tray). The rows plus a one-pitch top band share the floor's height; the pitch stops at 96 px for period 2 and 120 px for the 1s diagram (`FIT` in `layout.ts`). The columns widen with the floor to 1.2 times their old widths (688 px of columns become 820 at 1360 × 840). The view, top band included, is centered on both axes. Without a floor (the foundations and practice pictures, and every phone and landscape board) the layout is the one above, unchanged.
+- **The top band.** One pitch above the top level's slot stays free; the bonded molecule stands there.
+- **Electrons.** 28 px on a fitted desktop, 30 px from an 86 px pitch; the head, shaft, tail drop, rest spots and the glow scale by the same factor. The app's own electrons are drawn like the student's (the board still marks them `is-app`). On a phone whose pitch is 44 px or more the arrows are 22 px (Sam's answers 2026-12-11 in `docs/mo-rethink/DIRECTION.md`: "Approve, 22 px (Recommended)"), head 11, shaft 3.5, tail drop 5, rest spots ± 6.5; under a 44 px pitch (375 × 548, 320 × 568, 844 × 340) they stay 18 px. The atoms' own arrows on the AO lines keep the 18 px look everywhere on a phone, so their spacing rows (DS v1.2 r3) hold and the AO rest spots row did not change.
+- **Atoms.** A faced atom (the kit's `.mb-ball` face) stands at the top of each AO column in place of the letter tag: 46 px on a fitted desktop, 30 px on a phone (on the old tag's bottom center). It keeps `.mo-tag` and `data-tag` for the checks, bobs in Full (`mb-bob`, `--mo-bob`) and holds still in Lite and Still.
+- **The bond and the magnet on the board** (`diagram/molecule.ts`, `model.ts` `moleculeOf`). Once G4.3 is settled on a species with a bond (and on L3's worked H2 fill once it is whole and right), the atoms stand together in the top band with one stick per bond (a half bond dashed); once G5.2 is settled the magnet stands beside them, the molecule leaning 6 px toward it when paramagnetic, the magnet at 0.45 when diamagnetic. The film follows the shot the panel plays (H-BOND, H3.forms, H6.order, H7.magnet), read through the director's stamp and beat table: the lean (`px.leanBond`), the ride to the band's middle (B to B + 400 on `ease.move`, or less where the row's sticks start sooner), the sticks (`grow`, `bondStickStep` apart, ending at C), the hop at C (`st.cheer` apart) and 6 sparks (Lite 3). The end is the pose the state gives, so a redraw keeps it (M-0035). Phones have no top band without moving their pitch rows, so there the payoff stays in the panel head (Sam's answers 2026-12-11: "Panel head on phones (Recommended)").
+- **The camera's films.** With R2's `data-mo-camera="atom"` on the root the atoms stand on the floor's middle, 1.9 times bigger, the diagram hidden; a new molecule's atoms drop in (`spring.bouncy`, `st.cheer` apart). When the pivot plays (`data-mo-pivot="on"`) and the camera turns to the diagram, the atoms ride to their columns (`t.pivot` on `ease.move`, `st.fly` apart) and the diagram draws in from 70% of the pivot. With neither attribute nothing of this runs.
+- **The dock.** One centered row under the tray: the bank as a kit tile (`.mb-tile`) with its beads and count, then + electron, − electron, Undo and Clear; G4.1's count boxes show as two tiles in the same row. At 375 × 548 the panel under the seam row is 135 px (191 with the seam row), under §13.1's 200 px minimum, because of the 9 px top bar.
 
 ## A right answer (M-RIGHT, for the MO module)
 
