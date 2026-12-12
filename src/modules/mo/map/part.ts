@@ -11,7 +11,8 @@
 // through the frozen action names. Where M-GUIDED (not merged when this was built) owns a piece, the seam is named
 // at the place it meets (openLesson, the gate shot, the lesson panel).
 import { confetti } from '../../../kit/celebrate'
-import { ball } from '../../../kit/html'
+import { fill, parseMoKey } from '../../../chem/mo'
+import { ball, esc } from '../../../kit/html'
 import { pose, type CueFrame } from '../../../kit/cue'
 import { SHOT } from '../../../kit/shot'
 import type { BallSym } from '../../../theme/balls'
@@ -30,6 +31,8 @@ type View = 'map' | 'done' | 'lesson' | 'other'
 const NOTHING: CueFrame = { halos: [], hand: null, carry: null, line: null }
 const CHECK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.6 3.6 7.4-8"/></svg>'
 const LOCK = '<svg class="mo-lock" viewBox="0 0 20 20" aria-hidden="true"><rect x="4.5" y="9" width="11" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 016 0V9"/></svg>'
+/** R4: the head band's bubbles (kit .mb-bubbles). */
+const HEAD_BUBBLES = '<span class="mb-bubbles mo-hbub" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
 const AGAIN = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 8.5A6 6 0 104 11"/><path d="M15.8 4v4.6h-4.6"/></svg>'
 
 /** Whether every set of the lesson is known (L0 closes when its three sets do). */
@@ -72,6 +75,8 @@ export function createMapPart() {
   let pressed = false
   let lockOff: (() => void) | null = null
   let board!: HTMLElement
+  /** The map's layer in the screen host: the tray picture, H10's lineup and H9's row of molecules (R4). */
+  let layer!: HTMLElement
   let tray!: HTMLElement
   let polite!: HTMLElement
   let loud!: HTMLElement
@@ -141,7 +146,9 @@ export function createMapPart() {
     const seg = above ? `<i class="mo-rail-seg" data-seg="${r.id}"${r.status === 'finished' || r.status === 'again' ? (segOn(above) ? ' data-on=""' : '') : ''} aria-hidden="true"></i>` : ''
     const isTarget = r.id === target
     const startWord = r.action === 'continue' ? 'w.map.btn.continue' : 'w.map.btn.start'
-    const start = isTarget ? `<button type="button" class="mo-piece mb-btn mb-btn-main mo-start" data-k="start-${r.id}" data-act="${r.status === 'again' ? 'again' : r.action}" data-v="${r.id}" data-cue="next" aria-label="${name}">${h(startWord)}</button>` : ''
+    // R4 (MO rethink, DIRECTION §3.4 Lesson map): the target's Start sits in the panel's pinned foot (footHtml), named in full
+    if (isTarget) footStart = `<button type="button" class="mo-piece mb-btn mb-btn-main mo-start" data-k="start-${r.id}" data-act="${r.status === 'again' ? 'again' : r.action}" data-v="${r.id}" data-cue="next" aria-label="${name}">${r.action === 'continue' ? h(startWord) : esc(name)}</button>`
+    const start = ''
     return `<li class="mo-row mo-maprow" data-k="row-${r.id}" data-lesson="${r.id}" data-status="${r.status}"${r.next ? ' data-next="1"' : ''}${isTarget ? ' data-target="1"' : ''}>${seg}<span class="mo-node" aria-hidden="true">${node}${tag}</span><button type="button" class="mo-rowcard" data-act="${r.status === 'again' ? 'again' : r.action}" data-v="${r.id}" aria-label="${label}"><span class="mo-piece mo-rowtitle" data-k="t-${r.id}">${title}</span>${molLine ? `<span class="mo-piece mo-mols" data-k="m-${r.id}">${molLine}</span>` : ''}${why}${pill}</button>${start}</li>`
   }
   /** The step a Practice again lesson's refresher asks (its clean step), by its rail name; an item lesson by its title. */
@@ -151,6 +158,8 @@ export function createMapPart() {
     return g && STEP_NAME[g] ? ctx.words.text(STEP_NAME[g]!) : ctx.words.lessonTitle(id)
   }
   let segIds: readonly string[] = []
+  /** R4: the target row's Start, written by rowHtml for mapHtml's pinned foot. */
+  let footStart = ''
   const segOn = (id: LessonId) => segIds.includes(id)
 
   /** W6-C (W6-L21, lead ruling 2026-12-09): the map's links, Waves added until the tab row comes. */
@@ -172,7 +181,13 @@ export function createMapPart() {
         ? ''
         : `<button type="button" class="mo-piece mo-link mo-link-place" data-k="place-q" data-act="place-check">${h('w.map.place.check')}</button>`
     const list = GROUPS.map((g) => `<li class="mo-piece mo-group" data-k="g-${g.ids[0]}">${h(g.word)}</li>${g.ids.map((id) => rowHtml(rows.find((r) => r.id === id)!, target)).join('')}`).join('')
-    return `<div class="mo-scroll mo-map" data-k="map"><h2 class="mo-piece" data-k="map-h">${h('w.map.title')}</h2><p class="mo-piece mo-lede" data-k="map-l">${h('w.map.lede')}</p><p class="mo-piece mo-howto" data-k="map-how">${h('w.map.howto')}</p>${place}<ol class="mo-ladder">${list}</ol><div class="mo-links">${linkHtml('waves', linkIds)}${linkHtml('build', linkIds)}${linkHtml('practice', linkIds, target === null && tabOpen('practice', linkIds))}</div></div>`
+    // R4 (DIRECTION §3.4): a grape head with "Lessons" and the lede, the ladder in the scroll, and a pinned foot with one
+    // main action (the target's Start) and one quiet link, the first open one of free build and practice
+    const quiet = (['build', 'practice'] as const).find((l) => tabOpen(l, linkIds)) ?? null
+    const links = (['waves', 'build', 'practice'] as const).filter((l) => l !== quiet).map((l) => linkHtml(l, linkIds, l === 'practice' && target === null && tabOpen('practice', linkIds))).join('')
+    const foot = `${quiet ? linkHtml(quiet, linkIds, quiet === 'practice' && target === null) : ''}${footStart}`
+    footStart = ''
+    return `<header class="mb-head mo-maphead">${HEAD_BUBBLES}<div><h2 class="mo-piece" data-k="map-h">${h('w.map.title')}</h2><p class="mo-piece mo-lede" data-k="map-l">${h('w.map.lede')}</p></div></header><div class="mo-scroll mo-map" data-k="map"><p class="mo-piece mo-howto" data-k="map-how">${h('w.map.howto')}</p>${place}<ol class="mo-ladder">${list}</ol><div class="mo-links">${links}</div></div><div class="mo-pinfoot mb-foot mo-mapfoot">${foot}</div>`
   }
 
   /** The picture of the lesson the glow points at (or Up next), in the tray. */
@@ -312,7 +327,7 @@ export function createMapPart() {
   function swapRows(ids: readonly string[], links: readonly string[]) {
     const sc = ctx.regions.panel.querySelector<HTMLElement>('.mo-scroll')
     if (!sc) return
-    sc.querySelectorAll('.mo-start.is-gone').forEach((el) => el.remove())
+    ctx.regions.panel.querySelectorAll('.mo-start.is-gone').forEach((el) => el.remove())
     const fresh = document.createElement('div')
     fresh.innerHTML = mapHtml(ids, links)
     const key = (li: Element) => ['data-status', 'data-next', 'data-target'].map((a) => li.getAttribute(a) ?? '').join('|') + (li.querySelector('.mo-pill')?.textContent ?? '')
@@ -320,6 +335,10 @@ export function createMapPart() {
       const li = sc.querySelector<HTMLElement>(`.mo-maprow[data-lesson="${nu.dataset.lesson}"]`)
       if (li && key(li) !== key(nu)) li.replaceWith(nu)
     }
+    // R4: the pinned foot's Start follows the new target
+    const foot = ctx.regions.panel.querySelector<HTMLElement>('.mo-mapfoot')
+    const nuFoot = fresh.querySelector<HTMLElement>('.mo-mapfoot')
+    if (foot && nuFoot && foot.innerHTML !== nuFoot.innerHTML) foot.replaceWith(nuFoot)
     ctx.cue.wake()
   }
   function popRow(id: LessonId, delay: number) {
@@ -329,6 +348,7 @@ export function createMapPart() {
     delete r.dataset.next
     // the finished row never shows Start beside Finished (design); its rail segments fade in (§9.5 B)
     r.querySelector('.mo-start')?.classList.add('is-gone')
+    ctx.regions.panel.querySelector(`.mo-mapfoot .mo-start[data-v="${id}"]`)?.classList.add('is-gone')
     const i = MAP_IDS.indexOf(id)
     const fin = (x: string | undefined) => !!x && (segIds.includes(x) || ctx.regions.panel.querySelector(`.mo-maprow[data-lesson="${x}"]`)?.getAttribute('data-status') === 'finished')
     if (fin(MAP_IDS[i - 1])) r.querySelector('.mo-rail-seg')?.setAttribute('data-on', '')
@@ -523,6 +543,48 @@ export function createMapPart() {
     ctx.cue.wake()
   }
 
+  /** R4 (DIRECTION.md §4 M8; SEAMS.md): H9's board half. The lesson's molecules (the done table's, at most five; the
+   *  row is empty when the run named none: L0, L1, L2's items) stand in a row on the tray as faced atom pairs with one stick per whole
+   *  bond. They drop in from h9Drop after the shot's start, st.cheer apart, and hop in turn from C; the shot's start and
+   *  C come from the director's stamp. Still, a skip or an end frame shows them standing at once. */
+  function h9Row(d: NonNullable<typeof done>) {
+    const host = layer.querySelector<HTMLElement>('.mo-h9row')!
+    const keys = [...new Set(d.species)].filter((k) => parseMoKey(k).ok).slice(0, 5)
+    host.innerHTML = keys
+      .map((k, i) => {
+        const p = parseMoKey(k)
+        if (!p.ok) return ''
+        const el = p.s.atoms[0] as BallSym
+        const bo = fill(p.s).bondOrder
+        // one stick per whole bond, and one for a half bond (H2+ stands bonded; DIRECTION §3.4)
+        const sticks = bo > 0 ? Math.max(1, Math.floor(bo)) : 0
+        const mid = sticks > 0 ? `<span class="mo-h9-sticks">${'<i></i>'.repeat(sticks)}</span>` : '<span class="mo-h9-gap"></span>'
+        return `<span class="mo-h9-pair" style="--i:${i}">${ball(el)}${mid}${ball(el)}<i class="mo-h9-shadow"></i></span>`
+      })
+      .join('')
+    host.removeAttribute('data-drop')
+    host.removeAttribute('data-hop')
+    host.removeAttribute('data-rest')
+    const sinceStart = () => {
+      const st = ctx.shots.stamp()
+      return st ? performance.now() - st.startedAt : 0
+    }
+    return {
+      drop(cut: boolean) {
+        if (cut || still() || d.pick.version === 'end') return host.setAttribute('data-rest', '')
+        host.style.setProperty('--h9-drop', `${Math.max(0, ms('h9Drop') - sinceStart())}ms`)
+        host.setAttribute('data-drop', '')
+      },
+      hop(cut: boolean) {
+        if (cut || still() || d.pick.version === 'end') return host.setAttribute('data-rest', '')
+        host.setAttribute('data-hop', '')
+      },
+      rest() {
+        host.setAttribute('data-rest', '')
+      },
+    }
+  }
+
   async function playGate(d: NonNullable<typeof done>, startedBefore: number) {
     // M-GUIDED plays the gate's shot when it closes the gate (its playGate); M-MAP plays it only when that exact shot
     // did not start since the gate closed, so it plays once whichever part lands first (code review M3)
@@ -537,14 +599,13 @@ export function createMapPart() {
     sc.scrollTop = 0
     const lite = d.pick.cuts === 'lite'
     const half = (n: number) => (lite ? Math.round(n / 2) : n)
-    const btn = () => el.querySelector<HTMLElement>('.mo-donemain')
     const merged = () => el.querySelector('.mo-dots')?.setAttribute('aria-label', ctx.words.text('w.map.phases.done'))
     if (d.lesson === 'L14') {
       ctx.root.dataset.moEnd = 'lead'
       // H9.lead fills the last mark (A); its B runs under H10's A. C and D are H10's (design blocker: never at 320 ms)
       follow(el, { ...d.pick, then: undefined }, () => {}, ['a'])
       const then = d.pick.then!
-      const host = board.querySelector<HTMLElement>('.mo-lineup-host')!
+      const host = layer.querySelector<HTMLElement>('.mo-lineup-host')!
       for (const k of ['a', 'b', 'c', 'd', 'end', 'cut']) host.removeAttribute(`data-${k}`)
       host.innerHTML = lineupHtml()
       follow(host, then, (b, cut) => {
@@ -578,15 +639,19 @@ export function createMapPart() {
       el.setAttribute('data-again', '')
       merged()
     }
+    // R4 (DIRECTION.md §4 M8): H9's board half, the lesson's molecules in a row on the tray
+    const row = h9Row(d)
     follow(el, d.pick, (b, cut) => {
+      if (b === 'a') row.drop(cut)
       if (b === 'b') merged()
-      // paper only when the shot plays: never on an end frame (a finished lesson done again, DS §4.10)
+      if (b === 'c') row.hop(cut)
+      if (b === 'end') row.rest()
+      // paper only when the shot plays: never on an end frame (a finished lesson done again, DS §4.10). M8: all of it
+      // from the tray's middle (it flew from the main button, over the panel's end line)
       if (b === 'c' && !still() && d.pick.version !== 'end') {
-        const r = btn()?.getBoundingClientRect()
         const s = board.getBoundingClientRect()
         const pieces = d.pick.part === 'again' ? [half(14)] : [half(34), half(40)]
-        if (r) confetti(ctx.fx, ctx.root, r.left + r.width / 2, r.top + 8, pieces[0]!, 240)
-        if (pieces[1]) confetti(ctx.fx, ctx.root, s.left + s.width / 2, s.top + s.height * 0.45, pieces[1], Math.min(360, s.width * 0.45))
+        for (const n of pieces) confetti(ctx.fx, ctx.root, s.left + s.width / 2, s.top + s.height * 0.45, n, Math.min(360, s.width * 0.45))
       }
       if (b === 'c') {
         const line = endLine(d.lesson, d.species)
@@ -993,11 +1058,24 @@ export function createMapPart() {
       alive = true
       // the tray on the board for the map picture and the lineup, and the two live regions (DS §4.13)
       board = c.root.querySelector<HTMLElement>('[data-region="board"]')!
-      const layer = document.createElement('div')
+      layer = document.createElement('div')
       layer.className = 'mo-mapboard'
-      layer.innerHTML = '<div class="mo-maptray"><div class="mo-maptray-floor"></div></div><div class="mo-lineup-host"></div>'
-      board.appendChild(layer)
+      layer.innerHTML = '<div class="mo-maptray"><div class="mo-maptray-floor"></div></div><div class="mo-lineup-host"></div><div class="mo-h9row" aria-hidden="true"></div>'
       tray = layer.querySelector<HTMLElement>('.mo-maptray-floor')!
+      // R4 (SEAMS.md, lead ruling 2026-12-12): the layer stands in the screen host, so it turns with R2's tray, and is in
+      // it only while the map, the done screen or H10 shows; the host is hidden exactly when it holds no layer
+      const screenHost = c.hosts.screen
+      const place = () => {
+        const v = c.root.dataset.moView
+        const on = v === 'map' || v === 'done' || c.root.dataset.moEnd === 'h10'
+        if (on && layer.parentElement !== screenHost) screenHost.append(layer)
+        if (!on && layer.parentElement) layer.remove()
+        screenHost.hidden = screenHost.childElementCount === 0
+      }
+      const watch = new MutationObserver(place)
+      watch.observe(c.root, { attributes: true, attributeFilter: ['data-mo-view', 'data-mo-end'] })
+      c.signal.addEventListener('abort', () => watch.disconnect())
+      place()
       const live = document.createElement('div')
       live.className = 'mo-sr'
       live.innerHTML = '<p role="status" aria-live="polite"></p><p role="alert" aria-live="assertive"></p>'

@@ -34,8 +34,8 @@ function svg(body: string, label = ''): string {
   const rest = body.replace(E, '').replace(/class="mo-mp-bar([^"]*)" d="M([\d.]+) ([\d.]+)h/g, (_, c: string, x: string, y: string) => `class="mo-mp-bar${c}" style="--k:${ys.indexOf(Number(y))}" d="M${x} ${y}h`)
   return `<svg class="mo-mp-svg" viewBox="0 0 ${W} ${H}" aria-hidden="true">${rest}</svg>${layers}${label}`
 }
-/** A faced ball placed over the SVG, by its center in the 240 x 140 box (percent, so it scales with the drawing). */
-const atom = (el: BallSym, x: number, y: number, d = 26) => `<span class="mo-mp-atom" style="left:${((x - d / 2) / W) * 100}%;top:${((y - d / 2) / H) * 100}%;width:${(d / W) * 100}%;--ad:${d}">${ball(el, 'is-small')}</span>`
+/** A faced ball placed over the SVG (R4: with its eyes, Lewis's atom; DIRECTION §3.4), by its center in the 240 x 140 box (percent, so it scales with the drawing). */
+const atom = (el: BallSym, x: number, y: number, d = 26) => `<span class="mo-mp-atom" style="left:${((x - d / 2) / W) * 100}%;top:${((y - d / 2) / H) * 100}%;width:${(d / W) * 100}%;--ad:${d}">${ball(el)}</span>`
 
 /** The 1s diagram's lines: the two atom lines at the sides and, when `mo`, the two MO bars, empty (no labels, so the
  *  heights name no orbital: F2-1 asks which line is σ1s). */

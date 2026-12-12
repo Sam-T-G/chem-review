@@ -2883,10 +2883,13 @@ const mapState = (s) =>
     return {
       view: document.querySelector('.mo').dataset.moView,
       rows: rows.map((r) => ({ id: r.dataset.lesson, status: r.dataset.status, next: !!r.dataset.next, pill: r.querySelector('.mo-pill')?.textContent ?? '' })),
-      target: t?.closest('.mo-maprow')?.dataset.lesson ?? null,
+      // R4 (MO rethink, DIRECTION §3.4): the target's Start moved from its row to the panel's pinned foot (.mo-mapfoot
+      // .mo-start, its data-v the lesson), outside the scroll: the target is read from either place, and on screen means
+      // inside the panel's box (was: the row, and the scroll's box)
+      target: t?.closest('.mo-maprow')?.dataset.lesson ?? (t?.classList.contains('mo-start') ? t.dataset.v : null),
       cue: window.__mo.cue(),
       inView: !!tb && (() => {
-        const sc = document.querySelector('.mo .mo-scroll').getBoundingClientRect()
+        const sc = (t.closest('.mo-scroll') ?? t.closest('[data-region="panel"]')).getBoundingClientRect()
         return tb.top >= sc.top - 1 && tb.bottom <= Math.min(sc.bottom, innerHeight) + 1
       })(),
       glow: !!halo && !!tb && Math.abs(halo.left - (tb.left - 5)) < 7 && Math.abs(halo.top - (tb.top - 5)) < 7,
@@ -4322,6 +4325,78 @@ SUBCOMMANDS['found-w6'] = async function* (args) {
 }
 // ---- end W6 package B
 
+// ---- R4 (MO rethink, docs/mo-rethink/DIRECTION.md §5 `check-mo right` row): confetti must not cover the why-line (it did
+// at G4.3's right answer, d-guided-g4-3-right). A row added to `right`: G4.3 answered right on H2− in L4 by real presses;
+// from the why-line's arrival (C + 120, the M-RIGHT rule) until the last confetti piece is gone, every frame reads the
+// why-line's box and every confetti piece in the effects layer, and no piece may overlap the box. Full and Lite only throw
+// confetti; in Still the row checks that none is thrown. The line is G4.3's own right line (data-k right-G4.3).
+async function* confettiRows(args) {
+  const { setUp, FILL } = await import('./check-mo-guided.mjs')
+  const sizes = args[0] ? args[0].split(',').map((x) => sizeOf(x).name) : [SIZES.desktop, '390x664']
+  const tiers = tiersOf(args[1])
+  for (const size of sizes)
+    for (const tier of tiers) {
+      const s = await launch({ size, reducedMotion: tier === 'still' })
+      const tag = `${size} ${tier} R4 confetti`
+      try {
+        await s.goto(`/mo?fx=${tier}`)
+        await s.page.waitForFunction(() => !!window.__mo, null, { timeout: 15000 })
+        await setUp(s, { lesson: 'L4', phase: 'independent', entry: 'h2-m1', step: 'G4.3', settled: ['G1a', 'G1b', 'G2', 'G3', 'G4.1', 'G4.2'], fill: FILL['h2-m1'] })
+        await s.press('.mo [data-act="inc"][data-id="bond-order"]', { after: 300 })
+        // the watch starts before the press, so the why-line's first frame is seen
+        const watch = s.eval(() => new Promise((done) => {
+          const t0 = performance.now()
+          let lineAt = null
+          let atLine = null
+          let pieces = 0
+          let worst = null
+          const hits = new Set()
+          const step = () => {
+            const now = performance.now()
+            // G4.3's own right line (a phone's guided panel draws it without the moment, RW1; G4.2's line is still above it)
+            const line = document.querySelector('.mo [data-region="panel"] [data-k="right-G4.3"]')
+            // the shot on screen when the line arrives: the line's time against its C beat
+            if (line && lineAt === null) {
+              lineAt = now
+              const st = window.__mo.shot()
+              atLine = st && st.beats && st.beats.C !== undefined ? { name: st.name, after: Math.round(now - (st.startedAt + st.beats.C)) } : { name: st?.name ?? null, after: null }
+            }
+            const flying = [...document.querySelectorAll('.mo .mb-fx > i')].filter((p) => Number(getComputedStyle(p).opacity) > 0.05)
+            pieces = Math.max(pieces, flying.length)
+            if (line && lineAt !== null) {
+              const b = line.getBoundingClientRect()
+              for (const p of flying) {
+                const r = p.getBoundingClientRect()
+                if (r.width && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top) {
+                  hits.add(p)
+                  worst ??= `${Math.round(now - lineAt)} ms after the line: piece at ${Math.round(r.left)},${Math.round(r.top)} over the line ${Math.round(b.left)},${Math.round(b.top)} to ${Math.round(b.right)},${Math.round(b.bottom)}`
+                }
+              }
+            }
+            if ((lineAt !== null && now - lineAt > 2600) || now - t0 > 9000) return done({ line: lineAt !== null, pieces, hits: hits.size, worst, lineAfterC: atLine?.after ?? null, shot: atLine?.name ?? null })
+            requestAnimationFrame(step)
+          }
+          requestAnimationFrame(step)
+        }))
+        await s.press('.mo [data-k="g43-btn"] [data-act="check"]', { after: 0 })
+        const r = await watch
+        s.ok(r.line, `${tag}: G4.3 right on H2−: the why-line shows (${JSON.stringify(r)})`)
+        if (tier === 'still') s.ok(r.pieces === 0, `${tag}: Still throws no confetti (${r.pieces} pieces)`)
+        else s.ok(r.line && r.hits === 0, `${tag}: the why-line's box is clear of confetti pieces from its arrival at C + 120 to the last piece (${r.hits} pieces over it${r.worst ? `; first ${r.worst}` : ''}; ${r.pieces} pieces in all; shot ${r.shot}, line at C + ${r.lineAfterC})`)
+      } catch (e) {
+        s.ok(false, `${tag}: ${String(e).split('\n')[0]}`)
+      }
+      yield s
+    }
+}
+{
+  const before = SUBCOMMANDS.right
+  SUBCOMMANDS.right = async function* (args) {
+    yield* before(args)
+    yield* confettiRows(args)
+  }
+}
+// ---- end R4
 // ===============================================================================================
 // ---- R2 (MO rethink, the stage and camera; plan/rethink/DIRECTION.md §3.1, §3.2, §4 M1, M5, M8, M9, §6 row 2;
 // docs/mo-rethink/SEAMS.md). Rows added to `desktop` and `phone` (the stage: sky, the floating top bar and its 63 px,

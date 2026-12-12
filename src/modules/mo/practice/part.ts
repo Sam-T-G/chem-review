@@ -4,18 +4,17 @@
 // store so M-DIAG's board draws it (diagram/model.ts practiceBoard), paints the panel and the check strip, and saves
 // the finished ids through the store's solved list (the map part's onSolved, lead ruling 1). Every press is a real
 // control with `data-px`; the practice part never acts on another part's `data-act`.
-import { diagram, fill, levelText, moKey, type Fill, type LevelId, type OrbitalKey } from '../../../chem/mo'
+import { fill, levelText, moKey, type Fill, type LevelId, type OrbitalKey } from '../../../chem/mo'
 import { celebrate } from '../../../kit/celebrate'
 import { coachHtml } from '../../../kit/coach'
 import { orbHtml } from '../../../kit/greek'
-import { esc, fb, ICON } from '../../../kit/html'
+import { ball, esc, fb, ICON } from '../../../kit/html'
+import type { BallSym } from '../../../theme/balls'
 import { motion } from '../../../theme/tokens'
 import type { State } from '../actions'
 import { formula } from '../coach'
 import { boardCue, boardCueFrame } from '../diagram/part'
-import { miniLayout } from '../diagram/layout'
 import { miniPicks } from '../diagram/mini'
-import { miniSvg } from '../diagram/svg'
 import { definePart, type PartCtx } from '../plug'
 import { decorateHtml, makeRich } from '../terms'
 import { ms } from '../timing'
@@ -109,6 +108,8 @@ export function createPracticePart() {
   const lbl = (plain: string) => markup(plain).replace(ORB_NAME, (n) => `<span class="mo-lorb" data-orb="${n}">${orbHtml(n)}</span>`)
   // the key value is escaped: a part's value is markup (an orbital name), and a quote in it would end the attribute
   const piece = (k: string, inner: string, cls = '', kv?: string) => `<div class="mo-piece ${cls}" data-k="${k}"${kv !== undefined ? ` data-kv="${esc(kv)}"` : ''}>${inner}</div>`
+  /** R4: the head band's bubbles (kit .mb-bubbles). */
+  const BUBBLES = '<span class="mb-bubbles mo-hbub" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
   const para = (k: string, inner: string, cls = '') => `<p class="mo-piece ${cls}" data-k="${k}">${inner}</p>`
   const btn = (px: string, v: string, label: string, cls = 'mb-btn mb-btn-soft', extra = '') => `<button type="button" class="${cls}" data-px="${px}" data-v="${v}" ${extra}>${label}</button>`
   const announce = (text: string) => {
@@ -176,18 +177,22 @@ export function createPracticePart() {
     const series = SERIES_SHEETS.filter((x) => saved.series.has(x.id)).length
     const row = (id: string, name: PracticeWordId, sub: PracticeWordId, count: string, locked: boolean, extra = '') =>
       `<button type="button" class="mo-piece mo-prow" data-k="row-${id}" data-px="open" data-v="${id}" data-locked="${locked ? 1 : 0}"${locked ? '' : ` data-cue="next"`}><span class="mo-prow-n">${h(name)}</span><span class="mo-prow-s">${lbl(pt(sub))}</span><span class="mo-prow-c" data-kv="${count}">${count}</span>${extra}${locked ? `<span class="mo-prow-lock" aria-label="${esc(ctx.words.text('w.nav.lock.aria'))}">${ICON.cross}</span>` : ''}</button>`
-    const lines: string[] = [`<h2 class="mo-piece" data-k="ph">${h('w.practice.title')}</h2>`]
+    const lines: string[] = []
+    const top = `<h2 class="mo-piece" data-k="ph">${h('w.practice.title')}</h2>`
     if (!open) {
       lines.push(para('plock', ctx.words.html('w.nav.lock.practice')), piece('plock-b', `<button type="button" class="mb-btn mb-btn-main" data-px="lesson" data-v="L4" data-cue="next">${ctx.words.html('w.nav.lock.practice.btn')}</button>`))
     } else {
-      lines.push(para('plede', say(pt('w.practice.lede')), 'mo-lede'), para('phow', h('w.practice.howto'), 'mo-small'))
+      lines.push(para('phow', h('w.practice.howto'), 'mo-small'))
       lines.push(row('sheets', 'w.practice.row.sheets', 'w.practice.row.sheets.sub', pt('w.practice.count.sheets', { k: done, total: sheets.length }), false, again ? `<span class="mo-prow-a">${h('w.practice.count.again', { k: again })}</span>` : ''))
       lines.push(row('series', 'w.practice.row.series', 'w.practice.row.series.sub', pt('w.practice.count.series', { k: series }), !seriesOpen(k)))
       lines.push(row('quiz', 'w.practice.row.quiz', 'w.practice.row.quiz.sub', pt('w.practice.count.quiz', { k: rowsKnown, total: rows.length }), false))
       lines.push(piece('pevery', `<label class="mo-pevery"><input type="checkbox" data-px="everything"${everything ? ' checked' : ''}> ${h('w.practice.everything')}</label>${everything ? `<span class="mo-small">${h('w.practice.everything.on')}</span>` : ''}`, '', `${everything}`))
     }
     lines.push(piece('plessons', btn('lessons', '', h('w.practice.lessons'), 'mb-btn mb-btn-quiet mo-plink')))
-    return `<div class="mo-scroll mo-practice" data-k="p-home">${lines.join('')}</div>`
+    const lede = open ? para('plede', say(pt('w.practice.lede')), 'mo-lede') : ''
+    // R4: a desktop's home has the grape head (the title and the lede), as the map's
+    if (desktop()) return `<header class="mb-head mo-phead">${BUBBLES}<div>${top}${lede}</div></header><div class="mo-scroll mo-practice" data-k="p-home">${lines.join('')}</div>`
+    return `<div class="mo-scroll mo-practice" data-k="p-home">${top}${lede}${lines.join('')}</div>`
   }
   const h = (id: PracticeWordId, slots: Record<string, string | number> = {}) => ph(id, slots)
 
@@ -237,7 +242,10 @@ export function createPracticePart() {
     return X.partOpen(sh, p) ? 'open' : 'wait'
   }
   /** Which parts show their controls: every open part on desktop, the open one the student chose on a phone. */
-  const expanded = (v: SheetView, p: PartNo) => partState(v, p) === 'open' && (desktop() || v.focus === p)
+  // R4 (MO rethink, DIRECTION §3.4 Practice): one open part at a time on a desktop too, the one in focus or else the
+  // first open one, so its Check is the panel's one main action
+  const oneOpen = (v: SheetView): PartNo | undefined => (v.focus && partState(v, v.focus) === 'open' ? v.focus : X.PART_ORDER.find((p) => v.sheet.modes[p] !== 'hidden' && partState(v, p) === 'open'))
+  const expanded = (v: SheetView, p: PartNo) => partState(v, p) === 'open' && (desktop() ? oneOpen(v) === p : v.focus === p)
 
   function headHtml(key: string): string {
     const s = sp(key)
@@ -399,7 +407,8 @@ export function createPracticePart() {
 
   function sheetHtml(v: SheetView): string {
     const sh = v.sheet
-    const out: string[] = [headHtml(sh.key)]
+    // R4: a desktop's sheet head sits on the grape band above the scroll
+    const out: string[] = desktop() ? [] : [headHtml(sh.key)]
     for (const p of X.PART_ORDER) {
       if (sh.modes[p] === 'hidden') continue
       const state = partState(v, p)
@@ -431,6 +440,7 @@ export function createPracticePart() {
       out.push(piece('pdone', `<p class="mo-pdone-h">${lbl(pt('w.sheet.done.title', { S: formula(sp(sh.key)) }))}</p><div class="mo-pdone-g">${rows}</div>`, 'mo-pdone'))
       out.push(piece('pnext', btn('next', '', h('w.sheet.next'), 'mb-btn mb-btn-main mo-foot', 'data-cue="next"'), 'mo-footrow'))
     }
+    if (desktop()) return `<header class="mb-head mo-phead">${BUBBLES}${headHtml(sh.key)}</header><div class="mo-scroll mo-practice mo-psheet" data-k="p-sheet">${out.join('')}</div>`
     return `<div class="mo-scroll mo-practice mo-psheet" data-k="p-sheet">${out.join('')}</div>`
   }
 
@@ -458,6 +468,20 @@ export function createPracticePart() {
   }
 
   // -------------------------------------------------------------------------------------------
+  // R4 (MO rethink, DIRECTION §3.1 Pinned foot, §3.4 Practice): on a desktop the panel's one main action (the open part's
+  // Check, a footrow's Next, the home's lock button) sits in a pinned foot under the scroll (kit .mb-foot)
+
+  const FOOT_BTN = /<button type="button" class="mb-btn mb-btn-main(?: mo-foot)?" data-px="(?:check|fill|next|qnext|snext|lesson)"[^>]*>[\s\S]*?<\/button>/
+  function framePractice(html: string): string {
+    if (!desktop()) return html
+    let main = ''
+    const body = html.replace(FOOT_BTN, (m) => ((main = m), ''))
+    const i = body.lastIndexOf('</div>')
+    if (i < 0) return html
+    return `${body}<div class="mo-pinfoot mb-foot mo-pfootpin">${main}</div>`
+  }
+
+  // -------------------------------------------------------------------------------------------
   // painting
 
   function paint(swap = false) {
@@ -468,6 +492,7 @@ export function createPracticePart() {
     else if (screen.kind === 'picker') html = pickerHtml()
     else if (screen.kind === 'sheet') html = sheetHtml(screen)
     else html = quiz?.html(say, lbl) ?? '<div class="mo-scroll"></div>'
+    html = framePractice(html)
     markView()
     // held sideways the board keeps its dock (bank, undo, clear) at the panel's top (diagram/board.ts size()); a redraw
     // of the panel would drop it, so it goes back where it was (check-mo practice at 844x340: no undo to press)
@@ -891,10 +916,25 @@ export function createPracticePart() {
       tray = document.createElement('div')
       tray.className = 'mo-ptray'
       tray.setAttribute('aria-hidden', 'true')
-      ctx.root.querySelector('[data-region="board"]')!.appendChild(tray)
     }
     tray.hidden = !show
-    if (show && !tray.firstChild) tray.innerHTML = `<div class="mo-maptray"><div class="mo-maptray-floor"><span class="mo-ptray-pic">${miniSvg(miniLayout(diagram('unmixed'), { width: 220, height: 250, padding: 16 }))}</span></div></div>`
+    // R4 (SEAMS.md, lead ruling 2026-12-12): the tray layer stands in the screen host only while it shows, so it turns
+    // with R2's tray; the host is hidden exactly when it holds no layer
+    const screenHost = ctx.hosts.screen
+    if (show && tray.parentElement !== screenHost) screenHost.append(tray)
+    if (!show && tray.parentElement) tray.remove()
+    screenHost.hidden = screenHost.childElementCount === 0
+    // R4 (MO rethink, DIRECTION §3.4 Practice): the home and the picker show a molecule standing on the tray, the first
+    // open sheet's (H2 while none is open), its two faced atoms at Lewis size with one stick per whole bond
+    const key = openSheets(known())[0] ?? 'h2'
+    if (show && tray.dataset.key !== key) {
+      tray.dataset.key = key
+      const m = sp(key)
+      const sticks = Math.floor(fill(m).bondOrder)
+      const el = m.atoms[0] as BallSym
+      const mid = sticks > 0 ? `<span class="mo-pwait-sticks" style="--n:${sticks}">${'<i></i>'.repeat(sticks)}</span>` : '<span class="mo-pwait-gap"></span>'
+      tray.innerHTML = `<div class="mo-maptray"><div class="mo-maptray-floor"><span class="mo-pwait">${ball(el)}${mid}${ball(el)}<i class="mo-pwait-shadow"></i></span></div></div>`
+    }
   }
   // ---- end W6-C
 

@@ -59,7 +59,9 @@ export async function srcEvidence(b, at) {
   // He2, bond order 0 (L5 independent): the line has no magnet sentence and no magnet comes in
   await setUp(b, { lesson: 'L5', phase: 'independent', entry: 'he2', step: 'G5.2', settled: [...G5.slice(0, 7), 'G4.4', 'G5.1'], fill: FILLS.he2 })
   await b.press('.mo [data-act="pick"][data-v="diamagnetic"]', { after: 2400 })
-  const magnet = await b.eval(() => !!document.querySelector('.mo .mo-head .mo-magnet'))
+  // Sam's answers (2026-12-11), "Magnet rows: Yes, retarget (Recommended)" (docs/mo-rethink/DIRECTION.md): a desktop reads
+  // the board's magnet (R3's .mo-mol-mag), a phone the head's
+  const magnet = await b.eval((desk) => (desk ? [...document.querySelectorAll('.mo .mo-mol-mag')].some((m) => getComputedStyle(m).opacity !== '0') : !!document.querySelector('.mo .mo-head .mo-magnet')), !b.touch)
   if (magnet) throw new Error('mo-src: a magnet on He2 (bond order 0)')
   await at('g5-2-he2-nobond')
 }

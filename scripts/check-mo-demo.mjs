@@ -602,10 +602,11 @@ export function answerable(E, st, L) {
 async function playLesson(R, L) {
   const { s, E } = R
   const tag = `${R.tag} ${L}`
-  // the map: L is Up next and its Start is the target
+  // the map: L is Up next and its Start is the target (R4: the Start sits in the panel's pinned foot, `.mo-mapfoot .mo-start`
+  // with the lesson in data-v; it was in the Up next row)
   await s.page.waitForFunction(() => document.querySelector('.mo')?.dataset.moView === 'map', null, { timeout: 15000 }).catch(() => undefined)
   await s.wait(s.reducedMotion ? 300 : 1200)
-  const map = await s.eval(() => ({ next: document.querySelector('.mo .mo-maprow[data-next]')?.dataset.lesson ?? null, target: document.querySelector('.mo [data-cue="next"]')?.closest('.mo-maprow')?.dataset.lesson ?? null, cue: window.__mo.cue() }))
+  const map = await s.eval(() => ({ next: document.querySelector('.mo .mo-maprow[data-next]')?.dataset.lesson ?? null, target: ((t) => t?.closest('.mo-maprow')?.dataset.lesson ?? (t?.classList.contains('mo-start') ? t.dataset.v : null))(document.querySelector('.mo [data-cue="next"]')), cue: window.__mo.cue() }))
   const before = await saved(s)
   // Up next is the first lesson not finished: L itself, unless an earlier lesson stopped at a dead end in this run
   const first = LESSONS.find((x) => !before.includes(x))

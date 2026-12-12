@@ -214,8 +214,14 @@ async function magnetHold(s, tag, tier) {
     const cut = marks.filter((m) => m[0] < inL - 0.5 || m[0] + m[1] > inR + 0.5 || m[1] < m[2] - 0.5).length
     // the painter rebuilds the region's HTML on every paint (kit/painter.ts): a head whose stamp is unchanged comes back
     // is-same and still; a redrawn head comes back is-new and inflates (its own animation), which carries the pair view
-    return { same: !h.classList.contains('is-new') && h.getAnimations().length === 0, room: h.dataset.magroom ?? '', mag: h.dataset.mag ?? '', w: Math.round(inR), name: box('.mo-hname'), formula: box('.mo-formula'), slot: box('.mo-pv-slot'), rail: box('.mo-rail'), streak: box('.mo-streak'), marks, cut, atoms, magnet: !!h.querySelector('.mo-magnet') }
+    return { same: !h.classList.contains('is-new') && h.getAnimations().length === 0, room: h.dataset.magroom ?? '', mag: h.dataset.mag ?? '', w: Math.round(inR), name: box('.mo-hname'), formula: box('.mo-formula'), slot: box('.mo-pv-slot'), rail: box('.mo-rail'), streak: box('.mo-streak'), marks, cut, atoms, magnet: !!h.querySelector('.mo-magnet'), board: (() => { const m = document.querySelector('.mo .mo-mol-mag'); return m && getComputedStyle(m).opacity !== '0' ? m.dataset.mag ?? '' : '' })(), band: (() => { const d = window.__mo.diagram(); const t = document.querySelector('.mo .mo-tray')?.getBoundingClientRect(); const a = [...document.querySelectorAll('.mo .mo-atomtag')].map((e) => e.getBoundingClientRect()); if (!d?.levels?.length || !t || a.length !== 2) return ''; const top = Math.min(...d.levels.map((v) => v.box.y)); return a.every((r) => r.bottom <= top - 14 && r.left >= t.left && r.right <= t.right && r.top >= t.top) ? 'band' : '' })() }
   })
+  // Sam's answers (2026-12-11), "Magnet rows: Yes, retarget (Recommended)" (docs/mo-rethink/DIRECTION.md): on a desktop
+  // the magnet is on the board (R3's .mo-mol-mag, diagram/molecule.ts), so the magnet rows read it there with the same
+  // assertions; a phone reads the head as before
+  const desk = !s.touch
+  const hasMag = (x) => (desk ? !!x?.board : !!x?.magnet)
+  const magOf = (x) => (desk ? x?.board : x?.mag)
   const tag0 = async () => {}
   for (const c of [{ entry: 'b2', fill: B2, pick: 'paramagnetic', lean: 6, marks: ['pi2p-y', 'pi2p-z'] }, { entry: 'n2', fill: N2, pick: 'diamagnetic', lean: 0, marks: [] }]) {
     await setUp(s, { lesson: 'L9', phase: 'independent', entry: c.entry, step: 'G5.1', settled: UPTO('G4.3'), fill: c.fill })
@@ -232,17 +238,21 @@ async function magnetHold(s, tag, tier) {
     await s.press(`.mo [data-act="pick"][data-v="${c.pick}"]`, { after: 0 })
     await sample(24)
     const after = samples[samples.length - 1]
-    s.ok(!!before && before.room !== '' && g51, `${tag}: R2-M1: on ${c.entry} G5.1 opens with the magnet's room already kept and is answered right (room '${before?.room}', G5.1 right ${g51})`)
+    // Sam's answers (2026-12-12), "Room row: Yes, retarget (Recommended)" (docs/mo-rethink/DIRECTION.md): on a desktop
+    // the magnet appears in the board's top band, so the room kept is that band holding the bonded pair, both atoms
+    // above the top level's arrows (14 px, R3's band row) and inside the tray; a phone reads the head's data-magroom
+    const roomOf = (x) => (desk ? x?.band ?? '' : x?.room ?? '')
+    s.ok(!!before && roomOf(before) !== '' && g51, `${tag}: R2-M1: on ${c.entry} G5.1 opens with the magnet's room already kept and is answered right (room '${roomOf(before)}', G5.1 right ${g51})`)
     s.ok(samples.length > 30 && samples.every((x) => x?.same), `${tag}: R2-M1: on ${c.entry} the head is never redrawn from G5.1's answer through the magnet (no is-new inflate; ${samples.filter((x) => !x?.same).length} of ${samples.length} samples on a redrawn head)`)
     const keys = ['name', 'formula', 'slot', 'rail', 'streak', 'marks']
     const moved = keys.filter((k) => samples.some((x) => JSON.stringify(x?.[k]) !== JSON.stringify(before?.[k])))
-    s.ok(!!after && after.magnet && !moved.length, `${tag}: MS-1: on ${c.entry} from G5.1's answer through the magnet the head's name, formula, slot, rail and streak marks keep their place and size (changed: ${moved.map((k) => `${k} ${JSON.stringify(before?.[k])} → ${JSON.stringify(samples.find((x) => JSON.stringify(x?.[k]) !== JSON.stringify(before?.[k]))?.[k])}`).join('; ') || 'none'})`)
+    s.ok(!!after && hasMag(after) && !moved.length, `${tag}: MS-1: on ${c.entry} from G5.1's answer through the magnet the head's name, formula, slot, rail and streak marks keep their place and size (changed: ${moved.map((k) => `${k} ${JSON.stringify(before?.[k])} → ${JSON.stringify(samples.find((x) => JSON.stringify(x?.[k]) !== JSON.stringify(before?.[k]))?.[k])}`).join('; ') || 'none'})`)
     const x0 = before?.atoms?.[0] ?? NaN
     const dx = samples.filter((x) => x?.atoms?.length).map((x) => Math.round((x.atoms[0] - x0) * 10) / 10)
     const lo = Math.min(...dx)
     const hi = Math.max(...dx)
     s.ok(dx.length > 30 && lo >= -1 && hi <= c.lean + 1, `${tag}: MS-2: on ${c.entry} the pair view's atoms move only ${c.lean ? 'toward the magnet by the 6 px lean' : 'not at all'} from G5.1's answer through the magnet (dx ${lo} to ${hi} px over ${dx.length} samples)`)
-    s.ok(after?.mag === c.pick, `${tag}: R2-m2: on ${c.entry} syncStage sets data-mag="${c.pick}" on the kept head (${after?.mag || 'none'})`)
+    s.ok(magOf(after) === c.pick, `${tag}: R2-m2: on ${c.entry} ${desk ? 'the board\'s magnet carries' : 'syncStage sets'} data-mag="${c.pick}"${desk ? '' : ' on the kept head'} (${magOf(after) || 'none'})`)
     s.ok(!!before && before.cut === 0 && after?.cut === 0 && after.marks.length > 0, `${tag}: MS-r2-1: on ${c.entry} every streak mark sits whole and round inside the head's box with the room kept (${after?.marks.length} marks in ${after?.w} px; cut ${before?.cut} before, ${after?.cut} after: ${JSON.stringify(after?.marks)})`)
     // n-1 (design w5-msrc; final re-check of ruling 6): on a phone, after B2's and N2's right lines, Next's glow ring is read
     // at its painted edge (the kit halo's rect plus its largest box-shadow spread and blur) and must sit in view and at
@@ -513,7 +523,8 @@ async function skipEnds(s, tag) {
   await s.wait(400)
   const x = await s.eval(() => {
     const st = window.__mo.shot()
-    const left = [...document.querySelectorAll('.mo .mo-head .mo-magnet, .mo .mo-head .mo-magnet *, .mo .mo-head .mo-pv')].flatMap((e) => e.getAnimations()).filter((a) => a.playState === 'running' || a.playState === 'pending').length
+    // Sam's answers (2026-12-11), "Magnet rows: Yes, retarget (Recommended)": a desktop's magnet is the board's (.mo-mol-mag)
+    const left = [...document.querySelectorAll('.mo .mo-head .mo-magnet, .mo .mo-head .mo-magnet *, .mo .mo-head .mo-pv, .mo .mo-mol-mag, .mo .mo-mol-mag *')].flatMap((e) => e.getAnimations()).filter((a) => a.playState === 'running' || a.playState === 'pending').length
     return { name: st?.name, skipped: !!st?.skipped, done: !!st?.done, spot: document.querySelector('.mo')?.dataset.moSpot ?? null, left }
   })
   s.ok(playing?.name === 'H7.magnet' && !playing.done && x.skipped && x.done, `${tag}: GD4: Space skips H7.magnet while it plays (${playing?.name} ${playing?.version}; ${JSON.stringify(x)})`)

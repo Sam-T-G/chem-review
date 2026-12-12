@@ -5,7 +5,7 @@
 // levels and the G5.1 marks and reports presses through actions.ts; this part reads the same store.
 import { pose, type CueFrame } from '../../../kit/cue'
 import { motion } from '../../../theme/tokens'
-import { celebrate, confetti } from '../../../kit/celebrate'
+import { confetti } from '../../../kit/celebrate'
 import { orbHtml } from '../../../kit/greek'
 import { lewisFigure } from '../../../kit/lewis-figure'
 import { coachHtml } from '../../../kit/coach'
@@ -33,6 +33,7 @@ import { shotRow, shotVersion, type ShotAsk } from './shots'
 import { SHOT } from '../../../kit/shot'
 import { settleTime, springStep } from '../../../kit/motion'
 import { lessonNote, probeStatus } from '../map/status'
+import { lessonLine } from '../map/model'
 import { ms } from '../timing'
 import { belowCue, firstShown, fitIn, focusOn, lastPressed, pinFoot, readPause, releaseRight, rightMoment, trackPress, unpinFoot } from '../foundations/right'
 
@@ -244,18 +245,27 @@ function head(s: State, sp: MoSpecies, inner = ''): string {
   // the pair view (diagram/pairview.ts) is mounted into its slot after each paint. The magnet (headMag) is drawn in the
   // same slot, but left out of the head's stamp (kv), so its arrival never makes the painter redraw the head (a redrawn
   // head inflates and carries the pair view with it: design w5-msrc MS-2); syncStage sets it on the kept head instead
-  const mag = headMag(s, sp)
+  // Sam's answers (2026-12-11, DIRECTION.md): a desktop plays the magnet on the board (R3), so its head shows none; a
+  // phone keeps it in the head
+  const mag = deskMode ? '' : headMag(s, sp)
   // M-SRC fix rounds 1 and 2 (design MS-1, MS-2; code R2-M1, lead ruling): the magnet's room is kept from the Next
   // into G5 on, on a species that will show one (it runs G5.2 and has a bond), so the head is laid out once at that step
   // change and nothing in it moves when G5.1 turns right, G5.2 opens or the magnet arrives (the room is in the head's
   // stamp, which stays the same through G5). 'streak' lets the name give way on a desktop when the streak marks share
   // the row (steps-g4-g7.md §2.2 rule 6); a phone drops the step pill's name instead (mo.css)
-  const room = s.step && MAG_STEPS.includes(s.step) && A.stepsFor(s).includes('G5.2') && fill(sp).bondOrder > 0 ? (marks ? 'streak' : '1') : ''
+  const room = !deskMode && s.step && MAG_STEPS.includes(s.step) && A.stepsFor(s).includes('G5.2') && fill(sp).bondOrder > 0 ? (marks ? 'streak' : '1') : ''
   // data-kv: the painter keys a piece by its text unless told; the pair view mounted in the slot adds text of its own,
   // so the head is keyed by what this function writes (a head redrawn every paint loses its pair view's film)
   const kv = `${moKey(sp)}|${room}|${lad.streak.count}/${need}|${inner.replace(/<[^>]+>/g, '').length}|${(inner.match(/data-state="\w+"/g) ?? []).join()}`
-  return `<header class="mo-head mo-piece" data-k="head-${moKey(sp)}" data-kv="${kv}"${mag ? ` data-mag="${mag}"` : ''}${room ? ` data-magroom="${room}"` : ''}${inner ? ' data-rail="1"' : ''}><span class="mo-formula">${markup(z.S)}</span><span class="mo-hname">${name}</span><span class="mo-pv-slot" data-pv="head" aria-hidden="true">${mag ? MAGNET : ''}</span>${inner}${marks}</header>`
+  // ---- R4 (MO rethink, DIRECTION §3.1 Head): the Lewis head band (kit .mb-head): the lesson line over the formula, the
+  // name, the pair view as the crew at the right and the streak marks under it; slow bubbles behind (M10)
+  const line = s.lesson ? lessonLine(s.lesson) : null
+  const hline = line ? `<span class="mo-hline">${h(line.word, line.slots as Sl)}</span>` : ''
+  return `<header class="mo-head mb-head mo-piece" data-k="head-${moKey(sp)}" data-kv="${kv}"${mag ? ` data-mag="${mag}"` : ''}${room ? ` data-magroom="${room}"` : ''}${inner ? ' data-rail="1"' : ''}>${HEAD_BUBBLES}${hline}<span class="mo-formula mb-formula">${markup(z.S)}</span><span class="mo-hname mb-name">${name}</span><span class="mo-pv-slot" data-pv="head" aria-hidden="true">${mag ? MAGNET : ''}</span>${inner}${marks}</header>`
 }
+/** The head band's bubbles (kit .mb-bubbles, Lewis's four). */
+const HEAD_BUBBLES = '<span class="mb-bubbles mo-hbub" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
+// ---- end R4
 /** The head's magnet: once G5.2 is settled (H7's second payoff, DS §3 Magnet), never on a bond order 0 species (M-SRC,
  *  SOURCES-2026-11-30 §Q36, lead ruling; OS 8.4: Be2 and Ne2 "do not exist", helium "exists as discrete atoms"). */
 /** G5 and the steps after it, where the head keeps the magnet's room (M-SRC fix round 2: from the Next into G5). */
@@ -274,16 +284,26 @@ function rail(s: State): string {
   const groups = GROUPS.filter((g) => steps.some((x) => A.groupOf(x) === g))
   const cur = s.step ? A.groupOf(s.step) : null
   const ci = cur ? groups.indexOf(cur as (typeof GROUPS)[number]) : -1
+  // phone, G4 to G6: the rail sits in the head as the current step's name with the other steps as dots (steps-g4-g7.md
+  // §2.2 rule 8)
+  const compact = !deskMode && !!cur && (['G4', 'G5', 'G6'].includes(cur) || railInHead(s))
   const dots = groups.map((g, i) => {
     const filled = steps.filter((x) => A.groupOf(x) === g).every((x) => A.stepMode(s, x) === 'filled')
     const st = i < ci ? (filled ? 'filled' : 'done') : i === ci ? 'now' : 'todo'
     // a step the app filled in shows a check in inkDim, so it reads as done, not to do (PM item 8)
-    return `<li class="mo-rail-dot" data-state="${st}" ${i === ci ? 'aria-current="step"' : ''}><span>${st === 'filled' ? ICON.check : i + 1}</span><em>${h(RAIL[g] ?? 'w.g1.rail')}</em></li>`
+    const lw = compact ? ['', '', ''] : [' data-lw=""', ' class="mb-rail-dot"', ' class="mb-rail-label"']
+    return `<li class="mo-rail-dot"${lw[0]} data-state="${st}"${compact ? '' : ` data-done="${i < ci}"`} ${i === ci ? 'aria-current="step"' : ''}><span${lw[1]}>${st === 'filled' ? ICON.check : i + 1}</span><em${lw[2]}>${h(RAIL[g] ?? 'w.g1.rail')}</em></li>`
   })
-  // phone, G4 to G6: the rail sits in the head as the current step's name with the other steps as dots (steps-g4-g7.md
-  // §2.2 rule 8)
-  const compact = !deskMode && !!cur && (['G4', 'G5', 'G6'].includes(cur) || railInHead(s))
-  return `<ol class="mo-rail mo-piece${compact ? ' is-compact' : ''}" data-k="rail">${dots.join('')}</ol>`
+  if (compact) return `<ol class="mo-rail mo-piece is-compact" data-k="rail">${dots.join('')}</ol>`
+  return lewisRail(dots, ci)
+}
+/** R4 (DIRECTION §3.1 Step rail): the Lewis rail (kit .mb-rail): numbered stops on a track; the kit's own fill stays at 0
+ *  (`--p`, it moves by width) and `.mo-railfill` fills the track by scaleX from the stop before (M7, DS §6.3). */
+function lewisRail(dots: readonly string[], ci: number, k = 'rail'): string {
+  const n = dots.length
+  const p = n > 1 && ci > 0 ? Math.min(1, ci / (n - 1)) : 0
+  const p0 = n > 1 && ci > 1 ? (ci - 1) / (n - 1) : 0
+  return `<ol class="mo-rail mb-rail mo-piece" data-k="${k}" style="--n:${n};--p:0"><i class="mo-railfill" aria-hidden="true" style="--mo-p:${p.toFixed(3)};--mo-p0:${p0.toFixed(3)}"></i>${dots.join('')}</ol>`
 }
 /** A phone whose rail sits inside the head as the current step's name with the other steps as dots: from G4 to G6 at
  *  every phone height (steps-g4-g7.md §2.2 rule 8), and under 600 px tall from G1 to G3 too (DESIGN-SPEC §6.1 rule 5;
@@ -344,7 +364,7 @@ const LEWIS_O2 = (() => {
 /** PR-O2-LEWIS's rail: O2's step groups still to come, G1 first (steps-g4-g7.md §8.1). */
 function railAhead(): string {
   const groups: (keyof typeof RAIL)[] = ['G1', 'G2', 'G3', 'G4', 'G5']
-  return `<ol class="mo-rail mo-piece" data-k="rail">${groups.map((g, i) => `<li class="mo-rail-dot" data-state="${i === 0 ? 'next' : 'todo'}"><span>${i + 1}</span><em>${h(RAIL[g]!)}</em></li>`).join('')}</ol>`
+  return lewisRail(groups.map((g, i) => `<li class="mo-rail-dot" data-lw="" data-state="${i === 0 ? 'next' : 'todo'}" data-done="false"><span class="mb-rail-dot">${i + 1}</span><em class="mb-rail-label">${h(RAIL[g]!)}</em></li>`), 0)
 }
 
 /** The right line of a settled sub-step (steps-g1-g3.md §3.4, §4.5, §5.9; steps-g4-g7.md). */
@@ -1040,7 +1060,10 @@ export function panelHtml(s: State, row = rowWidth): string {
   const inHead = railInHead(s)
   // L3's worked and faded fills: M-FOUND's pair view sits on the board (foundations/part.ts l3), so no head here
   const l3Pair = s.lesson === 'L3' && s.step === 'G3' && (A.f24Fill(s) || A.f25Fill(s))
-  if (sp) out.push(...(inHead ? [head(s, sp, rail(s).replace(' mo-piece', '').replace(' data-k="rail"', ''))] : l3Pair ? [rail(s)] : [head(s, sp), rail(s)]))
+  // R4: on a desktop the head and the rail sit above the scroll, pinned like Lewis's (frame); a phone keeps them in it
+  const top: string[] = []
+  if (sp) (deskMode ? top : out).push(...(inHead ? [head(s, sp, rail(s).replace(' mo-piece', '').replace(' data-k="rail"', ''))] : l3Pair ? [rail(s)] : [head(s, sp), rail(s)]))
+  if (sp && s.step && !inHead) out.push(stepTitle(s, sp))
   // a phone's G4.1 count boxes stick under the pinned head and rail (steps-g4-g7.md §2.2 rule 1; design r1)
   if (sp && s.step === 'G4.1' && !deskMode && A.stepMode(s, 'G4.1') === 'asked') out.push(countBoxes(s, sp))
   // §5.0: on O2 after PR-O2-LEWIS the Lewis drawing stays at the top of the panel through G5 (pinned on a phone)
@@ -1065,7 +1088,10 @@ export function panelHtml(s: State, row = rowWidth): string {
   }
   // PR-O2-LEWIS's warm-up count and its prediction (steps-g4-g7.md §8.1), on its own entry: O2's head and rail (G1
   // next), the flat Lewis drawing of O2 at the top, then the count
-  if (s.entry === 'item:PR-O2-LEWIS') out.push(head(s, O2), railAhead(), lewisBox('pr'), ...lewisWarmUp(s))
+  if (s.entry === 'item:PR-O2-LEWIS') {
+    ;(deskMode ? top : out).push(head(s, O2), railAhead())
+    out.push(lewisBox('pr'), ...lewisWarmUp(s))
+  }
   if (hook && sp) out.push(predictionHtml(s, hook))
   else if (sp && s.step) {
     const steps = A.stepsFor(s)
@@ -1094,9 +1120,30 @@ export function panelHtml(s: State, row = rowWidth): string {
     const pr = PRED_SETTLE(s, sp)
     if (pr) out.push(pr)
   }
-  out.push(footHtml(s))
-  return `<div class="mo-scroll">${out.join('')}</div>`
+  return frame(top.join(''), out.join(''), footHtml(s))
 }
+// ---- R4 (MO rethink, DIRECTION §3.1 Step title, Pinned foot)
+/** The step title (kit .mb-title): G1 to G3c have their own; G4 to G7 use the rail's names (Sam's answers, lead call). */
+function stepTitle(s: State, sp: MoSpecies): string {
+  const g = A.groupOf(s.step!)
+  const own: Record<string, string> = { G1: 'w.g1.title', G2: 'w.g2.title', G3: 'w.g3.title', G3c: 'w.g3c.title' }
+  const id = own[g] ?? RAIL[g] ?? 'w.g1.title'
+  return `<h2 class="mo-piece mb-title mo-steptitle" data-k="title-${g}">${h(id, wordSlots(sp))}</h2>`
+}
+/** The step's own buttons that go to the pinned foot on a desktop: Hint and each Check (one main action). */
+const FOOT_KEYS = ['g1a-btn', 'g42-btn', 'g43-btn', 'g51f-btn', 'g51-btn', 'g71-btn', 'lw-btn', 'g3-hint', 'g3c-hint']
+const FOOT_PIECE = new RegExp(`<div class="mo-piece [^"]*" data-k="(${FOOT_KEYS.join('|')})">(?:(?!</div>)[\\s\\S])*</div>`, 'g')
+/** The panel's frame. A desktop: the head and rail above the scroll and a pinned foot under it (kit .mb-foot) with Hint
+ *  and the step's one main action (its Check, then Next). A phone: one scroll, as before (its foot pins itself). */
+function frame(top: string, body: string, foot: string): string {
+  if (!deskMode) return `<div class="mo-scroll">${top}${body}${foot}</div>`
+  const moved: string[] = []
+  const rest = !FOOT_KEYS.some((k) => body.includes(`data-k="${k}"`)) ? body : body.replace(FOOT_PIECE, (m) => (moved.push(m.replace('mb-btn mb-btn-soft', 'mb-btn mb-btn-main')), ''))
+  const hint = moved.filter((m) => /data-act="hint"/.test(m)).map((m) => m.replace(/(<button [^>]*>)/, `$1${ICON.hint}`))
+  const main = moved.filter((m) => !/data-act="hint"/.test(m))
+  return `${top}<div class="mo-scroll">${rest}</div><div class="mo-pinfoot mb-foot">${[...hint, ...main, foot].join('')}</div>`
+}
+// ---- end R4
 
 function lewisWarmUp(s: State): string[] {
   const rec = s.answers['item:PR-O2-LEWIS']
@@ -1301,7 +1348,8 @@ function checksHtml(s: State): string {
       const mark = c.state === 'right' ? ICON.check : RING
       // desktop counts chip: one line of words with the two numbers in it ("? bonding · ? antibonding" while masked)
       const body = c.key === 'counts' ? `<span class="mo-chip-v">${lbl(c.state === 'masked' ? t('w.check.counts', { B: '?', A: '?' }) : c.value)}</span>` : `<span class="mo-chip-n">${lbl(c.name)}</span>${c.value ? `<span class="mo-chip-v">${lbl(c.value)}</span>` : ''}`
-      return `<li class="mo-chip mo-piece" data-k="chip-${c.key}" data-chip="${c.key}" data-state="${c.state}"${aria}>${mark}<span class="mo-chip-t">${body}</span></li>`
+      // R4 (DIRECTION §3.1 Readouts): a desktop's chips are the kit's check chips (.mb-chk), one row
+      return `<li class="mo-chip${deskMode ? ' mb-chk' : ''} mo-piece" data-k="chip-${c.key}" data-chip="${c.key}" data-state="${c.state}"${aria}>${mark}<span class="mo-chip-t">${body}</span></li>`
     })
     .join('')
 }
@@ -2664,7 +2712,7 @@ function syncStage(s: State) {
   // never changes the head's stamp; the magnet sits in the pair view's slot (mo.css data-magroom keeps its room)
   const headEl = panel.querySelector<HTMLElement>('.mo-head')
   if (headEl && slot) {
-    const mag = sp ? headMag(s, sp) : ''
+    const mag = sp && !deskMode ? headMag(s, sp) : ''
     if (mag) headEl.dataset.mag = mag
     else delete headEl.dataset.mag
     const m = slot.querySelector('.mo-magnet')
@@ -2754,12 +2802,15 @@ async function film(ctx: PartCtx, s: State, ask: ShotAsk, version: string, b: Be
   const still = version === 'end' || !b || ctx.motion.fx().tier === 'still'
   const shot = `${ask.shot}${ask.part ? `.${ask.part}` : ''}`
   if (!still && shot !== 'H7.main') spotlight(ctx, ask, b)
+  // Sam's answers (2026-12-11, DIRECTION.md): a desktop plays the bond payoff on the board (R3, M6); the head's pair
+  // view only takes its end state there. A phone plays it in the head as before.
   if (shot === 'H-BOND' && head && sp) {
-    if (!still) await head.play(version === 'full' ? 'bond' : 'bond-short', b!, { bondOrder: fill(sp).bondOrder })
+    if (!still && !deskMode) await head.play(version === 'full' ? 'bond' : 'bond-short', b!, { bondOrder: fill(sp).bondOrder })
     headEnd(ctx, sp)
   } else if (shot === 'H6.order' && head && sp) {
     const parent = A.parentOf(s)
-    if (!still && parent && fill(sp).bondOrder > 0) {
+    // lead ruling 2026-12-12: a desktop plays H6.order on the board (R3's molecule film); the head takes the end state
+    if (!still && !deskMode && parent && fill(sp).bondOrder > 0) {
       head.set({ distance: 'middle', bondOrder: fill(parent).bondOrder || null, question: false })
       await head.play('bond-short', b!, { bondOrder: fill(sp).bondOrder })
     }
@@ -2890,6 +2941,15 @@ async function h7Film(ctx: PartCtx, s: State, b: Beats, still: boolean): Promise
 }
 /** H7's running entrances, finished at once by a skip (the shot's promise resolving early). */
 let h7Runs: Animation[] = []
+/** The paper of the last step done, still in the air while it flies (stepDone). */
+let stepPaper: HTMLElement[] = []
+/** Lead, R4 merge (2026-12-12): the paper now flies over the board, so a step that changes before it lands takes it
+ *  away: each piece fades out in `t.quick` and is removed, and the next step's board (the G4 fold) starts clear. */
+function clearStepPaper() {
+  const left = stepPaper.filter((e) => e.isConnected)
+  stepPaper = []
+  for (const e of left) e.animate([{ opacity: getComputedStyle(e).opacity }, { opacity: 0 }], { duration: motion.t.quick, easing: motion.ease.ease, fill: 'forwards' }).finished.then(() => e.remove(), () => e.remove())
+}
 /** S2 (DS §4.10): a step is done; paper flies from the button that leads on and it bounces. Lite throws half (7). */
 function stepDone(ctx: PartCtx, feel = true) {
   if (feel) ctx.feel('done')
@@ -2897,11 +2957,14 @@ function stepDone(ctx: PartCtx, feel = true) {
     const button = ctx.regions.panel.querySelector<HTMLElement>('.mo-foot')
     const tier = ctx.motion.fx().tier
     if (!button || tier === 'still') return
-    if (tier === 'lite') {
-      const r = button.getBoundingClientRect()
-      confetti(ctx.fx, ctx.root, r.left + r.width / 2, r.top + 8, 7, 130)
-      button.animate([{ scale: '1 1' }, { scale: '1.06 0.9', offset: 0.3 }, { scale: '0.97 1.08', offset: 0.6 }, { scale: '1 1' }], { duration: motion.t.celebrate, easing: motion.ease.ease })
-    } else celebrate({ layer: ctx.fx, origin: ctx.root, button, stage: ctx.root, last: false })
+    // R4 (DIRECTION §5 `check-mo right`): the paper flies from the board's top third, not from the button under the
+    // why-line, so no piece crosses the line the student reads (it covered G4.3's why-lines, d-guided-g4-3-right); the
+    // button still bounces (the kit celebrate's bounce, on the tokens)
+    const board = ctx.root.querySelector<HTMLElement>('[data-region="board"]')?.getBoundingClientRect()
+    const had = new Set(ctx.fx.children)
+    if (board && board.width > 0) confetti(ctx.fx, ctx.root, board.left + board.width / 2, board.top + board.height * 0.3, tier === 'lite' ? 7 : 14, Math.min(130, board.width * 0.3))
+    stepPaper = [...ctx.fx.children].filter((e): e is HTMLElement => !had.has(e) && e instanceof HTMLElement)
+    button.animate([{ scale: '1 1' }, { scale: '1.06 0.9', offset: 0.3 }, { scale: '0.97 1.08', offset: 0.6 }, { scale: '1 1' }], { duration: motion.t.celebrate, easing: motion.ease.ease })
   })
 }
 /** A phone: the head and rail pinned at the panel's top, and what sticks under them starts below them
@@ -3057,6 +3120,7 @@ function shotsFor(ctx: PartCtx, s: State, before: State) {
   if (dDone(part) && !dDone(was)) play(ctx, s, { shot: 'H8', part: 'length' }, 'G7.2', undefined, [part?.d, part?.d0].some((y) => y?.right))
   // the worked O2+ move: H6 part 1, the app's electron leaving (RULINGS X-M9)
   if (s.lesson === 'L12' && s.move === 1 && before.move === 0 && A.worked(s)) play(ctx, s, { shot: 'H6', part: 'leave' }, 'G3c.move')
+  if (s.step !== before.step || s.entry !== before.entry) clearStepPaper()
   // S2: the step is done and the foot button arrives (DS §4.10): confetti and one `done`, never on a handed-over answer
   if (s.step && A.groupDone(s) && !(before.step === s.step && A.groupDone(before)) && s.entry === before.entry) {
     // the student's own right answer in the group, and nothing handed over (a filled-in sub-step beside it is fine)

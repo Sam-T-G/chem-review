@@ -5019,6 +5019,250 @@
   .mo .mo-chip-n { font-size: 10px; }
 }
 /* ---- end W6-fix ---- */
+/* ---- R4: the Lewis panel in MO (MO rethink R4; docs/mo-rethink/DIRECTION.md §3.1 Head, Step rail, Step title, Pinned
+   foot, §3.4, §4 M7, M10). The shared look is the kit's (.kit .mb-head, .mb-rail, .mb-title, .mb-foot in kit.css); these
+   rules place it in MO's panel and keep MO's own classes, which the checks read, under it. ---- */
+/* the head band: grape, with the kit's bubbles; the lesson line over the formula, the name, the crew at the right */
+.mo .mo-head.mb-head { background: linear-gradient(118deg, var(--grape-deep) 34%, var(--grape) 130%); color: var(--paper); overflow: hidden; overflow: clip; }
+.mo .mo-head.mb-head .mo-formula { color: var(--paper); }
+.mo .mo-head.mb-head .mo-hname { color: color-mix(in srgb, var(--paper) 90%, transparent); }
+.mo .mo-head .mo-hline { display: none; }
+.mo .mo-head .mo-streak i { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--paper) 70%, transparent); }
+.mo .mo-head .mo-streak i[data-on='1'] { background: var(--mint); box-shadow: none; }
+/* the bubbles stand still in every tier: the idle census allows 40 running animations on a G4.2 board and R3 leaves
+   39 (Sam's answers 2026-12-12, "Atom bob") */
+.mo .mo-hbub i { animation: none; }
+@media (min-width: 881px) {
+  .mo .mo-panel > .mo-head.mb-head {
+    position: relative; flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'line line' 'formula crew' 'name streak'; column-gap: 12px; row-gap: 0; align-items: center;
+    margin: 0; padding: 18px 18px 18px 24px; min-height: 0;
+  }
+  .mo .mo-head.mb-head > .mo-hbub { position: absolute; }
+  .mo .mo-head .mo-hline { display: block; grid-area: line; margin: 0 0 6px; font-size: 13.5px; font-weight: 800; color: color-mix(in srgb, var(--paper) 88%, transparent); }
+  .mo .mo-head.mb-head .mo-formula { grid-area: formula; font-size: 50px; line-height: 1; }
+  .mo .mo-head.mb-head .mo-hname { grid-area: name; margin: 7px 0 0; font-size: 15px; white-space: normal; overflow: visible; text-overflow: clip; display: block; }
+  .mo .mo-head.mb-head .mo-pv-slot { grid-area: crew; justify-self: end; order: 0; }
+  .mo .mo-head.mb-head .mo-streak { grid-area: streak; justify-self: end; margin: 7px 0 0; order: 0; }
+  .mo .mo-panel > .mo-head ~ .mo-scroll, .mo .mo-panel > .mo-rail ~ .mo-scroll { padding: 14px 24px 12px; border-top: 2px dashed var(--tint-2); }
+}
+@media (max-width: 880px) {
+  .mo .mo-scroll > .mo-head.mb-head { min-height: 52px; padding: 6px 16px; margin-bottom: 0; align-items: center; }
+  .mo .mo-scroll > .mo-head.mb-head .mo-formula { font-size: 30px; line-height: 1.1; }
+  .mo .mo-scroll > .mo-head.mb-head::after { display: none; }
+}
+/* the rail: numbered stops on a track, labels under them (two lines at most); the track fills by scaleX (M7) */
+.mo .mo-rail.mb-rail { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 0; flex-wrap: nowrap; list-style: none; }
+@media (min-width: 881px) {
+  .mo .mo-panel > .mo-rail.mb-rail { flex: none; margin: 16px 14px 0; padding: 0 0 12px; }
+}
+@media (max-width: 880px) {
+  .mo .mo-panel .mo-rail.mb-rail { padding: 6px 8px 6px; }
+}
+.mo .mo-railfill {
+  position: absolute; left: calc(50% / var(--n, 5)); right: calc(50% / var(--n, 5)); top: 18px; height: 6px; border-radius: 6px;
+  background: var(--mint-lip); transform-origin: 0 50%; transform: scaleX(var(--mo-p, 0));
+  animation: mo-railfill var(--t-enter) var(--ease-ease) backwards;
+}
+@keyframes mo-railfill { from { transform: scaleX(var(--mo-p0, 0)); } }
+.mo .mo-rail.is-same .mo-railfill, .mo.fx-still .mo-railfill { animation: none; }
+.mo .mo-rail-dot[data-lw][data-state] { position: relative; z-index: 1; display: grid; justify-items: center; align-content: start; gap: 6px; padding: 4px 2px 2px; border-radius: 0; background: none; color: var(--ink-2); font-size: inherit; }
+.mo .mo-rail-dot[data-lw][data-state] > .mb-rail-dot {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: var(--paper); color: var(--ink-2); box-shadow: inset 0 0 0 2px var(--tint-2), 0 3px 0 var(--paper-lip);
+  font-family: var(--display); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.mo .mo-rail-dot[data-lw][data-done='true'] > .mb-rail-dot { background: var(--mint-soft); color: var(--mint-deep); box-shadow: inset 0 0 0 2px var(--mint-lip), 0 3px 0 var(--mint-lip); }
+.mo .mo-rail-dot[data-lw][data-state='filled'] > .mb-rail-dot { background: var(--paper); color: var(--ink-dim); box-shadow: inset 0 0 0 2px var(--tint-2), 0 3px 0 var(--paper-lip); }
+.mo .mo-rail-dot[data-lw][data-state='next'] > .mb-rail-dot { color: var(--grape-deep); box-shadow: inset 0 0 0 2px var(--grape-deep), 0 3px 0 var(--paper-lip); }
+.mo .mo-rail-dot[data-lw][aria-current='step'] { color: var(--ink); }
+.mo .mo-rail-dot[data-lw][aria-current='step'] > .mb-rail-dot {
+  background: var(--grape-deep); color: var(--paper); box-shadow: 0 3px 0 var(--grape-lip), 0 0 0 5px color-mix(in srgb, var(--grape) 20%, transparent);
+}
+.mo.fx-lite .mo-rail-dot[data-lw] > .mb-rail-dot, .mo.fx-still .mo-rail-dot[data-lw] > .mb-rail-dot { animation: none; }
+.mo .mo-rail-dot[data-lw] > .mb-rail-label { font-family: var(--display); font-size: 13.5px; font-weight: 500; line-height: 1.15; text-align: center; white-space: normal; overflow-wrap: normal; }
+.mo .mo-rail-dot[data-lw][aria-current='step'] > .mb-rail-label { font-weight: 600; }
+.mo .mo-rail-dot[data-lw] > span svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 880px) {
+  .mo .mo-railfill { top: 19px; height: 5px; }
+  .mo .mo-rail-dot[data-lw][data-state] { gap: 4px; }
+  .mo .mo-rail-dot[data-lw][data-state] > .mb-rail-dot { width: 28px; height: 28px; font-size: 14px; }
+  .mo .mo-rail-dot[data-lw] > .mb-rail-label { font-size: 12px; }
+}
+/* landscape (DS §6.1 rule 8): the rail's numbers only; the names stay for screen readers */
+@media (max-height: 499px) {
+  .mo .mo-rail-dot[data-lw] > .mb-rail-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* the step title (kit .mb-title) */
+.mo .mo-scroll .mo-steptitle { margin: 4px 0 10px; font-family: var(--display); font-size: 27px; line-height: 1.2; font-weight: 600; }
+@media (max-width: 880px) {
+  .mo .mo-scroll .mo-steptitle { margin: 2px 0 6px; font-size: 22px; }
+}
+/* the pinned foot on a desktop (kit .mb-foot): Hint, then the step's one main action */
+.mo .mo-pinfoot:empty { display: none; }
+.mo .mo-pinfoot > .mo-piece { margin: 0; }
+.mo .mo-pinfoot > .mo-piece:last-child { flex: 1; min-width: 0; display: flex; }
+.mo .mo-pinfoot > .mo-piece:last-child > .mb-btn { flex: 1; min-width: 0; }
+.mo .mo-pinfoot .mb-btn-quiet svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* the lesson map's panel (DIRECTION §3.4, mock screen 1): a grape head with "Lessons" and the lede, the ladder, and a
+   pinned foot with one quiet link and the target's Start */
+.mo .mo-maphead { position: relative; flex: none; display: block; padding: 18px 18px 16px 24px; }
+.mo .mo-maphead > div { position: relative; }
+.mo .mo-maphead h2 { margin: 0; font-family: var(--display); font-size: 36px; line-height: 1.1; font-weight: 600; color: var(--paper); text-shadow: 0 3px 0 var(--grape-lip); }
+.mo .mo-maphead .mo-lede { margin: 6px 0 0; max-width: 46ch; font-size: 15px; font-weight: 700; color: color-mix(in srgb, var(--paper) 90%, transparent); }
+.mo .mo-panel > .mo-maphead ~ .mo-scroll { padding: 14px 16px 12px; }
+.mo .mo-maprow[data-target] .mo-rowcard { padding-right: 16px; }
+.mo .mo-mapfoot { align-items: stretch; }
+.mo .mo-mapfoot > .mo-start { flex: 1; min-width: 0; min-height: 52px; margin: 0; padding: 4px 16px; white-space: normal; line-height: 1.15; }
+.mo .mo-mapfoot > .mo-link { flex: none; min-height: 52px; margin-bottom: var(--lip); padding: 0 16px; background: var(--paper); color: var(--ink); font-family: var(--display); font-size: 15px; font-weight: 600; box-shadow: 0 var(--lip) 0 var(--paper-lip), inset 0 0 0 1.5px var(--tint-2); }
+.mo .mo-mapfoot > .mo-link:last-child { flex: 1; }
+.mo.fx-still .mo-maphead *, .mo.fx-still .mo-mapfoot, .mo.fx-still .mo-mapfoot * { animation: none !important; transition: none !important; }
+@media (max-width: 880px) {
+  .mo .mo-maphead { padding: 10px 16px 10px 18px; }
+  .mo .mo-maphead h2 { font-size: 26px; text-shadow: 0 2px 0 var(--grape-lip); }
+  .mo .mo-maphead .mo-lede { margin-top: 2px; font-size: 13px; line-height: 1.3; }
+  .mo .mo-mapfoot > .mo-start, .mo .mo-mapfoot > .mo-link { min-height: 48px; }
+}
+@media (max-height: 499px) {
+  .mo .mo-maphead { padding: 6px 14px; }
+  .mo .mo-maphead h2 { font-size: 22px; }
+  .mo .mo-maphead .mo-lede { display: none; }
+}
+/* a desktop's foundations panel (DIRECTION §3.4): the lesson's line on the grape head, Next in the pinned foot */
+.mo .mo-fhead { position: relative; flex: none; display: block; padding: 16px 18px 16px 24px; }
+.mo .mo-fhead > div { position: relative; }
+.mo .mo-fhline { margin: 0; font-family: var(--display); font-size: 26px; line-height: 1.15; font-weight: 600; color: var(--paper); text-shadow: 0 3px 0 var(--grape-lip); }
+.mo .mo-panel > .mo-fhead ~ .mo-scroll { padding: 14px 24px 12px; }
+.mo .mo-ffoot > .mo-fnext { flex: 1; min-width: 0; min-height: 52px; margin: 0; }
+.mo.fx-still .mo-fhead *, .mo.fx-still .mo-ffoot, .mo.fx-still .mo-ffoot * { animation: none !important; transition: none !important; }
+/* the map's picture on the tray (DIRECTION §3.4): its atoms are Lewis's faced balls, 92 px on a desktop (the picture's
+   26-unit atoms in a box up to 850 px wide); once the kit's tray frames the board (.mb-tray3d, R2) the map's own flat
+   tray gives way to it */
+.mo .mo-mp { width: min(92cqw, 150cqh, 850px); }
+.mo:has(.mb-tray3d) .mo-maptray, .mo:has(.mb-tray3d) .mo-maptray-floor { background: none; box-shadow: none; }
+/* a desktop's practice panel (DIRECTION §3.4 Practice): the grape head (the home's title and lede, or a sheet's back
+   link, formula and name), and the open part's Check or the Next in the pinned foot */
+.mo .mo-phead { position: relative; flex: none; display: block; padding: 16px 18px 16px 24px; }
+.mo .mo-phead > div, .mo .mo-phead > .mo-psheet-head { position: relative; }
+.mo .mo-phead h2 { margin: 0; font-family: var(--display); font-size: 36px; line-height: 1.1; font-weight: 600; color: var(--paper); text-shadow: 0 3px 0 var(--grape-lip); }
+.mo .mo-phead .mo-lede { margin: 6px 0 0; font-size: 15px; font-weight: 700; color: color-mix(in srgb, var(--paper) 90%, transparent); }
+.mo .mo-phead .mo-psheet-head { margin: 0; padding: 0; background: none; box-shadow: none; }
+.mo .mo-phead .mo-psheet-f { color: var(--paper); font-size: 40px; text-shadow: 0 3px 0 var(--grape-lip); }
+.mo .mo-phead .mo-psheet-n { color: color-mix(in srgb, var(--paper) 90%, transparent); }
+.mo .mo-phead .mo-plink { color: var(--paper); }
+.mo .mo-panel > .mo-phead ~ .mo-scroll { padding: 14px 24px 12px; }
+.mo .mo-pfootpin > .mb-btn { flex: 1; min-width: 0; min-height: 52px; margin: 0; }
+.mo.fx-still .mo-phead *, .mo.fx-still .mo-pfootpin, .mo.fx-still .mo-pfootpin * { animation: none !important; transition: none !important; }
+/* free build while locked (DIRECTION §3.4): H2 waits on the tray, two faced atoms at Lewis size (92 px, phone 56) with
+   one bond stick and a floor shadow; no bob (Sam's answers 2026-12-12, "Atom bob") */
+.mo .mo-freewait { position: relative; display: flex; align-items: center; }
+.mo .mo-freewait .mb-ball { width: 92px; height: 92px; font-size: 34px; }
+.mo .mo-freewait .mb-ball > b { translate: 0 15px; }
+.mo .mo-freewait-stick { width: 44px; height: 10px; margin: 0 -6px; border-radius: 5px; background: var(--grape-deep); box-shadow: 0 0 0 2px var(--ink); }
+.mo .mo-freewait-shadow { position: absolute; left: 6%; right: 6%; bottom: -16px; height: 14px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 16%, transparent); z-index: -1; }
+.mo .mo-freetray[data-kind='locked'] .mo-maptray-floor { place-items: center; }
+.mo.fx-lite .mo-freewait .mb-ball, .mo.fx-still .mo-freewait .mb-ball, .mo.fx-still .mo-freewait .mb-eyes::before, .mo.fx-still .mo-freewait .mb-eyes::after { animation: none; }
+@media (max-width: 880px) {
+  .mo .mo-freewait .mb-ball { width: 56px; height: 56px; font-size: 21px; }
+  .mo .mo-freewait .mb-ball > b { translate: 0 9px; }
+  .mo .mo-freewait-stick { width: 28px; height: 7px; }
+}
+/* landscape (DS §6.1 rule 8): the head is one 44 px row */
+@media (max-height: 499px) {
+  /* the band keeps 8 px at its sides: the row holds the formula, the pair view, the compact rail and the streak in a
+     268 px head at 844x340, and 16 px sides cut the streak's last mark (MS-r2-1; lead, R4 merge 2026-12-12) */
+  .mo .mo-scroll > .mo-head.mb-head { min-height: 44px; padding: 3px 8px; }
+  .mo .mo-scroll > .mo-head.mb-head .mo-formula { font-size: 26px; }
+}
+/* the ready check on a desktop (DIRECTION §3.4): the atom and its boxes at twice their size, in the floor's middle */
+@media (min-width: 881px) and (min-height: 700px) {
+  .mo .mo-fstage.mo-fl0 { justify-content: center; }
+  .mo .mo-fl0 > .mo-fatomrow { zoom: 2; }
+}
+/* free build's locked tab on a desktop: the tab's name on the grape head, "Go to Lesson 3" in the pinned foot */
+.mo .mo-flockhead { position: relative; flex: none; display: block; padding: 16px 18px 16px 24px; }
+.mo .mo-flockhead > div { position: relative; }
+.mo .mo-flockhead h2 { margin: 0; font-family: var(--display); font-size: 36px; line-height: 1.1; font-weight: 600; color: var(--paper); text-shadow: 0 3px 0 var(--grape-lip); }
+.mo .mo-flockfoot > .mo-piece { flex: 1; display: flex; margin: 0; }
+.mo .mo-flockfoot .mb-btn { flex: 1; min-height: 52px; }
+.mo.fx-still .mo-flockhead *, .mo.fx-still .mo-flockfoot * { animation: none !important; transition: none !important; }
+/* the Practice tab's home and picker (DIRECTION §3.4): a molecule stands on the tray, as free build's waiting H2 */
+.mo .mo-pwait { position: relative; display: flex; align-items: center; }
+.mo .mo-pwait .mb-ball { width: 92px; height: 92px; font-size: 34px; }
+.mo .mo-pwait .mb-ball > b { translate: 0 15px; }
+.mo .mo-pwait-sticks { display: grid; gap: 6px; margin: 0 -6px; }
+.mo .mo-pwait-sticks i { display: block; width: 44px; height: 8px; border-radius: 4px; background: var(--grape-deep); box-shadow: 0 0 0 2px var(--ink); }
+.mo .mo-pwait-gap { width: 60px; }
+.mo .mo-pwait-shadow { position: absolute; left: 6%; right: 6%; bottom: -16px; height: 14px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 16%, transparent); z-index: -1; }
+.mo.fx-lite .mo-pwait .mb-ball, .mo.fx-still .mo-pwait .mb-ball, .mo.fx-still .mo-pwait .mb-eyes::before, .mo.fx-still .mo-pwait .mb-eyes::after { animation: none; }
+@media (max-width: 880px) {
+  .mo .mo-pwait .mb-ball { width: 56px; height: 56px; font-size: 21px; }
+  .mo .mo-pwait .mb-ball > b { translate: 0 9px; }
+  .mo .mo-pwait-sticks i { width: 28px; height: 6px; }
+  .mo .mo-pwait-gap { width: 36px; }
+}
+/* the screen host is shared (SEAMS.md, lead ruling 2026-12-12): foundations draws in its own element, as tall as the
+   host so its stages keep their full height; the host still scrolls */
+.mo .mo-fhost { height: 100%; }
+/* the atom-view layers in the screen host (SEAMS.md, lead ruling 2026-12-12): with no foundations screen in it, the host
+   is see-through and takes no presses, so the map, practice and free build stand on R2's tray floor */
+.mo .mo-screen:not(:has(> .mo-fhost)) { background: none; overflow: visible; pointer-events: none; }
+.mo .mo-screen > .mo-mapboard { display: block; background: none; padding: 0; z-index: auto; }
+.mo .mo-screen > .mo-mapboard > .mo-maptray { height: 100%; }
+/* H9's board half (DIRECTION.md §4 M8): the done screen shows the lesson's molecules in a row on the tray, not the up-next
+   picture; they drop in from h9Drop, st.cheer apart, and hop in turn from C, st.text apart, so the last hop of five
+   ends at C + 480, before the shot's end at 2400 (a cue waits for the page to rest) */
+.mo .mo-h9row { display: none; }
+.mo[data-mo-view='done'] .mo-mapboard .mo-maptray-floor > * { visibility: hidden; }
+.mo[data-mo-view='done']:not([data-mo-end='h10']) .mo-h9row { position: absolute; inset: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; align-content: center; gap: 28px 44px; padding: 24px; pointer-events: none; }
+.mo .mo-h9-pair { position: relative; display: flex; align-items: center; opacity: 0; }
+.mo .mo-h9row[data-rest] .mo-h9-pair { opacity: 1; }
+.mo .mo-h9row[data-drop] .mo-h9-pair { animation: mo-h9drop var(--t-celebrate) var(--ease-spring) both; animation-delay: calc(var(--h9-drop, var(--mo-h9-drop)) + var(--i, 0) * var(--st-cheer)); }
+.mo .mo-h9row[data-hop] .mo-h9-pair { opacity: 1; animation: mo-h9hop var(--t-pop) var(--ease-spring) both; animation-delay: calc(var(--i, 0) * var(--st-text)); }
+.mo .mo-h9row[data-rest] .mo-h9-pair { animation: none; }
+@keyframes mo-h9drop { from { opacity: 0; transform: translateY(-90px); } to { opacity: 1; transform: none; } }
+@keyframes mo-h9hop { 0% { transform: none; } 45% { transform: translateY(-16px); } 100% { transform: none; } }
+.mo .mo-h9-pair .mb-ball { width: 72px; height: 72px; font-size: 27px; }
+.mo .mo-h9-pair .mb-ball > b { translate: 0 12px; }
+.mo .mo-h9-sticks { display: grid; gap: 5px; margin: 0 -6px; }
+.mo .mo-h9-sticks i { display: block; width: 34px; height: 7px; border-radius: 4px; background: var(--grape-deep); box-shadow: 0 0 0 2px var(--ink); }
+.mo .mo-h9-gap { width: 40px; }
+.mo .mo-h9-shadow { position: absolute; left: 6%; right: 6%; bottom: -14px; height: 12px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 16%, transparent); z-index: -1; }
+.mo.fx-still .mo-h9-pair { animation: none !important; opacity: 1; }
+@media (max-width: 880px) {
+  .mo[data-mo-view='done']:not([data-mo-end='h10']) .mo-h9row { gap: 14px 22px; padding: 10px; }
+  .mo .mo-h9-pair .mb-ball { width: 44px; height: 44px; font-size: 17px; }
+  .mo .mo-h9-pair .mb-ball > b { translate: 0 7px; }
+  .mo .mo-h9-sticks i { width: 22px; height: 5px; }
+  .mo .mo-h9-gap { width: 24px; }
+}
+/* a phone draws the map picture's atoms at Lewis's 56 px (DIRECTION §3.4) about the same centers (the atom's drawn
+   width is --ad of the picture's 240 units), except L14's lineup of ten pairs, which keeps its scale so no two pairs
+   meet */
+@media (max-width: 880px) {
+  .mo .mo-mp:not([data-lesson='L14']) .mo-mp-atom { min-width: 56px; max-width: 56px; translate: calc((var(--ad, 26) * 100cqw / 240 - 56px) / 2) calc((var(--ad, 26) * 100cqw / 240 - 56px) / 2); }
+  .mo .mo-mp:not([data-lesson='L14']) .mo-mp-atom .mb-ball { font-size: 21px; }
+  .mo .mo-mp:not([data-lesson='L14']) .mo-mp-atom .mb-ball > b { translate: 0 9px; }
+}
+/* the phone's grape head (lead ruling 2026-12-12, DIRECTION §3.1 Head): foundations gets one 52 px row at the scroll's
+   top; practice's sheet head and home title keep their place and size on the grape band */
+@media (max-width: 880px) {
+  .mo .mo-fhead-row { position: relative; display: flex; align-items: center; min-height: 52px; margin: -16px -16px 10px; padding: 6px 16px; }
+  .mo .mo-fhead-row .mo-fhline { font-size: 20px; text-shadow: 0 2px 0 var(--grape-lip); }
+  .mo .mo-scroll > .mo-psheet-head { background: linear-gradient(118deg, var(--grape-deep) 34%, var(--grape) 130%); color: var(--paper); }
+  .mo .mo-scroll > .mo-psheet-head .mo-plink, .mo .mo-scroll > .mo-psheet-head .mo-psheet-f { color: var(--paper); }
+  .mo .mo-scroll.mo-practice > h2[data-k='ph'] { display: flex; align-items: center; min-height: 52px; margin: -16px -16px 10px; padding: 6px 16px; background: linear-gradient(118deg, var(--grape-deep) 34%, var(--grape) 130%); color: var(--paper); text-shadow: 0 2px 0 var(--grape-lip); }
+}
+@media (max-height: 499px) {
+  .mo .mo-fhead-row { min-height: 44px; padding-top: 3px; padding-bottom: 3px; }
+  .mo .mo-fhead-row .mo-fhline { font-size: 17px; }
+}
+/* the idle census (at most 40 running animations on a G4.2 board; 39 after R3, Sam's answers 2026-12-12 "Atom bob")
+   and DS §6.3 (only transform and opacity animate): in MO's pinned foot the Hint bulb does not tip (kit mb-tip turns
+   it by rotate) and a Check does not shine at rest, and the current rail stop does not hop (the step title's arrival
+   takes the census's last place: 39 after R3, 40 with it) */
+.mo .mo-pinfoot.mb-foot .mb-btn-quiet:not(:disabled) svg, .mo .mo-pinfoot.mb-foot [data-act='check']:not(:disabled)::after { animation: none; }
+/* ---- end R4 ---- */
 /* ---- R2: the stage and camera (MO rethink; plan/rethink/DIRECTION.md §3.1, §3.2; docs/mo-rethink/SEAMS.md). The page
    sky, the floating top bar (the kit's back pill and tab switch), the Lewis panel card, and the kit tray (.mb-tray3d in
    kit.css, src/kit/tray.ts) around the board and screen hosts inside .mo-cam. R2 places the regions and paints nothing

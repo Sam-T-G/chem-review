@@ -195,8 +195,11 @@ export function createFreePart() {
     const out: string[] = []
     if (!freeOpen(s.solved)) {
       out.push(line('flock', t('w.nav.lock.build'), 'mo-lead'))
-      out.push(piece('flock-go', btn('free-goto', h('w.nav.lock.build.btn'), 'free-goto-l3', 'mb-btn mb-btn-main', ` data-v="${FREE_OPENS}"`)))
-      out.push(piece('ffoot', btn('free-map', h('w.free.back'), 'free-map'), 'mo-footrow'))
+      const go = piece('flock-go', btn('free-goto', h('w.nav.lock.build.btn'), 'free-goto-l3', 'mb-btn mb-btn-main', ` data-v="${FREE_OPENS}"`))
+      const back = piece('ffoot', btn('free-map', h('w.free.back'), 'free-map'), 'mo-footrow')
+      // R4 (DIRECTION §3.4 Free build): a desktop's locked tab has the grape head and "Go to Lesson 3" in the pinned foot
+      if (desktop()) return `<header class="mb-head mo-flockhead"><span class="mb-bubbles mo-hbub" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><h2 class="mo-piece" data-k="ftitle">${h('w.nav.tab.build')}</h2></div></header><div class="mo-scroll mo-free">${out.join('')}${back}</div><div class="mo-pinfoot mb-foot mo-flockfoot">${go}</div>`
+      out.push(go, back)
       return `<div class="mo-scroll mo-free">${out.join('')}</div>`
     }
     const sp = speciesOf(s)
@@ -386,7 +389,12 @@ export function createFreePart() {
     const panel = ctx.regions.panel
     if (st().mode !== 'practice' && panel.style.getPropertyValue('--mo-sticky-h') === stickyH && !panel.querySelector('.mo-head:not(.mo-free-head)')) panel.style.removeProperty('--mo-sticky-h')
     stickyH = ''
-    if (tray) tray.hidden = true
+    if (tray) {
+      tray.hidden = true
+      // R4: out of the screen host, which is hidden again when it holds no layer
+      tray.remove()
+      ctx.hosts.screen.hidden = ctx.hosts.screen.childElementCount === 0
+    }
     // the strip and the desktop tiles are this part's on the tab; the map and the lessons paint their own after it
     if (ctx.painter.last('checks')?.includes('fchip-')) ctx.painter.paint('checks', '')
     if (ctx.painter.last('ledger')?.includes('ftile-')) ctx.painter.paint('ledger', '')
@@ -448,12 +456,26 @@ export function createFreePart() {
       tray = document.createElement('div')
       tray.className = 'mo-freetray'
       tray.setAttribute('aria-hidden', 'true')
-      ctx.root.querySelector('[data-region="board"]')!.appendChild(tray)
     }
-    const show = s.mode === 'build' && !sp && freeOpen(s.solved)
+    // R4 (MO rethink, DIRECTION §3.4 Free build): while the tab is locked, H2 waits on the tray as two faced atoms at
+    // Lewis size (the atom view); open with nothing picked, the 1s diagram's empty levels as before
+    const locked = s.mode === 'build' && !freeOpen(s.solved)
+    const show = locked || (s.mode === 'build' && !sp)
     tray.hidden = !show
-    // the map's mint tray (mo.css .mo-maptray), with the picture faded on its floor
-    if (show && !tray.firstChild) tray.innerHTML = `<div class="mo-maptray"><div class="mo-maptray-floor"><span class="mo-freetray-pic">${miniSvg(miniLayout(diagram('1s'), { width: 220, height: 250, padding: 16 }))}</span></div></div>`
+    // R4 (SEAMS.md, lead ruling 2026-12-12): the tray layer stands in the screen host only while it shows, so it turns
+    // with R2's tray; the host is hidden exactly when it holds no layer
+    const screenHost = ctx.hosts.screen
+    if (show && tray.parentElement !== screenHost) screenHost.append(tray)
+    if (!show && tray.parentElement) tray.remove()
+    screenHost.hidden = screenHost.childElementCount === 0
+    const kind = locked ? 'locked' : 'open'
+    if (show && tray.dataset.kind !== kind) {
+      tray.dataset.kind = kind
+      // the map's mint tray (mo.css .mo-maptray), with the picture faded on its floor
+      tray.innerHTML = locked
+        ? `<div class="mo-maptray"><div class="mo-maptray-floor"><span class="mo-freewait">${ball('H')}<i class="mo-freewait-stick"></i>${ball('H')}<i class="mo-freewait-shadow"></i></span></div></div>`
+        : `<div class="mo-maptray"><div class="mo-maptray-floor"><span class="mo-freetray-pic">${miniSvg(miniLayout(diagram('1s'), { width: 220, height: 250, padding: 16 }))}</span></div></div>`
+    }
   }
 
   // ---------------------------------------------------------------------------------------------

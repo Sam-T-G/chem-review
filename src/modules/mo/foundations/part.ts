@@ -17,7 +17,7 @@ import { createExtras } from './extras'
 import { createItems } from './items'
 import { centerOf, commitFeel, haloOf, roundOf, type CueSpec, type Env, type Stage, type Ui } from './env'
 import { createL0 } from './l0'
-import { f24FillHtml, f25FillHtml, isCount, panelHtml } from './panel'
+import { f24FillHtml, f25FillHtml, frameFound, isCount, panelHtml } from './panel'
 import { belowCue, firstShown, fitIn, focusOn, holdOff, holdOn, holdWhile, lastPressed, pinFoot, unpinFoot, releaseRight, rightMoment, scrollerOf, trackPress } from './right'
 import { foundPick, runFilm } from './shot'
 import { createWaves } from './waves'
@@ -41,7 +41,17 @@ function screenDue(ctx: PartCtx, s: State): string | null {
 
 function createFound(ctx: PartCtx): Found {
   const a = ctx.actions
-  const host = ctx.host!
+  // R4 (MO rethink, SEAMS.md, lead ruling 2026-12-12): the screen host is shared with the map, practice and free
+  // build's atom-view layers, so foundations draws into its own element and puts it in the host only while a screen is
+  // open; the host is hidden exactly when it holds no layer (syncScreenHost)
+  const screenHost = ctx.host!
+  const host = document.createElement('div')
+  host.className = 'mo-fhost'
+  const mountHost = (on: boolean) => {
+    if (on && host.parentElement !== screenHost) screenHost.prepend(host)
+    if (!on) host.remove()
+    screenHost.hidden = screenHost.childElementCount === 0
+  }
   const ui: Ui = { shown: new Set(), cards: new Set(), busy: false, tried: new Set(), openedAt: performance.now(), picked: null }
   const phone = () => !window.matchMedia('(min-width: 881px)').matches
   const tier = () => ctx.motion.fx().tier
@@ -90,7 +100,7 @@ function createFound(ctx: PartCtx): Found {
     // every element counts, absolutely placed ones too ("See it in 3D" hangs under the p pair), so nothing of the stage
     // spills over the panel (PM check: F1-P3 c's chip covered a pill)
     const bottom = Math.max(top, ...[...stage.querySelectorAll<HTMLElement>('*')].map((c) => c.getBoundingClientRect().bottom))
-    const want = Math.ceil(bottom - top + 20 + host.scrollTop)
+    const want = Math.ceil(bottom - top + 20 + screenHost.scrollTop)
     const max = window.innerHeight - FIT.topBar - FIT.panelMin
     root.style.setProperty('--mo-fscreen-h', `${Math.max(FIT.boardMin, Math.min(max, want))}px`)
   }
@@ -102,7 +112,8 @@ function createFound(ctx: PartCtx): Found {
     // it out, so at 844x340 H3's end frames had no dock until the board redrew. It goes back where it was.
     const dock = ctx.regions.dock
     const dockInPanel = dock.parentElement === ctx.regions.panel
-    ctx.painter.paint('panel', s.screen ? panelHtml(env, s) : a.f24Fill(s) ? f24FillHtml(env, s) : f25FillHtml(env, s), swap)
+    // R4: a desktop's panel in the Lewis frame (frameFound)
+    ctx.painter.paint('panel', frameFound(env, s, s.screen ? panelHtml(env, s) : a.f24Fill(s) ? f24FillHtml(env, s) : f25FillHtml(env, s), !phone()), swap)
     if (dockInPanel && dock.parentElement !== ctx.regions.panel) ctx.regions.panel.prepend(dock)
     // a reveal can add to the stage ("See it in 3D"): the phone screen's height follows once no film runs (PM check:
     // F1-P3 c's chip hung over the panel)
@@ -222,7 +233,7 @@ function createFound(ctx: PartCtx): Found {
     userScrolled = false
     ui.openedAt = performance.now()
     shownScreen = s.screen
-    host.hidden = !s.screen
+    mountHost(!!s.screen)
     if (!s.screen) return
     stage = stages.find((x) => x.screens.includes(s.screen!)) ?? null
     stage?.build(host, s)
@@ -458,7 +469,7 @@ function createFound(ctx: PartCtx): Found {
       pvFor = s.entry
       pvEl = document.createElement('div')
       pvEl.className = 'mo-fpvboard'
-      ;(host.parentElement ?? ctx.root).append(pvEl)
+      ;(screenHost.parentElement ?? ctx.root).append(pvEl)
       const sp = parseMoKey(s.species!)
       const el = sp.ok ? sp.s.atoms[0] : 'H'
       pv = createPairView(pvEl, { atoms: [el, el], look: phone() ? PAIR_LOOK.phone : PAIR_LOOK.desktop, tier, fx: ctx.fx })
@@ -527,8 +538,8 @@ function createFound(ctx: PartCtx): Found {
   })
   // the screen never sits scrolled sideways: a film or a drag that reaches past its sides scrolls it back (PM check:
   // after H2 on the Waves tab at 390 the screen sat 78 px to the left, cutting off the row names)
-  host.addEventListener('scroll', () => {
-    if (host.scrollLeft !== 0) host.scrollLeft = 0
+  screenHost.addEventListener('scroll', () => {
+    if (screenHost.scrollLeft !== 0) screenHost.scrollLeft = 0
   }, { signal: ctx.signal, passive: true })
   ctx.regions.panel.addEventListener('click', onPanelClick, { signal: ctx.signal })
   document.addEventListener('keydown', onKey, { signal: ctx.signal })

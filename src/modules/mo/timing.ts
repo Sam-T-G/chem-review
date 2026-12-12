@@ -239,6 +239,10 @@ export const TIMING = {
   /** M8: H9's A runs 0 to 320 while the last streak mark fills; the pivot back to the atom view starts after it. */
   h9Wait: t(320, 'DIRECTION.md §4 M8: A 0 to 320, pivot 320 to 1570'),
   // ---- end R2
+  // ---- R4 (MO rethink, H9's board half)
+  /** M8: the lesson's molecules drop onto the tray from this time in H9 (st.cheer apart); they hop at C. */
+  h9Drop: t(900, 'DIRECTION.md §4 M8: drops from 900, 90 ms apart'),
+  // ---- end R4
 } as const satisfies Record<string, Timing>
 
 export type TimingName = keyof typeof TIMING

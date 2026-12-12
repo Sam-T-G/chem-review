@@ -483,3 +483,26 @@ function cardHtml(lines: string[]): string {
 }
 
 export type { Ask }
+
+// ---- R4 (MO rethink, DIRECTION §3.1 Head and Pinned foot, §3.4): a desktop's foundations panel in the Lewis frame: a
+// grape head with the lesson's line, the scroll, and a pinned foot that holds the screen's Next (one main action)
+const FNEXT = /<button type="button" class="mo-piece mb-btn mb-btn-main mo-fnext"[^>]*>[\s\S]*?<\/button>/
+const BUBBLES = '<span class="mb-bubbles mo-hbub" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
+/** The lesson's line for the head: "Ready check", "Lesson 1 · In phase or out of phase", "Extra 1 · ..." or the tab. */
+function headLine(env: Env, s: State): string {
+  const w = env.ctx.words
+  const id = s.lesson
+  if (!id) return w.html('w.nav.tab.waves')
+  if (id === 'L0') return w.html('w.nav.lesson.line.ready')
+  const n = Number(id.slice(1))
+  return id.startsWith('X') ? w.html('w.xm.line', { k: n, title: w.lessonTitle(id) }) : w.html('w.nav.lesson.line', { N: n, title: w.lessonTitle(id) })
+}
+export function frameFound(env: Env, s: State, html: string, desk: boolean): string {
+  // a phone (lead ruling 2026-12-12, DIRECTION §3.1 Head): the head is one grape row at the scroll's top, Next stays
+  // where the phone pins it
+  if (!desk) return html.replace(/^(<div class="mo-scroll[^>]*>)/, `$1<header class="mb-head mo-fhead mo-fhead-row">${BUBBLES}<div><p class="mo-fhline">${headLine(env, s)}</p></div></header>`)
+  let next = ''
+  const body = html.replace(FNEXT, (m) => ((next = m), ''))
+  return `<header class="mb-head mo-fhead">${BUBBLES}<div><p class="mo-fhline">${headLine(env, s)}</p></div></header>${body}<div class="mo-pinfoot mb-foot mo-ffoot">${next}</div>`
+}
+// ---- end R4
