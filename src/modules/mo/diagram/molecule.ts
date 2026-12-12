@@ -59,12 +59,17 @@ type Pose = { left: { x: number; y: number }; right: { x: number; y: number } }
 export function createMolecule(ctx: PartCtx, o: Opts): MoleculeApi {
   const root = ctx.root
   const still = () => o.tier() === 'still'
+  // R3 fix (order-independent handover, lead round 4): the inline style is always the state's pose (`pose`, written on
+  // every store change and every camera change), and a film is only a set of animations laid over it that end on that
+  // same pose. So whatever frame the bond, the magnet or a camera change lands on, the atoms come to rest where
+  // moleculeOf(state) and the camera put them, and a redraw changes nothing (M-0035).
   let last: { key: string | null; mol: Molecule } = { key: null, mol: APART }
-  /** A film or a wait that owns the atoms now; `nodes` are the atom elements it moves. */
-  let running: { cancel: () => void; settle: () => void; nodes: readonly HTMLElement[]; camera: boolean } | null = null
+  /** The animations of the film running now, by kind; a new film of a kind takes over from any older one. */
+  const films = new Map<'camera' | 'bond' | 'magnet' | 'hold', Animation[]>()
   let waitRaf = 0
   let floorFor: string | null = null
-  let atomView = false
+  /** The M3 ride keeps the diagram hidden until 70% of the pivot (M4 draws it in then). */
+  let hideTimer = 0
 
   const atomsOf = (): HTMLElement[] => [...(o.stage()?.querySelectorAll<HTMLElement>('.mo-atomtag') ?? [])]
   const boxOf = (e: HTMLElement) => ({ x: parseFloat(e.style.left), y: parseFloat(e.style.top), d: parseFloat(e.style.width) })
@@ -72,6 +77,7 @@ export function createMolecule(ctx: PartCtx, o: Opts): MoleculeApi {
     const b = boxOf(e)
     return { x: b.x + b.d / 2, y: b.y + b.d / 2 }
   }
+  const atomView = () => root.dataset.moCamera === 'atom'
 
   /** Where the two atoms' centers stand once bonded: the top band's middle, a bond apart (DIRECTION §3.3). */
   function bandPose(l: MoLayout, d: number): Pose {
@@ -91,6 +97,7 @@ export function createMolecule(ctx: PartCtx, o: Opts): MoleculeApi {
     const h = homeOf(e)
     return `translate(${r2(to.x - h.x + dx)}px, ${r2(to.y - h.y)}px)${scale !== 1 ? ` scale(${scale})` : ''}`
   }
+  const HOME = 'translate(0px, 0px)'
 
   // ---- the molecule's own parts: the sticks and the magnet, in one box in the layer over the SVG
   function partsEl(): HTMLElement | null {
@@ -105,7 +112,8 @@ export function createMolecule(ctx: PartCtx, o: Opts): MoleculeApi {
     }
     return el
   }
-  function drawParts(l: MoLayout, d: number, mol: Molecule, sticksOn: boolean, magOn: boolean): { sticks: HTMLElement[]; mag: HTMLElement | null } {
+  /** The sticks and the magnet for a molecule, drawn only when they change, so a film running on them goes on. */
+  function drawParts(l: MoLayout, d: number, mol: Molecule): { sticks: HTMLElement[]; mag: HTMLElement | null } {
     const el = partsEl()
     if (!el) return { sticks: [], mag: null }
     const p = bandPose(l, d)
@@ -118,108 +126,146 @@ export function createMolecule(ctx: PartCtx, o: Opts): MoleculeApi {
     const lean = mol.magnet === 'paramagnetic' ? motion.px.leanMagnet : 0
     const magH = MOL.mag * d
     const magX = p.right.x + d / 2 + MOL.magGap
-    el.innerHTML =
+    const html =
       Array.from({ length: n }, (_, i) => `<i class="mo-mol-stick${half && i === n - 1 ? ' is-half' : ''}" style="left:${r2(l.center - w / 2 + lean)}px;top:${r2(top + i * (th + gap))}px;width:${r2(w)}px;height:${th}px"></i>`).join('') +
       (mol.magnet ? `<span class="mo-mol-mag" data-mag="${mol.magnet}" style="left:${r2(magX)}px;top:${r2(p.left.y - magH / 2)}px;width:${r2(magH * 0.94)}px;height:${r2(magH)}px">${MAGNET}</span>` : '')
-    const sticks = [...el.querySelectorAll<HTMLElement>('.mo-mol-stick')]
-    for (const s of sticks) s.style.opacity = sticksOn ? '' : '0'
-    const mag = el.querySelector<HTMLElement>('.mo-mol-mag')
-    if (mag) mag.style.opacity = magOn ? '' : '0'
+    if (el.dataset.html !== html) {
+      el.innerHTML = html
+      el.dataset.html = html
+    }
     el.dataset.state = mol.bonded ? 'bonded' : 'apart'
-    return { sticks, mag }
+    return { sticks: [...el.querySelectorAll<HTMLElement>('.mo-mol-stick')], mag: el.querySelector<HTMLElement>('.mo-mol-mag') }
   }
 
-  /** The state's pose, written at once: bonded in the top band (with the magnet's lean), or home at the columns
-   *  (on the floor's middle while the camera is in the atom view). */
+  /** The pose an atom rests in for a molecule and the camera: bonded in the top band (with the magnet's lean), on the
+   *  floor's middle in the atom view, else home at its column (no transform). */
+  function restOf(l: MoLayout, a: HTMLElement, i: number, mol: Molecule): string {
+    const d = boxOf(a).d
+    if (mol.bonded) {
+      const p = bandPose(l, d)
+      return shift(a, i === 0 ? p.left : p.right, 1, mol.magnet === 'paramagnetic' ? motion.px.leanMagnet : 0)
+    }
+    if (atomView()) {
+      const p = floorPose(l, d)
+      return shift(a, i === 0 ? p.left : p.right, MOL.floorScale)
+    }
+    return ''
+  }
+
+  /** The state's pose, written at once. Films never write the inline style; they only lay animations over it. */
   function pose(mol: Molecule) {
     const l = o.layout()
     const atoms = atomsOf()
     if (!l || atoms.length !== 2) {
       partsEl()?.replaceChildren()
+      const el = partsEl()
+      if (el) delete el.dataset.html
       return
     }
-    const d = boxOf(atoms[0]!).d
-    drawParts(l, d, mol, true, true)
-    const lean = mol.magnet === 'paramagnetic' ? motion.px.leanMagnet : 0
-    const p = mol.bonded ? bandPose(l, d) : atomView ? floorPose(l, d) : null
+    drawParts(l, boxOf(atoms[0]!).d, mol)
     atoms.forEach((a, i) => {
       a.classList.toggle('is-bonded', mol.bonded)
-      a.style.transform = p ? shift(a, i === 0 ? p.left : p.right, !mol.bonded && atomView ? MOL.floorScale : 1, lean) : ''
+      a.style.transform = restOf(l, a, i, mol)
     })
-    o.stage()?.classList.toggle('is-atomview', atomView && !mol.bonded)
+    o.stage()?.classList.toggle('is-atomview', !mol.bonded && (atomView() || hideTimer !== 0))
   }
 
-  // ---- films
+  // ---- films: animations over the resting pose. Each film is one animation per element, its keyframes spanning
+  // the whole film, so no two animations of one film fight over an element.
 
-  /** One animation the film owns; Still never gets here. */
-  const anims: Animation[] = []
-  const run = (el: Element, kf: Keyframe[], opts: KeyframeAnimationOptions) => {
-    const a = el.animate(kf, { fill: 'both', ...opts })
-    anims.push(a)
-    return a
+  /** The pose an element shows now (its running animation's frame included), as a transform for a first keyframe. */
+  const shownOf = (e: HTMLElement) => {
+    const t = getComputedStyle(e).transform
+    return t && t !== 'none' ? t : HOME
   }
-  function own(nodes: HTMLElement[], end: () => void, total: number, camera = false) {
+  function stopFilm(kind: 'camera' | 'bond' | 'magnet' | 'hold') {
+    for (const a of films.get(kind) ?? []) a.cancel()
+    films.delete(kind)
+  }
+  function stopAll() {
+    for (const k of [...films.keys()]) stopFilm(k)
+  }
+  /** Starts a film of a kind: its animations, counted on the board's busy() until every one finishes or is cancelled. */
+  function startFilm(kind: 'camera' | 'bond' | 'magnet' | 'hold', list: Animation[]) {
+    films.set(kind, list)
     o.film(1)
-    let done = false
-    const finish = (apply: boolean) => {
-      if (done) return
-      done = true
-      window.clearTimeout(timer)
-      for (const a of anims.splice(0)) a.cancel()
-      running = null
+    void Promise.allSettled(list.map((a) => a.finished)).then(() => {
+      if (films.get(kind) === list) films.delete(kind)
       o.film(-1)
-      if (apply) end()
+    })
+  }
+  const anim = (el: Element, kf: Keyframe[], duration: number, delay = 0) => el.animate(kf, { duration: Math.max(1, duration), delay, fill: 'backwards' })
+
+  /** Keeps every atom, stick and the magnet where it shows now while a new bond or magnet waits for its shot. */
+  function hold(ms: number, partsHidden: 'sticks' | 'mag') {
+    stopFilm('hold')
+    const list: Animation[] = []
+    for (const a of atomsOf()) {
+      const now = shownOf(a)
+      list.push(anim(a, [{ transform: now }, { transform: now }], ms))
     }
-    const timer = window.setTimeout(() => finish(true), Math.max(0, total) + 30)
-    running = { cancel: () => finish(false), settle: () => finish(true), nodes, camera }
-    return finish
+    const el = partsEl()
+    const parts = partsHidden === 'sticks' ? [...(el?.querySelectorAll('.mo-mol-stick') ?? [])] : [...(el?.querySelectorAll('.mo-mol-mag') ?? [])]
+    for (const p of parts) list.push(anim(p, [{ opacity: 0 }, { opacity: 0 }], ms))
+    startFilm('hold', list)
   }
 
   /** M6, the board half (DIRECTION.md §4 M6, SEAMS.md): A the atoms lean px.leanBond toward each other; B they ride
-   *  from their columns to the top band's middle (B to B + 400 on ease.move, or less where the row's sticks start
+   *  from where they stand to the top band's middle (B to B + 400 on ease.move, or less where the row's sticks start
    *  sooner); the sticks grow from their centers, 220 ms each (timing grow), 70 ms apart (bondStickStep), ending at
-   *  C; C both hop and the sparks fly. A short plays B and C only. The beats are the row's, from the director. */
+   *  C; C both hop (st.cheer apart) and the sparks fly. A short plays B and C only. The beats are the row's, from the
+   *  director. Every keyframe track ends on the resting pose `pose` wrote. */
   function bondFilm(st: ShotStamp, mol: Molecule) {
     const l = o.layout()
     const atoms = atomsOf()
     const pick = { play: st.name.split('.')[0]!, part: st.name.includes('.') ? st.name.split('.')[1]! : null, version: st.version, cuts: st.cuts }
-    const n = sticksFor(mol.bondOrder).whole + (sticksFor(mol.bondOrder).half ? 1 : 0)
+    const sk = sticksFor(mol.bondOrder)
+    const n = sk.whole + (sk.half ? 1 : 0)
     const b = ctx.shots.beats(pick, st.name === 'H-BOND' && st.version === 'full' ? String(Math.min(3, Math.ceil(mol.bondOrder))) : undefined)
-    if (!l || atoms.length !== 2 || !b) return pose(mol)
+    if (!l || atoms.length !== 2 || !b) return
     const d = boxOf(atoms[0]!).d
-    const at = performance.now() - st.startedAt
-    const t = (beat: number) => Math.max(0, beat - at)
+    const at = Math.max(0, performance.now() - st.startedAt)
     const grow = ms('grow')
     const step = ms('bondStickStep')
     const sticksFrom = Math.max(b.B, b.C - (grow + step * (n - 1)))
     const rideFrom = sticksFrom - b.B >= T.quick || st.version === 'short' ? b.B : b.A
     const rideTo = Math.min(rideFrom + T.enter, sticksFrom)
+    const total = b.C + motion.st.cheer + T.pop
+    const off = (t: number) => Math.min(1, Math.max(0, t / total))
     const p = bandPose(l, d)
-    const { sticks } = drawParts(l, d, { ...mol, magnet: '' }, true, false)
-    const finish = own(atoms, () => pose(mol), t(b.D))
-    const lean = motion.px.leanBond
+    const { sticks } = drawParts(l, d, mol)
+    const list: Animation[] = []
     atoms.forEach((a, i) => {
-      a.classList.add('is-bonded')
+      const from = shownOf(a)
+      const rest = a.style.transform || HOME
       const sign = i === 0 ? 1 : -1
-      const home = 'translate(0px, 0px)'
-      const leaned = `translate(${sign * lean}px, 0px)`
+      const lean = st.version === 'full' && rideFrom > b.A ? `${from} translateX(${sign * motion.px.leanBond}px)` : from
       const to = shift(a, i === 0 ? p.left : p.right)
-      const frames: Keyframe[] = st.version === 'full' && rideFrom > b.A ? [{ transform: home }, { transform: leaned }] : [{ transform: home }, { transform: home }]
-      // later animations win while they run: the lean holds from A, the ride from its start on, the hop only during C
-      run(a, frames, { duration: Math.max(1, rideFrom - b.A), delay: t(b.A), easing: EASE.ease, fill: 'both' })
-      run(a, [{ transform: rideFrom > b.A && st.version === 'full' ? leaned : home }, { transform: to }], { duration: Math.max(1, rideTo - rideFrom), delay: t(rideFrom), easing: EASE.move, fill: 'forwards' })
-      // C: the hop (px.hop on the spring), 90 ms apart as the pair view's hop (st.cheer)
-      run(a, [{ transform: to }, { transform: `${to} translateY(${-motion.px.hop}px)`, offset: 0.4 }, { transform: to }], { duration: T.pop, delay: t(b.C) + i * motion.st.cheer, easing: EASE.spring, fill: 'none' })
+      const hopAt = b.C + i * motion.st.cheer
+      const kf: Keyframe[] = [
+        { offset: 0, transform: from, easing: EASE.ease },
+        { offset: off(rideFrom), transform: lean, easing: EASE.move },
+        { offset: off(rideTo), transform: to },
+        { offset: off(hopAt), transform: to, easing: EASE.spring },
+        { offset: off(hopAt + T.pop * 0.4), transform: `${to} translateY(${-motion.px.hop}px)`, easing: EASE.spring },
+        { offset: 1, transform: rest },
+      ]
+      a.classList.add('is-bonded')
+      list.push(a.animate(kf, { duration: total, delay: -at }))
     })
     sticks.forEach((s, i) => {
-      s.style.opacity = ''
-      run(s, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: grow, delay: t(sticksFrom + i * step), easing: EASE.ease })
+      const t0 = sticksFrom + i * step
+      list.push(s.animate([{ offset: 0, transform: 'scaleX(0)' }, { offset: off(t0), transform: 'scaleX(0)', easing: EASE.ease }, { offset: off(t0 + grow), transform: 'scaleX(1)' }, { offset: 1, transform: 'scaleX(1)' }], { duration: total, delay: -at }))
     })
+    stopFilm('hold')
+    stopFilm('camera')
+    startFilm('bond', list)
+    followShot(st, list)
+    const atC = Math.max(0, b.C - at)
     window.setTimeout(() => {
-      if (running?.nodes !== atoms) return
+      if (films.get('bond') !== list) return
       burst(p, st)
-    }, t(b.C))
-    void finish
+    }, atC)
   }
 
   /** H7's magnet on the board (board-and-sim.md §9.2, as the head plays it in ui/panel.ts): from G5.2's payoff +
@@ -230,31 +276,58 @@ export function createMolecule(ctx: PartCtx, o: Opts): MoleculeApi {
     const l = o.layout()
     const atoms = atomsOf()
     const b = ctx.shots.beats({ play: 'H7', part: 'magnet', version: st.version, cuts: st.cuts })
-    if (!l || atoms.length !== 2 || !b) return pose(mol)
-    const d = boxOf(atoms[0]!).d
-    const at = performance.now() - st.startedAt
-    const wait = ms('magnetAfter')
-    const B = Math.max(0, wait + b.B - at)
-    const C = Math.max(0, wait + b.C - at)
-    const para = mol.magnet === 'paramagnetic'
-    // the end pose first (the magnet and the lean are the state's), then each part runs in from its start
-    pose(mol)
-    const { mag, sticks } = { mag: partsEl()?.querySelector<HTMLElement>('.mo-mol-mag') ?? null, sticks: [...(partsEl()?.querySelectorAll<HTMLElement>('.mo-mol-stick') ?? [])] }
+    if (!l || atoms.length !== 2 || !b) return
+    const el = partsEl()
+    const mag = el?.querySelector<HTMLElement>('.mo-mol-mag')
     if (!mag) return
+    const at = Math.max(0, performance.now() - st.startedAt)
+    const wait = ms('magnetAfter')
+    const B = wait + b.B
+    const C = wait + b.C
+    const para = mol.magnet === 'paramagnetic'
     const lean = springFrames(motion.spring.soft)
-    const finish = own(atoms, () => pose(mol), C + Math.max(lean.ms, T.fade))
-    run(mag, [{ transform: 'translateX(24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: Math.max(1, b.C - b.B), delay: B, easing: EASE.ease })
+    const total = C + Math.max(lean.ms, T.fade)
+    const off = (t: number) => Math.min(1, Math.max(0, t / total))
+    const list: Animation[] = []
+    const restOp = para ? 1 : 0.45
+    list.push(mag.animate([{ offset: 0, transform: 'translateX(24px)', opacity: 0 }, { offset: off(B), transform: 'translateX(24px)', opacity: 0, easing: EASE.ease }, { offset: off(C), transform: 'none', opacity: 1 }, { offset: off(C + T.fade), transform: 'none', opacity: restOp }, { offset: 1, transform: 'none', opacity: restOp }], { duration: total, delay: -at }))
     if (para) {
-      const p = bandPose(l, d)
-      atoms.forEach((a, i) => {
-        const to = (k: number) => shift(a, i === 0 ? p.left : p.right, 1, motion.px.leanMagnet * k)
-        run(a, lean.frames.map((f) => ({ offset: f.offset, transform: to(f.p) })), { duration: lean.ms, delay: C })
-      })
-      for (const s of sticks) run(s, lean.frames.map((f) => ({ offset: f.offset, transform: `translateX(${r2(motion.px.leanMagnet * (f.p - 1))}px)` })), { duration: lean.ms, delay: C })
       const arcs = mag.querySelector('.mo-mol-arcs')
-      if (arcs) run(arcs, [{ opacity: 0 }, { opacity: 0.6 }], { duration: T.fade, delay: C, easing: EASE.ease })
-    } else run(mag, [{ opacity: 1 }, { opacity: 0.45 }], { duration: T.fade, delay: C, easing: EASE.ease, fill: 'forwards' })
-    void finish
+      if (arcs) list.push(arcs.animate([{ offset: 0, opacity: 0 }, { offset: off(C), opacity: 0, easing: EASE.ease }, { offset: off(C + T.fade), opacity: 0.6 }, { offset: 1, opacity: 0.6 }], { duration: total, delay: -at }))
+      const k = (t: number) => {
+        // the soft spring's progress t ms after C (0 before C)
+        if (t <= C) return 0
+        const f = lean.frames.find((x) => x.offset * lean.ms >= t - C)
+        return f ? f.p : 1
+      }
+      const times = [0, C, ...lean.frames.map((f) => C + f.offset * lean.ms), total]
+      atoms.forEach((a, i) => {
+        const p = bandPose(l, boxOf(a).d)
+        list.push(a.animate(times.map((t) => ({ offset: off(t), transform: shift(a, i === 0 ? p.left : p.right, 1, motion.px.leanMagnet * k(t)) })), { duration: total, delay: -at }))
+      })
+      for (const s of el?.querySelectorAll<HTMLElement>('.mo-mol-stick') ?? []) list.push(s.animate(times.map((t) => ({ offset: off(t), transform: `translateX(${r2(motion.px.leanMagnet * (k(t) - 1))}px)` })), { duration: total, delay: -at }))
+    }
+    stopFilm('hold')
+    startFilm('magnet', list)
+    // the magnet's film runs past its shot's clock (payoff + magnetAfter, as the head's does), so only a skip or the
+    // next shot ends it early
+    followShot(st, list, false)
+  }
+
+  /** A film follows its shot: when the shot ends early (a skip, or the next shot starting, which ends this one at
+   *  its end, kit/shot.ts), the film jumps to its end too, so nothing of it runs once its shot is over (R4 merge:
+   *  the species-open pivot started as the next shot ended H-BOND early, and the bond film ran on at rest). */
+  function followShot(st: ShotStamp, list: Animation[], endsWithShot = true) {
+    const look = () => {
+      if (list.every((a) => a.playState === 'finished' || a.playState === 'idle')) return
+      const now = ctx.shots.stamp()
+      if (!now || now.startedAt !== st.startedAt || now.skipped || (endsWithShot && now.done)) {
+        for (const a of list) if (a.playState !== 'idle') a.finish()
+        return
+      }
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
   }
 
   function burst(p: Pose, st: ShotStamp) {
@@ -269,21 +342,23 @@ export function createMolecule(ctx: PartCtx, o: Opts): MoleculeApi {
     o.sparks.burst(x, y, sparkCount(6, st.cuts === 'lite' ? 'lite' : o.tier()))
   }
 
-  /** A new bond or magnet: hold the atoms where they were until the panel's shot shows on the director, then play
-   *  its board half; a shot that does not come (Still's end frame, a handed-over answer) gives the end pose. */
+  /** A new bond or magnet: the pose is the state's at once, held where it showed until the panel's shot shows on the
+   *  director, then its board half plays over it; a shot that does not come (Still's end frame, a handed-over answer)
+   *  lets the hold end on the state's pose. */
   function waitFor(names: readonly string[], since: number, mol: Molecule, play: (st: ShotStamp, mol: Molecule) => void) {
     cancelAnimationFrame(waitRaf)
+    waitRaf = 0
     const look = () => {
       waitRaf = 0
       const st = ctx.shots.stamp()
       const fresh = st && names.includes(st.name) && st.startedAt >= since - 100
       if (fresh && st.version !== 'end' && !st.done && !still()) {
-        running?.cancel()
-        play(st, mol)
+        const now = molNow()
+        play(st, now.bonded ? now : mol)
         return
       }
-      if (fresh || performance.now() - since > waitForShot() || still()) {
-        pose(mol)
+      if (fresh || performance.now() - since > waitForShot()) {
+        stopFilm('hold')
         return
       }
       waitRaf = requestAnimationFrame(look)
@@ -292,99 +367,80 @@ export function createMolecule(ctx: PartCtx, o: Opts): MoleculeApi {
   }
 
   // ---- the camera (SEAMS.md): R2 writes data-mo-camera and data-mo-pivot on the root; nothing here runs without them
-
+  let camWas: string | undefined = root.dataset.moCamera
   function cameraChanged() {
     const cam = root.dataset.moCamera
+    const was = camWas
+    camWas = cam
     const pivot = root.dataset.moPivot === 'on'
     const l = o.layout()
     const atoms = atomsOf()
     const s = ctx.store.getState()
     const mol = molOf(s)
-    if (cam === undefined) {
-      if (atomView) {
-        atomView = false
-        pose(mol)
-      }
-      return
-    }
-    // a bond or magnet film owns the atoms until its end, which poses them from the state
-    if (running && !running.camera) {
-      atomView = cam === 'atom'
-      return
-    }
-    if (cam === 'atom' && !atomView) {
-      atomView = true
-      running?.cancel()
-      pose(mol)
+    if (cam === was) return
+    // the shown frames before the pose changes, for a film from where the atoms are
+    const from = atoms.map((a) => shownOf(a))
+    pose(mol)
+    // a bond or magnet film, or a wait for one, owns the atoms: the camera changes only their resting pose
+    if (mol.bonded || films.has('bond') || films.has('magnet') || films.has('hold') || still() || !l || atoms.length !== 2) return
+    if (cam === 'atom') {
       // M2: a new molecule's atoms drop onto the floor and squash (spring.bouncy, st.cheer apart)
-      if (l && atoms.length === 2 && !mol.bonded && floorFor !== s.species && !still()) {
-        floorFor = s.species
-        const sp = springFrames(motion.spring.bouncy)
-        const finish = own(atoms, () => pose(molNow()), sp.ms + motion.st.cheer, true)
-        atoms.forEach((a, i) => {
-          const end = a.style.transform
-          run(a, sp.frames.map((f) => ({ offset: f.offset, transform: `${end} translateY(${r2(-MOL.dropFrom * (1 - f.p))}px) scale(${r2(1 + 0.18 * Math.max(0, f.p - 1) * 4)}, ${r2(1 - 0.18 * Math.max(0, f.p - 1) * 4)})` })), { duration: sp.ms, delay: i * motion.st.cheer })
-        })
-        void finish
-      }
+      if (floorFor === s.species) return
+      floorFor = s.species
+      stopFilm('camera')
+      const sp = springFrames(motion.spring.bouncy)
+      const list = atoms.map((a, i) => {
+        const end = a.style.transform || HOME
+        return a.animate(
+          sp.frames.map((f) => ({ offset: f.offset, transform: `${end} translateY(${r2(-MOL.dropFrom * (1 - f.p))}px) scale(${r2(1 + 0.18 * Math.max(0, f.p - 1) * 4)}, ${r2(1 - 0.18 * Math.max(0, f.p - 1) * 4)})` })),
+          { duration: sp.ms, delay: i * motion.st.cheer, fill: 'backwards' },
+        )
+      })
+      startFilm('camera', list)
       return
     }
-    if (cam === 'diagram' && atomView) {
-      atomView = false
-      const from = atoms.map((a) => a.style.transform)
-      running?.cancel()
-      pose(mol)
-      if (!pivot || still() || !l || atoms.length !== 2 || mol.bonded) return
+    if (was === 'atom' && pivot) {
       // M3: the atoms ride from the floor to their columns on the pivot's clock, st.fly apart; M4 from 70% of it
-      const stage = o.stage()
-      stage?.classList.add('is-atomview')
-      const finish = own(atoms, () => {
-        stage?.classList.remove('is-atomview')
+      stopFilm('camera')
+      const list = atoms.map((a, i) => anim(a, [{ transform: from[i]!, easing: EASE.move }, { transform: a.style.transform || HOME }], T.pivot - motion.st.fly, i * motion.st.fly))
+      startFilm('camera', list)
+      window.clearTimeout(hideTimer)
+      hideTimer = window.setTimeout(() => {
+        hideTimer = 0
         pose(molNow())
-      }, T.pivot + motion.st.fly, true)
-      atoms.forEach((a, i) => run(a, [{ transform: from[i] || 'none' }, { transform: 'none' }], { duration: T.pivot - motion.st.fly, delay: i * motion.st.fly, easing: EASE.move }))
-      window.setTimeout(() => {
-        if (running?.nodes !== atoms) return
-        stage?.classList.remove('is-atomview')
-        o.drawIn()
+        if (films.get('camera') === list) o.drawIn()
       }, Math.round(T.pivot * 0.7))
-      void finish
+      pose(mol)
     }
   }
   const watch = new MutationObserver(cameraChanged)
   watch.observe(root, { attributes: true, attributeFilter: ['data-mo-camera', 'data-mo-pivot'] })
 
   /** The molecule this board shows. A phone keeps every pitch row of DS §6.1 (DIRECTION.md §3.3), so its board has
-   *  no top band to hold the molecule: there the payoff stays where it plays today, and the atoms stay home. */
+   *  no top band to hold the molecule: there the payoff stays in the panel head (Sam's answers 2026-12-11). */
   const molOf = (s: State): Molecule => (o.layout()?.fitted ? moleculeOf(s) : APART)
-  /** The molecule of the state now (a camera film ends on it, not on the state it started from). */
+  /** The molecule of the state now. */
   const molNow = () => molOf(ctx.store.getState())
+
   function sync(s: State) {
     const mol = molOf(s)
     const key = s.species
     const was = last
     last = { key, mol }
-    if (root.dataset.moCamera !== undefined && root.dataset.moCamera === 'atom') atomView = true
-    // a film that lost its atoms (the layer was drawn again) gives way to the state
-    if (running && running.nodes.some((n) => !n.isConnected)) running.cancel()
-    // a camera film (the drop, the ride to the columns) gives way when the bond or the magnet arrives during it, so
-    // the bond's film follows its shot (R2 merge: H-BOND committed while the species-open pivot still played)
-    if (running?.camera && (mol.bonded !== was.mol.bonded || mol.magnet !== was.mol.magnet)) running.settle()
-    if (running) return
     const same = was.key === key && key !== null
-    if (same && !was.mol.bonded && mol.bonded && !still()) {
-      pose(APART)
-      waitFor(BOND_SHOTS, performance.now(), mol, bondFilm)
-      return
+    const bondNew = same && !was.mol.bonded && mol.bonded && !still()
+    const magNew = same && mol.bonded && !was.mol.magnet && !!mol.magnet && !still()
+    // the hold takes the shown frames before the pose changes, so the atoms stay where they are until the shot
+    if (bondNew || magNew) {
+      hold(waitForShot(), bondNew ? 'sticks' : 'mag')
+      // the camera's film gives way to the bond (its animations end on the old resting pose); the hold, laid over it
+      // first, keeps the frame it showed
+      if (bondNew) stopFilm('camera')
     }
-    if (same && mol.bonded && !was.mol.magnet && mol.magnet && !still()) {
-      pose({ ...mol, magnet: '' })
-      waitFor(['H7.magnet'], performance.now(), mol, magnetFilm)
-      return
-    }
-    // a wait still looking for its shot keeps the atoms where they are
-    if (waitRaf && same && mol.bonded === was.mol.bonded && mol.magnet === was.mol.magnet) return
+    // a film whose atoms were drawn again is gone with them; the state's pose is written every time
     pose(mol)
+    if (bondNew) waitFor(BOND_SHOTS, performance.now(), mol, bondFilm)
+    else if (magNew) waitFor(['H7.magnet'], performance.now(), mol, magnetFilm)
   }
 
   return {
@@ -392,7 +448,8 @@ export function createMolecule(ctx: PartCtx, o: Opts): MoleculeApi {
     stop: () => {
       watch.disconnect()
       cancelAnimationFrame(waitRaf)
-      running?.cancel()
+      window.clearTimeout(hideTimer)
+      stopAll()
     },
   }
 }

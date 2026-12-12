@@ -2,6 +2,10 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-12: MO rethink R3 fix, the molecule's handover (builder session, team mo)
+
+On `rethink/r3fix` from main 1676f61 (`diagram/molecule.ts` only), tested merged into rethink/r4 9da81a0 in a scratch worktree, built and served on 5230. `check-mo guided 1360x840 full` five times: the R3 rows (the redraw row and "no bond film runs at rest" included) pass 5 of 5; each run 99/2, the 2 being R2-M1's magnet-room rows on b2 and n2, which plain rethink/r4 (built and served on 5231) fails the same way (99/2). `guided 1360x840,390x664 full,still` 311/2 (the same two); `shots 1360x840,390x664 full,still --only=bond,found,magnet` 130/0; `motion` 200/1 (idle 40 at 1360 x 840 Full; the fold row "no bank socket or leftover copy" at 390 x 664 Full, the step-done confetti race this file records at 844 x 340 on both builds; not re-run on plain rethink/r4 at 390 x 664 [TBD]). Unit: the MO suites pass.
+
 ## 2026-12-12: MO rethink R3 after the R2 merge (builder session, team mo)
 
 On `rethink/r3` 7245538 (the lead's merge of main 8736b64 as da816bd, plus R3's three fixes), built and served on 5230. All runs `1360x840,390x664 full,still` through the lock.
