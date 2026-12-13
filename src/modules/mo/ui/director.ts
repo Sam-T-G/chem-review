@@ -155,8 +155,13 @@ const FREE_OPENS = 'L3'
  * and free build while it is locked. Every other screen is the diagram view. `practice` is the Practice tab's screen
  * as its part marks it on the root (`data-mo-practice`), since the store holds no entry on the home, the picker, the
  * quiz or a series alike. The species-open film and the guard for live input are `createCamera`'s.
+ * A level's 3D card open (`view.shape`, opened by a press on the level's name on the board) is the diagram view on
+ * every tab: the card's sheet moves the diagram up by its own px so the lit row stays in view (orbital3d/part.ts
+ * placePhone), which holds only on the flat board (§3.2: the student works on the diagram; fix1 2026-12-12, on the
+ * turned tray a 126 px move lifted the row 116 px and the sheet covered it).
  */
-export function cameraOf(s: Pick<State, 'mode' | 'lesson' | 'entry' | 'step' | 'screen' | 'solved'>, practice?: string): CameraView {
+export function cameraOf(s: Pick<State, 'mode' | 'lesson' | 'entry' | 'step' | 'screen' | 'solved'> & { view?: { shape?: string | null } }, practice?: string): CameraView {
+  if (s.view?.shape) return 'diagram'
   if (s.mode === 'lessons') return s.lesson === null || (s.entry === null && s.step === null && s.screen === null) ? 'atom' : 'diagram'
   if (s.mode === 'practice') return s.entry === null && (practice === undefined || practice === 'home' || practice === 'picker') ? 'atom' : 'diagram'
   if (s.mode === 'build') return s.solved.includes(FREE_OPENS) ? 'diagram' : 'atom'
@@ -174,7 +179,7 @@ export type CameraMove = { to: CameraView; how: 'pivot' | 'dive' | 'h9' | 'cut' 
  * - Any other change of view (a tab, the map's back): at once, with no film.
  * Null: the camera stays where it is.
  */
-export function cameraMove(was: Pick<State, 'mode' | 'lesson' | 'species' | 'entry' | 'step' | 'screen' | 'solved'> | null, now: Pick<State, 'mode' | 'lesson' | 'species' | 'entry' | 'step' | 'screen' | 'solved'>, at: CameraView, practice?: string): CameraMove | null {
+export function cameraMove(was: Pick<State, 'mode' | 'lesson' | 'species' | 'entry' | 'step' | 'screen' | 'solved'> | null, now: Pick<State, 'mode' | 'lesson' | 'species' | 'entry' | 'step' | 'screen' | 'solved'> & { view?: { shape?: string | null } }, at: CameraView, practice?: string): CameraMove | null {
   const to = cameraOf(now, practice)
   const opened = now.mode === 'lessons' && now.lesson !== null && now.species !== null && (was === null || was.species !== now.species || was.lesson !== now.lesson || was.mode !== now.mode)
   if (opened && to === 'diagram') return { to, how: was !== null && was.mode === 'lessons' && was.lesson === null ? 'dive' : 'pivot' }

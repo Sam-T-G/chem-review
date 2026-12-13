@@ -96,10 +96,18 @@ function createFound(ctx: PartCtx): Found {
     if (!on) return root.style.removeProperty('--mo-fscreen-h')
     const stage = host.firstElementChild as HTMLElement | null
     if (!stage) return
+    // fix1 (R2's camera): the box reads below are the screen as drawn, so they are true only on the flat tray. A
+    // molecule's opening poses the tray in the atom view (0.9 and a tilt) before it goes flat, and measured then the
+    // stage read about 35 px short (X1 N2 at 390x664: the board row 233 px, its lowest level under the panel). The
+    // tray's turn is taken off for these reads and put back before the frame is drawn, so nothing shows of it
+    const turn = host.closest('.mb-tray3d')?.querySelector<HTMLElement>('.mb-tray3d-turn') ?? null
+    const turned = turn ? turn.style.transform : ''
+    if (turn && turned && turned !== 'none') turn.style.transform = 'none'
     const top = stage.getBoundingClientRect().top
     // every element counts, absolutely placed ones too ("See it in 3D" hangs under the p pair), so nothing of the stage
     // spills over the panel (PM check: F1-P3 c's chip covered a pill)
     const bottom = Math.max(top, ...[...stage.querySelectorAll<HTMLElement>('*')].map((c) => c.getBoundingClientRect().bottom))
+    if (turn && turned && turned !== 'none') turn.style.transform = turned
     const want = Math.ceil(bottom - top + 20 + screenHost.scrollTop)
     const max = window.innerHeight - FIT.topBar - FIT.panelMin
     root.style.setProperty('--mo-fscreen-h', `${Math.max(FIT.boardMin, Math.min(max, want))}px`)

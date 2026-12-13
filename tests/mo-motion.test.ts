@@ -362,6 +362,13 @@ describe('R2: the camera view rule and its moves (SEAMS.md "The camera contract"
     expect(cameraOf({ ...base, mode: 'build', solved: ['L3'] })).toBe('diagram')
     expect(cameraOf({ ...base, mode: 'waves' })).toBe('diagram')
   })
+  it('fix1: a level’s 3D card open is the diagram view on any tab; closed, the view is the tab’s again', () => {
+    const build = { ...base, mode: 'build' as const }
+    expect(cameraOf({ ...build, view: { ...build.view, shape: 'pi2p' } })).toBe('diagram')
+    expect(cameraOf({ ...base, view: { ...base.view, shape: 'sigma2s' } })).toBe('diagram')
+    expect(cameraOf({ ...build, view: { ...build.view, shape: null } })).toBe('atom')
+    expect(cameraMove(build, { ...build, view: { ...build.view, shape: 'pi2p' } }, 'atom')).toEqual({ to: 'diagram', how: 'cut' })
+  })
   it('the pivot plays once per molecule; from the map it follows the dive; the gate turns back on H9; a tab cuts', () => {
     const map = base
     const g1 = { ...base, lesson: 'L3', entry: 'h2', species: 'h2', step: 'G1a' } as typeof base

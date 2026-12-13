@@ -4185,6 +4185,10 @@
   /* a short phone after H7 and in G6: the head scrolls with the content (PM items 3 and 6 at 375x548 and 320x568) */
   .mo .mo-panel[data-mo-headfree] .mo-head { position: relative; top: auto; }
   .mo .mo-panel[data-mo-headfree] .mo-head::after { opacity: 0; }
+  /* fix1 (land item 6 at 375x548): a head that scrolls with the content takes its share (--mo-rail-top, ui/panel.ts
+     pinRoom) out of the scroll padding too. Counted, it held G6's first well row inside the padded strip once R4's head
+     grew to 52 px (padding 48 px), so a scroll into view moved the row 94 px, under the dock */
+  .mo .mo-panel[data-mo-headfree] .mo-scroll { scroll-padding-top: max(12px, calc(var(--mo-sticky-h, 0px) - var(--mo-rail-top, 0px) + 12px)); }
 }
 @media (max-width: 880px) {
   .mo .mo-g6dock { gap: 2px; padding: 2px 16px calc(2px + env(safe-area-inset-bottom)); }
@@ -5173,6 +5177,10 @@
      268 px head at 844x340, and 16 px sides cut the streak's last mark (MS-r2-1; lead, R4 merge 2026-12-12) */
   .mo .mo-scroll > .mo-head.mb-head { min-height: 44px; padding: 3px 8px; }
   .mo .mo-scroll > .mo-head.mb-head .mo-formula { font-size: 26px; }
+  /* the band runs to the panel's edges over the scroll's 16 px padding, as the phone's band does: inside that padding
+     its 8 px sides took 16 px from the row (268 to 252 px), and the pair view's slot gave them up, so d fell from 21
+     to 17 (land item 1, D-0049: at least 21). Full width the row holds 284 px (fix1, 2026-12-12) */
+  .mo .mo-scroll > .mo-head.mb-head { margin-top: -16px; margin-left: -16px; margin-right: -16px; }
 }
 /* the ready check on a desktop (DIRECTION §3.4): the atom and its boxes at twice their size, in the floor's middle */
 @media (min-width: 881px) and (min-height: 700px) {
@@ -5413,8 +5421,9 @@
   pointer-events: none;
   will-change: transform, opacity;
 }
-/* Lite: the sky stands still (DIRECTION.md §4 "sky paused"); a bubble mid-rise at the switch finishes it (the
-   wind-down marks it data-finishing) */
+/* Lite: the sky stands still (DIRECTION.md §4 "sky paused"); a bubble mid-rise when a page drops to Lite fades out over
+   t.fade (Sam's answers 2026-12-13, "Lite bubbles": "Fade out (Recommended)"; ui/mount.ts fadeSky), marked
+   data-finishing until its fade ends */
 .mo.fx-lite .mb-sky .mb-blob {
   animation-play-state: paused;
 }

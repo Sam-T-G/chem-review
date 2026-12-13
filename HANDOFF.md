@@ -2,6 +2,33 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-13 (mo) fix1 round 4: the sky's bubbles fade out when a page drops to Lite
+
+On `rethink/fix1`, main merged (375ba48). Sam's answers (2026-12-13, DIRECTION.md "Lite bubbles"): "Fade out (Recommended)". `ui/mount.ts fadeSky`: when the tier decision lands on Lite, each page-sky bubble the wind-down marked stops its rise and fades from where it is to 0 over t.fade; its `data-finishing` mark then comes off and mo.css's Lite rule takes it out. The clouds keep their pause. `shots --only=map` H10 at 1360x840 passes in every tier 3 of 3. Checks: `docs/verified.md`, round 4 entry; M-0052.
+- Next: the lead merges `rethink/fix1`.
+
+## 2026-12-13 (mo) fix1 round 3: a phone screen's height read on the flat tray; H10's rest is a question
+
+On `rethink/fix1`. Checks: `docs/verified.md`, round 3 entry; cause: `docs/mistakes.md` M-0052.
+- `foundations/part.ts fitPhone`: the box reads that size a phone's board row take the tray's turn off and put it back in the same frame. A molecule's opening poses R2's tray in the atom view first, and measured then the stage read 35 px short, so X1 N2's lowest level sat under the panel on every phone in Full and Lite (`extras-x`, new since R1).
+- Dropped: FD4 in `found-w6` Lite fails on R1 the same. The map's H9 end line at 1360x840 Lite passed 3 of 3 on main.
+- Ask (lead, maybe Sam): H10's redraw check in `shots --only=map` never sees rest. The map path opens /mo unpinned, the tier decides Lite partway, and the kit's wind-down lets each page-sky bubble mid-rise finish its rise (`ui/mount.ts` bubble selector `.mb-sky .mb-bub`, mo.css R2): a finite 17 to 26 s animation the rest rule counts as motion. R1 had no page sky. Options: the sky's bubbles pause where they are at the switch, as the clouds do (DIRECTION §4 "sky paused"); they fade out over t.fade; or they keep finishing (then the row stays red). Not built until chosen.
+
+## 2026-12-13 (mo) fix1 round 2: G6's well row stays out of the scroll padding on short phones
+
+On `rethink/fix1`. `mo.css` (PM item 9 block): while a short phone's head scrolls with the content (`data-mo-headfree`, G6 and after H7) its share, `--mo-rail-top`, leaves the scroll padding. R4's 52 px head had taken the padding to 48 px, which held G6's first well row inside the padded strip, so a scroll into view centred it under the dock (`land 375x548 still` item 6, new since R1). Checks: `docs/verified.md`, round 2 entry; cause: `docs/mistakes.md` M-0052.
+- Next: the lead's next rows from the matrix (extras-x X1, found-w6 FD4, map H9 end line, shots H10 rest).
+
+## 2026-12-12 (mo) fix1: the 3D card on R2's tray and R3's columns, the landscape head's pair view
+
+Builder session on `rethink/fix1` from main 04cc72a, for the lead's new rows. Checks and counts: `docs/verified.md`, fix1 entry; cause in `docs/mistakes.md` M-0052.
+- `ui/director.ts cameraOf`: while a level's 3D card is open the camera gives the diagram view on any tab. The check opens the card in free build before L3, which R2 stands in the turned atom view, where the sheet's px shift of the board moved the lit row less than measured (3d phone 375x548, 320x568) and the desktop card and dim layer misbehaved. DIRECTION §3.2 (the student works on the diagram) settles it. New row in `tests/mo-motion.test.ts`.
+- `orbital3d/part.ts placeDesktop`: the MO column is measured from its drawn level rows (R3 draws it 312 px wide at 1360x840, the code assumed 220), and the card takes a side where it fits 8 px clear of it.
+- `mo.css` R4: the 44 px landscape head runs over the scroll's 16 px padding, so its row is 284 px and the pair view keeps d 21 or more (land item 1, D-0049); the lead's 3px 8px padding stays (MS-r2-1).
+- Item 9 (land, no line cut under the sticky pieces) dropped on the lead's word: it fails on R1 too.
+- Asks (lead): `land 375x548 still` item 6 (G6's superscript press lands on a tray chip) fails on main 5250 and passes on R1: a regression from R2 to R4 that is not in fix1's list. The 1360x840 Full hand-off (F2-6 count not judged) and item 2 (chip one frame late) are intermittent on main and on fix1.
+- Next: the lead merges `rethink/fix1` and re-runs the release matrix.
+
 ## 2026-12-12 (mo) MO rethink R4 round 2: atom-view layers in the screen host, H9's board half, the magnet rows
 
 Builder session on `rethink/r4`, merged with main 8736b64 (R2) and 1676f61 (R3); lead rulings of 2026-12-12. Checks and counts: `docs/verified.md`, R4 round 2 entry.

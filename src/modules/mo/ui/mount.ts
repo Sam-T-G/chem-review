@@ -19,7 +19,7 @@ import type { ShotStamp } from '../../../kit/shot'
 import { skyHtml } from '../../../kit/sky'
 import { createTermCard } from '../../../kit/termcard'
 import { trayHtml, trayPerspective } from '../../../kit/tray'
-import { cssVars } from '../../../theme/tokens'
+import { cssVars, motion as tokens } from '../../../theme/tokens'
 import * as actions from '../actions'
 import { initialState, setTier, type State } from '../actions'
 import type { Feel, Mode } from '../contract'
@@ -131,8 +131,9 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
 
   // the tier: a ?fx= pin, then reduced motion, then the hardware hint; the kit sets fx-* on the root
   const nav = navigator as Navigator & { deviceMemory?: number }
-  // Lite's wind-down lets the sky's bubbles finish their rise, as it does the head's bubbles (DIRECTION.md §4: "sky
-  // paused" in Lite; mo.css R2 holds the clouds and stops the bubbles under fx-lite)
+  // the sky's bubbles join Lite's wind-down so the switch marks them (data-finishing) before fx-lite would cut them;
+  // fadeSky below then fades them out (DIRECTION.md §4: "sky paused" in Lite; mo.css R2 holds the clouds and stops the
+  // bubbles under fx-lite)
   const motion = createMotion(browserEnv(root, { bob: '[data-bob]', glow: '[data-glow]', bubble: '[data-bubble], .mb-sky .mb-bub' }), {
     search: location.search,
     reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -141,6 +142,25 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
   })
   const store = createStore(initialState(opts.start, opts.solved, motion.fx().tier))
   const stopDecide = motion.onDecide((fx) => store.update((s: State) => setTier(s, fx.tier)))
+  // Sam's answers (2026-12-13, DIRECTION.md "Lite bubbles": "Fade out (Recommended)"): when a page that started in
+  // Full drops to Lite, each sky bubble the wind-down marked stops its rise and fades out over t.fade, instead of
+  // finishing a 17 to 26 s rise, so the page matches one that starts in Lite and comes to rest (shots H10's redraw
+  // check). Its mark then comes off and mo.css's Lite rule takes it out. The clouds keep their pause.
+  const fadeSky = () => {
+    for (const el of root.querySelectorAll<HTMLElement>('.mb-sky .mb-bub[data-finishing]')) {
+      const from = getComputedStyle(el).opacity
+      for (const a of el.getAnimations()) a.pause()
+      const fade = el.animate([{ opacity: from }, { opacity: 0 }], { duration: tokens.t.fade, easing: tokens.ease.ease, fill: 'forwards' })
+      const done = () => {
+        el.removeAttribute('data-finishing')
+        fade.cancel()
+      }
+      fade.finished.then(done, done)
+    }
+  }
+  const stopSkyFade = motion.onDecide((fx) => {
+    if (fx.tier === 'lite') fadeSky()
+  })
 
   // haptics: one per event, at most one per feelGap (DS §4.10); none after the module leaves
   let alive = true
@@ -386,6 +406,7 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
     off.abort()
     for (const stop of stopSkip) stop()
     stopDecide()
+    stopSkyFade()
     stopHud()
     cue.stop()
     const w = window as unknown as { __mo?: MoHandle }

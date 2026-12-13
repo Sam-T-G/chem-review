@@ -2,6 +2,39 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-13: MO fix1 round 4, the sky's bubbles fade out when a page drops to Lite (builder session, team mo)
+
+On `rethink/fix1` 80eec43 (main 375ba48 merged as 15e9f84), served on 5260. Through the shared lock.
+- `shots 1360x840 full,lite,still --only=map`: 39/0 in each of 3 runs, H10's redraw check included (main 04cc72a on 5250: 3 of 4 tier runs failed it in round 3; R1 on 5210: 0 of 4).
+- `motion 1360x840 full` 60/0, idle 40 animations (the row's limit is 40). `lite` 30/0.
+- Unit: `npx vitest run tests/mo-*.test.ts` 2183 passed, 3 failed on the 5 s limit while the browser runs loaded the machine (mo-play twice, mo-shot-leak once); each file alone passes (40, 5). `pnpm -s exec tsc --noEmit -p .` clean.
+- Not covered: the fade watched by eye on a page that drops to Lite; phone sizes for `shots --only=map`.
+
+## 2026-12-13: MO fix1 round 3, X1 N2 on phones and the lead's other rows (builder session, team mo)
+
+On `rethink/fix1` (989b2c0 and the commit after it), served on 5260; main 04cc72a on 5250 and R1 on 5210 (the lead's). Through the shared lock, each call under 2 h.
+- `extras-x 390x664 full,lite`: 5250 140/2 (X1 N2 "every level target is in view mo-xlevel 267-311"), 5210 142/0. After: phones `extras-x 390x664,390x763,390x844 full,lite` 422/0 and `375x667,375x548,320x568 full,lite` 434/0; `1360x840,844x340 full,still` 263/0 (on the build before the last change, which touches phones only).
+- Cause measured with a probe at 390x664: main's Still gave the board row 268 px, Full 233 px; foundations' `fitPhone` read the stage while R2's tray stood in the atom pose.
+- Around the change: `found 390x664,375x548 full,lite` 524/0; `found-items 390x664 full,lite` 100/0; `found-w6 375x548 full` 62/0 three times (a first version that waited for the flat pose failed F2-L's Tab walk 2 of 3; main 3 of 3 pass).
+- Dropped, failing on R1 the same: `found-w6 1360x840 lite` FD4 (52/3 on both 5250 and 5210; the z beat's film takes 720 ms and the row reads 400 ms after Next). Not steady: `map 1360x840 lite` H9's end line passed 3 of 3 on 5250 (82/0). Open: `shots 1360x840 full,lite --only=map` H10's redraw check fails 3 of 4 on 5250 and 0 of 4 on 5210 (cause in HANDOFF, a design question).
+- Not covered: the other `found` and `found-w6` sizes and Still; Lite for `found-w6`.
+
+## 2026-12-13: MO fix1 round 2, land item 6 at 375x548 Still (builder session, team mo)
+
+On `rethink/fix1` 759d5ec, served on 5260; main 04cc72a on 5250 and R1 on 5210 (the lead's). Through the shared lock.
+- Before: `land 1360x840,375x548 full,still` 5250 89/1 (item 6: "a press on .mo-well [data-act=sup] would land on button.mo-g6trayl"), 5210 97/0. A scratch copy of `check-mo-guided.mjs` that only logs the page before that press (the check itself unchanged) showed the same layout on both builds and the row hit-testable; Playwright's scroll into view in `centerOf` then scrolled 94 px on 5250 (scroll padding 48 px) and 18 px on 5210 (40 px).
+- After: `land 375x548,320x568 full,still` 118/0; `guided 375x548,320x568 full,still` 314/0; `extras 375x548,320x568 full` 85/2, the two m6 head-slot rows at 320x568, which this file's R4 entry records failing the same way on R1.
+- Not covered: Lite; the other phone sizes for `land` and `guided` (the rule applies only where `data-mo-headfree` is set, a phone under 600 px tall).
+
+## 2026-12-12: MO fix1, the 3D card rows and the landscape head on main 04cc72a (builder session, team mo)
+
+On `rethink/fix1` (f142f3e, 62e5794) from main 04cc72a, built with `npx expo export -p web` and served on 5260; main on 5250 and R1 on 5210 (the lead's). Every browser run through `scripts/lib/browser.mjs --locked` while the lead's release matrix shared the lock. Logs in the scratch folder `fix1/`.
+- Before, on 5250 against 5210: `3d phone full` 301/5 against 306/0 (the lit row at 375x548 and 320x568, poster-card σ2s's line at 320x568); `land 390x844,844x340 full,still` 117/1 against 118/0 (item 1 at 844x340: d 17); `3d desktop full,lite,still` on 5210 562/0 (the lead's 5250 run: 536/26).
+- After, on 5260: `3d phone full,lite,still` 548/0 (run twice, the second on the final build); `3d desktop full,lite,still` 562/0; `guided 1360x840,390x664,375x548,320x568,844x340 full,still` 784/0; `motion 1360x840,390x664 full` 125/0; `right 1360x840,390x664 full` 147/0; `land 390x664,390x844,375x548,320x568,844x340,1360x840 full,still` 324/2 (before the desktop card change, which land does not open).
+- The two land rows: 375x548 Still item 6 ("a press on .mo .mo-well [data-act=sup] would land on button.mo-g6trayl") fails the same on 5250 and passes on 5210 (`land 1360x840,375x548 full,still`: 5260 84/2, 5250 89/1, 5210 97/0): a regression on main from R2 to R4, not from fix1 [TBD: cause]. 1360x840 Full item 2 (the Unpaired chip '?' one frame past 1550 ms) failed once; `land 1360x840 full` then passed 37/0 twice on 5260, and 5250 stopped once in the hand-off at F2-6 (32/1), as 5260 did once: both intermittent under the shared load.
+- Unit: `npx vitest run tests/mo-*.test.ts` 2182 passed, 4 failed and 1 file's hook timed out while the browser matrix ran (mo-aria, mo-deck, mo-play, mo-shot-leak, all time limits); each file alone passes (23, 18, 40, 5). `pnpm -s exec tsc --noEmit -p .` clean.
+- Not covered: `land` Lite and the 390x763 and 375x667 sizes; `3d` landscape; a real phone; screenshots of the landscape head were not taken.
+
 ## 2026-12-12: MO rethink R3 fix, the molecule's handover (builder session, team mo)
 
 On `rethink/r3fix` from main 1676f61 (`diagram/molecule.ts` only), tested merged into rethink/r4 9da81a0 in a scratch worktree, built and served on 5230. `check-mo guided 1360x840 full` five times: the R3 rows (the redraw row and "no bond film runs at rest" included) pass 5 of 5; each run 99/2, the 2 being R2-M1's magnet-room rows on b2 and n2, which plain rethink/r4 (built and served on 5231) fails the same way (99/2). `guided 1360x840,390x664 full,still` 311/2 (the same two); `shots 1360x840,390x664 full,still --only=bond,found,magnet` 130/0; `motion` 200/1 (idle 40 at 1360 x 840 Full; the fold row "no bank socket or leftover copy" at 390 x 664 Full, the step-done confetti race this file records at 844 x 340 on both builds; not re-run on plain rethink/r4 at 390 x 664 [TBD]). Unit: the MO suites pass.

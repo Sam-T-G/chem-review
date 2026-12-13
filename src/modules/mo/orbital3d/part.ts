@@ -320,7 +320,15 @@ function createShapeCard(ctx: PartCtx) {
     }
     host.classList.remove('is-wide')
     const midX = board.left + board.width / 2
-    const side = (board.width - SIZE.moColumn) / 2 - SIZE.inset
+    // the MO column as drawn (its level rows), else 220 px about the board's middle. R3 fits the diagram to the tray's
+    // floor and widens the columns up to 1.2 times (diagram/layout.ts), so at 1360 x 840 the column is 312 px wide and
+    // a card beside a 220 px column covered it (fix1, 2026-12-12)
+    const levelRows = [...ctx.hosts.board.querySelectorAll<HTMLElement>('[data-cue^="level:"]')].map((r) => r.getBoundingClientRect()).filter((r) => r.width > 0)
+    const moLeft = levelRows.length ? Math.min(...levelRows.map((r) => r.left)) : midX - SIZE.moColumn / 2
+    const moRight = levelRows.length ? Math.max(...levelRows.map((r) => r.right)) : midX + SIZE.moColumn / 2
+    // the room beside it on each side: 8 px clear of the column, 12 px inside the board
+    const roomL = moLeft - 8 - (board.left + 12)
+    const roomR = board.right - 12 - (moRight + 8)
     // the card is 300 wide, the canvas 200 tall; its height is what the title and line need, at least 260
     Object.assign(host.style, { width: `${SIZE.cardW}px`, height: 'auto', right: 'auto', bottom: 'auto' })
     if (st) st.style.height = `${SIZE.canvasH}px`
@@ -331,13 +339,13 @@ function createShapeCard(ctx: PartCtx) {
     let roam: { minX: number; maxX: number } | null = null
     // the lowest the card's foot may go: the window's edge, or beside the diagram its foot (below)
     let limit = root.bottom - 12
-    if (side >= SIZE.cardW) {
-      // the side with more room: away from the label when it sits off center, else the right
-      const right = !label || label.left + label.width / 2 <= midX
-      x = right ? board.right - SIZE.inset - SIZE.cardW : board.left + SIZE.inset
-      const moLeft = midX - SIZE.moColumn / 2
-      const moRight = midX + SIZE.moColumn / 2
+    if (Math.max(roomL, roomR) >= SIZE.cardW) {
+      // away from the label when it sits off the column's middle, else the right; the other side when that one is short
+      const away = !label || label.left + label.width / 2 <= (moLeft + moRight) / 2
+      const right = away ? roomR >= SIZE.cardW : roomL < SIZE.cardW
       roam = right ? { minX: moRight + 8, maxX: board.right - 12 - SIZE.cardW } : { minX: board.left + 12, maxX: moLeft - 8 - SIZE.cardW }
+      // inside the tray's rim and padding where that leaves the column clear, else as near it as the column allows
+      x = right ? Math.max(roam.minX, Math.min(board.right - SIZE.inset - SIZE.cardW, roam.maxX)) : Math.min(roam.maxX, Math.max(board.left + SIZE.inset, roam.minX))
       const cy = label ? label.top + label.height / 2 : board.top + board.height / 2
       // its foot stays inside the drawn diagram and above the dock (the board section also holds the ledger, the checks
       // and the dock): a low level's card sits higher than its row rather than cover the dock (design r2 N1, §8.2)
