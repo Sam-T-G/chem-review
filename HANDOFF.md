@@ -2,6 +2,19 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-14 (lead) MO rethink landed: R1 to R4, fix1, fix2 and fix3 on main
+
+Lead session in the cloud (CLOUD-HANDOFF.md). Landed on main in order, each squashed from a verified tip with `land.mjs` before and `--after` (same tree each time): R1 fa00a6c, R2 8736b64, R3 1676f61 and its fix 7680567, R4 04cc72a, Sam's answer 375ba48, fix1 d05de04, fix2 cbea3f8, and fix3 (this change). Checks and counts: `docs/verified.md`, "MO rethink release".
+- Sam's answers used (DIRECTION.md): phone e⁻ 22 px, the payoff in the panel head on phones, R2's three rows, the magnet and room rows retargeted, no atom bob, the head's idle pieces still, and "Lite bubbles: Fade out" (2026-12-13). No other check expectation changed. SHOW_3D is still false.
+- fix3 (lead, `ui/mount.ts keepNote`): no note once the lesson has an answer, the rule `map/part.ts showNote` already keeps. fix2's version put the note back for a frame on a repaint that ran before the map dropped it, and H10's B beat came 41 to 58 ms late at 1360x840 (3 times on cbea3f8, never on d05de04). M-0052 item 7.
+- Known, failing on R1 the same and left for after the release: land item 9 at every phone size; the demo at 390x664 Still (Next under the pinned rail at G3 and G3c.move); found at 844x340 (L7-hold, L10) and F1-I T-LEAK in Still; found-w6 FD4 in Lite; extras m6 head-slot rows; Lewis `desktop extras` 413/6.
+- Intermittent on both d05de04 and after: map H9 timing (H9.chips end and H9 B a few ms past the limit; H9's end line); W6-L24; land item 2 (the Unpaired chip a few ms past 1550); shots H5.swap early; H5.pick in motion under load.
+- Problems on the way: the local `npx serve` on 5250 stopped twice mid-run (refused pages, re-run solo); a container restart left a stale browser lock; the night tags (`night-1213-*`, `night-1214-*`) are local only, because the push of tags was refused (403).
+- `pnpm verify` on fix3 failed only on test time limits (3 to 5 of 3584, in 8 tries); d05de04, green that morning, failed the same tests the same way that afternoon, so the machine had slowed. No limit was raised. Sam (2026-12-14): "Land and deploy (Recommended)", with this written down.
+- Asks (lead, next session): re-run `pnpm verify` on main on a fresh machine and record it in `docs/verified.md`.
+- Asks (Sam): item 9 and the rail over Next on short phones are the two rows a student could see; which goes first.
+- Next: the deploy and the live check, then the known rows above, one per round, each held against R1.
+
 ## 2026-12-14 (mo) fix2: the map's lesson note stays put through a panel repaint
 
 On `rethink/fix2` from main d05de04. `ui/mount.ts keepNote`: the painter's `marked` hook puts the map's lesson note (`map/status.ts lessonNote`, seam 12) back at the top of a repainted panel that left it out, before the painter measures where its pieces slide. F2-6's foundations panel does not draw the note, so map/part.ts used to put it back after each repaint and every + slid Check by 145 px for 300 ms; `land 1360x840 full`'s hand-off W4 then pressed the panel instead of Check (1 run in 3 on main). Checks: `docs/verified.md`, fix2 entry; M-0052.

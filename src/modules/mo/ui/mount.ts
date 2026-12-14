@@ -305,7 +305,10 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
     const drawn = sc?.querySelector<HTMLElement>('.mo-mapnote')
     if (drawn) keptNote = drawn.innerHTML
     const n = lessonNote()
-    if (!sc || drawn || !n || !n.html || n.lesson !== store.getState().lesson) return
+    const s = store.getState()
+    // fix3: map/part.ts showNote drops the note once the lesson has an answer; a repaint that runs before it does must
+    // not put the note back for one frame (it slid H10's lineup at L14's gate, 1360x840)
+    if (!sc || drawn || !n || !n.html || n.lesson !== s.lesson || Object.keys(s.answers).length > 0) return
     const note = document.createElement('div')
     note.className = n.html === keptNote ? 'mo-mapnote is-same' : 'mo-mapnote'
     note.innerHTML = n.html

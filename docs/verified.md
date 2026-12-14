@@ -2,6 +2,19 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-14: MO rethink release, R1 to fix3 (lead)
+
+Main after R1 (fa00a6c), R2 (8736b64), R3 (1676f61, 7680567), R4 (04cc72a), fix1 (d05de04), fix2 (cbea3f8) and fix3. Each build served from `expo export -p web` with `npx serve`; R1 on 5210 is the build a failing row is held against. Logs in the lead's scratch `rel/`.
+- `CI=true pnpm verify` on each branch tip before its squash: exit 0 (fix1 and fix2: 60 files, 3584 tests). `land.mjs --after`: same tree for each.
+- Release matrix on d05de04 (`rel/f*.log`): desktop 81/0, phone 532/0, guided 1647/0, predict 118/0, still 443/0, lite 120/0, 3d desktop 562/0, 3d phone 548/0, found-motion 440/0, terms 591/0, free 1590/0, right 1899/0, extras-x 1634/0; demo 1360x840 full, 390x664 full and 1360x840 still 60/0 each.
+- Failing on R1 the same (not new): extras m6 head-slot rows; land item 9 (every phone size); found 844x340 L7-hold and L10 and F1-I T-LEAK in Still; found-items 844x340; map W6-L24 (intermittent); shots H5.swap early; found-w6 FD4 in Lite; demo 390x664 still, Next under the pinned rail at G3 and G3c.move; Lewis `check-browser desktop extras` 413/6 (R1 414/5 and 413/6).
+- New after R1, fixed: the land hand-off at W4 (fix2). New after fix2, fixed: H10's B beat late at 1360x840 (fix3).
+- Re-run on cbea3f8 (`rel/g*.log`): land every tier 1295/26 (all item 9, as before); found 18, found-items 15, found-w6 24 (the same rows); desktop, phone, guided, motion 1279/0, free, right, terms 0 failed; demo as above; shots: the 5250 server stopped mid-run (ERR_CONNECTION_REFUSED), re-run at 320x568 and 844x340 solo 388/0.
+- `map 1360x840 full,lite` solo, alternating d05de04 and cbea3f8 three times each: H9.chips end late on both (416 ms on d05de04), H9's end line on both, W6-L24 on both; H10 B late on cbea3f8 only (and 445 ms in the full run).
+- fix3 on 5252: `map 1360x840 full,lite` solo 164/0, 163/1 (H9 B at 361 ms, once), 164/0, then 164/0 three more times; `land 1360x840 full` solo 37/0 three times; `found 1360x840,390x664` every tier 764/0; `guided 1360x840,390x664 full` 203/0.
+- `CI=true pnpm verify` on fix3 2b8a043: exit 1 in 8 tries over 2 h (3 to 5 failed of 3584, every one a 5 s or 10 s time limit: mo-play's two playthroughs, mo-shot-leak, mo-deck M4, mo-engine P14, mo-aria's hook). d05de04, which passed verify on this machine that morning, failed the same 4 tests the same way the same afternoon (`rel/prev-verify.log`); the mo-play and mo-shot-leak playthroughs took 5.5 to 6.2 s on d05de04 and 5.0 to 6.5 s on main. The machine slowed; no limit was raised. Landed on Sam's word (2026-12-14, "Land and deploy (Recommended)").
+- Not covered: `pnpm verify` green on fix3 (re-run on a fresh machine); fix3 at phone sizes in `map`; H9's timing family (late by a few ms on both builds) is left open.
+
 ## 2026-12-14: MO fix2, the hand-off at W4 and the map's lesson note (builder session, team mo)
 
 On `rethink/fix2` 9d0fcb1 from main d05de04, built and served on 5260. Through the shared lock while the lead's queue ran.
