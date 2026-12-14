@@ -13,7 +13,8 @@ Lead session in the cloud (CLOUD-HANDOFF.md). Landed on main in order, each squa
 - `pnpm verify` on fix3 failed only on test time limits (3 to 5 of 3584, in 8 tries); d05de04, green that morning, failed the same tests the same way that afternoon, so the machine had slowed. No limit was raised. Sam (2026-12-14): "Land and deploy (Recommended)", with this written down.
 - Asks (lead, next session): re-run `pnpm verify` on main on a fresh machine and record it in `docs/verified.md`.
 - Asks (Sam): item 9 and the rail over Next on short phones are the two rows a student could see; which goes first.
-- Next: the deploy and the live check, then the known rows above, one per round, each held against R1.
+- Deployed 2026-12-14: `pnpm pages:deploy` published c530ada to gh-pages (94796b2); https://sam-t-g.github.io/chem-review serves entry-530cda23…js, the same as `dist-pages/index.html`. `check-browser phone shell` 176/0 and `desktop shell` 178/0 against the live address; the live /mo map looked right at 1360x840 and 390x664 with no page errors. The live host needed a personal environment `chem-review` (one allowed host, sam-t-g.github.io).
+- Next: the known rows above, one per round, each held against R1.
 
 ## 2026-12-14 (mo) fix2: the map's lesson note stays put through a panel repaint
 
