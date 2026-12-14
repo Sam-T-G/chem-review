@@ -2,6 +2,15 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-14: MO fix2, the hand-off at W4 and the map's lesson note (builder session, team mo)
+
+On `rethink/fix2` 9d0fcb1 from main d05de04, built and served on 5260. Through the shared lock while the lead's queue ran.
+- Cause, measured with a probe (8 W4 runs in one page, each press's target, the draft and answer after it, the camera, and Check's box each frame; scratch `fix2/probe-w4*.mjs`): on d05de04 3 of 6 runs left `item:F2-6:h2-b` unjudged; the Check press, aimed at y 604, landed on `div.mo-scroll.mo-fpanel`. Every + slid Check from y 582 back to 439 over 300 ms (the lesson note's 145 px). The camera was flat (`data-mo-camera` diagram, no pivot, no dive) at every press. R1 (5210) slid the same way (618 back to 451).
+- After: the probe 8 of 8 judged right, Check still at 439 to 483 on every frame. `land 1360x840 full` solo 5 times: 37/0 four times, 36/1 once (item 2, the Unpaired chip at '?' at 1557 ms against 1550); the hand-off passed in all 5.
+- `land --every-tier`: 1360x840 and 844x340 282/1 (item 2 at 1360x840 Full, 1553 ms); 390x664 and 390x763 338/8; 390x844 and 375x667 332/14; 375x548 and 320x568 342/4. Every phone failure is item 9, 24 rows; the lead's earlier every-tier log `rel/f9.log` has the same rows plus 375x667's two. Item 6 passes at every size and tier. Item 2 also failed in the lead's `rel/p9.log` (1360x840 Full and Lite).
+- `found 1360x840 full,lite,still` 373/0; `guided 1360x840 full` 101/0. Unit: `npx vitest run tests/mo-*.test.ts` 2183 passed, 3 failed on the 5 s limit under load (mo-play twice, mo-shot-leak once), each file alone passes (40, 5); `tsc` clean.
+- Not covered: the note's look after a repaint by eye; phone sizes of the W4 probe.
+
 ## 2026-12-13: MO fix1 round 4, the sky's bubbles fade out when a page drops to Lite (builder session, team mo)
 
 On `rethink/fix1` 80eec43 (main 375ba48 merged as 15e9f84), served on 5260. Through the shared lock.

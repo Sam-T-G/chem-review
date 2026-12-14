@@ -31,6 +31,7 @@ import { ms, timingVars } from '../timing'
 import * as words from '../words'
 import { html, lessonTitle, markup } from '../words'
 import { createCamera, createDirector } from './director'
+import { lessonNote } from '../map/status'
 import { PARTS } from './parts'
 
 export type MountOptions = {
@@ -279,6 +280,13 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
     view: (name, el) => (name === 'panel' ? el.querySelector('.mo-scroll') : null),
     calm: motion.fx().tier === 'still',
     opened,
+    // fix2 (land W4, 1360x840 Full): a foundations panel does not draw the map's lesson note, so map/part.ts puts it back
+    // after each repaint, after the painter has measured where its pieces slide; every repaint (each + on F2-6's counter)
+    // then slid the pieces by the note's height (145 px) and a press aimed at Check landed on the panel. The note goes
+    // back here, before that measure, as map/part.ts showNote would put it, and a note already shown stays still
+    marked: (name, el) => {
+      if (name === 'panel') keepNote(el)
+    },
     // W6 (w6-code #6): the focused control is gone or disabled after a redraw: focus goes to the panel's first control
     // of the step on screen (or the foot's Next), never to the page
     focusLost: (name, el) => {
@@ -289,6 +297,21 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
       go?.focus({ preventScroll: true })
     },
   })
+
+  /** The map's lesson note (seam 12, map/status.ts) back at the top of a repainted panel that left it out. */
+  let keptNote = ''
+  function keepNote(el: HTMLElement) {
+    const sc = el.querySelector<HTMLElement>('.mo-scroll')
+    const drawn = sc?.querySelector<HTMLElement>('.mo-mapnote')
+    if (drawn) keptNote = drawn.innerHTML
+    const n = lessonNote()
+    if (!sc || drawn || !n || !n.html || n.lesson !== store.getState().lesson) return
+    const note = document.createElement('div')
+    note.className = n.html === keptNote ? 'mo-mapnote is-same' : 'mo-mapnote'
+    note.innerHTML = n.html
+    sc.prepend(note)
+    keptNote = n.html
+  }
 
   const terms = createTermCard<string, unknown>({
     root,

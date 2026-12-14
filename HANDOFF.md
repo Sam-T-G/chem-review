@@ -2,6 +2,12 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-14 (mo) fix2: the map's lesson note stays put through a panel repaint
+
+On `rethink/fix2` from main d05de04. `ui/mount.ts keepNote`: the painter's `marked` hook puts the map's lesson note (`map/status.ts lessonNote`, seam 12) back at the top of a repainted panel that left it out, before the painter measures where its pieces slide. F2-6's foundations panel does not draw the note, so map/part.ts used to put it back after each repaint and every + slid Check by 145 px for 300 ms; `land 1360x840 full`'s hand-off W4 then pressed the panel instead of Check (1 run in 3 on main). Checks: `docs/verified.md`, fix2 entry; M-0052.
+- Ask (lead): `land 1360x840` item 2 (the Unpaired chip at '?' a few ms past 1550) failed 2 times in 6 runs here and shows in the earlier `rel/p9.log`; not touched by this change.
+- Next: the lead merges `rethink/fix2`.
+
 ## 2026-12-13 (mo) fix1 round 4: the sky's bubbles fade out when a page drops to Lite
 
 On `rethink/fix1`, main merged (375ba48). Sam's answers (2026-12-13, DIRECTION.md "Lite bubbles"): "Fade out (Recommended)". `ui/mount.ts fadeSky`: when the tier decision lands on Lite, each page-sky bubble the wind-down marked stops its rise and fades from where it is to 0 over t.fade; its `data-finishing` mark then comes off and mo.css's Lite rule takes it out. The clouds keep their pause. `shots --only=map` H10 at 1360x840 passes in every tier 3 of 3. Checks: `docs/verified.md`, round 4 entry; M-0052.
