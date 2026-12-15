@@ -3036,12 +3036,30 @@ function snapScroll(sc: HTMLElement, down: boolean, keep: readonly HTMLElement[]
   const foot = footEl ? (footRoom > 0 ? footBottom(footEl) : footEl.getBoundingClientRect().bottom) + t0 : null
   // footRoom: room kept under the foot when the app brings it into view (revealFoot: Next's glow ring, M-SRC)
   const footIn = (t: number) => foot === null || foot - t <= view - footRoom + 0.5
+  // fix6 (check-mo-demo 390x664 Still, G3 and G3c.move): reading the foot's bottom alone counted a foot scrolled up
+  // under the pinned head and rail as in view, so the paint's snap, which prefers a position further down, took G3's
+  // Next from 181 to 256 and left it under the rail. The app's own snaps (footRoom > 0) keep the foot's top below the
+  // pinned pieces too; a finger's lift reads the bottom only, as before
+  const footTop = footEl && footRoom > 0 ? footEl.getBoundingClientRect().top + t0 : null
+  const footShown = (t: number) => footIn(t) && (footTop === null || footTop - t >= edge - 0.5)
   // a subscript can hang up to 6 px below its piece's box, so a piece ending just above the edge counts as cut
   const lineCut = (t: number) => t > 0.5 && lines.some((l) => l.bottom - t > edge + 0.5 && l.top - t < edge + PIN_EDGE_PX - 0.5)
   const cut = (t: number) => lineCut(t) || (t > 0.5 && blocks.some((b) => b.bottom - t + 6 > edge + 0.5 && b.top - t < edge + PIN_EDGE_PX - 0.5))
   // cutOnly (revealFoot with the foot already in view): move only when a line sits cut where the scroll is now
   if (cutOnly && !lineCut(t0)) return
-  const keepFoot = foot !== null && footIn(t0)
+  // fix6: the ring is drawn past the button (52 px, at the row's top), not past the row: the app's own snaps also take
+  // the button's top at the pinned pieces' edge, its ring and the row's box in view as the foot shown (`ring`)
+  const btn = footTop !== null ? footEl!.querySelector<HTMLElement>('[data-act]')?.getBoundingClientRect() : null
+  const ring = btn && footEl && footTop !== null
+    ? (() => {
+        const bTop = btn.top + t0
+        const bBottom = btn.bottom + t0
+        const rowBottom = footEl.getBoundingClientRect().bottom + t0
+        const bottomIn = (t: number) => bBottom - t <= view - footRoom + 0.5 && rowBottom - t <= view + 0.5
+        return { bottomIn, shown: (t: number) => bTop - t >= edge - 0.5 && bottomIn(t), at: Math.min(max, Math.max(0, bTop - edge)) }
+      })()
+    : null
+  const keepFoot = foot !== null && (footIn(t0) || !!ring?.bottomIn(t0))
   // pieces the app just brought into view (the newest lines) stay fully in view, below the fade
   const kept = keep.map((e) => e.getBoundingClientRect()).map((r) => ({ top: r.top + t0, bottom: r.bottom + t0 }))
   const keptIn = (t: number) => kept.every((k) => k.top - t >= edge + PIN_EDGE_PX - 0.5 && k.bottom - t <= view + 0.5)
@@ -3049,18 +3067,32 @@ function snapScroll(sc: HTMLElement, down: boolean, keep: readonly HTMLElement[]
   const keptLines = lines.filter((l) => kept.some((k) => l.top >= k.top - 0.5 && l.bottom <= k.bottom + 0.5))
   const keptLinesIn = (t: number) => keptLines.every((l) => l.top - t >= edge + PIN_EDGE_PX - 0.5 && l.bottom - t <= view + 0.5)
   const tries = [t0, 0, ...[...blocks, ...lines].flatMap((b) => [b.top - edge - PIN_EDGE_PX, b.bottom - edge + 6])].map((t) => Math.min(max, Math.max(0, t)))
-  // a piece boundary where one exists; else a line boundary (no line cut), which a long piece can need
-  let ok = tries.filter((t) => !cut(t) && (!keepFoot || footIn(t)) && keptIn(t))
-  if (!ok.length) ok = tries.filter((t) => !lineCut(t) && (!keepFoot || footIn(t)) && keptIn(t))
-  // fix4 (land item 9 at 390x664 and 375x667 in Full): the foot and a new right line leave no room for the right line's
-  // box below the fade, so the snap gave up and the question above it stayed cut under the head. Every text line of the
-  // kept pieces below the fade is enough then (the box's top padding may sit in the fade): where Still's paint snap lands
-  if (!ok.length && kept.length) ok = tries.filter((t) => !lineCut(t) && (!keepFoot || footIn(t)) && keptLinesIn(t))
-  // fix5 (land item 9 at 375x548 and 320x568 in Full and Lite; Sam 2026-12-15, "Next wins (Recommended)"): a why-line
-  // and the foot do not both fit under the pinned pieces, so the foot wins: the position keeps the foot in view with
-  // no line cut, and the why-line may go under the pinned pieces. Still's paint snap lands there too. Only for a kept
-  // why-line: at H7's end the 5.0 box is still pinned for a moment, and H7's own lines must stay in view (item 3)
-  if (!ok.length && keep.some((e) => e.matches('[data-k^="right-"]'))) ok = tries.filter((t) => !lineCut(t) && (!keepFoot || footIn(t)))
+  // fix6 (G3c.move after L12's worked move): with the foot below the fold the paint's snap went down past it and left
+  // Next under the rail (161 to 298). The app's own snaps take no position with the foot's top under the pinned pieces
+  // while another position exists; main's choice is the last resort
+  const clear = (t: number) => footTop === null || footTop - t >= edge - 0.5
+  // the order below, for one reading of "the foot is shown"
+  const pick = (shown: (t: number) => boolean, at: readonly number[], away = clear) => {
+    const footOk = (t: number) => (!keepFoot || shown(t)) && away(t)
+    // a piece boundary where one exists; else a line boundary (no line cut), which a long piece can need
+    let ok = at.filter((t) => !cut(t) && footOk(t) && keptIn(t))
+    if (!ok.length) ok = at.filter((t) => !lineCut(t) && footOk(t) && keptIn(t))
+    // fix4 (land item 9 at 390x664 and 375x667 in Full): the foot and a new right line leave no room for the right line's
+    // box below the fade, so the snap gave up and the question above it stayed cut under the head. Every text line of the
+    // kept pieces below the fade is enough then (the box's top padding may sit in the fade): where Still's paint snap lands
+    if (!ok.length && kept.length) ok = at.filter((t) => !lineCut(t) && footOk(t) && keptLinesIn(t))
+    // fix5 (land item 9 at 375x548 and 320x568 in Full and Lite; Sam 2026-12-15, "Next wins (Recommended)"): a why-line
+    // and the foot do not both fit under the pinned pieces, so the foot wins: the position keeps the foot in view with
+    // no line cut, and the why-line may go under the pinned pieces. Still's paint snap lands there too. Only for a kept
+    // why-line: at H7's end the 5.0 box is still pinned for a moment, and H7's own lines must stay in view (item 3)
+    if (!ok.length && keep.some((e) => e.matches('[data-k^="right-"]'))) ok = at.filter((t) => !lineCut(t) && footOk(t))
+    return ok
+  }
+  let ok = pick(footShown, tries)
+  // fix6: at 390x664 the room under G3's pinned head and two-row rail is 63.4 px; the foot's row (56 px) and 11 px of
+  // ring room under the row need 67, the button (52 px) and its ring 63, so only the `ring` reading keeps Next whole
+  if (!ok.length && ring) ok = pick(ring.shown, [...tries, ring.at])
+  if (!ok.length) ok = pick(footIn, tries, () => true)
   if (!ok.length || ok.includes(t0)) return
   const best = ok.sort((x, y) => Math.abs(x - t0) + (down === x < t0 ? 0.25 : 0) - (Math.abs(y - t0) + (down === y < t0 ? 0.25 : 0)))[0]!
   if (Math.abs(best - t0) > 0.5) sc.scrollTop = best

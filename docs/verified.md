@@ -2,6 +2,17 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-15: MO fix6, Next under the pinned rail at 390x664 Still (builder session, team mo)
+
+On `rethink/fix6` from main 98e79cd. Built with `CI=true npx expo export -p web`; the change served on 5280 and main 98e79cd on 5281, the same commands run on both through the shared lock. Before each probe, the served `__common-*.js` name was read from each port and matched to that build's `dist/` (main `__common-2a42ee96...`, the change's last build `__common-19bbbfd8...`). Logs and probes in the scratch `fix6/` (`main-*.log`, `fix6-*.log`, `probe/g3.mjs`).
+- Cause: M-0055. Probe `fix6/probe/g3.mjs` (each write to the panel's scroll with its caller, each piece's box): at L7 be2's G3, main ends at scroll 256 with Next at 523 to 575 under the rail (491 to 569); the change ends at 178 with Next at 600.7 to 652.7 under a rail ending at 600.6. At L12's G3c.move after the worked move, main ends at 298 with Next at 506 to 558 under the rail (474 to 552); the change ends at 0 with Next below the fold.
+- `check-mo-demo 390x664 still`: 60/0 (main 60/2: "the cue has no hit-testable target" at G3, 46 places from L7 to L14, and at G3c.move in L12). `390x664 full`: 60/0 (main 60/0). `1360x840 full`: 60/0 (main 60/0).
+- `land 1360x840,390x664,390x763,390x844,375x667,375x548,320x568,844x340` with `--every-tier`, run one tier at a time: Still 435/0, Full 443/0, Lite 443/0, 1321/0 in all (main the same, 1321/0).
+- `guided 390x664,375x548,320x568 full,lite,still`: 612/0 (main 612/0). `found` the same: 1173/0 (main 1090/2: F1-I T-LEAK at 390x664 Still and the `halfway` press after it, known). `map` the same: 696/0 (main 695/1: W6-L24 at 390x664 Full, known intermittent). `phone` (default sizes and tiers): 371/0 (main 371/0).
+- `pnpm exec tsc --noEmit` clean. `pnpm exec eslint src/modules/mo/ui/panel.ts` clean. `pnpm exec vitest run tests/mo-`: 2185 passed, 1 failed on the 5 s limit (mo-play "L0 to L14 with every answer right", 5153 ms). `vitest run tests/mo-play.test.ts --testTimeout=60000 --reporter=verbose`, alternating twice, the two playthroughs: main 4653/4234 and 3918/4171 ms; the change 4057/4878 and 4164/4244 ms. No limit changed. `node scripts/check-repo.mjs` ok.
+- Looked at by eye, 390x664 Still: G3 at L7 be2 (`fix6/shots/L7/g3-be2-0.png`): Next and its ring whole, below the rail. G3c.move after L12's worked move (`fix6/shots/L12/g3c-o2-p1-1.png`): the step's title and its first worked line below the rail, Next one scroll down. Main at the same moments (`fix6/demo-main-still/cue-L7-G3_next.png`, `fix6/probe/main-L12-under.png`): Next under the rail and an empty panel below it.
+- Not covered: `map 1360x840` (fix3's H10 row; this change runs only on a phone); `pnpm verify` as a whole; the rows at sizes the demo does not run.
+
 ## 2026-12-15: MO fix5, land item 9 on the two shortest phones (builder session, team mo)
 
 On `rethink/fix5` from main fd42866, for Sam's "Next wins (Recommended)" (2026-12-15, DIRECTION.md). Built with `CI=true npx expo export -p web`; the change served on 5270 and main fd42866 on 5271, the same commands run on both through the shared lock. Logs and probes in the scratch `fix5/` (`fix-*.log`, `main-*.log`).

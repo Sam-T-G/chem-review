@@ -2,6 +2,15 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-15 (mo) fix6: Next stays out from under the pinned rail at 390x664
+
+On `rethink/fix6` from main 98e79cd, for the lead's next step (Next under the pinned rail at 390x664 Still, `check-mo-demo` G3 and G3c.move). Cause in `docs/mistakes.md` M-0055; checks and counts in `docs/verified.md`, fix6 entry.
+- `ui/panel.ts snapScroll`, the app's own snaps only (`revealFoot` and the paint's snap; a finger's lift is unchanged): (1) the foot counts as shown only with its top below the pinned pieces. Before, a foot scrolled up under the rail passed, and the paint's snap took G3's Next from 181 to 256, under the rail. (2) When no position has that with 11 px of ring room under the foot's row, the ring is read from the button, where M-SRC measured it: at 390x664 the room under G3's head and two-row rail is 63.4 px, the row and its ring room need 67, the button and its ring 63. (3) No position with the foot's top under the pinned pieces while another exists; main's choice is the last resort. After L12's worked G3c.move the scroll now stays at 0 with the title and first worked line in view and Next one scroll down, where main went to 298 and left Next under the rail.
+- `check-mo-demo 390x664 still` 60/0 (main 60/2); `390x664 full` and `1360x840 full` 60/0 (main the same). `land` every size and tier 1321/0 (main 1321/0). guided, found, map at 390x664, 375x548, 320x568 in Full, Lite and Still, and phone: no row fails here; main fails found F1-I T-LEAK (known) and map W6-L24 (known intermittent).
+- mo-play crossed 5 s once in `vitest run tests/mo-` (5153 ms); alone, main and the change both run the playthroughs in 3.9 to 4.9 s. No limit changed.
+- Ask (lead): `pnpm verify` on this branch before the merge, and `map 1360x840` (not run here; the change runs only on a phone).
+- Next: the lead merges `rethink/fix6`; then the next row that also fails on R1.
+
 ## 2026-12-15 (lead) item 9 landed: fix4 and fix5 on main
 
 - fix4 landed as fd42866 and fix5 as edbb730, both squash merges with `land.mjs --after` reporting the same tree. Tags `night-1215-49-fix4-pre`/`-post` and `night-1215-50-fix5-pre`/`-post` are local only (tag pushes are refused).
