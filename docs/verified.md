@@ -2,6 +2,19 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-15: MO fix5, land item 9 on the two shortest phones (builder session, team mo)
+
+On `rethink/fix5` from main fd42866, for Sam's "Next wins (Recommended)" (2026-12-15, DIRECTION.md). Built with `CI=true npx expo export -p web`; the change served on 5270 and main fd42866 on 5271, the same commands run on both through the shared lock. Logs and probes in the scratch `fix5/` (`fix-*.log`, `main-*.log`).
+- Cause: M-0054. Probe (`fix5/probe.mjs`, the check's own `linesUnderSticky`): after the G5.2 payoff main ends at scroll 66 (375x548) and 112 (320x568) in Full and Lite, with a why-line text line across the head's bottom; Still ends at 138 and 161. The change ends at 138 and 161 in Full, Lite and Still, no line cut.
+- `land 1360x840,390x664,390x763,390x844,375x667,375x548,320x568,844x340 full,lite,still --every-tier`: 1321 passed, 0 failed (main 1317/4, the four item 9 rows "G5.2 after the payoff" at 375x548 and 320x568, Full and Lite).
+- `guided 375x548,320x568,390x664 full,lite,still`: 612/0 (main 612/0). `found` the same: 1173/0 (main 1090/2: F1-I T-LEAK at 390x664 Still, known, and the rows after it did not run). `map` the same: 695/1 (main 696/0); the one row is W6-L24 at 390x664 Lite, known intermittent: re-run there 2 times on the change (1 failed) and 3 times on main (1 failed). `phone` (default sizes and tiers): 371/0 (main 371/0). `check-mo-demo 390x664 still`: 60/2 (main 60/2, the same two rows: Next under the pinned rail at G3 and G3c.move).
+- A first version failed `land` item 3 in Still at 4 phone sizes (main passes); see M-0054. Probe `fix5/probe3.mjs` on the final build: H7's end at 390x664 Still rests at scroll 34, as main.
+- The last change, a code comment in `revealFoot`, came after the build that the checks ran on; the built files have no comments, so they are the same.
+- `pnpm exec tsc --noEmit` clean. `pnpm exec vitest run tests/mo-`: 2185 passed, 1 failed on the 5 s limit (mo-play "L0 to L14 with every answer right", 5454 ms); `vitest run tests/mo-play.test.ts` alone after that: 40/40 twice. `node scripts/check-repo.mjs` ok.
+- Looked at by eye: 375x548 and 320x568 Full after the G5.2 payoff (`fix5/fix4b-375x548-full.png`, `fix5/fix4b-320x568-full.png`): the head, then Next with its whole ring; the why-line and the question under the head; no line cut; empty panel below Next.
+- The lead's `CI=true pnpm verify` on fix4's tip e31337f exited 0 on 2026-12-15: 60 test files, 3584 tests passed (lead's scratch `fix4/verify.log`).
+- Not covered: `pnpm verify` on this branch; `land` item 9 when the page runs `?fx=still` without reduced motion (a probe at 375x548 on main rests at 98 with a line cut; not a check row, not probed on this change).
+
 ## 2026-12-15: MO fix4, land item 9 on phones (builder session, team mo)
 
 On `rethink/fix4` from main 3e20b5d, built with `CI=true pnpm exec expo export -p web` and served on 5260. Through the shared lock. Compared with the lead's run on main, `rel/g1-1.log` (land 1295/26). Logs and probes in the scratch `fix4/`.

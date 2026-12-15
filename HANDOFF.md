@@ -2,6 +2,16 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-15 (mo) fix5: land item 9 on the two shortest phones, Next wins
+
+On `rethink/fix5` from main fd42866, for Sam's "Next wins (Recommended)" (2026-12-15, recorded word for word in `docs/mo-rethink/DIRECTION.md`, "Sam's answers"). Cause in `docs/mistakes.md` M-0054; checks and counts in `docs/verified.md`, fix5 entry.
+- `ui/panel.ts snapScroll`: when no position keeps a step's why card (`data-k` starting `right-`) below the fade with the foot in view, the foot wins: the snap takes the nearest position with the foot in view and no line cut, and the why card goes under the head. At 375x548 and 320x568 Full and Lite now end at scroll 138 and 161 after the G5.2 payoff, where Still ends.
+- `ui/panel.ts revealFoot`: with the foot already in view, a frame later it snaps again if a line sits cut (`snapScroll`'s new `cutOnly`). At 320x568 the paint's snap ran while the why-line was still growing in, and nothing moved it after.
+- `land` every phone size, 844x340 and 1360x840, every tier: 1321/0 (main 1317/4). guided, found, map at 375x548, 320x568, 390x664 in Full, Lite and Still, phone, demo 390x664 Still: no row that main passes fails here (map W6-L24 is intermittent on both).
+- A first version let the foot win for H7's lines too and broke `land` item 3 in Still at 4 sizes; fixed before the runs above (M-0054).
+- Ask (lead): `pnpm verify` on this branch before the merge. Also, a page opened with `?fx=still` and no reduced motion ended the G5.2 payoff at 98 with a line cut on main at 375x548 (probe; no check row covers it).
+- Next: the lead merges `rethink/fix5`.
+
 ## 2026-12-15 (mo) fix4: land item 9, the fade and the payoff's scroll on phones
 
 On `rethink/fix4` from main 3e20b5d, for Sam's "Fix item 9's line cut on phones first then fix remaining" (2026-12-15). Cause in `docs/mistakes.md` M-0053; checks and counts in `docs/verified.md`, fix4 entry.

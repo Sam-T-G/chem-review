@@ -3010,7 +3010,7 @@ function stickyEdge(sc: HTMLElement): number {
  *  below the pinned pieces plus the fade or fully under them, trying each piece's top just under the fade and each
  *  piece's bottom just under the pinned pieces; a foot in view stays in view. `down` prefers a position further down
  *  (the way the student was scrolling). At the top (scroll 0) no fade is drawn, so nothing there is cut. */
-function snapScroll(sc: HTMLElement, down: boolean, keep: readonly HTMLElement[] = [], footRoom = 0) {
+function snapScroll(sc: HTMLElement, down: boolean, keep: readonly HTMLElement[] = [], footRoom = 0, cutOnly = false) {
   const edge = stickyEdge(sc)
   const t0 = sc.scrollTop
   const max = Math.max(0, sc.scrollHeight - sc.clientHeight)
@@ -3039,6 +3039,8 @@ function snapScroll(sc: HTMLElement, down: boolean, keep: readonly HTMLElement[]
   // a subscript can hang up to 6 px below its piece's box, so a piece ending just above the edge counts as cut
   const lineCut = (t: number) => t > 0.5 && lines.some((l) => l.bottom - t > edge + 0.5 && l.top - t < edge + PIN_EDGE_PX - 0.5)
   const cut = (t: number) => lineCut(t) || (t > 0.5 && blocks.some((b) => b.bottom - t + 6 > edge + 0.5 && b.top - t < edge + PIN_EDGE_PX - 0.5))
+  // cutOnly (revealFoot with the foot already in view): move only when a line sits cut where the scroll is now
+  if (cutOnly && !lineCut(t0)) return
   const keepFoot = foot !== null && footIn(t0)
   // pieces the app just brought into view (the newest lines) stay fully in view, below the fade
   const kept = keep.map((e) => e.getBoundingClientRect()).map((r) => ({ top: r.top + t0, bottom: r.bottom + t0 }))
@@ -3054,6 +3056,11 @@ function snapScroll(sc: HTMLElement, down: boolean, keep: readonly HTMLElement[]
   // box below the fade, so the snap gave up and the question above it stayed cut under the head. Every text line of the
   // kept pieces below the fade is enough then (the box's top padding may sit in the fade): where Still's paint snap lands
   if (!ok.length && kept.length) ok = tries.filter((t) => !lineCut(t) && (!keepFoot || footIn(t)) && keptLinesIn(t))
+  // fix5 (land item 9 at 375x548 and 320x568 in Full and Lite; Sam 2026-12-15, "Next wins (Recommended)"): a why-line
+  // and the foot do not both fit under the pinned pieces, so the foot wins: the position keeps the foot in view with
+  // no line cut, and the why-line may go under the pinned pieces. Still's paint snap lands there too. Only for a kept
+  // why-line: at H7's end the 5.0 box is still pinned for a moment, and H7's own lines must stay in view (item 3)
+  if (!ok.length && keep.some((e) => e.matches('[data-k^="right-"]'))) ok = tries.filter((t) => !lineCut(t) && (!keepFoot || footIn(t)))
   if (!ok.length || ok.includes(t0)) return
   const best = ok.sort((x, y) => Math.abs(x - t0) + (down === x < t0 ? 0.25 : 0) - (Math.abs(y - t0) + (down === y < t0 ? 0.25 : 0)))[0]!
   if (Math.abs(best - t0) > 0.5) sc.scrollTop = best
@@ -3083,11 +3090,19 @@ function revealFoot(panel: HTMLElement) {
   // 5 px outside the button: 10.5 px); 8 px left the ring 2.5 px past the bottom on N2 at 375 x 548 in Still
   const bottom = Math.min(window.innerHeight, sc.getBoundingClientRect().bottom) - FOOT_ROOM_PX
   const over = footBottom(foot) - bottom
+  const keep = () => [...panel.querySelectorAll<HTMLElement>(GUIDED_PHONE_KEEP ? '[data-k="pr-lewis-reveal"], [data-k="pr-lewis-settle"], [data-k^="right-"], [data-right]' : '[data-k="pr-lewis-reveal"], [data-k="pr-lewis-settle"], [data-k^="right-"]')]
   if (over > 0) {
     sc.scrollTop += over
     // the app's own scroll ends on a piece boundary too, the foot kept in view (PM item 9); it prefers the nearest
     // position above, so what the student just read stays in view (PM item 3)
-    snapScroll(sc, false, [...panel.querySelectorAll<HTMLElement>(GUIDED_PHONE_KEEP ? '[data-k="pr-lewis-reveal"], [data-k="pr-lewis-settle"], [data-k^="right-"], [data-right]' : '[data-k="pr-lewis-reveal"], [data-k="pr-lewis-settle"], [data-k^="right-"]')], FOOT_ROOM_PX)
+    snapScroll(sc, false, keep(), FOOT_ROOM_PX)
+  } else if (sc.scrollTop > 0) {
+    // fix5 (land item 9 at 320x568 in Full and Lite): the foot is in view, but the paint's snap ran while the why-line
+    // was still growing in, and the grown line now sits cut under the pinned pieces; the snap runs again, foot kept,
+    // once the frame has laid out (a shot's end can call this before the repaint that settles the pieces)
+    requestAnimationFrame(() => {
+      if (sc.isConnected && sc.scrollTop > 0) snapScroll(sc, false, keep(), FOOT_ROOM_PX, true)
+    })
   }
 }
 /** The foot button waits for the shot's end, so the next control arrives when the shot is over (DS §5.1). */
