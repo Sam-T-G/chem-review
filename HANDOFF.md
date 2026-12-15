@@ -2,6 +2,14 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-15 (lead) fix6 landed: Next stays clear of the rail at 390x664 Still
+
+- fix6 landed as 49c14e7 (`land.mjs --after`: same tree). Tags `night-1215-51-fix6-pre`/`-post` are local only.
+- The lead's checks are in `docs/verified.md`, fix6 entry: verify failed only on mo-play's 5 s limit, which main fails too. `map 1360x840` passed 164/0 twice after one known H9 row.
+- Seen while looking: at 390x664 the 7-step rail's last label reads "MO configurati", cut at the screen's right edge (L12 G3c, `fix6/shots/L12/g3c-o2-p1-1.png`). Not checked against R1 yet.
+- Not deployed: live is still c530ada; asked Sam.
+- Next: found 844x340 L7-hold and L10, F1-I T-LEAK in Still, found-items 844x340, found-w6 FD4 in Lite, extras m6.
+
 ## 2026-12-15 (mo) fix6: Next stays out from under the pinned rail at 390x664
 
 On `rethink/fix6` from main 98e79cd, for the lead's next step (Next under the pinned rail at 390x664 Still, `check-mo-demo` G3 and G3c.move). Cause in `docs/mistakes.md` M-0055; checks and counts in `docs/verified.md`, fix6 entry.
