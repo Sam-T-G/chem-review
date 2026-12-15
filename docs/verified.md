@@ -13,7 +13,8 @@ On `rethink/fix5` from main fd42866, for Sam's "Next wins (Recommended)" (2026-1
 - `pnpm exec tsc --noEmit` clean. `pnpm exec vitest run tests/mo-`: 2185 passed, 1 failed on the 5 s limit (mo-play "L0 to L14 with every answer right", 5454 ms); `vitest run tests/mo-play.test.ts` alone after that: 40/40 twice. `node scripts/check-repo.mjs` ok.
 - Looked at by eye: 375x548 and 320x568 Full after the G5.2 payoff (`fix5/fix4b-375x548-full.png`, `fix5/fix4b-320x568-full.png`): the head, then Next with its whole ring; the why-line and the question under the head; no line cut; empty panel below Next.
 - The lead's `CI=true pnpm verify` on fix4's tip e31337f exited 0 on 2026-12-15: 60 test files, 3584 tests passed (lead's scratch `fix4/verify.log`).
-- Not covered: `pnpm verify` on this branch; `land` item 9 when the page runs `?fx=still` without reduced motion (a probe at 375x548 on main rests at 98 with a line cut; not a check row, not probed on this change).
+- Lead, 2026-12-15, on fix5's tip e6274f5: `CI=true pnpm verify` ran twice and exited 1 both times, only on mo-play's 5 s limit (run 1: "L0 to L14 with every answer right" 5663 ms, 3583/3584; run 2: that test 5264 ms and "L0 to L14 with one wrong or refused move" 5336 ms, 3582/3584). Every other step passed. Held against main fd42866 with `vitest run tests/mo-play.test.ts --testTimeout=60000`, alternating 3 times each: main 3997/5989, 4264/5299, 5096/4665 ms; fix5 5013/4840, 4680/6518, 4356/4646 ms. Both builds cross 5 s, so this is the machine's speed, not the change (Sam's answer on the time limits, 2026-12-14, HANDOFF). No limit changed. Landed as edbb730.
+- Not covered: `land` item 9 when the page runs `?fx=still` without reduced motion (a probe at 375x548 on main rests at 98 with a line cut; not a check row, not probed on this change).
 
 ## 2026-12-15: MO fix4, land item 9 on phones (builder session, team mo)
 

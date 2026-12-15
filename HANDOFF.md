@@ -2,6 +2,15 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-15 (lead) item 9 landed: fix4 and fix5 on main
+
+- fix4 landed as fd42866 and fix5 as edbb730, both squash merges with `land.mjs --after` reporting the same tree. Tags `night-1215-49-fix4-pre`/`-post` and `night-1215-50-fix5-pre`/`-post` are local only (tag pushes are refused).
+- `CI=true pnpm verify` on fix4's tip exited 0. On fix5's tip it failed twice, only on mo-play's 5 s limit. Main fd42866 crosses 5 s on the same tests too (times in `docs/verified.md`, fix5 entry). Landed under Sam's answer on the time limits (2026-12-14 entry).
+- Looked at by eye: 390x664 Full after the G5.2 payoff (fix4), and 320x568 Full after the payoff (fix5). The explanation and Next show whole at 390x664, and only Next shows at 320x568, as Sam chose.
+- `land` item 9 now passes at every size and tier (fix5 run: 1321/0).
+- Not deployed: the live site is still c530ada.
+- Next: the rows that also fail on R1, one round each, starting with Next under the pinned rail at 390x664 Still (check-mo-demo G3 and G3c.move).
+
 ## 2026-12-15 (mo) fix5: land item 9 on the two shortest phones, Next wins
 
 On `rethink/fix5` from main fd42866, for Sam's "Next wins (Recommended)" (2026-12-15, recorded word for word in `docs/mo-rethink/DIRECTION.md`, "Sam's answers"). Cause in `docs/mistakes.md` M-0054; checks and counts in `docs/verified.md`, fix5 entry.
