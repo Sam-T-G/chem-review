@@ -1653,6 +1653,9 @@ export const guidedPart = definePart({
         })
       // the head and rail stay pinned at the panel's top on a phone; what sticks under them starts below them (pinRoom)
       pinRoom(panel)
+      // the fade under the pinned pieces follows the scroll the paint left (fix4, land item 9): a turn writes a new scroll
+      // element at 0 with no scroll event, and the old element's flag drew the 12 px fade over the first line
+      markScrolled(panel)
       const c = cueOf(s, local)
       if (c !== lastCue) {
         lastCue = c
@@ -1867,8 +1870,7 @@ export const guidedPart = definePart({
         const sc = e.target as HTMLElement
         if (!sc.classList?.contains('mo-scroll')) return
         // the fade under the pinned pieces shows once something has scrolled under them
-        if (sc.scrollTop > 0) panel.dataset.moScrolled = '1'
-        else delete panel.dataset.moScrolled
+        markScrolled(panel)
         // the snap's own scroll is not snapped again (no chain), G6 places its well itself (below), and only a guided
         // step snaps: never the lesson list (a snap there moved the list under a tap) or a foundations screen
         const g = store.getState()
@@ -2986,6 +2988,12 @@ function pinRoom(panel: HTMLElement) {
   panel.style.setProperty('--mo-rail-top', `${railTop}px`)
   panel.style.setProperty('--mo-sticky-h', `${free ? 0 : pinned}px`)
 }
+/** The fade under the pinned pieces (mo.css, PM item 9) is drawn only while the panel's scroll is past its top. */
+function markScrolled(panel: HTMLElement) {
+  const sc = panel.querySelector<HTMLElement>('.mo-scroll')
+  if (sc && sc.scrollTop > 0) panel.dataset.moScrolled = '1'
+  else delete panel.dataset.moScrolled
+}
 /** The bottom of the panel's pinned pieces stuck at its top (the head, the rail, the count boxes, the 5.0 box). */
 function stickyEdge(sc: HTMLElement): number {
   const top = sc.getBoundingClientRect().top
@@ -3035,10 +3043,17 @@ function snapScroll(sc: HTMLElement, down: boolean, keep: readonly HTMLElement[]
   // pieces the app just brought into view (the newest lines) stay fully in view, below the fade
   const kept = keep.map((e) => e.getBoundingClientRect()).map((r) => ({ top: r.top + t0, bottom: r.bottom + t0 }))
   const keptIn = (t: number) => kept.every((k) => k.top - t >= edge + PIN_EDGE_PX - 0.5 && k.bottom - t <= view + 0.5)
+  // the kept pieces' text lines, for when no position has their whole boxes below the fade with the foot in view
+  const keptLines = lines.filter((l) => kept.some((k) => l.top >= k.top - 0.5 && l.bottom <= k.bottom + 0.5))
+  const keptLinesIn = (t: number) => keptLines.every((l) => l.top - t >= edge + PIN_EDGE_PX - 0.5 && l.bottom - t <= view + 0.5)
   const tries = [t0, 0, ...[...blocks, ...lines].flatMap((b) => [b.top - edge - PIN_EDGE_PX, b.bottom - edge + 6])].map((t) => Math.min(max, Math.max(0, t)))
   // a piece boundary where one exists; else a line boundary (no line cut), which a long piece can need
   let ok = tries.filter((t) => !cut(t) && (!keepFoot || footIn(t)) && keptIn(t))
   if (!ok.length) ok = tries.filter((t) => !lineCut(t) && (!keepFoot || footIn(t)) && keptIn(t))
+  // fix4 (land item 9 at 390x664 and 375x667 in Full): the foot and a new right line leave no room for the right line's
+  // box below the fade, so the snap gave up and the question above it stayed cut under the head. Every text line of the
+  // kept pieces below the fade is enough then (the box's top padding may sit in the fade): where Still's paint snap lands
+  if (!ok.length && kept.length) ok = tries.filter((t) => !lineCut(t) && (!keepFoot || footIn(t)) && keptLinesIn(t))
   if (!ok.length || ok.includes(t0)) return
   const best = ok.sort((x, y) => Math.abs(x - t0) + (down === x < t0 ? 0.25 : 0) - (Math.abs(y - t0) + (down === y < t0 ? 0.25 : 0)))[0]!
   if (Math.abs(best - t0) > 0.5) sc.scrollTop = best

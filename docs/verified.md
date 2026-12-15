@@ -2,6 +2,16 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-15: MO fix4, land item 9 on phones (builder session, team mo)
+
+On `rethink/fix4` from main 3e20b5d, built with `CI=true pnpm exec expo export -p web` and served on 5260. Through the shared lock. Compared with the lead's run on main, `rel/g1-1.log` (land 1295/26). Logs and probes in the scratch `fix4/`.
+- Cause, measured with a probe (`fix4/probe2.mjs`: the scroll's writes with their callers, the panel's marks, the head's fade, each piece's box): see M-0053. At 390x664 Full the payoff's late `revealFoot` left the scroll at 13 (question 441 to 465, head's bottom 454); Still and now Full end at 26 (question under the head, the why-line's first text line at 466, Next's ring at 653 of 664). G5.2 opened at scroll 0 with `data-mo-scrolled` on before the change and off after it.
+- `land 1360x840,390x664,390x763,390x844,375x667,375x548,320x568,844x340 full,lite,still --every-tier`: 1317 passed, 4 failed. All four are item 9 at G5.2 after the payoff, 375x548 and 320x568 in Full and Lite, the same rows and numbers as `g1-1.log`; the other 22 item 9 rows of `g1-1.log` pass. No other row failed.
+- `guided 390x664,390x844,375x548 full,still` 461/0; `map` the same sizes 447/0; `phone` (all seven phone sizes, Full and Still) 371/0; `found` the same sizes 620/4, the four the same as `g1-2.log` (F1-I T-LEAK and the `halfway` press after it, 390x664 and 390x844 Still); `check-mo-demo 390x664 still` 60/2, the same two rows as `g2-10.log` (Next under the pinned rail at G3, 46 places, and G3c.move).
+- `pnpm exec tsc --noEmit` clean. `pnpm exec vitest run tests/mo-`: 2182 passed, 4 failed, all four on the 5 s limit while a browser run shared the machine (mo-play twice, mo-shot-leak, mo-deck M4), as on main. `node scripts/check-repo.mjs` ok.
+- Looked at by eye: 390x664 Full after the G5.2 payoff (`fix4/opt-390x664-landed.png`): the why-line whole under the head, Next and its ring whole, the question under the head.
+- Not covered: item 9 at 375x548 and 320x568 in Full and Lite (a choice for Sam, HANDOFF 2026-12-15); `pnpm verify` as a whole; Lite in guided, found and map.
+
 ## 2026-12-14: MO rethink release, R1 to fix3 (lead)
 
 Main after R1 (fa00a6c), R2 (8736b64), R3 (1676f61, 7680567), R4 (04cc72a), fix1 (d05de04), fix2 (cbea3f8) and fix3. Each build served from `expo export -p web` with `npx serve`; R1 on 5210 is the build a failing row is held against. Logs in the lead's scratch `rel/`.

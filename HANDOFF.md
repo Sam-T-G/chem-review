@@ -2,6 +2,15 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-15 (mo) fix4: land item 9, the fade and the payoff's scroll on phones
+
+On `rethink/fix4` from main 3e20b5d, for Sam's "Fix item 9's line cut on phones first then fix remaining" (2026-12-15). Cause in `docs/mistakes.md` M-0053; checks and counts in `docs/verified.md`, fix4 entry.
+- `ui/panel.ts markScrolled`: the paint sets `data-mo-scrolled` from the scroll it leaves. A turn wrote a new scroll element at 0 with no scroll event, so the old mark kept the 12 px fade over the first line (390x763 and 390x844, G4.1 and G5.2, and both finger-scroll rows).
+- `ui/panel.ts snapScroll`: when no position has the kept pieces' boxes below the fade with the foot in view, the snap takes one with their text lines below it. The payoff's late `revealFoot` gave up at 390x664 and 375x667 in Full and Lite and left G5.2's question cut under the head; it now lands where Still's snap already did.
+- `land` every phone size, 844x340 and 1360x840, every tier: 1317/4 (main 1295/26). The four left: 375x548 and 320x568 in Full and Lite, G5.2 after the payoff, unchanged.
+- Ask (Sam, through the lead): on the two shortest phones the why-line (110.7 px at 375x548, 133.9 px at 320x568, probe box reads) and Next do not both fit under the 52 px head, so the snap gives up and the why-line's top lines sit cut under the head. No position cuts only part of it. The options: (a) the why-line wins: scroll 0, the question and the whole why-line show, and Next sits below the fold until the student scrolls. (b) Next wins: the whole why-line goes under the head and only Next shows. Still does this today (scroll 138 at 375x548). (c) the head scrolls with the content after the payoff on short phones, as it does after H7 and in G6. That gives 52 px back. Estimated from the box reads, not built: it fits at 375x548 with about 2 px to spare and is about 12 px short at 320x568, so that size would still need (a) or (b). Screenshots: lead scratch `fix4/opt-375x548-*.png`, `fix4/opt-320x568-*.png`. Not built until chosen.
+- Next: the lead merges `rethink/fix4`; then Sam's choice above for the last four rows.
+
 ## 2026-12-14 (lead) MO rethink landed: R1 to R4, fix1, fix2 and fix3 on main
 
 Lead session in the cloud (CLOUD-HANDOFF.md). Landed on main in order, each squashed from a verified tip with `land.mjs` before and `--after` (same tree each time): R1 fa00a6c, R2 8736b64, R3 1676f61 and its fix 7680567, R4 04cc72a, Sam's answer 375ba48, fix1 d05de04, fix2 cbea3f8, and fix3 (this change). Checks and counts: `docs/verified.md`, "MO rethink release".
