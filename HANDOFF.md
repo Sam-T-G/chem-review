@@ -2,6 +2,16 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-15 (lead) fix7 landed, and Sam's answers for the sideways rows and FD4
+
+- fix7 landed as c9eee29 (`land.mjs --after`: same tree). The lead's `CI=true pnpm verify` on b0d65f3 exited 1, only on mo-play's 5 s limit (5794 ms), which main crosses too (fix5 entry in `docs/verified.md`). `check-repo` ok and `expo export` exit 0, run on their own. Looked at by eye: `fix7/probe/c-hold-full-answered.png`.
+- Sam's answers, 2026-12-15 (to go word for word into DIRECTION.md in fix8):
+  - L7 sideways: "Tighter gaps (Recommended)".
+  - L10 sideways: "Side by side (Recommended)".
+  - FD4 in Lite: "Keep film, fix check (Recommended)".
+  - Sideways found rows: "Yes, retarget (Recommended)".
+- Next: fix8 builds these four.
+
 ## 2026-12-15 (mo) fix7: the first tap after a chip drag clicks, and a sideways card fits beside Next
 
 On `rethink/fix7` from main 1f5ddb7, for the lead's next step (the rows that also fail on R1). Causes in `docs/mistakes.md` M-0056 and M-0057; checks and counts in `docs/verified.md`, fix7 entry.
