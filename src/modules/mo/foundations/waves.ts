@@ -349,6 +349,11 @@ export function createWaves(env: Env): Stage {
       g.hidden = true
       ctx.fx.append(g)
       sorting = { label: chip.dataset.label!, ghost: g, id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false }
+      // fix7 (found F1-I T-LEAK in Still, 390x664, 390x844, 844x340): a finger's drag of a chip left its touch moves
+      // uncancelled, and the browser then took the next tap after the drop (about 1 s) as the end of that gesture, with
+      // no click: F1-6's own Next, pressed 0.5 s after the last drop, did nothing. The drag's moves are cancelled on the
+      // chip itself, where every touch event of the drag goes (the drop redraws the panel before the touch's end)
+      if (e.pointerType === 'touch') chip.addEventListener('touchmove', holdTouch, { passive: false, signal: ctx.signal })
       return
     }
     // W6 FD11: a press on the spots row names the spot a release takes (the nearest one) while the finger is down
@@ -371,6 +376,10 @@ export function createWaves(env: Env): Stage {
       ;(t as Element).setPointerCapture?.(e.pointerId)
       if (s.screen === 'waves') draw(s)
     }
+  }
+  /** A chip's drag cancels its own touch moves (fix7), so the first tap after the drop clicks. */
+  function holdTouch(e: TouchEvent) {
+    if (sorting && e.cancelable) e.preventDefault()
   }
   let atomSide = 1
   let aiming: number | null = null

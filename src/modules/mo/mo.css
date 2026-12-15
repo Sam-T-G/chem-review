@@ -4323,6 +4323,14 @@
     text-align: center;
   }
 }
+/* fix7 (found-items L7-hold at 844x340): held sideways the panel beside the screen is 277 px tall (340 less the 63 px
+   bar), and the W-MO-32 card was 336 px, so its first lines sat above the panel with Next under it. A foundations card
+   is at most 100vh less 160 px there (180 px at 340: the bar, the panel's two 12 px paddings, the 10 px gap, Next's
+   44 px, its 10 px scroll margin and 9 px to spare) and scrolls inside, as the guided coach card does held sideways.
+   It does not shrink: the panel is a flex column, and a shrinking card was 25 px tall */
+@media (max-width: 880px) and (max-height: 499px) {
+  .mo .mo-fpanel .mo-fcard { flex: none; max-height: calc(100vh - 160px); overflow-y: auto; overscroll-behavior: contain; }
+}
 /* ---- end DEMO-ITEMS ---- */
 
 /* ---- M-PRACTICE (W5): the Practice tab, the picker and the exercise sheet (practice.md §6.5, §6.7, §9.1; terms-and-nav
