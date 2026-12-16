@@ -2,6 +2,15 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-16 (lead) fix9 landed, and Sam's answers for the 7-step rail and the m6 rows
+
+- fix9 landed as 62a3836 (`land.mjs --after`: same tree). Tags `night-1216-54-fix9-pre`/`-post` are local only.
+- Lead's checks on 5ededc8: `found 375x548,320x568,390x844 full,lite,still` 1173/0, `found-items` at the same sizes 444/0 (the sizes fix9 did not run). `CI=true pnpm verify` exited 1, only on mo-play's 5 s limit (5142 and 5401 ms), which main crosses too. `check-repo` ok and `expo export` exit 0, run on their own. Looked at by eye: `fix9/shots/c-di/844x340-still-agree-O2-open.png`, with the title whole and both rings inside the window.
+- Sam's answers, 2026-12-16 (to go word for word into DIRECTION.md in fix10):
+  - 7-step rail: "Columns fit words (Recommended)".
+  - m6 rows: "Retarget the row (Recommended)".
+- Next: fix10 builds these two. Then the Lewis desktop extras rows (team lewis).
+
 ## 2026-12-16 (mo) fix9: L10 held sideways keeps its title and rings in view; the m6 rows and the 7-stop rail go to the lead and Sam
 
 On `rethink/fix9` from main 9f965d5, for the lead's next step (fix8 landed entry). Causes in `docs/mistakes.md` M-0060 to M-0063; checks and counts in `docs/verified.md`, fix9 entry. No check, expectation or limit changed.
