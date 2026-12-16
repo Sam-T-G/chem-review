@@ -459,3 +459,9 @@ What went wrong, what it cost, and the rule or check that catches it next time. 
 - Date: 2026-12-16. Team: platform (fix10). Found by running the retargeted row on the change: `extras 320x568,844x340,900x700 full` failed the four m6 rows with `rule: null` (`fix10/logs/c-extras-named-1.log`).
 - What happened: the row walks the served stylesheets for the narrow head's slot rule (`@container mohead (width <= 330px)`). It went into any rule with `cssRules`, and with CSS nesting Chrome gives every `CSSStyleRule` one (empty), so every style rule was walked as a group and none was returned. The row failed closed (no rule, no narrow slot accepted), so nothing passed that should not.
 - Prevention: the walk goes into grouping rules only (`x instanceof CSSStyleRule` is a leaf). The row's message names the rule's widths it read (`64 to 132 px`), so a row that reads no rule says so. Two builds with injected CSS (a 40 px slot; a 14 px nudge) fail the rows (`docs/verified.md`, fix10 entry).
+
+## M-0067 fix10 wrote Sam's two answers of 2026-12-16 into DIRECTION a second time
+
+- Date: 2026-12-16. Team: lead. Found by the lead reading `docs/mo-rethink/DIRECTION.md` after the fix10 squash: "Sam's answers" held the rail and m6 answers twice, word for word.
+- What happened: the lead recorded both answers in c50f936 before the builder started, and the brief still asked the builder to record them. The builder appended them again at the end of the section.
+- Prevention: a brief says which of Sam's answers the lead has already recorded, by line, and asks the builder to record only new ones. The lead removed the copy in the fix10 docs commit.

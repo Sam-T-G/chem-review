@@ -2,6 +2,15 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-16 (lead) fix10 landed: the rail's columns fit their words, the m6 rows retargeted
+
+- Landed `rethink/fix10` (a33e2c9) as 54e5cf2 by squash, tags `night-1216-55-fix10-pre` and `-post` (local). `land.mjs --after`: same tree 854d6b0.
+- Reviewed: the only check change is the m6 row in `scripts/check-mo-guided.mjs` (`headFit`), as Sam answered on 2026-12-16 ("Retarget the row (Recommended)"); the "every head piece whole" test is unchanged and no limit was raised. Looked at the rail crops `fix10/probe/shots/final-390x664-full-n8.png` and `final-320x568-full-n6g7.png` (scratch): every label whole, on at most two lines.
+- `CI=true pnpm verify` on a33e2c9 (scratch `fix10-verify.log`): exit 1, 3555 passed, 6 failed, every one a time limit (mo-play's two playthroughs, mo-shot-leak, mo-deck M4, two mo-termcards rows at 5 s) and mo-aria's 10 s setup. Alone, mo-aria passed 23/23 twice on fix10 and twice on main, alternating; mo-deck M4 crossed 5 s on main too (5850 ms). No limit raised, as Sam answered for these limits ("Land and deploy (Recommended)").
+- Docs: DIRECTION "Sam's answers" had the rail and m6 answers twice (M-0067); the copy is removed. Sam's new answer is added: rails too long for the row show only the current stop's label ("Current label only (Recommended)").
+- fix11 (team lewis) reported on `rethink/fix11` (94efd0f, docs only, not landed yet): the six Lewis `desktop extras` rows fail at every build back to K1 on this machine, from software WebGL at about 330 ms a frame. Its question for Sam is in its HANDOFF entry on that branch.
+- Next: build the current-label-only rail (mo); bring Sam fix11's question; the deploy of the fixes waits on Sam.
+
 ## 2026-12-16 (platform) fix10: the m6 head-slot rows take D-0049's narrow slot and tell a phone by width
 
 On `rethink/fix10` from main c50f936, with Sam's answer of 2026-12-16 "Retarget the row (Recommended)" (`docs/mo-rethink/DIRECTION.md`, "Sam's answers"). Causes in `docs/mistakes.md` M-0063 and M-0065; counts in `docs/verified.md`, fix10 entry.
