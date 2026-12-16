@@ -2,6 +2,13 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-16 (lead) fix11 landed, main deployed, Sam's answers on the Lewis rows and the deploy
+
+- Deployed main c3bb15a with `pnpm pages:deploy` after Sam's answer "Deploy main now" (scratch `deploy-c3bb15a.log`: "Published c3bb15a", gh-pages 86afd44). https://sam-t-g.github.io/chem-review serves `entry-530cda2351641ff696e41dcf7fc37875.js`, the same file as `dist-pages/index.html`. Looked at `/mo/` live at 1360x840 and 390x664 (scratch `live/live-desk.png`, `live-phone.png`): the lessons map and the ready check's button, no page errors.
+- Landed `rethink/fix11` (94efd0f, docs only) as 7e6e640 by cherry-pick, tags `night-1216-56-fix11-pre` and `-post` (local). land.mjs stopped on three conflicts, because the branch was cut from fix10's tip and main holds fix10 as a squash; the one real overlap was M-0066 and M-0067 both appended to `docs/mistakes.md`, kept both in number order. `git diff 94efd0f HEAD` shows only the lead's entry.
+- Sam's answers recorded in DIRECTION: the Lewis rows read board time ("Rows use board time (Recommended)"); the deploy.
+- Running: fix12 (mo, platform), the current-label-only rail. Next: fix13 (platform, lewis), the six Lewis rows read board time.
+
 ## 2026-12-16 (lead) fix10 landed: the rail's columns fit their words, the m6 rows retargeted
 
 - Landed `rethink/fix10` (a33e2c9) as 54e5cf2 by squash, tags `night-1216-55-fix10-pre` and `-post` (local). `land.mjs --after`: same tree 854d6b0.
