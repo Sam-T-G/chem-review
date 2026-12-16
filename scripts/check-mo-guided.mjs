@@ -1218,8 +1218,9 @@ export async function handoff(s, tag, tier) {
   })
 }
 
-/** Review pm-code m6: the head's fixed pair-view slot (194 px desktop, 132 px phone) leaves the formula, the magnet, the
- *  rail and the streak whole inside the head and the panel, at G4.1 (the phone's rail in the head) and after G5.2. */
+/** Review pm-code m6: the head's fixed pair-view slot (194 px desktop, 132 px phone; in a phone head under 330 px the
+ *  narrower slot D-0049 allows, per Sam's answers of 2026-12-16) leaves the formula, the magnet, the rail and the streak
+ *  whole inside the head and the panel, at G4.1 (the phone's rail in the head) and after G5.2. */
 async function headFit(s, tag) {
   s.ok(await open(s, 'full'), `${tag}: /mo opens`)
   for (const c of [{ step: 'G4.1', settled: UPTO('G3') }, { step: 'G5.2', settled: UPTO('G5.2') }]) {
@@ -1243,9 +1244,27 @@ async function headFit(s, tag) {
       const slot = head.querySelector('.mo-pv-slot')?.getBoundingClientRect().width ?? 0
       const pv = head.querySelector('.mo-pv')?.getBoundingClientRect()
       const sb = head.querySelector('.mo-pv-slot')?.getBoundingClientRect()
-      return { head: true, out, slot: Math.round(slot), pvIn: !!pv && !!sb && pv.left >= sb.left - 0.5 && pv.right <= sb.right + 0.5, hb: [Math.round(hb.left), Math.round(hb.right)], pb: [Math.round(pb.left), Math.round(pb.right)] }
+      // Sam's answers in docs/mo-rethink/DIRECTION.md, 2026-12-16: "Retarget the row (Recommended)". A phone is a window
+      // 880 px wide or less (as the app lays it out), not a touch session. In a head under 330 px wide (its content box,
+      // D-0049) the slot may be the narrow width the app's own rule sets there, read from the app's stylesheet: the
+      // rule for .mo-pv-slot inside @container mohead (max-width: 330px), from its min-width up to its flex basis. There
+      // the paramagnetic view may sit up to its nudge past the slot, read from the app's rule for it (translate).
+      const phone = innerWidth <= 880
+      const hcs = getComputedStyle(head)
+      const narrow = phone && head.clientWidth - parseFloat(hcs.paddingLeft) - parseFloat(hcs.paddingRight) < 330
+      const rules = (list, up) => [...list].flatMap((x) => (x instanceof CSSStyleRule ? [{ x, up }] : x.cssRules ? rules(x.cssRules, x) : []))
+      const all = [...document.styleSheets].filter((sh) => sh.href).flatMap((sh) => { try { return rules(sh.cssRules, null) } catch { return [] } })
+      const nr = all.find(({ x, up }) => x.selectorText === '.mo .mo-head .mo-pv-slot' && up?.constructor?.name === 'CSSContainerRule' && /\bmohead\b/.test(up.cssText) && /(max-width:\s*330px|width\s*<=\s*330px)/.test(up.conditionText))?.x.style
+      const nudgeRule = all.find(({ x }) => x.selectorText === ".mo .mo-head[data-mag=\"paramagnetic\"] .mo-pv" || x.selectorText === ".mo .mo-head[data-mag='paramagnetic'] .mo-pv")?.x.style
+      const rule = nr ? { min: parseFloat(nr.minWidth), basis: parseFloat(nr.flexBasis) } : null
+      const nudge = narrow && head.dataset.mag === 'paramagnetic' && nudgeRule ? parseFloat(nudgeRule.translate) || 0 : 0
+      const slotOk = !phone ? Math.round(slot) === 194 : !narrow ? Math.round(slot) === 132 : !!rule && slot >= rule.min - 0.5 && slot <= rule.basis + 0.5
+      return { head: true, out, slot: Math.round(slot), phone, narrow, rule, nudge, slotOk, pvIn: !!pv && !!sb && pv.left >= sb.left - 0.5 && pv.right <= sb.right + 0.5 + nudge, hb: [Math.round(hb.left), Math.round(hb.right)], pb: [Math.round(pb.left), Math.round(pb.right)] }
     })
-    s.ok(r.head && !r.out.length && r.pvIn && (s.touch ? r.slot === 132 : r.slot === 194), `${tag}: m6: at ${c.step} the head's slot (${r.slot} px) holds the pair view and every head piece sits whole inside the head and the panel (${JSON.stringify(r)})`)
+    // Sam's answers (docs/mo-rethink/DIRECTION.md), 2026-12-16, "Retarget the row (Recommended)": the slot is 132 px on a
+    // phone (880 px wide or less) and 194 px on a desktop, except in a phone head under 330 px, where it is the narrow
+    // width D-0049 lets the app's rule set (slotOk, read above), with the paramagnetic view's nudge past it there
+    s.ok(r.head && !r.out.length && r.pvIn && r.slotOk, `${tag}: m6: at ${c.step} the head's slot (${r.slot} px${r.narrow && r.rule ? `, a head under 330 px: ${r.rule.min} to ${r.rule.basis} px` : r.phone ? ', want 132' : ', want 194'}) holds the pair view${r.nudge ? ` (its ${r.nudge} px nudge past it allowed)` : ''} and every head piece sits whole inside the head and the panel (${JSON.stringify(r)})`)
   }
 }
 

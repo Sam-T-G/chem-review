@@ -305,6 +305,94 @@ function lewisRail(dots: readonly string[], ci: number, k = 'rail'): string {
   const p0 = n > 1 && ci > 1 ? (ci - 1) / (n - 1) : 0
   return `<ol class="mo-rail mb-rail mo-piece" data-k="${k}" style="--n:${n};--p:0"><i class="mo-railfill" aria-hidden="true" style="--mo-p:${p.toFixed(3)};--mo-p0:${p0.toFixed(3)}"></i>${dots.join('')}</ol>`
 }
+/** Sam's answer "Columns fit words (Recommended)" (DIRECTION.md, "Sam's answers", 2026-12-16): where a rail's word is
+ *  wider than its even column less the stop's 2 px sides ("configuration", 72 px in a 53 px column on L12's 7-stop
+ *  rail at 390 wide), each column is as wide as its longest word (`data-fit`, mo.css: every label whole on two lines at
+ *  most), and the track and its fill run from the first stop's middle to the last stop's middle through every stop,
+ *  read from the laid-out columns. Where the words need more than the room inside the rail's side padding, the padding
+ *  gives way evenly, so no label runs past the screen's edge. A rail whose words fit its even columns keeps them (it
+ *  looks as before). A rail whose longest words don't fit side by side even then (G7's 7 and 8 stops at 320 wide, 7 and
+ *  8 stops in the 900 x 700 panel, 8 stops at 1360 x 840) also keeps its even columns: how those fit is left for Sam
+ *  (fix10 HANDOFF). Run after every paint of the panel, on its resize and once the display font has loaded. */
+function fitRails(root: HTMLElement) {
+  for (const rail of root.querySelectorAll<HTMLElement>('.mo-rail.mb-rail')) {
+    const stops = [...rail.querySelectorAll<HTMLElement>(':scope > .mo-rail-dot')]
+    const fill = rail.querySelector<HTMLElement>(':scope > .mo-railfill')
+    // the even rail's fill, as the markup wrote it, kept so a resize that brings the even columns back restores it
+    if (fill && fill.dataset.p === undefined) {
+      fill.dataset.p = fill.style.getPropertyValue('--mo-p')
+      fill.dataset.p0 = fill.style.getPropertyValue('--mo-p0')
+    }
+    const before = rail.dataset.fit
+    delete rail.dataset.fit
+    rail.style.removeProperty('padding-left')
+    rail.style.removeProperty('padding-right')
+    // the columns as laid out (the grid's used track sizes, which no transform scales: the rail inflates in as a piece)
+    const cols = () => getComputedStyle(rail).gridTemplateColumns.split(' ').map(parseFloat)
+    // a word wider than its column: the label is laid out at its longest word (whole px), wider than the stop's column
+    // less the stop's side padding, so it runs into the gap to its neighbour ("UnpairedCompare" on G7's 6 stops at 320
+    // wide) or past it
+    const wide = (w: readonly number[]) =>
+      stops.some((li, i) => {
+        const em = li.querySelector<HTMLElement>('.mb-rail-label')
+        if (!em || getComputedStyle(em).position === 'absolute') return false
+        const ls = getComputedStyle(li)
+        return em.offsetWidth > (w[i] ?? 0) - parseFloat(ls.paddingLeft) - parseFloat(ls.paddingRight) + 0.5
+      })
+    let fit: { l: string; r: string; p: string; p0: string; pad: string } | null = null
+    if (stops.length > 1 && wide(cols())) {
+      rail.dataset.fit = ''
+      const cs = getComputedStyle(rail)
+      const pl = parseFloat(cs.paddingLeft)
+      const room = rail.clientWidth - pl - parseFloat(cs.paddingRight)
+      let w = cols()
+      const sum = w.reduce((x, y) => x + y, 0)
+      // the words need more than the room inside the rail's side padding but no more than the rail: the padding gives
+      // way evenly, so no label runs past the screen's edge (8 stops at 375 wide: 368 px of words, 359 px of room)
+      let pad = ''
+      if (sum > room + 0.5 && sum <= rail.clientWidth) {
+        pad = `${((rail.clientWidth - sum) / 2).toFixed(1)}px`
+        rail.style.paddingLeft = pad
+        rail.style.paddingRight = pad
+        w = cols()
+      }
+      if (sum <= rail.clientWidth + 0.5 && !wide(w)) {
+        const left = pad ? parseFloat(pad) : pl
+        const mid = w.map((x, i) => left + w.slice(0, i).reduce((m, n) => m + n, 0) + x / 2)
+        const a = mid[0]!
+        const span = mid[mid.length - 1]! - a
+        const at = (i: number) => (span > 0 ? (mid[i]! - a) / span : 0)
+        const ci = stops.findIndex((li) => li.getAttribute('aria-current') === 'step')
+        fit = { l: `${a.toFixed(1)}px`, r: `${(rail.clientWidth - a - span).toFixed(1)}px`, p: (ci > 0 ? at(ci) : 0).toFixed(3), p0: (ci > 1 ? at(ci - 1) : 0).toFixed(3), pad }
+      }
+    }
+    const key = fit ? `${fit.l} ${fit.r} ${fit.p} ${fit.p0} ${fit.pad}` : undefined
+    if (key === undefined) {
+      delete rail.dataset.fit
+      rail.style.removeProperty('padding-left')
+      rail.style.removeProperty('padding-right')
+    } else rail.dataset.fit = key
+    if (key === before) continue
+    if (fit) {
+      rail.style.setProperty('--mo-rail-l', fit.l)
+      rail.style.setProperty('--mo-rail-r', fit.r)
+    } else {
+      rail.style.removeProperty('--mo-rail-l')
+      rail.style.removeProperty('--mo-rail-r')
+    }
+    if (fill) {
+      fill.style.setProperty('--mo-p', fit ? fit.p : fill.dataset.p || '0')
+      fill.style.setProperty('--mo-p0', fit ? fit.p0 : fill.dataset.p0 || '0')
+      restart(fill)
+    }
+  }
+}
+/** The fill's one film (M7) starts again from its new first frame, read from the values just written. */
+function restart(el: HTMLElement) {
+  el.style.animation = 'none'
+  void el.offsetWidth
+  el.style.removeProperty('animation')
+}
 /** A phone whose rail sits inside the head as the current step's name with the other steps as dots: from G4 to G6 at
  *  every phone height (steps-g4-g7.md §2.2 rule 8), and under 600 px tall from G1 to G3 too (DESIGN-SPEC §6.1 rule 5;
  *  W6-L05 and design blocker 2: at 320x568 a six or seven step rail wrapped to three rows under the head and filled the
@@ -1551,6 +1639,8 @@ export const guidedPart = definePart({
       const turn = swap && before?.step !== s.step && A.groupOf(before?.step ?? 'G1a') !== A.groupOf(s.step ?? 'G1a')
       ctx.painter.paint('panel', withKeys(panelHtml(s, row > 0 ? row : 358)), turn)
       if (docked && dock.parentElement !== panel) panel.prepend(dock)
+      // fix10: a rail whose words don't fit its even columns sizes them to its words (Sam's answers, 2026-12-16)
+      fitRails(panel)
       // a phone: a new sub-step starts at the panel's top, so no line of it sits cut under the pinned head (§2.9 call 9)
       if (!deskMode && before && s.step !== before.step) panel.querySelector('.mo-scroll')?.scrollTo({ top: 0 })
       // a step-group change: the new pieces wait until the old ones have deflated, so no text prints over another
@@ -1890,10 +1980,15 @@ export const guidedPart = definePart({
     // W6-L05: the board sizes itself after the paint, which changes the panel's height (and the rail's rows with its
     // width), so the pinned pieces are measured again on every resize of a guided step's panel
     const pinWatch = new ResizeObserver(() => {
+      fitRails(panel)
       const g = store.getState()
       if (g.mode === 'lessons' && g.step && !g.screen) pinRoom(panel)
     })
     pinWatch.observe(panel)
+    // fix10: the rail's words are measured again once the display font has loaded (a fallback font's widths differ)
+    void document.fonts?.ready.then(() => {
+      if (!ctx.signal.aborted) fitRails(panel)
+    })
     ctx.signal.addEventListener('abort', () => pinWatch.disconnect(), { once: true })
     for (const type of ['touchstart', 'pointerdown'] as const) panel.addEventListener(type, () => (touching = true), { capture: true, passive: true, signal: ctx.signal })
     for (const type of ['touchend', 'touchcancel', 'pointerup', 'pointercancel'] as const)
