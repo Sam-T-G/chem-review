@@ -2,6 +2,14 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-16 (lead) fix8 landed: Sam's four answers for the sideways rows and FD4
+
+- fix8 landed as 89e0f62 (`land.mjs --after`: same tree). Tags `night-1216-53-fix8-pre`/`-post` are local only.
+- The lead read the check changes: the FD4 Lite read waits 1300 ms, as Full does, and `allInView`'s `beside` option is used only by the L7-hold and L10 rows. Both cite Sam's answers, and a retargeted row still fails on main's real overflow (fix8 entries).
+- The lead's `CI=true pnpm verify` on f69be06 exited 1, only on mo-play's two playthroughs at the 5 s limit (5164 and 5473 ms), which main crosses too (fix5 entry in `docs/verified.md`). `check-repo` ok and `expo export` exit 0, run on their own.
+- Looked at by eye, 844x340: `fix8/probe/c-full-asbuilt-hold-open.png` and `c-full-asbuilt-O2.png`. In the O2 shot, the glow ring of "They don't agree" runs past the window's right edge, and the lesson title's first line is cut at the panel's top (fix8 noted the title on main too).
+- Next: extras m6 head-slot rows, the 7-step rail's cut label at 390x664, the two cuts above, then the Lewis desktop extras rows (team lewis).
+
 ## 2026-12-15 (platform) fix8: the sideways found rows and FD4's Lite read, from Sam's answers
 
 The second half of fix8 on `rethink/fix8` (the mo half is the entry below; one team per entry, as `check-repo` wants). Sam's answers are in `docs/mo-rethink/DIRECTION.md`, "Sam's answers"; causes in `docs/mistakes.md` M-0058 and M-0059; counts in `docs/verified.md`, fix8 entry.
