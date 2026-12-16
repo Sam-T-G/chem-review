@@ -4344,6 +4344,12 @@
   .mo .mo-dipick { min-height: 92px; gap: 4px; }
   .mo .mo-dicmp { flex-direction: row; gap: 32px; }
 }
+/* fix9: held sideways, L10's two choices fit the panel's 268 px row. With the kit's 18 px sides "They don't agree" is
+   157 px wide and ran 14 px past the row, so the button ended at 842 and its glow ring at 853 in an 844 px window. With
+   12 px sides it is 145 px and ends at 828, the ring at 839 */
+@media (max-width: 880px) and (max-height: 499px) {
+  .mo .mo-fpanel[data-screen='L10-agree'] .mo-fchoice { padding-left: 12px; padding-right: 12px; }
+}
 /* ---- end DEMO-ITEMS ---- */
 
 /* ---- M-PRACTICE (W5): the Practice tab, the picker and the exercise sheet (practice.md §6.5, §6.7, §9.1; terms-and-nav

@@ -85,6 +85,8 @@ function createFound(ctx: PartCtx): Found {
   const stages: Stage[] = [createL0(env), createWaves(env), createDia(env), createItems(env), createExtras(env)]
   let stage: Stage | null = null
   let shownScreen: string | null = null
+  /** fix9: the entry the panel was last painted for (a new item on the same screen keeps the screen, not its scroll). */
+  let paintedEntry: string | null = null
 
   /** On a phone the screen takes the height its stage needs (within the board's budget), so the panel gets the rest and
    *  a card and Next stay in view (foundations.md K0, §4.5 phone budgets; DS §6.1 rules 2, 3, 5; design r1). Read only
@@ -126,6 +128,37 @@ function createFound(ctx: PartCtx): Found {
     // a reveal can add to the stage ("See it in 3D"): the phone screen's height follows once no film runs (PM check:
     // F1-P3 c's chip hung over the panel)
     if (s.screen && !ui.busy && !ctx.shots.running()) fitPhone()
+    // fix9: on a phone a new screen or entry starts at the panel's top, as a guided sub-step does (ui/panel.ts). The
+    // painter keeps the scroll across a redraw, so the screen before's scroll carried over: L10's compare items at 844x340
+    // opened at the most the panel could scroll (5 px, carried from the map's 145, or from the item before's Next at 74,
+    // where Next opens the next item on the same screen with no swap) and cut the lesson title's first line at the
+    // panel's top. The scrolls below (a card, Next, a control) still run after this
+    const newEntry = s.entry !== paintedEntry
+    paintedEntry = s.entry
+    // Where the screen's first control (L10's two choices) and its glow ring (10.5 px past it) would sit under the fold,
+    // the panel scrolls only as far as brings them in, as main's carried scroll did by chance: at 390x664 L10 F2's and
+    // O2's choices ended at 669 and 675 at the top in a 664 px window, and the found row "the question and both choices
+    // are in view without a scroll" holds; held sideways they end at 330 at the top and the panel stays there
+    if ((swap || newEntry) && phone()) {
+      const sc = ctx.regions.panel.querySelector<HTMLElement>('.mo-scroll')
+      if (sc) {
+        sc.scrollTop = 0
+        const g = sc.querySelector<HTMLElement>('.mo-fchoices, .mo-fcount, .mo-fcounts, .mo-fcheckbtn')
+        // the ring goes round a button (a group's last one), not round the group's lip under it
+        const c = g ? ([...g.querySelectorAll<HTMLElement>('button')].pop() ?? g) : null
+        if (c) {
+          // layout boxes, not drawn ones: in Full and Lite the new pieces are still inflating in (a scale) here
+          let top = 0
+          for (let e: HTMLElement | null = c; e && e !== sc; ) {
+            const p = e.offsetParent as HTMLElement | null
+            top += e.offsetTop - (p && p !== sc && !sc.contains(p) ? sc.offsetTop + sc.clientTop : 0)
+            e = p && sc.contains(p) ? p : null
+          }
+          const need = Math.min(top + c.offsetHeight + 10.5 - sc.clientHeight, top)
+          if (need > 0.5) sc.scrollTop = Math.ceil(need)
+        }
+      }
+    }
     // M-RIGHT: the verdict shows: the right answer's moment starts now, while its film (if any) plays on
     if (momentFor && !momentFor.run && ui.shown.has(momentFor.key) && ctx.regions.panel.querySelector('[data-right]')) momentFor.run = moment(momentFor.key)
     // the newest card or reveal line and the Next under it come into view in the panel (a phone's panel scrolls; design
