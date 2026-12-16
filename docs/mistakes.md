@@ -404,3 +404,17 @@ What went wrong, what it cost, and the rule or check that catches it next time. 
 - Also: the first version of the limit let the card shrink to 25 px, since the panel is a flex column and a card that scrolls inside may shrink there. A probe of the box caught it before any check ran; the card now has `flex: none`.
 - Cost: a row that failed at 844x340 on main and on R1 in every tier.
 - Prevention: held sideways a foundations card is at most 100vh less 160 px tall and scrolls inside (`mo.css`, fix7 block at the end of DEMO-ITEMS). `found-items 844x340` in every tier catches it.
+
+## M-0058 Held sideways, a check row that no layout could pass hid a real overflow on L7-hold and L10
+
+- Date: 2026-12-15. Team: mo and platform (fix8). Found by `found` and `found-items` at 844x340 in every tier: "L7-hold: both diagrams and the choices fit in view" and "L10 N2, F2, O2: both pictures in view", failing on main 1f169b6 and on R1 (fix7 entry in `docs/verified.md`).
+- What happened: `allInView` in `scripts/check-mo.mjs` counted any width up to 880 px as a phone and wanted each screen box to end above the panel's top. Held sideways the panel sits beside the screen and starts at 63 px, under the bar, so no box on the screen could pass, and L10 N2, whose boxes were all inside the window, failed the same way as the rest. The rows were carried as known, and under them the app had a real overflow in a 340 px window: L7-hold's second choice ended at 350, F2's MO diagram at 343 and O2's at 349 (fix7 probe `opts.mjs`, run again in fix8 on main).
+- Cost: 12 rows in `found` and 12 in `found-items` failing on main through fix7, and a student held sideways who could not see O2's lowest level or reach L7's second choice without a scroll.
+- Prevention: Sam's answers of 2026-12-15 (`docs/mo-rethink/DIRECTION.md`). Held sideways the two rows check that each box is inside the window and clear of the panel beside it, and fail on main 1f169b6 for L7-hold and L10 F2 and O2 (the real overflow); the app now fits (`mo.css`, fix8 block at the end of DEMO-ITEMS). A row that fails at one size on every build is read for whether any layout could pass it before it is carried as known.
+
+## M-0059 FD4's end frame was read in Lite before Lite's film had ended
+
+- Date: 2026-12-15. Team: platform (fix8). Found by `found-w6` FD4 in Lite at every size: the end-frame rows ("no π*2p node, density, label", "two turned copies at full ink, the upright pair at 0.35", "the z line is in the panel at the end").
+- What happened: the row read the end frame 400 ms after Next in Lite and Still. Lite plays F1-P2's z beat film as Full does (200 ms fade, 400 ms turn, the line 120 ms after: 720 ms; `foundations/waves.ts playTurn`), as DIRECTION §4 says. The row was written for Still's timing, which draws the end frame at once.
+- Cost: 12 rows failing on main through fix7 in every `found-w6` run, carried as known.
+- Prevention: Sam's answer "Keep film, fix check (Recommended)" (2026-12-15). The row reads the end frame 1300 ms after Next in Lite, as in Full; a probe (`fix8/probe/fd4.mjs`) read the whole end frame at 748 to 770 ms after the press in Lite at four sizes. A row that reads an end frame waits for the longest film the tier plays.

@@ -114,7 +114,11 @@ async function fd4(s, tag, tier) {
     const line = /second p orbital/.test(document.querySelector('.mo [data-region="panel"]')?.textContent ?? '')
     return { turn: turn?.getAttribute('transform') ?? null, node: node ? Number(getComputedStyle(node).opacity) : null, line }
   }, 4000)
-  await pressNext(s, tier === 'full' ? 1300 : 400)
+  // Lite plays the same 720 ms film as Full (fade 200, turn 400, line 120 after; foundations/waves.ts playTurn), so the
+  // end frame is read 1300 ms after Next in Lite too: a probe read the whole end frame from 748 to 770 ms after the press
+  // at 1360x840, 390x664, 390x844 and 844x340 Lite (4 runs each, fix8 entry in docs/verified.md). Still draws it at once.
+  // Sam's answers, 2026-12-15 (docs/mo-rethink/DIRECTION.md, "FD4 in Lite": "Keep film, fix check (Recommended)")
+  await pressNext(s, tier === 'still' ? 400 : 1300)
   const end = await s.eval((sel) => {
     const h = document.querySelector(sel)
     const orig = h.querySelector('.mo-fzorig')

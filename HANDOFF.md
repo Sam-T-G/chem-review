@@ -2,6 +2,24 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-15 (platform) fix8: the sideways found rows and FD4's Lite read, from Sam's answers
+
+The second half of fix8 on `rethink/fix8` (the mo half is the entry below; one team per entry, as `check-repo` wants). Sam's answers are in `docs/mo-rethink/DIRECTION.md`, "Sam's answers"; causes in `docs/mistakes.md` M-0058 and M-0059; counts in `docs/verified.md`, fix8 entry.
+- `scripts/check-mo.mjs` `allInView`: the rows "L7-hold: both diagrams and the choices fit in view" and "L10 N2, F2, O2: both pictures in view" pass `{ beside: true }`. Where the panel sits beside the screen, each screen box must be inside the window and not overlap the panel's box, with the same 0.5 px tolerance, and the row's name ends ", clear of the panel beside the screen". Upright phones keep "above the panel". On main 1f169b6 the rows fail for L7-hold and L10 F2 and O2 (the real overflow) and pass for N2.
+- `scripts/check-mo-found-w6.mjs` FD4: in Lite the end frame is read 1300 ms after Next (was 400), as in Full; Still stays 400. Every other condition of the rows is the same. A probe read the whole end frame 748 to 770 ms after the press in Lite.
+- Before, with main's scripts: `found-items 844x340` failed the same 12 rows on main and on the change (no layout could pass "above the panel" there), and FD4's three Lite rows failed on the change at 1360x840 and 844x340.
+- Checked against main 1f169b6, the change's scripts on both: `found` 1546/0 (main 1537/9), `found-items` 592/0 (583/9), `found-w6` 688/0 (688/0), guided 629/0, `extras-x` 412/0, `check-mo-demo 390x664 still` 60/0, phone 371/0, `land` every size and tier 1321/0, the same as main; `map` 689/1 on both (W6-L24, known intermittent). tsc clean; `vitest run tests/mo-` 2186/0 alone on both, and 1 failed on mo-play's 5 s limit (5304 ms) while a browser run was going. No limit changed.
+- Asks (lead): `pnpm verify` on this branch before the merge.
+- Next: the lead merges `rethink/fix8`.
+
+## 2026-12-15 (mo) fix8: held sideways, L7-hold's gaps are tighter and L10 sits side by side
+
+On `rethink/fix8` from main 1f169b6, for Sam's answers of 2026-12-15 (word for word with each option's text in `docs/mo-rethink/DIRECTION.md`, "Sam's answers"). The check half is the (platform) entry above.
+- `src/modules/mo/mo.css` (fix8 block at the end of DEMO-ITEMS), held sideways only (under 500 px tall): L7-hold has 4 px stage padding top and bottom, 2 px between a formula, its diagram and its choices, 4 px between the choices, and a 92 px choices slot; at 844x340 the second choice ends at 331 (main 350). L10's compare items put the Lewis structure left of the MO diagram; every box ends by 283 (main O2 349).
+- Checked with the check rows above: at 844x340 the L7-hold and L10 rows pass in every tier on the change and fail on main for L7-hold, F2 and O2; screenshots looked at in the fix8 entry of `docs/verified.md`.
+- Seen while looking: at 844x340 on L10 the panel's head is scrolled so the lesson title's first line is cut at the panel's top, as on main (scratch `fix8/probe/main-asbuilt-O2.png`, where O2's σ2s is cut at the window's bottom). Not changed here; for design.
+- Next: the lead merges `rethink/fix8`.
+
 ## 2026-12-15 (lead) fix7 landed, and Sam's answers for the sideways rows and FD4
 
 - fix7 landed as c9eee29 (`land.mjs --after`: same tree). The lead's `CI=true pnpm verify` on b0d65f3 exited 1, only on mo-play's 5 s limit (5794 ms), which main crosses too (fix5 entry in `docs/verified.md`). `check-repo` ok and `expo export` exit 0, run on their own. Looked at by eye: `fix7/probe/c-hold-full-answered.png`.

@@ -2699,20 +2699,27 @@ async function demoItems(s, tag, tier) {
     await s.page.screenshot({ path: `${shotDir}/${tag.replace(/ /g, '-')}-${name}.png` })
   }
   const panelRect = () => s.eval(() => { const r = document.querySelector('.mo [data-region="panel"]').getBoundingClientRect(); return { top: r.top, left: r.left } })
-  /** The boxes of `sel` inside the viewport, and on a phone a screen element above the panel (the screen sits over it). */
-  const allInView = async (sel) => {
+  /** The boxes of `sel` inside the viewport, and on a phone a screen element above the panel (the screen sits over it).
+   *  With `beside` (the L7-hold diagrams row and the L10 pictures row only): where the panel sits beside the screen (a
+   *  phone held sideways, the panel's left edge past 0.5 px), a screen element is inside the viewport and does not
+   *  overlap the panel's box, with the same 0.5 px tolerance; an upright phone keeps "above the panel". Sam's answers,
+   *  2026-12-15 (docs/mo-rethink/DIRECTION.md, "Sideways found rows": "Yes, retarget (Recommended)"). */
+  const allInView = async (sel, { beside = false } = {}) => {
     // read the end frame: the panel's pieces have finished inflating in (Full), up to 2 s
     await s.page.waitForFunction(() => document.querySelector('.mo [data-region="panel"]').getAnimations({ subtree: true }).length === 0, null, { timeout: 2000 }).catch(() => {})
     const p = await panelRect()
-    return s.eval(({ sel, p }) => {
+    return s.eval(({ sel, p, beside }) => {
       const phone = window.innerWidth <= 880
+      const q = document.querySelector('.mo [data-region="panel"]').getBoundingClientRect()
+      const side = beside && phone && p.left > 0.5
       const out = [...document.querySelectorAll(sel)].map((e) => {
         const r = e.getBoundingClientRect()
         const inPanel = !!e.closest('[data-region="panel"]')
-        return { ok: r.width > 0 && r.left >= -0.5 && r.right <= window.innerWidth + 0.5 && r.top >= -0.5 && r.bottom <= window.innerHeight + 0.5 && (!phone || inPanel || r.bottom <= p.top + 0.5), box: `${e.className.split(' ').pop()} ${Math.round(r.top)}-${Math.round(r.bottom)}` }
+        const clear = side ? r.right <= q.left + 0.5 || r.left >= q.right - 0.5 || r.bottom <= q.top + 0.5 || r.top >= q.bottom - 0.5 : r.bottom <= p.top + 0.5
+        return { ok: r.width > 0 && r.left >= -0.5 && r.right <= window.innerWidth + 0.5 && r.top >= -0.5 && r.bottom <= window.innerHeight + 0.5 && (!phone || inPanel || clear), box: `${e.className.split(' ').pop()} ${side ? `x${Math.round(r.left)}-${Math.round(r.right)} ` : ''}${Math.round(r.top)}-${Math.round(r.bottom)}` }
       })
-      return { ok: out.length > 0 && out.every((x) => x.ok), boxes: out.filter((x) => !x.ok).map((x) => x.box).join('; ') }
-    }, { sel, p })
+      return { ok: out.length > 0 && out.every((x) => x.ok), side, boxes: out.filter((x) => !x.ok).map((x) => x.box).join('; ') }
+    }, { sel, p, beside })
   }
   /** Where the hand goes over a pick's choices: the nearest choice to the finger at 6 samples 600 ms apart (Full only). */
   const handVisits = async (sel) => {
@@ -2751,7 +2758,8 @@ async function demoItems(s, tag, tier) {
   s.ok(holdOpen.blocks === 2 && holdOpen.arrows.join() === '3,4', `${tag}: L7-hold: Be2+ (3 electrons) beside Be2 (4) (${JSON.stringify(holdOpen.arrows)})`)
   s.ok(holdOpen.choices === 'be2p:yes,be2p:no' && holdOpen.cue === 'choices', `${tag}: L7-hold: only Be2+'s two choices are open and glow (${holdOpen.choices}; cue ${holdOpen.cue})`)
   s.ok(!/bond order|cancel/i.test(holdOpen.screen + holdOpen.panel), `${tag}: L7-hold: no bond order or reveal line on screen while the picks are open`)
-  { const v = await allInView('.mo .mo-dione .mo-difit, .mo [data-dchoice]'); s.ok(v.ok, `${tag}: L7-hold: both diagrams and the choices fit in view${tag.includes('390') ? ', above the panel' : ''} ${v.boxes}`) }
+  // held sideways: in the window and clear of the panel beside the screen (Sam's answers, 2026-12-15, docs/mo-rethink/DIRECTION.md)
+  { const v = await allInView('.mo .mo-dione .mo-difit, .mo [data-dchoice]', { beside: true }); s.ok(v.ok, `${tag}: L7-hold: both diagrams and the choices fit in view${v.side ? ', clear of the panel beside the screen' : tag.includes('390') ? ', above the panel' : ''} ${v.boxes}`) }
   if (tier === 'full') {
     const v = await handVisits('.mo [data-dchoice]')
     s.ok(v.includes('yes') && v.includes('no'), `${tag}: L7-hold: the hand taps both of Be2+'s choices in turn (${v.join()})`)
@@ -2803,7 +2811,8 @@ async function demoItems(s, tag, tier) {
     s.ok(st.screen === 'L10-agree' && open.dots === w.dots && open.arrows === w.arrows, `${tag}: L10 ${x}: the Lewis structure (${open.dots} dots) beside the MO diagram (${open.arrows} electrons)`)
     s.ok(/Lewis structure/.test(open.caps) && /MO diagram/.test(open.caps) && open.cue === 'choices', `${tag}: L10 ${x}: both pictures named, the choices glow (${open.caps}; ${open.cue})`)
     s.ok(!leakText(open.screen) && open.lines === 0, `${tag}: L10 ${x}: no count, verdict or line on screen while the pick is open`)
-    { const v = await allInView('.mo .mo-dilewis-pic, .mo .mo-dimo .mo-difit'); s.ok(v.ok, `${tag}: L10 ${x}: both pictures in view${tag.includes('390') ? ', above the panel' : ''} ${v.boxes}`) }
+    // held sideways: in the window and clear of the panel beside the screen (Sam's answers, 2026-12-15, docs/mo-rethink/DIRECTION.md)
+    { const v = await allInView('.mo .mo-dilewis-pic, .mo .mo-dimo .mo-difit', { beside: true }); s.ok(v.ok, `${tag}: L10 ${x}: both pictures in view${v.side ? ', clear of the panel beside the screen' : tag.includes('390') ? ', above the panel' : ''} ${v.boxes}`) }
     { const v = await allInView('.mo [data-region="panel"] .mo-fprompt, .mo [data-region="panel"] .mo-fchoice'); s.ok(v.ok, `${tag}: L10 ${x}: the question and both choices are in view without a scroll ${v.boxes}`) }
     // W6 DI-D1: on any phone (881 px wide or less, foundations/part.ts phone()) a panel question gets the glow alone and
     // no hand (D-0026); the row skipped only 390 wide, so it failed at 375x548

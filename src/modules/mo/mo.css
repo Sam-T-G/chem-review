@@ -4201,7 +4201,8 @@
 
 /* ---- DEMO-ITEMS: L7's hold item and L10's compare items (foundations/items.ts) ----
    The hold item: Be2+ and Be2 side by side, each a formula over its filled diagram and its two choices (then its pill)
-   under it. A compare item: the Lewis structure beside the MO diagram on desktop, over it on a phone. */
+   under it. A compare item: the Lewis structure beside the MO diagram on desktop and on a phone held sideways (fix8),
+   over it on an upright phone. */
 .mo .mo-di {
   justify-content: center;
 }
@@ -4330,6 +4331,18 @@
    It does not shrink: the panel is a flex column, and a shrinking card was 25 px tall */
 @media (max-width: 880px) and (max-height: 499px) {
   .mo .mo-fpanel .mo-fcard { flex: none; max-height: calc(100vh - 160px); overflow-y: auto; overscroll-behavior: contain; }
+}
+/* fix8 (Sam's answers, 2026-12-15, docs/mo-rethink/DIRECTION.md): held sideways only.
+   L7-hold, "Tighter gaps": the stage's top and bottom padding 4 px, 2 px between a formula, its diagram and its choices,
+   4 px between the two choices, and the choices' slot 92 px (the two 44 px choices and the gap), so it still keeps its
+   height when the choices become a pill. At 844x340 the second choice ends at 331 in a 340 px window (it ended at 350).
+   L10, "Side by side": the Lewis structure left of the MO diagram, as on desktop; every box ends by 283 (O2's diagram
+   ended at 349) */
+@media (max-width: 880px) and (max-height: 499px) {
+  .mo .mo-fstage.mo-di[data-screen='L7-hold'] { padding-top: 4px; padding-bottom: 4px; }
+  .mo .mo-dione { gap: 2px; }
+  .mo .mo-dipick { min-height: 92px; gap: 4px; }
+  .mo .mo-dicmp { flex-direction: row; gap: 32px; }
 }
 /* ---- end DEMO-ITEMS ---- */
 
