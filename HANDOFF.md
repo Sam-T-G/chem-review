@@ -2,6 +2,15 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-17 (lead) fix13 landed: the six Lewis desktop extras rows read in the board's time
+
+- Landed `rethink/fix13` (c77f4e2, and 7d6f75a, the lead's merge of main into the branch) as d66a09c by squash, tags `night-1217-58-fix13-pre` and `-post` (local). `land.mjs --after`: same tree 79be5a8.
+- Merge: fix13 and fix12 both used M-0068. fix12's stays (landed first); fix13's is now M-0070, in `docs/mistakes.md` and in fix13's HANDOFF and verified lines. `docs/verified.md`: both entries kept, newest first.
+- Reviewed the check diff (`scripts/check-browser.mjs`): the six rows ask what they asked before (one leaving copy and bubbles; at least 3 arriving pieces, each `pointer-events: none`; one leaving line; lift under 0.01 and the same Clear conditions) and now read from a recording made in the page from the press, or after 1.6 s, 2.1 s and 2.4 s of the board's own clock, as Sam answered ("Rows use board time (Recommended)"). A clock that stops fails the row after 30 s. The only app change is `clock` in `debugPoints()` (`src/modules/lewis/scene.ts`), read-only. The builder's fault builds failed each row they target (`docs/verified.md`, fix13 entry).
+- `CI=true pnpm verify` on 7d6f75a (fix12 and fix13 together; scratch `fix13-verify.log`): exit 0, 3584 passed.
+- Two questions from the builder for Sam (fix13 HANDOFF entries): other Lewis rows that still wait in wall time (step 5's lift and angles, the free-build net dipole rows), and the painter's 1200 ms wall-clock fallback that may give a piece its taps back before its entrance ends on a slow device.
+- Not deployed: the live site stays at c3bb15a until Sam asks.
+
 ## 2026-12-16 (platform) fix13: the six Lewis desktop extras rows read in the board's time
 
 On `rethink/fix13` from main 56de99d, with Sam's answer of 2026-12-16 "Rows use board time (Recommended)" (`docs/mo-rethink/DIRECTION.md`, "Sam's answers"). The lewis half is the entry below. Cause in `docs/mistakes.md` M-0066 (now fixed) and M-0070; runs, faults and counts in `docs/verified.md`, fix13 entry.
