@@ -2,6 +2,15 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-17 (design) fix15: an arriving piece takes taps only once its entrance has ended, on a slow device too
+
+On `rethink/fix15` from main e862200, with Sam's answer of 2026-12-17 "Count from motion (Recommended)" (`docs/mo-rethink/DIRECTION.md`, "Sam's answers"). Reviewers: lewis and mo (the painter is shared by both modules, KIT1).
+- Cause (M-0072): `settle()` in `src/kit/painter.ts` gave an arriving piece its taps back at its `animationend` or 1200 ms of wall time after the redraw. On a slow device the entrance starts at a late frame, so the 1200 ms ran out while the piece was still growing.
+- Change: `settle()` calls the new `holdTaps(node, clock)`. The piece takes no taps until its own entrance ends or is cancelled. The 1200 ms limit (`SETTLE_LIMIT_MS`) counts from the redraw and again from the entrance's `animationstart`; when it runs out, a piece whose own finite CSS animation still runs (`arriving()`) looks again a limit later, and any other piece takes taps (no entrance: Still rows and the MO quiet rows, styles not loaded, a piece hidden or gone; a paused entrance; a hidden tab). Nothing a student sees changes, and no duration or CSS changed. Fast devices: the entrance ends well inside the limit, as before.
+- Tests: `tests/kit-painter.test.ts` gains `holdTaps` and `arriving` on a fake clock and a fake piece (9 tests), written from Sam's answer: the late-start case, a first frame that never comes in time, no entrance, a hidden tab, cancel, pause, a child's events.
+- Checks: `docs/verified.md`, fix15 entry.
+- Next: the lead lands `rethink/fix15`; lewis and mo review `src/kit/painter.ts`.
+
 ## 2026-12-17 (lead) main deployed again; Sam's answers on more Lewis rows and on early taps
 
 - Deployed main 3c216b1 with `pnpm pages:deploy` after Sam's answer "Deploy main now" (scratch `deploy-3c216b1.log`: "Published 3c216b1", gh-pages 677a42e). https://sam-t-g.github.io/chem-review links `mo-a5f7435f82f892cdc78404480aa3c4c5.css`, the build's MO stylesheet, and that file holds fix12's `data-fit` rule. Looked at `/mo/` live at 1360x840 and 390x664 (scratch `live/live2-*.png`): no page errors.

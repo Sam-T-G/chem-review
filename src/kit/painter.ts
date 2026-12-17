@@ -54,6 +54,58 @@ export function siblingSlots<T>(siblings: readonly T[], orig: T): (T | null)[] {
   return at < 0 ? [null] : siblings.map((sib, k) => (k === at ? null : sib))
 }
 
+/** How long an arriving piece waits before it looks again at its entrance, in ms: from the redraw, and again from
+ *  the moment its entrance starts (Sam's answers in docs/mo-rethink/DIRECTION.md, 2026-12-17, "Count from motion"). */
+export const SETTLE_LIMIT_MS = 1200
+
+/** The clock `holdTaps` runs on: the page's timers and whether the tab is hidden. A test passes a fake one. */
+export interface TapClock {
+  set: (fn: () => void, ms: number) => number
+  clear: (id: number) => void
+  hidden: () => boolean
+}
+const PAGE_CLOCK: TapClock = {
+  set: (fn, ms) => window.setTimeout(fn, ms),
+  clear: (id) => window.clearTimeout(id),
+  hidden: () => document.hidden,
+}
+
+/** Whether the piece's own entrance is still running: a CSS animation on the piece itself (not on something inside
+ *  it) that has a finite end and has not reached it. An animation waiting for its first frame or its delay counts. */
+export function arriving(node: Pick<HTMLElement, 'getAnimations'>): boolean {
+  return node.getAnimations().some((a) => 'animationName' in a && a.playState === 'running' && Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
+}
+
+/** The piece takes no taps until its entrance has ended (`animationend`) or was cancelled (`animationcancel`).
+ *  On a slow device an entrance can start well after the redraw, so the limit counts from the moment the entrance
+ *  starts (`animationstart`), not from the redraw (M-0072). When the limit runs out, a piece whose entrance is
+ *  still running looks again a limit later; any other piece takes taps at once: its entrance never ran (Still rows, the
+ *  styles not loaded, a piece hidden or gone), was stopped without an event, or the tab is hidden. So every piece
+ *  takes taps in the end, and none while its entrance runs on a visible page. */
+export function holdTaps(node: HTMLElement, clock: TapClock): void {
+  node.style.pointerEvents = 'none'
+  let timer = 0
+  const arm = () => {
+    clock.clear(timer)
+    timer = clock.set(check, SETTLE_LIMIT_MS)
+  }
+  const done = () => {
+    node.style.pointerEvents = ''
+    node.removeEventListener('animationstart', start)
+    node.removeEventListener('animationend', end)
+    node.removeEventListener('animationcancel', end)
+    clock.clear(timer)
+  }
+  const check = () => (clock.hidden() || !arriving(node) ? done() : arm())
+  // an animation of something inside the piece is not its entrance
+  const start = (e: Event) => e.target === node && arm()
+  const end = (e: Event) => e.target === node && done()
+  node.addEventListener('animationstart', start)
+  node.addEventListener('animationend', end)
+  node.addEventListener('animationcancel', end)
+  arm()
+}
+
 export interface PainterOptions<R extends string> {
   /** The module's root. Leaving copies are placed relative to it, and their outermost copy takes its classes. */
   root: HTMLElement
@@ -296,16 +348,7 @@ export function createPainter<R extends string>(o: PainterOptions<R>): Painter<R
    *  one of them can land on its neighbor. So a piece takes no taps until its entrance has ended. */
   const settle = (node: HTMLElement) => {
     if (calm) return
-    node.style.pointerEvents = 'none'
-    const done = (e?: Event) => {
-      if (e && e.target !== node) return // an animation of something inside it
-      node.style.pointerEvents = ''
-      node.removeEventListener('animationend', done)
-      window.clearTimeout(timer)
-    }
-    node.addEventListener('animationend', done)
-    // in case the entrance never runs (the piece is hidden, or the styles have not loaded)
-    const timer = window.setTimeout(done, 1200)
+    holdTaps(node, PAGE_CLOCK)
   }
   /** Where each thing that can slide is: a piece by what it shows, a row by its name. */
   const places = (el: HTMLElement, pieces: string) => {
