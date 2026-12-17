@@ -2,6 +2,15 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-17 (lead) fix12 landed: rails too long for the row show only the current stop's label
+
+- Landed `rethink/fix12` (b8ca722, 60941b5, and 6f4d954, the lead's merge of main's docs into the branch: one `docs/verified.md` conflict, both entries kept) as 77109b5 by squash, tags `night-1217-57-fix12-pre` and `-post` (local). `land.mjs --after`: same tree 4942e8d.
+- Reviewed: the scripts diff only adds lines (the fix12 `railWhole` section and its one call in `check-mo-guided.mjs`); no existing row changed. Looked at `fix12/probe/shots/new-900x700-still-n8g7.png` and `new-320x568-still-n8g7.png` (scratch): numbers on every stop, "Compare" whole under stop 8, aligned to the rail's end.
+- `CI=true pnpm verify` on 6f4d954 (scratch `fix12-verify.log`): exit 1, 3581 passed, 3 failed, all 5 s time limits (mo-play's two playthroughs, mo-shot-leak), as on main. No limit raised.
+- The builder's question for the lead (HANDOFF fix12, platform): even-column phone rails start their track 5.3 to 6.7 px from the first stop's middle, under the 28 px circle, on main too. My call: move those tracks to the stop middles and tighten the row to 0.5 px in a later round; no student sees the offset, so it waits behind fix13.
+- Not deployed: the live site stays at c3bb15a until Sam asks.
+- Next: land fix13 (the Lewis rows read board time) when it reports.
+
 ## 2026-12-16 (platform) fix12: a guided row reads every rail label shown, and where the track and fill end
 
 On `rethink/fix12` from main c3bb15a (the fix10 ask above). Counts in `docs/verified.md`, fix12 entry; slip in `docs/mistakes.md` M-0069.
