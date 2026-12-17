@@ -5128,8 +5128,20 @@
    a rail with a word wider than its even column (ui/panel.ts fitRails sets data-fit) sizes each column to its longest
    word, so every label is whole on two lines at most; the track and its fill run from the first stop's middle to the
    last stop's (--mo-rail-l, --mo-rail-r, read from the columns), and the fill ends at the current stop's middle. */
-.mo .mo-rail.mb-rail[data-fit] { grid-template-columns: repeat(var(--n, 5), minmax(min-content, 1fr)); }
+.mo .mo-rail.mb-rail[data-fit]:not([data-fit^='current']) { grid-template-columns: repeat(var(--n, 5), minmax(min-content, 1fr)); }
 .mo .mo-rail.mb-rail[data-fit]::before, .mo .mo-rail.mb-rail[data-fit] > .mo-railfill { left: var(--mo-rail-l); right: var(--mo-rail-r); }
+/* fix12, Sam's answer "Current label only (Recommended)" (docs/mo-rethink/DIRECTION.md, "Sam's answers", 2026-12-16):
+   a rail whose words don't fit side by side even in word columns (G7's 7 and 8 stops at 320 x 568, 7 and 8 stops at
+   900 x 700, 8 stops at 1360 x 840; ui/panel.ts fitRails sets data-fit="current ...") keeps its even columns and shows
+   only the current stop's label; the others show their numbers, and their names stay for screen readers, as the rail
+   held sideways does. The current label sits under its stop, or at the rail's end where centered it would run past it
+   (data-end). The track and its fill keep fix10's rule above. */
+.mo .mo-rail.mb-rail[data-fit^='current'] > .mo-rail-dot[data-lw]:not([aria-current='step']) > .mb-rail-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* W6 GD7: hidden from sight, still read */
+/* the stop's own column stays its rail column, so the one label shown, wider than it, does not push the stop's number
+   off its column's middle (it overflows both sides, or one side at an end) */
+.mo .mo-rail.mb-rail[data-fit^='current'] > .mo-rail-dot[data-lw] { grid-template-columns: minmax(0, 1fr); }
+.mo .mo-rail.mb-rail[data-fit^='current'] > .mo-rail-dot[data-end='start'] > .mb-rail-label { justify-self: start; }
+.mo .mo-rail.mb-rail[data-fit^='current'] > .mo-rail-dot[data-end='end'] > .mb-rail-label { justify-self: end; }
 /* the step title (kit .mb-title) */
 .mo .mo-scroll .mo-steptitle { margin: 4px 0 10px; font-family: var(--display); font-size: 27px; line-height: 1.2; font-weight: 600; }
 @media (max-width: 880px) {

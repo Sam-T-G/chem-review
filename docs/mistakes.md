@@ -471,3 +471,16 @@ What went wrong, what it cost, and the rule or check that catches it next time. 
 - Date: 2026-12-16. Team: lead. Found by the lead reading `docs/mo-rethink/DIRECTION.md` after the fix10 squash: "Sam's answers" held the rail and m6 answers twice, word for word.
 - What happened: the lead recorded both answers in c50f936 before the builder started, and the brief still asked the builder to record them. The builder appended them again at the end of the section.
 - Prevention: a brief says which of Sam's answers the lead has already recorded, by line, and asks the builder to record only new ones. The lead removed the copy in the fix10 docs commit.
+
+## M-0068 The current-label rail's first build pushed the current stop off its column's middle
+
+- Date: 2026-12-16. Team: mo (fix12). Found by the fix12 rail probe (`fix12/probe/rail.mjs`, scratch) on the change's first build, before any check ran.
+- What happened: on a rail that shows only the current stop's label, the stop's own grid (one auto column) grew to the label's longest word, wider than the rail column, so the stop's number moved right of its column's middle while the track and fill were read from the columns. At 900x700 on 7 stops with the last current, "MO configuration" moved the stop to 868.3 with the track ending at 848.6 (19.6 px short); at 320x568 on 8 stops "Compare" ran to 324.6 in a 320 px window. Main's even rails with a wide label do the same (fix10 entry: "main's stops sit off their columns' middles").
+- Also: this entry was written after the fix, not before it as R11 asks.
+- Prevention: on these rails the stop's column is the rail column (`minmax(0, 1fr)`, mo.css fix12), the label overflows it, and `fitRails` aligns it to the rail's end where centered it would run past. The new `guided` row (fix12 section in `scripts/check-mo-guided.mjs`) reads each shown label inside the window and clear of its neighbours, and the track's and fill's ends under their stops.
+
+## M-0069 The fix12 rail row's first version asked for a shown label on the sideways rail
+
+- Date: 2026-12-16. Team: platform (fix12). Found by the row's first `still` run on the change.
+- What happened: the row passed only when at least one rail label showed. Held sideways (844x340) the rail shows its numbers only (DESIGN-SPEC §6.1 rule 8), as on main, so its three G7 rails failed on both builds with nothing wrong on screen.
+- Prevention: the row now asks for the current stop's label, which is what Sam's answer names, except under 500 px tall, where it asks for none; every label shown is still read. `still` and `lite` were run again on both builds with the fixed row (fix12 entry in `docs/verified.md`).

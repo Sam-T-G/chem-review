@@ -312,8 +312,10 @@ function lewisRail(dots: readonly string[], ci: number, k = 'rail'): string {
  *  read from the laid-out columns. Where the words need more than the room inside the rail's side padding, the padding
  *  gives way evenly, so no label runs past the screen's edge. A rail whose words fit its even columns keeps them (it
  *  looks as before). A rail whose longest words don't fit side by side even then (G7's 7 and 8 stops at 320 wide, 7 and
- *  8 stops in the 900 x 700 panel, 8 stops at 1360 x 840) also keeps its even columns: how those fit is left for Sam
- *  (fix10 HANDOFF). Run after every paint of the panel, on its resize and once the display font has loaded. */
+ *  8 stops in the 900 x 700 panel, 8 stops at 1360 x 840) keeps its even columns and shows only the current stop's
+ *  label, the others their numbers (fix12, Sam's answer "Current label only (Recommended)", 2026-12-16: `data-fit` starts
+ *  with "current"); that label sits under its stop, or at the rail's end when centered it would run past it
+ *  (`data-end`). Run after every paint of the panel, on its resize and once the display font has loaded. */
 function fitRails(root: HTMLElement) {
   for (const rail of root.querySelectorAll<HTMLElement>('.mo-rail.mb-rail')) {
     const stops = [...rail.querySelectorAll<HTMLElement>(':scope > .mo-rail-dot')]
@@ -325,6 +327,7 @@ function fitRails(root: HTMLElement) {
     }
     const before = rail.dataset.fit
     delete rail.dataset.fit
+    for (const li of stops) delete li.dataset.end
     rail.style.removeProperty('padding-left')
     rail.style.removeProperty('padding-right')
     // the columns as laid out (the grid's used track sizes, which no transform scales: the rail inflates in as a piece)
@@ -340,6 +343,17 @@ function fitRails(root: HTMLElement) {
         return em.offsetWidth > (w[i] ?? 0) - parseFloat(ls.paddingLeft) - parseFloat(ls.paddingRight) + 0.5
       })
     let fit: { l: string; r: string; p: string; p0: string; pad: string } | null = null
+    let current = false
+    // the track from the first stop's middle to the last's through the columns w, and where the current stop and the
+    // one before it sit along it
+    const ci = stops.findIndex((li) => li.getAttribute('aria-current') === 'step')
+    const along = (w: readonly number[], left: number, pad: string) => {
+      const mid = w.map((x, i) => left + w.slice(0, i).reduce((m, n) => m + n, 0) + x / 2)
+      const a = mid[0]!
+      const span = mid[mid.length - 1]! - a
+      const at = (i: number) => (span > 0 ? (mid[i]! - a) / span : 0)
+      return { l: `${a.toFixed(1)}px`, r: `${(rail.clientWidth - a - span).toFixed(1)}px`, p: (ci > 0 ? at(ci) : 0).toFixed(3), p0: (ci > 1 ? at(ci - 1) : 0).toFixed(3), pad }
+    }
     if (stops.length > 1 && wide(cols())) {
       rail.dataset.fit = ''
       const cs = getComputedStyle(rail)
@@ -356,17 +370,28 @@ function fitRails(root: HTMLElement) {
         rail.style.paddingRight = pad
         w = cols()
       }
-      if (sum <= rail.clientWidth + 0.5 && !wide(w)) {
-        const left = pad ? parseFloat(pad) : pl
-        const mid = w.map((x, i) => left + w.slice(0, i).reduce((m, n) => m + n, 0) + x / 2)
-        const a = mid[0]!
-        const span = mid[mid.length - 1]! - a
-        const at = (i: number) => (span > 0 ? (mid[i]! - a) / span : 0)
-        const ci = stops.findIndex((li) => li.getAttribute('aria-current') === 'step')
-        fit = { l: `${a.toFixed(1)}px`, r: `${(rail.clientWidth - a - span).toFixed(1)}px`, p: (ci > 0 ? at(ci) : 0).toFixed(3), p0: (ci > 1 ? at(ci - 1) : 0).toFixed(3), pad }
+      if (sum <= rail.clientWidth + 0.5 && !wide(w)) fit = along(w, pad ? parseFloat(pad) : pl, pad)
+      else {
+        // fix12: the words don't fit side by side even in word columns. The rail keeps its even columns and its side
+        // padding, and only the current stop's label shows (mo.css, fix12); the track still runs from the first stop's
+        // middle to the last's, read from those columns
+        rail.style.removeProperty('padding-left')
+        rail.style.removeProperty('padding-right')
+        rail.dataset.fit = 'current'
+        current = true
+        fit = along(cols(), pl, '')
+        // the current label sits under its stop, or at the rail's end where centered it would run past the rail's
+        // padding (offsets, which the rail's inflate film does not scale)
+        const li = stops[ci]
+        const em = li?.querySelector<HTMLElement>('.mb-rail-label')
+        if (li && em) {
+          const x = li.offsetLeft + em.offsetLeft
+          if (x < pl - 0.5) li.dataset.end = 'start'
+          else if (x + em.offsetWidth > rail.clientWidth - parseFloat(cs.paddingRight) + 0.5) li.dataset.end = 'end'
+        }
       }
     }
-    const key = fit ? `${fit.l} ${fit.r} ${fit.p} ${fit.p0} ${fit.pad}` : undefined
+    const key = fit ? `${current ? 'current ' : ''}${fit.l} ${fit.r} ${fit.p} ${fit.p0} ${fit.pad}` : undefined
     if (key === undefined) {
       delete rail.dataset.fit
       rail.style.removeProperty('padding-left')

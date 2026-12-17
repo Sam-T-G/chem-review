@@ -1296,6 +1296,9 @@ export async function* guidedSessions(mode, args) {
         if (mode === 'guided' && s.size.width <= 880 && s.size.height < 600) await shortReach(s, tag)
         // W6-fix (design majors 12 and 13): on a phone the head's streak marks and its name line stay whole
         if (mode === 'guided' && s.size.width <= 880) await headWhole(s, tag)
+        // fix12 (platform): every rail label shown is whole and clear, and the track and fill end at their stops, in
+        // Full (guided), Still and Lite
+        if (mode === 'guided' || mode === 'still' || mode === 'lite') await railWhole(s, tag, t)
         if (mode === 'extras') {
           await extras(s, tag, t)
           await terms(s, tag, t)
@@ -1449,3 +1452,95 @@ async function headWhole(s, tag) {
   }
 }
 // ---- end W6-fix
+// ---- fix12 (platform; HANDOFF fix10 ask, M-0062, M-0064): the step rail at each length (3 to 8 stops) with its first,
+// a middle and its last stop current. Every label shown (Sam's answers, docs/mo-rethink/DIRECTION.md, 2026-12-16: a
+// rail whose words don't fit shows only the current stop's) is whole: its ink inside the window, on two lines at most,
+// at least 2 px from a neighbour label's ink and off its neighbour stops' circles; the current stop's label shows,
+// except held sideways (numbers only). The track's ends sit under the
+// first and last stops' circles and the fill's end under the current stop's (the offset from each middle is printed).
+// A rail that sits in the head (a phone from G4 to G6, and under 600 px tall from G1 to G3) is not read here.
+const RAIL_S8 = { lesson: 'L14', entry: 'series:o2-p2,o2,o2-m2', species: 'o2-m2', member: 2 }
+const RAIL_S7 = { lesson: 'L14', entry: 'series:c2,c2-p2,c2-p4', species: 'c2-p4', member: 2 }
+const RAIL_CASES = [
+  { name: 'L3 3 stops at 1', lesson: 'L3', entry: 'h2', step: 'G1a' },
+  { name: 'L4 4 stops at 2', lesson: 'L4', entry: 'h2', step: 'G2' },
+  { name: 'L5 5 stops at 3', lesson: 'L5', entry: 'h2', step: 'G3' },
+  { name: 'L11 6 stops at 1', lesson: 'L11', entry: 'h2-m1', step: 'G1a' },
+  { name: 'L13 G7 6 stops at 6', lesson: 'L13', entry: 'series:c2,c2-p2,c2-p4', species: 'c2-p4', member: 2, step: 'G7.1' },
+  { name: 'L12 7 stops at 1', lesson: 'L12', entry: 'o2-p1', step: 'G1a' },
+  { name: 'L12 7 stops at 3', lesson: 'L12', entry: 'o2-p1', step: 'G3c.move' },
+  { name: 'L12 7 stops at 7', lesson: 'L12', entry: 'o2-p1', step: 'G6' },
+  { name: 'L14 G7 7 stops at 1', ...RAIL_S7, step: 'G1a' },
+  { name: 'L14 G7 7 stops at 4', ...RAIL_S7, step: 'G4.1' },
+  { name: 'L14 G7 7 stops at 7', ...RAIL_S7, step: 'G7.1' },
+  { name: 'L14 8 stops at 1', ...RAIL_S8, step: 'G1a' },
+  { name: 'L14 8 stops at 2', ...RAIL_S8, step: 'G2' },
+  { name: 'L14 8 stops at 4', ...RAIL_S8, step: 'G3' },
+  { name: 'L14 8 stops at 7', ...RAIL_S8, step: 'G6' },
+  { name: 'L14 8 stops at 8', ...RAIL_S8, step: 'G7.1' },
+]
+const RAIL_ORDER = ['G1a', 'G1b', 'G2', 'G3c.move', 'G3c.dir', 'G3', 'G4.1', 'G4.2', 'G4.3', 'G4.4', 'G5.1', 'G5.2', 'G6', 'G7.1', 'G7.2']
+async function railWhole(s, tag, tier) {
+  s.ok(await open(s, tier), `${tag}: /mo opens`)
+  for (const c of RAIL_CASES) {
+    // the handle's setup role, with the series member G7 needs (setUp leaves member out)
+    await s.eval(({ c, ORDER }) => {
+      const x = window.__mo.store.getState()
+      const answers = Object.fromEntries(ORDER.slice(0, ORDER.indexOf(c.step)).map((k) => [k, { tries: 0, right: true, answer: null, given: false }]))
+      window.__mo.store.set({ ...x, screen: null, mode: 'lessons', lesson: c.lesson, set: 'main', entry: c.entry, species: c.species ?? c.entry, member: c.member ?? null, step: c.step, move: 0, answers, draft: {}, lastWrong: {}, hints: {}, predictions: {}, masked: [], board: { placed: {}, owner: {}, marks: [], selected: null, bank: 0 }, ladder: { main: { phase: 'independent', streak: { count: 0, on: [] }, coverage: [], known: false } }, queue: [] })
+    }, { c, ORDER: RAIL_ORDER })
+    await s.wait(600)
+    // at rest: no finite film left on the rail (its inflate and the fill's scaleX)
+    await until(s, '(() => { const r = document.querySelector(\'.mo [data-region="panel"] .mo-rail.mb-rail\'); return !r || r.getAnimations({ subtree: true }).every((a) => a.effect?.getTiming().iterations === Infinity || a.playState !== "running") })()', 4000)
+    await s.wait(200)
+    const r = await s.eval(() => {
+      const rail = document.querySelector('.mo [data-region="panel"] .mo-rail.mb-rail')
+      if (!rail) return null
+      const r1 = (v) => Math.round(v * 10) / 10
+      const lis = [...rail.querySelectorAll(':scope > .mo-rail-dot')]
+      const dots = lis.map((li) => li.querySelector('.mb-rail-dot').getBoundingClientRect())
+      const mid = dots.map((d) => (d.left + d.right) / 2)
+      const labels = lis.map((li, i) => {
+        const e = li.querySelector('.mb-rail-label')
+        if (!e || e.getBoundingClientRect().width <= 1) return null
+        const range = document.createRange()
+        range.selectNodeContents(e)
+        const t = [...range.getClientRects()].filter((q) => q.width > 0)
+        if (!t.length) return null
+        return { i, t: e.textContent, L: Math.min(...t.map((q) => q.left)), R: Math.max(...t.map((q) => q.right)), T: Math.min(...t.map((q) => q.top)), B: Math.max(...t.map((q) => q.bottom)), lines: new Set(t.map((q) => Math.round(q.top))).size }
+      })
+      const bad = []
+      for (const l of labels) {
+        if (!l) continue
+        if (l.L < -0.5 || l.R > innerWidth + 0.5) bad.push(`${l.t} ${r1(l.L)}-${r1(l.R)} outside 0-${innerWidth}`)
+        if (l.lines > 2) bad.push(`${l.t} on ${l.lines} lines`)
+        const n = labels[l.i + 1]
+        if (n && n.L < l.R + 2 && n.T < l.B && l.T < n.B) bad.push(`${l.t} ${r1(l.R)} meets ${n.t} ${r1(n.L)}`)
+        for (const j of [l.i - 1, l.i + 1]) {
+          const d = dots[j]
+          if (d && l.L < d.right && d.left < l.R && l.T < d.bottom && d.top < l.B) bad.push(`${l.t} on stop ${j + 1}'s circle`)
+        }
+      }
+      const rr = rail.getBoundingClientRect()
+      const be = getComputedStyle(rail, '::before')
+      const tl = rr.left + parseFloat(be.left)
+      const tr = rr.right - parseFloat(be.right)
+      const ci = Math.max(0, lis.findIndex((li) => li.getAttribute('aria-current') === 'step'))
+      const f = rail.querySelector('.mo-railfill')?.getBoundingClientRect()
+      const half = (i) => (dots[i].right - dots[i].left) / 2
+      const off = { first: r1(tl - mid[0]), last: r1(tr - mid.at(-1)), fill: f ? r1(f.right - mid[ci]) : null }
+      const track = Math.abs(off.first) < half(0) && Math.abs(off.last) < half(dots.length - 1) && off.fill !== null && Math.abs(off.fill) < half(ci)
+      // the current stop's label shows, except held sideways (under 500 px tall), where the rail shows its numbers only
+      // (DESIGN-SPEC §6.1 rule 8)
+      if (!labels[ci] && innerHeight >= 500) bad.push(`stop ${ci + 1}'s label (the current one) is not shown`)
+      return { n: lis.length, cur: ci + 1, shown: labels.filter(Boolean).map((l) => `${l.t}:${r1(l.L)}-${r1(l.R)}`), bad, off, track }
+    })
+    if (!r) {
+      console.log(`  ${tag}: fix12: ${c.name}: the rail sits in the head here, not read`)
+      continue
+    }
+    s.ok(!r.bad.length, `${tag}: fix12: ${c.name}: the current stop's label shows (held sideways, numbers only) and every rail label shown is whole, inside the window and clear of its neighbours (${JSON.stringify({ shown: r.shown, bad: r.bad })})`)
+    s.ok(r.track, `${tag}: fix12: ${c.name}: the track's ends sit under the first and last stops and the fill's end under the current stop (${JSON.stringify({ n: r.n, cur: r.cur, off: r.off })})`)
+  }
+}
+// ---- end fix12
