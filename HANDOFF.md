@@ -2,6 +2,13 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-17 (lead) main deployed again; Sam's answers on more Lewis rows and on early taps
+
+- Deployed main 3c216b1 with `pnpm pages:deploy` after Sam's answer "Deploy main now" (scratch `deploy-3c216b1.log`: "Published 3c216b1", gh-pages 677a42e). https://sam-t-g.github.io/chem-review links `mo-a5f7435f82f892cdc78404480aa3c4c5.css`, the build's MO stylesheet, and that file holds fix12's `data-fit` rule. Looked at `/mo/` live at 1360x840 and 390x664 (scratch `live/live2-*.png`): no page errors.
+- M-0071: the deploy check of 2026-12-16 compared only the entry file's name.
+- Sam's answers in DIRECTION: the other Lewis wall-time rows move to board time; the painter's 1200 ms fallback counts from the start of the entrance.
+- Next: fix14 (platform) the other Lewis rows on board time; fix15 (kit, reviewed by design and mo) the painter's fallback.
+
 ## 2026-12-17 (lead) fix13 landed: the six Lewis desktop extras rows read in the board's time
 
 - Landed `rethink/fix13` (c77f4e2, and 7d6f75a, the lead's merge of main into the branch) as d66a09c by squash, tags `night-1217-58-fix13-pre` and `-post` (local). `land.mjs --after`: same tree 79be5a8.
