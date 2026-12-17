@@ -2,6 +2,30 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-16 (platform) fix13: the six Lewis desktop extras rows read in the board's time
+
+On `rethink/fix13` from main 56de99d, with Sam's answer of 2026-12-16 "Rows use board time (Recommended)" (`docs/mo-rethink/DIRECTION.md`, "Sam's answers"). The lewis half is the entry below. Cause in `docs/mistakes.md` M-0066 (now fixed) and M-0070; runs, faults and counts in `docs/verified.md`, fix13 entry.
+- `scripts/check-browser.mjs`, two helpers after `shot`: `recordPress(sel)` puts a recorder in the page before the press (a MutationObserver on `.mb-fx` and the panel, and a read on every frame: the leaving copies and bubbles added since the press, and each `.mb-step > *` piece's computed `pointer-events` and whether its `mb-inflate` entrance runs); `pressBoardWait(sel, sec)` reads `debugPoints().clock` at the pointerdown and waits until it has run `sec` seconds, and gives up after 30 s of wall time, which fails the row with how far the clock got.
+- The rows, main 56de99d line, old read, new read:
+  - 812 "step change: the old text is drawn once more to deflate, and small bubbles burst from it" (now 890): was the page 120 ms after `click()` returned; now the first read after the press with a leaving copy in it, which must hold exactly 1 copy and at least 1 bubble.
+  - 819 "step change: the new text takes no taps while it is arriving" (now 903): was one read after three other reads; now the first read after Next draws the step in which every new piece's entrance is still running, at least 3 pieces, each `none`.
+  - 855 "text: the line it replaces deflates" (now 942): was the page after the tray press; now the first read after the press with a leaving copy, exactly 1.
+  - 1016 "free: Flat drawing puts the model back on the board" (now 1104) and 1037 "free: Clear on the 3D shape empties the board and brings the flat board back" (now 1126): were 1600 ms of wall time after `click()` returned; now 1.6 s of the board's clock from the press, then the same reads.
+  - 574 "a bond's arrow can be drawn on the flat drawing" (now 647): was 2100 ms (phone 2400) of wall time; now 2.1 s (phone 2.4 s) of the board's clock from the press, then the same reads.
+- Each changed row has a comment citing Sam's answers in DIRECTION and 2026-12-16. Nothing else in any check changed. No limit raised.
+- Fault builds (one fault each, scratch `fix13/faults.sh`): no leaving copy fails rows 1 and 3; pieces that take taps at once fail row 2; a lift that stops at 0.05 fails rows 4, 5 and 6; Clear that keeps the 3D shape fails row 5; a board that stops drawing while the model goes back fails row 4 with "the board's clock advanced 0.30 s of 1.6 s in 30 s of wall time".
+- Checks: see the lewis entry below and `docs/verified.md`.
+- Ask (Sam, through the lead, with platform and lewis): other Lewis rows read after a fixed wall-clock wait and fail here on some runs on both builds, more under load: step 5's "lift finished" and "after a drag in 3D the angles settle back" (`desktop`, `desktop extras`), and free build's net dipole and its label after See the 3D shape (`wait(2200)`). Options: (a) the same board-time read for them (platform, no app change); (b) keep them as this machine's timing. Recommended: (a). Not changed here: Sam's answer named the six rows.
+- Ask (Sam, through the lead, with lewis and design): under load the app most likely gives an arriving piece its taps back before its entrance ends (M-0070): `settle()` in `src/kit/painter.ts` has a 1200 ms wall-clock fallback, and with frames far apart the entrance starts late. Seen once, with four browsers running: three pieces read `auto` while their entrance still ran. A student on a slow device could tap a button that is still growing. Options: (a) the fallback counts from the entrance's start (`animationstart`) instead of from the redraw; (b) keep it. Recommended: (a), a kit change, reviewed by design and mo. No app code changed here.
+- Next: the lead lands `rethink/fix13`.
+
+## 2026-12-16 (lewis) fix13: the board's own clock in `debugPoints()`
+
+On `rethink/fix13`, the lewis half of the platform entry above.
+- `src/modules/lewis/scene.ts` `debugPoints()` returns `clock`, the seconds the model's animation clock (`this.time`) has run since the scene started. It moves with the frames by the same step the lift takes (at most 0.1 s a frame). Read-only: no behaviour changes, nothing a student sees changes. `src/modules/lewis/AGENTS.md` names it.
+- Checked against main 56de99d (counts in `docs/verified.md`, fix13 entry): `check-browser desktop extras` the change 415/4, 419/0, 416/3 shared and 419/0 three times solo, main 409/10 and 408/11, the six rows passing on every run of the change and failing on every run of main; `phone extras` 319/0 on both, solo three times on the change; `desktop`, `phone`, `check-board`, `check-shapes` and `check-exercise` at both sizes fail only rows main fails too (step 5's lift and angle rows, δ tags on the 3D model, the board's slow turn). tsc clean; `vitest run` 3583/1 (mo-shot-leak's 5 s limit); `check-repo` ok; `CI=true pnpm verify` exit 1 only on mo-play's 5 s limit (5175 ms), as on main. No limit raised.
+- Next: the lead lands `rethink/fix13`.
+
 ## 2026-12-17 (lead) fix12 landed: rails too long for the row show only the current stop's label
 
 - Landed `rethink/fix12` (b8ca722, 60941b5, and 6f4d954, the lead's merge of main's docs into the branch: one `docs/verified.md` conflict, both entries kept) as 77109b5 by squash, tags `night-1217-57-fix12-pre` and `-post` (local). `land.mjs --after`: same tree 4942e8d.

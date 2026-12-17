@@ -118,6 +118,7 @@ MB_SHOTS=1 node scripts/check-browser.mjs ... # also saves screenshots to shots/
 - A UI change is not verified until these pass at both sizes.
 - Never check a control with `.click()` or `.focus()` from script. Every action in these checks is a real pointer or key event.
 - The checks find things by `data-key`, `data-act`, `data-tray`, `data-term` and the `.mb-*` class names. Restyle freely and keep those names.
+- A row that reads a moment after a Lewis press reads it in the board's time, not the wall clock (fix13, Sam's answer of 2026-12-16 "Rows use board time (Recommended)" in `docs/mo-rethink/DIRECTION.md`; M-0066). With no GPU the board is drawn in software at about 330 ms a frame, a click returns about 800 ms after the press, and the model's clock moves at most 0.1 s a frame. `recordPress` in `check-browser.mjs` puts a recorder in the page before the press (the leaving copies and bubbles added to `.mb-fx`, and each `.mb-step` piece's `pointer-events` as it is added and on every frame while its entrance runs), and the row reads the recording. `pressBoardWait` waits until `debugPoints().clock` has run the row's seconds from the press, and fails the row if the clock runs less than that in 30 s of wall time.
 - Stop the server and close any browser you opened when you are done.
 
 ## The browser lock and the lock runner (M-0024)

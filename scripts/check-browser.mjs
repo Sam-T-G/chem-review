@@ -44,6 +44,78 @@ const points = () => mb(() => window.__mb.scene.debugPoints())
 const angles = () => mb(() => window.__mb.scene.debugAngles())
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: `shots/${size}-${name}.png` }) }
 
+// ---- reads in the board's own time (fix13, Sam's answers in docs/mo-rethink/DIRECTION.md, 2026-12-16:
+// "Rows use board time (Recommended)"). With no GPU the 3D board is drawn in software at about 330 ms a
+// frame (docs/mistakes.md M-0066), so a click returns late and the model's clock, which moves at most
+// 0.1 s a frame, falls behind the wall clock. These two helpers change when a row reads, not what it asks.
+
+/** Records what the page draws from the moment `sel` is pressed: on every change to the effects layer
+ *  or the panel and on every frame, the leaving copies (`.mb-fx .mb-ghost`) and bubbles (`.mb-fx .mb-drop`)
+ *  added since the press, and each piece of the step (`.mb-step > *`) with whether it was added since the
+ *  press, its computed `pointer-events` and whether its entrance (mb-inflate) is still running. The recorder
+ *  is in the page before the press. `stop()` ends it and returns the samples. */
+async function recordPress(sel) {
+  await mb(() => {
+    const rec = { down: false, samples: [], fx: new Set(), added: new Set(), live: true }
+    window.__mbRec = rec
+    const arrived = (n) => { for (let up = n; up; up = up.parentElement) if (rec.added.has(up)) return true; return false }
+    const sample = (why) => {
+      if (!rec.down || !rec.live) return
+      const fx = [...rec.fx].filter((n) => n.isConnected)
+      rec.samples.push({
+        t: performance.now(), why,
+        ghosts: fx.filter((n) => n.classList.contains('mb-ghost')).length,
+        drops: fx.filter((n) => n.classList.contains('mb-drop')).length,
+        pieces: [...document.querySelectorAll('.mb-step > *')].map((n) => ({
+          added: arrived(n),
+          pe: getComputedStyle(n).pointerEvents,
+          run: n.getAnimations().some((a) => a.animationName === 'mb-inflate' && a.playState === 'running'),
+        })),
+      })
+    }
+    const fx = document.querySelector('.mb-fx')
+    const panel = document.querySelector('.mb-panel') ?? document.body
+    const obs = new MutationObserver((ms) => {
+      if (!rec.down) return
+      for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) (m.target === fx ? rec.fx : rec.added).add(n)
+      sample('change')
+    })
+    obs.observe(fx, { childList: true })
+    obs.observe(panel, { childList: true, subtree: true })
+    const frame = () => { if (!rec.live) return; sample('frame'); requestAnimationFrame(frame) }
+    const start = () => { if (rec.down) return; rec.down = true; requestAnimationFrame(frame) }
+    document.addEventListener('pointerdown', start, { capture: true, once: true })
+    document.addEventListener('touchstart', start, { capture: true, once: true })
+    rec.stop = () => { rec.live = false; obs.disconnect(); return rec.samples }
+  })
+  await press(sel)
+  return {
+    /** Waits until every piece added since the press has ended its entrance (cap `ms`). */
+    arrived: (ms) => page.waitForFunction(() => { const s = window.__mbRec.samples.at(-1); return !!s && s.pieces.some((p) => p.added) && s.pieces.every((p) => !p.added || !p.run) }, null, { timeout: ms }).then(() => true, () => false),
+    stop: () => mb(() => window.__mbRec.stop()),
+  }
+}
+
+/** Presses `sel` and waits until the board's own clock (`debugPoints().clock`, read at the press) has
+ *  advanced `sec` seconds. Returns null when it did, or what went wrong when the clock stopped advancing
+ *  for 30 s of wall time, so the row that reads next fails and says why. */
+async function pressBoardWait(sel, sec) {
+  await mb(() => {
+    window.__mbPressClock = null
+    const at = () => { if (window.__mbPressClock === null) window.__mbPressClock = window.__mb.scene.debugPoints().clock }
+    document.addEventListener('pointerdown', at, { capture: true, once: true })
+    document.addEventListener('touchstart', at, { capture: true, once: true })
+  })
+  await press(sel)
+  const t0 = Date.now()
+  for (;;) {
+    const { from, now } = await mb(() => ({ from: window.__mbPressClock, now: window.__mb.scene.debugPoints().clock }))
+    if (from !== null && now - from >= sec) return null
+    if (Date.now() - t0 > 30000) return `the board's clock advanced ${from === null ? 'from no press' : (now - from).toFixed(2) + ' s'} of ${sec} s in 30 s of wall time`
+    await wait(50)
+  }
+}
+
 // ---- real input
 const press = async (sel) => { const loc = page.locator(sel).first(); if (phone) await loc.tap(); else await loc.click(); await wait(120) }
 const tapAt = async (p) => { if (phone) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); await wait(160) }
@@ -568,10 +640,11 @@ async function solve(p, wrong = {}) {
     else if (wrong.keys) await keyArrow(tail, head)
     else if (wrong.flat) {
       // the same arrow on the flat drawing
-      await press('[data-key="view-flat"]')
-      await wait(phone ? 2400 : 2100)
+      // fix13 (Sam's answers in docs/mo-rethink/DIRECTION.md, 2026-12-16, "Rows use board time"): the wait is
+      // 2.4 s (phone) and 2.1 s of the board's own clock from the press (was: the same in wall time after click() returned)
+      const stalled = await pressBoardWait('[data-key="view-flat"]', phone ? 2.4 : 2.1)
       const flat = await points()
-      ok(flat.lift < 0.01 && flat.draw.kind === 'bond', `${p.id}: a bond's arrow can be drawn on the flat drawing (lift ${flat.lift.toFixed(2)})`)
+      ok(!stalled && flat.lift < 0.01 && flat.draw.kind === 'bond', `${p.id}: a bond's arrow can be drawn on the flat drawing (lift ${flat.lift.toFixed(2)}${stalled ? `; ${stalled}` : ''})`)
       await drawArrow(tail, head)
       ok(await page.locator(`[data-key="pol-${asked}-nonpolar"]`).count() === 0, `${p.id}: the arrow drawn on the flat drawing is accepted`)
       await press('[data-key="view-shape"]')
@@ -807,16 +880,27 @@ async function extras() {
   await page.locator('#mb-total').click({ clickCount: 3 })
   await page.keyboard.type('24', { delay: 30 })
   await press('[data-key="total-check"]')
-  await press('[data-key="next"]')
+  // fix13 (Sam's answers in docs/mo-rethink/DIRECTION.md, 2026-12-16, "Rows use board time"): the two rows on
+  // what Next draws read a recording made in the page from the press on, not one read after click() returns,
+  // which comes about 800 ms after the press with a software-drawn board, when the copy (about 280 ms) is gone
+  const nextRec = await recordPress('[data-key="next"]')
   // a move to the next step: the old step's text leaves as bubbles that pop, and the new step's text blows up into place
-  ok(await page.locator('.mb-fx .mb-ghost').count() === 1 && await page.locator('.mb-fx .mb-drop').count() > 0, 'step change: the old text is drawn once more to deflate, and small bubbles burst from it')
+  // read at the first moment after the press that a leaving copy is drawn (was: the page 120 ms after click() returned)
+  const drawn = (await mb(() => window.__mbRec.samples)).find((x) => x.ghosts > 0)
+  ok(!!drawn && drawn.ghosts === 1 && drawn.drops > 0, `step change: the old text is drawn once more to deflate, and small bubbles burst from it${drawn ? '' : ' (no leaving copy drawn after the press)'}`)
   // the deflating copy of the old step is out of reach: one title, and it is the new step's
   ok(await page.locator('.mb-title').count() === 1 && /Put the atoms on the board/.test(await text('.mb-title')), 'step change: only the new step can be found on the page while the old one deflates')
   const arriving = await mb(() => [...document.querySelectorAll('.mb-step > *')].map((n) => `${n.classList.contains('is-new')}:${getComputedStyle(n).animationName.split(',')[0].trim()}`))
   ok(arriving.length >= 3 && arriving.every((a) => a === 'true:mb-inflate'), `step change: every chunk of the new step blows up into place (${arriving.join(' ')})`)
   // a piece that is still growing takes no taps: its buttons are moving, and a tap could land on the wrong one (M-0006)
-  const early = await mb(() => [...document.querySelectorAll('.mb-step > *')].map((n) => getComputedStyle(n).pointerEvents))
-  ok(early.length >= 3 && early.every((v) => v === 'none'), `step change: the new text takes no taps while it is arriving (${early.join(' ')})`)
+  // read from the recording (fix13, Sam's answers in docs/mo-rethink/DIRECTION.md, 2026-12-16): the pieces at the
+  // first read after Next draws them in which every one's entrance is still running (was: one read after the three
+  // reads above, which with a software-drawn board came after the entrance had ended)
+  await nextRec.arrived(8000)
+  const rec = await nextRec.stop()
+  const first = rec.find((x) => x.pieces.length > 0 && x.pieces.every((q) => q.added && q.run))
+  const early = first?.pieces.map((q) => q.pe) ?? []
+  ok(early.length >= 3 && early.every((v) => v === 'none'), `step change: the new text takes no taps while it is arriving (${first ? early.join(' ') : 'no read while every piece was arriving'})`)
   await wait(900)
   ok(await page.locator('.mb-fx .mb-ghost, .mb-fx .mb-drop').count() === 0, 'step change: the old text and the bubbles are gone a moment later')
   // the animation clock runs with the frames, which a software renderer draws slowly: wait for the end instead of a fixed time
@@ -848,11 +932,14 @@ async function extras() {
   await press('[data-key="mid-C"]')
   // a tap on a tray chip drops the atom on a free spot
   await press('[data-tray="C"]'); await wait(300)
-  await press('[data-tray="H"]')
+  // fix13 (Sam's answers in docs/mo-rethink/DIRECTION.md, 2026-12-16): the leaving line is read from a recording
+  // made from the press on (was: the page 120 ms after click() returned, after the copy's 280 ms)
+  const lineRec = await recordPress('[data-tray="H"]')
   // a line whose words changed ("1 of 5" to "2 of 5") leaves and arrives the same way as any other text
   const line = await mb(() => { const n = [...document.querySelectorAll('.mb-step > .mb-fb')].pop(); return `${n.textContent.trim()}|${n.classList.contains('is-new')}|${getComputedStyle(n).animationName}` })
   ok(/^2 of 5 atoms on the board\.\|true\|mb-inflate$/.test(line), `text: a progress line that changes blows up into place like any other text (${line})`)
-  ok(await page.locator('.mb-fx .mb-ghost').count() === 1, 'text: the line it replaces deflates')
+  const lineDrawn = (await lineRec.stop()).find((x) => x.ghosts > 0)
+  ok(!!lineDrawn && lineDrawn.ghosts === 1, `text: the line it replaces deflates${lineDrawn ? '' : ' (no leaving copy drawn after the press)'}`)
   // the body text above it did not change, so it stays still
   ok(await mb(() => !document.querySelector('.mb-step > .mb-body').classList.contains('is-new')), 'text: the paragraph above the line stays still')
   // one kind of arrival and one kind of leaving, everywhere: no other entrance animation is in use
@@ -1011,9 +1098,10 @@ async function extras() {
   ok(clash3d.length === 0, `free: on the 3D shape the δ tags and the net dipole label cover no atom, count or other tag (${clash3d.join('; ')})`)
   await shot('free-water-3d')
   ok(await page.locator('[data-tray]').count() === 0, 'free: the atom tray steps aside while the 3D shape is showing')
-  await press('[data-key="view-flat"]')
-  await wait(1600)
-  ok((await points()).lift < 0.01, 'free: Flat drawing puts the model back on the board')
+  // fix13 (Sam's answers in docs/mo-rethink/DIRECTION.md, 2026-12-16, "Rows use board time"): 1.6 s of the
+  // board's own clock from the press (was: 1.6 s of wall time after click() returned)
+  const flatStalled = await pressBoardWait('[data-key="view-flat"]', 1.6)
+  ok(!flatStalled && (await points()).lift < 0.01, `free: Flat drawing puts the model back on the board${flatStalled ? ` (${flatStalled})` : ''}`)
   ok(await page.locator('[data-tray]').count() === 18, 'free: the tray is back with all 18 atoms')
   // take an electron off oxygen's lone pairs: the charge becomes 1+ and the checklist says oxygen is short
   await tapAt(await atomPoint(o))
@@ -1031,10 +1119,11 @@ async function extras() {
   await press('[data-key="see-shape"]')
   await wait(2200)
   ok((await state()).view === 'shape' && await page.locator('[data-key="clear"]').isEnabled(), 'free: the Clear button is on while the 3D shape is showing')
-  await press('[data-key="clear"]')
-  await wait(1600)
+  // fix13 (Sam's answers in docs/mo-rethink/DIRECTION.md, 2026-12-16, "Rows use board time"): 1.6 s of the
+  // board's own clock from the press (was: 1.6 s of wall time after click() returned)
+  const clearStalled = await pressBoardWait('[data-key="clear"]', 1.6)
   st = await state()
-  ok(st.atoms.length === 0 && st.view === 'flat' && (await points()).lift < 0.01, `free: Clear on the 3D shape empties the board and brings the flat board back (${st.atoms.length} atoms, ${st.view})`)
+  ok(!clearStalled && st.atoms.length === 0 && st.view === 'flat' && (await points()).lift < 0.01, `free: Clear on the 3D shape empties the board and brings the flat board back (${st.atoms.length} atoms, ${st.view}${clearStalled ? `; ${clearStalled}` : ''})`)
   ok(await page.locator('[data-tray]').count() === 18, 'free: the tray is back after that')
   // Clear switched itself off with the board empty: the focus it had moves to Undo, which brings the atoms back
   if (!phone) ok(await mb(() => document.activeElement?.getAttribute('data-key')) === 'undo', 'free: after Clear the focus is on Undo')

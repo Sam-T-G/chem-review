@@ -2808,7 +2808,10 @@ export class Scene {
     const xs = corners.map((q) => q.x)
     const ys = corners.map((q) => q.y)
     const px = { x: rect.left + Math.min(...xs), y: rect.top + Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }
-    return { atoms, bonds, lobes, dots, model, lift: this.liftRaw, ringed: this.ringed, dipoles: this.dipolesShown, draw: { kind: this.input.draw?.kind ?? null, ...this.drawnShown }, aims: this.aimsOnPage().map((a, i) => ({ ...a, label: this.aims[i]!.label })), board: { halfW: this.halfW, halfH: this.halfH, px } }
+    // `clock`: the seconds the model's animation clock has advanced since the scene started. It moves
+    // with the frames (at most 0.1 s a frame, the same step the lift takes), so a check can wait in
+    // the board's own time on a slow renderer (Sam's answers in docs/mo-rethink/DIRECTION.md, 2026-12-16)
+    return { atoms, bonds, lobes, dots, model, lift: this.liftRaw, clock: this.time, ringed: this.ringed, dipoles: this.dipolesShown, draw: { kind: this.input.draw?.kind ?? null, ...this.drawnShown }, aims: this.aimsOnPage().map((a, i) => ({ ...a, label: this.aims[i]!.label })), board: { halfW: this.halfW, halfH: this.halfH, px } }
   }
   /** For tests: the angle in degrees between two bonded atoms as seen from the center, in the 3D model. */
   debugAngles(): number[] {

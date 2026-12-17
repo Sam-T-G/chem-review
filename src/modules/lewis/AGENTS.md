@@ -7,7 +7,7 @@ one DOM component.
 - `LewisModule.tsx`: the DOM component. Its props are the module's contract with the shell.
 - `guide.ts`: every sentence a student reads, every step rule, and what the app says about each wrong answer. Pure functions. Learning design reviews it.
 - `store.ts`: the state and every action a student can take. Decides when a move is allowed in the current step.
-- `scene.ts`: the 3D board. It owns no chemistry: it reports gestures and redraws what it is given.
+- `scene.ts`: the 3D board. It owns no chemistry: it reports gestures and redraws what it is given. `debugPoints()` gives the checks screen points, the lift and `clock`, the seconds the board's own clock has run (fix13).
 - `ui.ts`: everything on screen that is not the 3D board, rebuilt as HTML strings. The ball colors are in `src/theme/balls.ts`; the faces, sparks, fonts, HTML helpers and how-to lines (K1) and the text transitions, the cue layer, the term card, the term finder, the coach card, the sky, the confetti and the flat Lewis drawing (K2) are in `src/kit/`. `ui.ts` makes them with this module's regions and callbacks, and `ui.ts` and `guide.ts` still export the names that moved.
 - `styles.css`: the board's CSS and the rest of the panel's, loaded after `src/kit/kit.css`. The root is `class="mb kit"`. The panel card, head, rail, scroll, title, body and foot, the back button, the tab and view switches, and the counter tiles and check chips moved to `kit.css` in the MO rethink R1 (same names, `.kit` for `.mb`). Design reviews it.
 - `contract.ts`: the mode names and the prefixes of saved ids, the only values a route may import. No imports of its own.
