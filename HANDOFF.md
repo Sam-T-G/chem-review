@@ -2,6 +2,13 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-17 (lead) fix15 landed: an arriving piece takes taps only once its entrance has ended
+
+- Landed `rethink/fix15` (180aced) as a squash on main, tags `night-1217-59-fix15-pre` and `-post` (local); `land.mjs --after`: same tree bd7f8fc.
+- Reviewed `src/kit/painter.ts` (`holdTaps`, `arriving`, `SETTLE_LIMIT_MS`), as Sam answered ("Count from motion (Recommended)"): a piece holds its taps only while its own finite entrance runs on a visible page; the 1200 ms limit starts again at `animationstart`; every other path (no entrance, paused, cancelled, hidden tab) gives taps back. The test diff removes no test, only an import line and a line in `tests/AGENTS.md`.
+- `CI=true pnpm verify` on 180aced, with fix14's browser runs going (load 8): exit 1, 3560 passed, 10 failed. Nine are the 5 s and 10 s time limits main crosses too (mo-play, mo-shot-leak, mo-deck M4, mo-engine P14, mo-practice-dom, mo-termcards, the mo-aria hook). The tenth, `browser-lock.test.ts` "a solo run blocks others", passed 70/70 alone twice on fix15 and once on main; fix15 changes nothing under `scripts/`. No limit raised.
+- Not deployed. Next: fix14 (the other Lewis rows on board time) when it reports.
+
 ## 2026-12-17 (design) fix15: an arriving piece takes taps only once its entrance has ended, on a slow device too
 
 On `rethink/fix15` from main e862200, with Sam's answer of 2026-12-17 "Count from motion (Recommended)" (`docs/mo-rethink/DIRECTION.md`, "Sam's answers"). Reviewers: lewis and mo (the painter is shared by both modules, KIT1).
