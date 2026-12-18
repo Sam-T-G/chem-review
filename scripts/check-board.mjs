@@ -38,6 +38,21 @@ const mb = (fn, arg) => page.evaluate(fn, arg)
 const state = () => mb(() => { const s = window.__mb.store.getState(); return { mode: s.mode, atoms: s.s.atoms, bonds: s.s.bonds, view: s.view, groupsView: s.groupsView, selection: s.selection } })
 const points = () => mb(() => window.__mb.scene.debugPoints())
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: `shots/board-${size}-${name}.png` }) }
+/** Waits until the board's own clock (`debugPoints().clock`) has advanced `sec` seconds from now. Returns null
+ *  when it did, or what went wrong when it had not after 30 s of wall time, as `pressBoardWait` in
+ *  check-browser.mjs does (fix13). With no GPU the board is drawn in software at about 330 ms a frame and its
+ *  clock moves at most 0.1 s a frame (docs/mistakes.md M-0066). (fix14, Sam's answers in
+ *  docs/mo-rethink/DIRECTION.md, 2026-12-17: "Board time too (Recommended)".) */
+async function boardWait(sec) {
+  const from = (await points()).clock
+  const t0 = Date.now()
+  for (;;) {
+    const now = (await points()).clock
+    if (now - from >= sec) return null
+    if (Date.now() - t0 > 30000) return `the board's clock advanced ${(now - from).toFixed(2)} s of ${sec} s in 30 s of wall time`
+    await wait(50)
+  }
+}
 const noSideScroll = async (label) => ok((await mb(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0, `${label}: no sideways scroll`)
 
 // ---- real input
@@ -205,10 +220,12 @@ async function groupsSwitch() {
 
   await press('[data-key="groups-atoms"]', 'Molecular geometry')
   ok((await state()).groupsView === 'atoms', 'switch: a press on Molecular geometry picks it')
-  await wait(700)
+  // fix14 (Sam's answers in docs/mo-rethink/DIRECTION.md, 2026-12-17, "Board time too"): 0.7 s of the
+  // board's own clock from here (was: 0.7 s of wall time)
+  const fadeStalled = await boardWait(0.7)
   p = await points()
   ok(await page.locator('[data-key="groups-atoms"]').getAttribute('aria-selected') === 'true', 'switch: Molecular geometry is marked')
-  ok(p.lobes.length === 0 && p.model.hide === 1, `switch: the lone pairs' lobes are gone (${p.lobes.length} lobes, hide ${p.model.hide})`)
+  ok(!fadeStalled && p.lobes.length === 0 && p.model.hide === 1, `switch: the lone pairs' lobes are gone (${p.lobes.length} lobes, hide ${p.model.hide}${fadeStalled ? `; ${fadeStalled}` : ''})`)
   ok(loneOn(p).length === 4 && loneOn(p).every((d) => d.size === 0), `switch: oxygen's unshared electrons have faded out (${loneOn(p).map((d) => d.size).join()})`)
   ok(p.dots.filter((d) => d.key.startsWith('B:')).every((d) => d.size > 0.9), 'switch: the shared electrons in the bonds stay')
   const after = rel(p)
@@ -317,10 +334,12 @@ async function pair(label, a, b, { order = 1, extra = null, polar = false } = {}
   await shot(`pair-${label}`)
   // the slow turn: left alone, the model turns and the line swings toward the viewer
   const gap0 = Math.abs(p.atoms[0].x - p.atoms[1].x)
-  await wait(4200)
+  // fix14 (Sam's answers in docs/mo-rethink/DIRECTION.md, 2026-12-17, "Board time too"): 4.2 s of the
+  // board's own clock from here (was: 4.2 s of wall time)
+  const turnStalled = await boardWait(4.2)
   const q = await points()
   const gap1 = Math.abs(q.atoms[0].x - q.atoms[1].x)
-  ok(gap1 < gap0 - 1, `${label}: left alone the model turns slowly (atoms ${gap0.toFixed(1)} px apart, then ${gap1.toFixed(1)})`)
+  ok(!turnStalled && gap1 < gap0 - 1, `${label}: left alone the model turns slowly (atoms ${gap0.toFixed(1)} px apart, then ${gap1.toFixed(1)}${turnStalled ? `; ${turnStalled}` : ''})`)
   // and a drag on the empty board turns it too
   const before = q.atoms.map((x) => x.x)
   const wb = await box('.mb-canvas-wrap')

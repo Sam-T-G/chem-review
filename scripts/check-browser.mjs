@@ -116,6 +116,21 @@ async function pressBoardWait(sel, sec) {
   }
 }
 
+/** Waits until the board's own clock has advanced `sec` seconds from now. Returns null when it did, or what
+ *  went wrong when it had not after 30 s of wall time, as `pressBoardWait` does. For a row whose wait starts
+ *  after an action that is not one press, such as a drag. (fix14, Sam's answers in
+ *  docs/mo-rethink/DIRECTION.md, 2026-12-17: "Board time too (Recommended)".) */
+async function boardWait(sec) {
+  const from = await mb(() => window.__mb.scene.debugPoints().clock)
+  const t0 = Date.now()
+  for (;;) {
+    const now = await mb(() => window.__mb.scene.debugPoints().clock)
+    if (now - from >= sec) return null
+    if (Date.now() - t0 > 30000) return `the board's clock advanced ${(now - from).toFixed(2)} s of ${sec} s in 30 s of wall time`
+    await wait(50)
+  }
+}
+
 // ---- real input
 const press = async (sel) => { const loc = page.locator(sel).first(); if (phone) await loc.tap(); else await loc.click(); await wait(120) }
 const tapAt = async (p) => { if (phone) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); await wait(160) }
@@ -553,8 +568,9 @@ async function solve(p, wrong = {}) {
   ok(await inView('[data-cue="shapes"]'), `${p.id}: the molecular geometry choices come fully into view`)
   await cued(`${p.id} molecular geometry`, 'ask', 'shapes', '[data-cue="shapes"]')
   ok(/^What is the molecular geometry around /.test((await text('.mb-q')).trim()), `${p.id}: then step 5 asks for the molecular geometry`)
-  await press(`[data-key="shp-${wrong.shape ? wrong.shape.pick : p.shape}"]`)
-  await wait(phone ? 2400 : 2100)
+  // fix14 (Sam's answers in docs/mo-rethink/DIRECTION.md, 2026-12-17, "Board time too"): the wait is 2.4 s
+  // (phone) and 2.1 s of the board's own clock from the press (was: the same in wall time after click() returned)
+  const liftStalled = await pressBoardWait(`[data-key="shp-${wrong.shape ? wrong.shape.pick : p.shape}"]`, phone ? 2.4 : 2.1)
   st = await state()
   if (wrong.shape) {
     const said = await text('.mb-coach')
@@ -570,7 +586,7 @@ async function solve(p, wrong = {}) {
   ok((await page.locator('.mb-readout dd').nth(1).innerText()).trim().toLowerCase() === geometry, `${p.id}: the readout gives the electron geometry ${geometry}`)
   if (p.i === 0 || wrong.shape) await shot(`${p.id.replace(/\W/g, '')}-readout`)
   const lift = (await points()).lift
-  ok(lift > 0.99, `${p.id}: lift finished (${lift.toFixed(2)})`)
+  ok(!liftStalled && lift > 0.99, `${p.id}: lift finished (${lift.toFixed(2)}${liftStalled ? `; ${liftStalled}` : ''})`)
   const ang = (await angles()).map((x) => Math.round(x))
   const expect = { tetrahedral: [109], 'trigonal planar': [120], 'trigonal bipyramidal': [90, 120, 180], octahedral: [90, 180] }[p.shape]
   // exact ideal angles hold when every bond is the same kind; a double bond among singles pushes a little harder
@@ -584,10 +600,12 @@ async function solve(p, wrong = {}) {
   const outerId = (await state()).atoms.find((a) => a.id !== centerId).id
   const from = await atomPoint(outerId)
   await drag(from, { x: from.x + 70, y: from.y - 50 }, 150)
-  await wait(2600)
+  // fix14 (Sam's answers in docs/mo-rethink/DIRECTION.md, 2026-12-17, "Board time too"): 2.6 s of the board's
+  // own clock from when drag() returns, 0.52 s after the release (was: 2.6 s of wall time from then)
+  const settleStalled = await boardWait(2.6)
   const ang2 = (await angles()).map((x) => Math.round(x)).sort((a, b) => a - b)
   const ang1 = [...ang].sort((a, b) => a - b)
-  ok(ang1.length === ang2.length && ang1.every((a, i) => Math.abs(a - ang2[i]) <= 2), `${p.id}: after a drag in 3D the angles settle back (${ang1.join(',')} vs ${ang2.join(',')})`)
+  ok(!settleStalled && ang1.length === ang2.length && ang1.every((a, i) => Math.abs(a - ang2[i]) <= 2), `${p.id}: after a drag in 3D the angles settle back (${ang1.join(',')} vs ${ang2.join(',')}${settleStalled ? `; ${settleStalled}` : ''})`)
   const scroll = await mb(() => document.documentElement.scrollWidth - window.innerWidth)
   ok(scroll <= 0, `${p.id}: no sideways scroll`)
   ok(await page.locator('[data-key="next"]').isEnabled(), `${p.id}: the shape step leads on to the polar bonds`)
@@ -1086,11 +1104,12 @@ async function extras() {
   await shot('free-water')
   const clashFlat = await tagClashes()
   ok(clashFlat.length === 0, `free: on the flat drawing no δ tag covers an electron count, an atom or another tag (${clashFlat.join('; ')})`)
-  await press('[data-key="see-shape"]')
-  await wait(2200)
+  // fix14 (Sam's answers in docs/mo-rethink/DIRECTION.md, 2026-12-17, "Board time too"): 2.2 s of the board's
+  // own clock from the press (was: 2.2 s of wall time after click() returned)
+  const shapeStalled = await pressBoardWait('[data-key="see-shape"]', 2.2)
   ok((await page.locator('.mb-readout dd.is-big').innerText()).toLowerCase() === 'bent', 'free: See the 3D shape names water bent')
   dip = (await points()).dipoles
-  ok(dip.bonds === 2 && dip.net && dip.netDrawn, `free: on the 3D shape the net dipole is drawn too (${JSON.stringify(dip)})`)
+  ok(!shapeStalled && dip.bonds === 2 && dip.net && dip.netDrawn, `free: on the 3D shape the net dipole is drawn too (${JSON.stringify(dip)}${shapeStalled ? `; ${shapeStalled}` : ''})`)
   ok((await angles()).every((a) => a > 95 && a < 109), 'free: the H–O–H angle in the model is below 109.5')
   const freeTag = await netTagClear()
   ok(freeTag.shown && freeTag.clear, `free: the net dipole label is on screen and clear of the panels (${JSON.stringify(freeTag)})`)
