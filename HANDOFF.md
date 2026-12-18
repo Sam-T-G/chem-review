@@ -2,6 +2,15 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-18 (lead) fix14 landed: more Lewis rows wait on the board's clock
+
+- Landed `rethink/fix14` (6e1e3f8, and 900f9bd, the lead's merge of main into the branch) as a squash on main, tags `night-1218-60-fix14-pre` and `-post` (local); `land.mjs --after` reports the same tree.
+- Merge: fix14 and fix15 both used M-0072. fix15's stays (landed first); fix14's M-0072 and M-0073 are now M-0073 and M-0074, in `docs/mistakes.md` and in fix14's HANDOFF and verified lines. `docs/verified.md`: both entries kept.
+- Reviewed the script diff (`check-browser.mjs`, `check-board.mjs`), as Sam answered ("Board time too (Recommended)"): five waits now run on the board's clock (step 5's shape press 2.1 s and phone 2.4 s, the settle row's 2.6 s, free build's See the 3D shape 2.2 s, the lone-pair fade 0.7 s, the slow turn 4.2 s). Each row keeps its conditions and adds only a fail when the clock stalls. No row removed, no limit raised.
+- `CI=true pnpm verify` on 900f9bd: exit 0, 3593 passed.
+- Builder's note for whoever next reads the settle row: on this machine the drag takes about 21 s of wall time, so the row can fail here only if the groups stop moving altogether.
+- Not deployed: fix14 changes checks only; fix15 (the painter) is on main and not on the live site.
+
 ## 2026-12-17 (platform) fix14: more Lewis rows wait on the board's clock
 
 On `rethink/fix14` from main e862200, with Sam's answer of 2026-12-17 "Board time too (Recommended)" (`docs/mo-rethink/DIRECTION.md`, "Sam's answers"). Scripts only; no app code changed. Runs, faults and counts in `docs/verified.md`, fix14 entry; slips in `docs/mistakes.md` M-0073 and M-0074.
