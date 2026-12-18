@@ -200,3 +200,4 @@ Each has a recommendation marked (rec).
 - More Lewis rows on board time (2026-12-17): "Board time too (Recommended)". The option read: "Platform gives these rows the same wait on the board's own clock. What each row asks stays the same." This covers the Lewis rows that still wait in wall time: step 5's "lift finished" and "angles settle back", and free build's net dipole rows after See the 3D shape (fix13 HANDOFF, question 1).
 - Early taps on a slow device (2026-12-17): "Count from motion (Recommended)". The option read: "A change in src/kit/painter.ts that design and mo review: the timer starts when the entrance starts, so a piece takes taps only once it has arrived." (fix13 HANDOFF, question 2.)
 - Deploy (2026-12-17): "Deploy main now". The option read: "Run pages:deploy from main 3c216b1 and check the live site."
+- Deploy (2026-12-18): "Yes deploy", in answer to "Deploy main (with fix15's painter change) to the live site?" (main 9ea4abf).

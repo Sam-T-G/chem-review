@@ -2,6 +2,13 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-18 (lead) main 9ea4abf deployed
+
+- Sam: "Yes deploy". Ran `pnpm pages:deploy` from main 9ea4abf (scratch `deploy-9ea4abf.log`: "Published 9ea4abf", gh-pages 4a3846d).
+- Checked as M-0071 asks: the 10 `_expo/static` files the built `dist-pages/index.html` links are the 10 the live index links, and each loads with 200. The live `__common-f77e5f81….js` holds fix15's `animationstart` listener. Looked at `/mo/` live at 1360x840 and 390x664 (scratch `live/live3-*.png`): no page errors.
+- Live now: everything on main through fix15 (fix14 changed checks only).
+- Next (lead's own call, not Sam's): even-column phone rails start their track about 6 px off the first stop's middle, under the stop's circle; line them up and tighten fix12's track row to 0.5 px.
+
 ## 2026-12-18 (lead) fix14 landed: more Lewis rows wait on the board's clock
 
 - Landed `rethink/fix14` (6e1e3f8, and 900f9bd, the lead's merge of main into the branch) as a squash on main, tags `night-1218-60-fix14-pre` and `-post` (local); `land.mjs --after` reports the same tree.
