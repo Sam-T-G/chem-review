@@ -2,6 +2,12 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-19 (lead) D-0053: the board pieces get depth that matches the Lewis board
+
+- Sam asked for depth on the lesson map's carbon ball and electron boxes. Three mockups on the live site (scratch `depth/a`, `b`, `c`; sheet `depth/depth-options.png`), made by three designer agents, mockup only. Sam picked "1. Match Lewis", for the map and the lesson screens, and the phone ball overlap fix.
+- D-0053 (accepted, Sam's words; the package split and the kit contract are the lead's). DIRECTION "Sam's answers" has the entry.
+- Next: three builders. fix16 (design) the kit ball, tokens and `depthDefs()`; fix17 (mo) the map pictures and the phone ball; fix18 (mo) the lesson screens' boxes, arrows and atoms. Landing order: fix16, fix17, fix18.
+
 ## 2026-12-18 (lead) main 9ea4abf deployed
 
 - Sam: "Yes deploy". Ran `pnpm pages:deploy` from main 9ea4abf (scratch `deploy-9ea4abf.log`: "Published 9ea4abf", gh-pages 4a3846d).

@@ -201,3 +201,4 @@ Each has a recommendation marked (rec).
 - Early taps on a slow device (2026-12-17): "Count from motion (Recommended)". The option read: "A change in src/kit/painter.ts that design and mo review: the timer starts when the entrance starts, so a piece takes taps only once it has arrived." (fix13 HANDOFF, question 2.)
 - Deploy (2026-12-17): "Deploy main now". The option read: "Run pages:deploy from main 3c216b1 and check the live site."
 - Deploy (2026-12-18): "Yes deploy", in answer to "Deploy main (with fix15's painter change) to the live site?" (main 9ea4abf).
+- Depth on the board pieces (2026-12-19): Sam asked "On the page listed above, the 2D laid out image of the carbon and the charges look really cheap, can we add dimensionality?" and picked "1. Match Lewis (Recommended)", "Map and lesson screens (Recommended)" and "Yes, fix the overlap (Recommended)". Recorded in D-0053.
