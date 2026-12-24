@@ -2,6 +2,12 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-24 (lead) Sam's answers on the phone picture height and the lessons panel
+
+- fix20 asked two questions while building the map. Sam: "221 px, as mocked up (Recommended)" and "Keep the live panel (Recommended)" (DIRECTION "Sam's answers"). Sent to the builders.
+- Docs only in this change: `pnpm check:repo`.
+- Next: unchanged from the entry below.
+
 ## 2026-12-24 (lead) D-0055: real 3D goes into the map and the MO lesson screens
 
 - Sam saw the full mockup set and answered "Yea" to the lead's recommendation: the map and the MO lesson screens together, Lewis unchanged. D-0055 has the words, the lead's reading of them, and the T-LEAK change they approve.
