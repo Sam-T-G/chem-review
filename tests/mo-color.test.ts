@@ -132,7 +132,7 @@ describe('custom properties (lead ruling, design gate r2 for M-FOUND)', () => {
 // a full lobe color) is held by where the pictures put their dots; tests/theme-colors.test.ts records why.
 import { color as tok } from '../src/theme/tokens'
 import { waveShade } from '../src/modules/mo/foundations/look'
-import { mapPicture } from '../src/modules/mo/map/picture'
+import { mapPicture, mapScene } from '../src/modules/mo/map/picture'
 import { MO_TERM_CARDS, termPicture } from '../src/modules/mo/terms'
 import { MAP_IDS } from '../src/modules/mo/map/model'
 
@@ -194,16 +194,13 @@ describe('COLORS: a soft phase fill always carries its sign in the deep color (D
     expect(signs(svg, '+', 'var(--phase-plus-deep)')).toBe(5)
     expect(signs(svg, '−', 'var(--phase-minus-deep)')).toBe(5)
   })
-  it("L6's map picture marks every soft lobe with its sign, drawn in the deep color", () => {
-    const svg = mapPicture('L6')
-    const lobes = (cls: string) => (svg.match(new RegExp(`mo-mp-lobe ${cls}"`, 'g')) ?? []).length
-    expect(lobes('is-plus')).toBe(4)
-    expect((svg.match(/class="mo-mp-lobe-sign is-plus"[^>]*data-sign="\+"/g) ?? []).length).toBe(lobes('is-plus'))
-    expect((svg.match(/class="mo-mp-lobe-sign is-minus"[^>]*data-sign="−"/g) ?? []).length).toBe(lobes('is-minus'))
-    const css = strip(readFileSync(join(ROOT, 'mo.css'), 'utf8'))
-    // strokes, as the poster draws its marks, since the map pictures hold no text (mo-flow, M-MAP fix round 1)
-    expect(css).toMatch(/\.mo \.mo-mp-lobe-sign\.is-plus \{[^}]*stroke: var\(--phase-plus-deep\)/)
-    expect(css).toMatch(/\.mo \.mo-mp-lobe-sign\.is-minus \{[^}]*stroke: var\(--phase-minus-deep\)/)
+  it("L6's map picture marks every lobe with its sign", () => {
+    // a render since D-0055 (Sam's answers 2026-12-24): the scene lists each lobe with the sign that is raised on it, in
+    // place of the SVG's soft lobes and their strokes, whose CSS is gone from mo.css
+    const lobes = mapScene('L6').filter((o) => o.kind === 'lobe')
+    expect(lobes.filter((o) => o.sign === '+')).toHaveLength(4)
+    expect(lobes.filter((o) => o.sign === '−' || o.sign === '-')).toHaveLength(4)
+    expect(lobes).toHaveLength(8)
   })
   it('a disc drawn without its glyph gets the glyph from a layer above (F1-3 on)', () => {
     const src = strip(readFileSync(join(ROOT, 'foundations/waves.ts'), 'utf8'))
@@ -212,9 +209,9 @@ describe('COLORS: a soft phase fill always carries its sign in the deep color (D
   it('soft and faint phase fills are drawn only at the sites checked above: a new one changes these counts', () => {
     const soft = /phase-(plus|minus)-soft|phase(Plus|Minus)Soft|color\.phase(Plus|Minus)}" fill-opacity="0\.[0-4]|phase-(plus|minus)\)"? ?(fill-)?opacity="?0\.[0-4]/g
     const at = Object.fromEntries(ALL.map((f) => [relative(ROOT, f), (strip(readFileSync(f, 'utf8')).match(soft) ?? []).length]).filter(([, k]) => k))
-    // look.ts: discHtml's gradient (2) and waveShade (2); mo.css: the map tray's lobes (2); terms.ts: the waves picture (2);
+    // look.ts: discHtml's gradient (2) and waveShade (2); mo.css: none since the map's lobes are a render (D-0055); terms.ts: the waves picture (2);
     // practice/picture.ts: lobe()'s soft fill (2), whose sign is drawn in the deep color in the same element (checked below)
-    expect(at).toEqual({ 'foundations/look.ts': 4, 'mo.css': 2, 'practice/picture.ts': 2, 'terms.ts': 2 })
+    expect(at).toEqual({ 'foundations/look.ts': 4, 'practice/picture.ts': 2, 'terms.ts': 2 })
   })
   it('practice lobes: every soft-filled lobe draws its sign in the deep color (lead, at the M-PRACTICE + COLORS merge)', () => {
     const src = strip(readFileSync(join(ROOT, 'practice/picture.ts'), 'utf8'))
@@ -225,15 +222,15 @@ describe('COLORS: a soft phase fill always carries its sign in the deep color (D
 })
 
 describe('COLORS: no electron on a soft phase fill (D-0048 rule 1: butter on either soft fill is about 1.2:1)', () => {
-  const softIn = /phase-(plus|minus)-soft|#f6dcf2|#f8e8cc|fill-opacity="0\.2|mo-mp-lobe is-/
-  const butterIn = /--butter\b(?!-)|var\(--butter\)|#ffd15c|mo-mp-e\b|mo-card3d-dot/
+  const softIn = /phase-(plus|minus)-soft|#f6dcf2|#f8e8cc|fill-opacity="0\.2|"kind":"lobe"/
+  const butterIn = /--butter\b(?!-)|var\(--butter\)|#ffd15c|"kind":"electron"|mo-card3d-dot/
   it('the scan finds a planted butter dot beside a soft fill', () => {
     expect(softIn.test('<path fill="var(--phase-plus-soft)"/>') && butterIn.test('<circle fill="var(--butter)"/>')).toBe(true)
   })
   it('no map picture and no term card picture holds both a soft phase fill and an electron', () => {
-    const pics = [...MAP_IDS.map((id) => [id, mapPicture(id)] as const), ...Object.values(MO_TERM_CARDS).map((c) => [c.id, termPicture(c.picture, 'x')] as const), ['waves', termPicture({ kind: 'waves' }, 'x')] as const]
+    const pics = [...MAP_IDS.map((id) => [id, mapPicture(id) + JSON.stringify(mapScene(id))] as const), ...Object.values(MO_TERM_CARDS).map((c) => [c.id, termPicture(c.picture, 'x')] as const), ['waves', termPicture({ kind: 'waves' }, 'x')] as const]
     expect(pics.filter(([, svg]) => softIn.test(svg) && butterIn.test(svg)).map(([id]) => id)).toEqual([])
-    // the two pictures with soft fills are among them
+    // the two pictures with soft fills or lobes are among them (a map picture is read from its scene's list, D-0055)
     expect(pics.filter(([, svg]) => softIn.test(svg)).map(([id]) => id).sort()).toEqual(expect.arrayContaining(['L6', 'waves']))
   })
   it('the foundations wave shading holds no electron', () => {

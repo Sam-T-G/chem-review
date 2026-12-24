@@ -15,7 +15,8 @@ import { createStore } from '../src/modules/mo/store'
 import { beatsOf, SHOT_ROWS, shotVersion, type ShotPick, type ShotResult } from '../src/modules/mo/ui/shots'
 // M-MAP (W5)
 import { lessonLine, changedSince, doneTable, endLine, firstVisit, gateEvent, gatePick, glowTarget, GROUPS, LINEUP, lineupLayout, MAP_IDS, mapRows, molsOf, needsOf, notation, nudgeAct, placementLink, probeStop, rowLabel, tabOpen, testOutMissed, upNext, type Progress } from '../src/modules/mo/map/model'
-import { mapPicture } from '../src/modules/mo/map/picture'
+import type { SceneObject } from '../src/modules/mo/art/map'
+import { mapPicture, mapScene } from '../src/modules/mo/map/picture'
 import { PLANTED as PLANTED_PICTURES } from './fixtures/planted-map-picture'
 import { abandon, afterProbe, entryEnded, PROBES, probeLesson, probeStepName, probeTests, verdict } from '../src/modules/mo/map/probes'
 import { MO_LESSONS } from '../src/modules/mo/contract'
@@ -1406,70 +1407,96 @@ describe('M-MAP: the placement probes (ladder.md §5)', () => {
   })
 })
 
+// The pictures are rendered images since D-0055, so the T-LEAK rules read the list of objects each is rendered from
+// (Sam's answers 2026-12-24, "Real 3D in the app", docs/mo-rethink/DIRECTION.md: every rule kept; the labels 1s, 2s and
+// 2p on L0 and 1s on L3 are the one thing newly allowed).
+const ofKind = (o: readonly SceneObject[], kind: string) => o.filter((x) => x.kind === kind)
+const heights = (o: readonly SceneObject[], kind: string) => ofKind(o, kind).map((x) => x.height ?? Number.NaN)
+const labelsOf = (html: string) => [...html.matchAll(/class="mo-mp-lb"[^>]*>([^<]*)</g)].map((m) => m[1]!)
+/** The words in the render itself; the labels the page draws over it are in the list too, marked `html`. */
+const rendered = (o: readonly SceneObject[]) => o.flatMap((x) => (x.text === undefined || x.html ? [] : [x.text]))
+const LABELS: Partial<Record<LessonId, string[]>> = { L0: ['1s', '2p', '2s'], L3: ['1s', '1s'] }
+/** Everything a picture may be made of. An object of any other kind fails, so a new kind is looked at here first. */
+const KINDS = ['atom', 'level', 'electron', 'wave', 'stick', 'lobe', 'magnet', 'card', 'text', 'orderbox', 'cell', 'box', 'dot', 'well', 'board', 'axis', 'step', 'line', 'letter', 'tile', 'strip', 'slot', 'pencil']
+/** In scene units: an electron this far under the lowest level is in the bank, or this far over the highest is held. */
+const BANK_UNDER = 1
+const HELD_OVER = 0.5
+
 /** What a map picture draws of its lesson's first answer (§9.14 T-LEAK; code review L1's one rule per lesson). Every rule
  *  the two describes below pin by hand, as one detector, so the planted faults in tests/fixtures/planted-map-picture.ts
  *  run through the same rules. L10 (code review round 2: a ring and a bar beside the card passed): only the Lewis
- *  drawing and the closed card, so no bar, no electron and no circle but the Lewis dots. */
-function pictureLeaks(id: LessonId, h: string): string[] {
-  const count = (cls: string) => (h.match(new RegExp(`class="${cls}[ "]`, 'g')) ?? []).length
-  const texts = [...h.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]!)
-  const arrowsY = [...h.matchAll(/class="mo-mp-shaft" d="M[\d.]+ ([\d.]+)V([\d.]+)"/g)].map((m) => (Number(m[1]) + Number(m[2])) / 2)
-  const shaftY = [...h.matchAll(/class="mo-mp-shaft" d="M[\d.]+ ([\d.]+)V([\d.]+)"/g)].map((m) => Math.max(Number(m[1]), Number(m[2])))
-  const barsY = [...h.matchAll(/class="mo-mp-bar[^"]*"[^>]*? d="M[\d.]+ ([\d.]+)h/g)].map((m) => Number(m[1]))
+ *  drawing and the closed card, so no level, no electron and nothing round but the Lewis dots. */
+function pictureLeaks(id: LessonId, o: readonly SceneObject[], html: string): string[] {
+  const count = (kind: string) => ofKind(o, kind).length
+  const texts = rendered(o)
+  const [electrons, levels] = [heights(o, 'electron'), heights(o, 'level')]
   const out: string[] = []
   const bad = (what: string) => out.push(`${id}: ${what}`)
-  if (!h.includes('<svg')) bad('no picture')
-  const named = /σ|π|sigma|pi2p|\d\s*unpaired|paramagnetic|diamagnetic/i.exec(h)
+  if (!html.includes('<img') || !o.length) bad('no picture')
+  const named = /σ|π|sigma|pi2p|\d\s*unpaired|paramagnetic|diamagnetic/i.exec(JSON.stringify(o) + html)
   if (named) bad(`names "${named[0]}"`)
   for (const t of texts) if (!['O', '?'].includes(t)) bad(`text "${t}"`)
-  if (id === 'L1' && count('mo-mp-wave') !== 2) bad(`${count('mo-mp-wave')} waves`)
-  if (id === 'L2' && count('mo-mp-bar') !== 2) bad(`${count('mo-mp-bar')} bars`)
+  for (const t of [...labelsOf(html), ...o.flatMap((x) => (x.html ? [x.text!] : []))]) if (!LABELS[id]?.includes(t)) bad(`label "${t}"`)
+  for (const x of o) if (!KINDS.includes(x.kind)) bad(`a "${x.kind}"`)
+  if ([...electrons, ...levels].some(Number.isNaN)) bad('an electron or a level with no height')
+  if (id === 'L1' && count('wave') !== 2) bad(`${count('wave')} waves`)
+  if (id === 'L2' && count('level') !== 2) bad(`${count('level')} levels`)
   if (id === 'L3') {
-    if (count('mo-mp-bar') !== 4) bad(`${count('mo-mp-bar')} bars`)
-    if (arrowsY.length !== 2 || arrowsY.some((y) => y <= 110)) bad(`electrons at ${arrowsY.join(', ')}, not both in the bank`)
+    if (count('level') !== 4) bad(`${count('level')} levels`)
+    if (ofKind(o, 'electron').some((e) => e.placed !== false)) bad('an electron placed on a level')
+    if (electrons.length !== 2 || electrons.some((h) => !(h <= Math.min(...levels) - BANK_UNDER))) bad(`electrons at ${electrons.join(', ')}, not both in the bank`)
   }
-  if ((['L5', 'L6', 'L7', 'L10', 'L11'] as LessonId[]).includes(id) && count('mo-mp-e')) bad(`${count('mo-mp-e')} electrons`)
-  if (id === 'L6' && count('mo-mp-bar')) bad(`${count('mo-mp-bar')} bars`)
-  if (id === 'L8' && (arrowsY.length !== 1 || arrowsY[0]! >= 60)) bad(`electrons at ${arrowsY.join(', ')}, not one held above`)
-  if (id === 'L9' && /is-picked|mo-mp-pick/.test(h)) bad('a picked mark')
+  if ((['L5', 'L6', 'L7', 'L10', 'L11'] as LessonId[]).includes(id) && count('electron')) bad(`${count('electron')} electrons`)
+  if (id === 'L6' && count('level')) bad(`${count('level')} levels`)
+  if (id === 'L8' && (electrons.length !== 1 || !(electrons[0]! >= Math.max(...levels) + HELD_OVER))) bad(`electrons at ${electrons.join(', ')}, not one held above`)
+  if (id === 'L9' && /pick/i.test(JSON.stringify(o))) bad('a picked mark')
   if (id === 'L10') {
-    if (count('mo-mp-bar')) bad(`${count('mo-mp-bar')} bars`)
-    const rings = [...h.matchAll(/<(circle|ellipse)\b[^>]*>/g)].filter((m) => !/class="mo-mp-dot"/.test(m[0]))
-    if (rings.length) bad(`${rings.length} circles that are not Lewis dots`)
+    if (count('level')) bad(`${count('level')} levels`)
+    const others = o.filter((x) => !['board', 'letter', 'text', 'stick', 'dot', 'card'].includes(x.kind))
+    if (others.length) bad(`${others.length} things that are not the Lewis drawing or the card`)
   }
-  if (id === 'L12' && (shaftY.length !== 2 || shaftY.some((y) => !barsY.includes(y)))) bad(`electrons at ${shaftY.join(', ')}, not both on the π* pair`)
+  if (id === 'L12' && (electrons.length !== 2 || electrons.some((h) => !levels.includes(h)))) bad(`electrons at ${electrons.join(', ')}, not both on the π* pair`)
   if (id === 'L13' && !texts.every((t) => t === '?')) bad('a well that is not "?"')
   return out
 }
 
 describe('M-MAP: the map picture asks the Up next lesson\'s question, never its answer (§9.5, §9.14 T-LEAK)', () => {
-  const count = (h: string, cls: string) => (h.match(new RegExp(`class="${cls}[ "]`, 'g')) ?? []).length
-  const arrowsY = (h: string) => [...h.matchAll(/class="mo-mp-shaft" d="M[\d.]+ ([\d.]+)V([\d.]+)"/g)].map((m) => (Number(m[1]) + Number(m[2])) / 2)
+  const count = (id: LessonId, kind: string, done: readonly string[] = []) => ofKind(mapScene(id, done), kind).length
   it('every lesson has a picture, with no orbital name and no answer text in any', () => {
     for (const id of MAP_IDS) {
       const h = mapPicture(id, ALL14)
-      expect(h, id).toContain('<svg')
-      expect(h, id).not.toMatch(/σ|π|sigma|pi2p|\d\s*unpaired|paramagnetic|diamagnetic/i)
+      expect(h, id).toContain('<img')
+      expect(mapScene(id, ALL14).length, id).toBeGreaterThan(0)
+      expect(h + JSON.stringify(mapScene(id, ALL14)), id).not.toMatch(/σ|π|sigma|pi2p|\d\s*unpaired|paramagnetic|diamagnetic/i)
     }
   })
   it('L2 shows only the two atom lines (no MO heights before F2-1); L3 keeps both electrons in the bank', () => {
-    expect(count(mapPicture('L2'), 'mo-mp-bar')).toBe(2)
-    const l3 = mapPicture('L3')
-    expect(count(l3, 'mo-mp-bar')).toBe(4)
-    // both arrows sit in the bank under the bars (the lowest bar is at y 80)
-    expect(arrowsY(l3)).toHaveLength(2)
-    for (const y of arrowsY(l3)) expect(y).toBeGreaterThan(110)
+    expect(count('L2', 'level')).toBe(2)
+    expect(count('L3', 'level')).toBe(4)
+    // both arrows stand in front of the board, well under its lowest level
+    const l3 = mapScene('L3')
+    expect(heights(l3, 'electron')).toHaveLength(2)
+    for (const h of heights(l3, 'electron')) expect(h).toBeLessThanOrEqual(Math.min(...heights(l3, 'level')) - BANK_UNDER)
   })
   it('L8 holds its electron above the π pair, not on it; L10 draws no electron of O2', () => {
-    const y = arrowsY(mapPicture('L8'))
-    expect(y).toHaveLength(1)
-    expect(y[0]!).toBeLessThan(60)
-    expect(count(mapPicture('L10'), 'mo-mp-e')).toBe(0)
-    expect(count(mapPicture('L11'), 'mo-mp-e')).toBe(0)
+    const l8 = mapScene('L8')
+    expect(heights(l8, 'electron')).toHaveLength(1)
+    expect(heights(l8, 'electron')[0]!).toBeGreaterThanOrEqual(Math.max(...heights(l8, 'level')) + HELD_OVER)
+    expect(count('L10', 'electron')).toBe(0)
+    expect(count('L11', 'electron')).toBe(0)
   })
   it('L14\'s lineup shows only the pairs of lessons the student has finished', () => {
-    expect(count(mapPicture('L14', []), 'mo-mp-stick')).toBe(0)
-    expect(mapPicture('L14', ['L4']).match(/mb-ball/g)).toHaveLength(4)
+    expect(count('L14', 'stick')).toBe(0)
+    expect(count('L14', 'atom')).toBe(0)
+    expect(ofKind(mapScene('L14', ['L4']), 'atom').map((a) => a.el)).toEqual(['H', 'H', 'He', 'He'])
+    // the image agrees: the empty cabinet alone, then the full one cut to two cells over it, then the full one alone
+    const imgs = (done: readonly string[]) => [...mapPicture('L14', done).matchAll(/<img[^>]*src="([^"]*)"[^>]*>/g)].map((m) => ({ src: m[1]!, cells: (m[0].match(/0% 0%/g) ?? []).length - 1 }))
+    expect(imgs([])).toEqual([{ src: expect.stringContaining('L14-empty-desk'), cells: -1 }])
+    expect(imgs(['L4'])).toEqual([{ src: expect.stringContaining('L14-empty-desk'), cells: -1 }, { src: expect.stringContaining('L14-desk'), cells: 2 }])
+    expect(imgs(ALL14)).toEqual([{ src: expect.stringContaining('L14-desk'), cells: -1 }])
+  })
+  it('the labels are 1s, 2s and 2p on L0, 1s on L3, and none on any other (Sam\'s answers 2026-12-24)', () => {
+    for (const id of MAP_IDS) for (const size of ['desk', 'phone'] as const) expect(labelsOf(mapPicture(id, ALL14, size)).sort(), `${id} ${size}`).toEqual(LABELS[id] ?? [])
   })
 })
 
@@ -1586,43 +1613,42 @@ describe('M-MAP fix round 1: the gate and the map', () => {
 })
 
 describe('M-MAP fix round 1: the map pictures hold no answer (code L1, 11 planted leaks)', () => {
-  const count = (h: string, cls: string) => (h.match(new RegExp(`class="${cls}[ "]`, 'g')) ?? []).length
-  const texts = (h: string) => [...h.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1])
-  const shaftY = (h: string) => [...h.matchAll(/class="mo-mp-shaft" d="M[\d.]+ ([\d.]+)V([\d.]+)"/g)].map((m) => Math.max(Number(m[1]), Number(m[2])))
-  const barsY = (h: string) => [...h.matchAll(/class="mo-mp-bar[^"]*"[^>]*? d="M[\d.]+ ([\d.]+)h/g)].map((m) => Number(m[1]))
-  it('every picture: no SVG text but "O" and "?"', () => {
-    for (const id of MAP_IDS) for (const t of texts(mapPicture(id, ALL14))) expect(['O', '?'], `${id}: ${t}`).toContain(t)
+  const count = (id: LessonId, kind: string) => ofKind(mapScene(id), kind).length
+  const texts = (id: LessonId) => rendered(mapScene(id, ALL14))
+  it('every picture: no text in the render but "O" and "?"', () => {
+    for (const id of MAP_IDS) for (const t of texts(id)) expect(['O', '?'], `${id}: ${t}`).toContain(t)
   })
   it('L1 two waves and no sum; L2 no MO bars; L5, L6 and L7 no electron; L6 no bar; L9 no pick; L13 only "?"', () => {
-    expect(count(mapPicture('L1'), 'mo-mp-wave')).toBe(2)
-    expect(count(mapPicture('L2'), 'mo-mp-bar')).toBe(2)
-    for (const id of ['L5', 'L6', 'L7'] as const) expect(count(mapPicture(id), 'mo-mp-e'), id).toBe(0)
-    expect(count(mapPicture('L6'), 'mo-mp-bar')).toBe(0)
-    expect(mapPicture('L9')).not.toMatch(/is-picked|mo-mp-pick/)
-    expect(texts(mapPicture('L13')).every((t) => t === '?')).toBe(true)
+    expect(count('L1', 'wave')).toBe(2)
+    expect(count('L2', 'level')).toBe(2)
+    for (const id of ['L5', 'L6', 'L7'] as const) expect(count(id, 'electron'), id).toBe(0)
+    expect(count('L6', 'level')).toBe(0)
+    expect(JSON.stringify(mapScene('L9'))).not.toMatch(/pick/i)
+    expect(texts('L13').length).toBeGreaterThan(0)
+    expect(texts('L13').every((t) => t === '?')).toBe(true)
   })
   it('L12: the two electrons stand on the π* pair, none lifted', () => {
-    const h = mapPicture('L12')
-    const bars = barsY(h)
-    expect(shaftY(h)).toHaveLength(2)
-    for (const y of shaftY(h)) expect(bars, String(y)).toContain(y)
+    const o = mapScene('L12')
+    expect(heights(o, 'electron')).toHaveLength(2)
+    for (const h of heights(o, 'electron')) expect(heights(o, 'level'), String(h)).toContain(h)
   })
 })
 
 
 describe('planted faults (tests/fixtures/planted-map-picture.ts): the sweep catches each', () => {
   it('pictureLeaks finds nothing on any lesson\'s picture, as drawn at first and with every lesson finished', () => {
-    for (const id of MAP_IDS) expect([...pictureLeaks(id, mapPicture(id)), ...pictureLeaks(id, mapPicture(id, ALL14))], id).toEqual([])
+    for (const id of MAP_IDS) expect([...pictureLeaks(id, mapScene(id), mapPicture(id)), ...pictureLeaks(id, mapScene(id, ALL14), mapPicture(id, ALL14))], id).toEqual([])
   })
   for (const f of PLANTED_PICTURES) {
     it(`${f.kind}${f.missed ? ' (known miss, pinned)' : ''}`, () => {
-      const real = mapPicture(f.lesson)
-      const at = real.indexOf('</svg>')
-      const planted = f.insert ? real.slice(0, at) + f.insert + real.slice(at) : real.replace(new RegExp(f.find!, 'g'), f.replace!)
-      expect(planted, 'the plant changed nothing').not.toBe(real)
+      const real = mapScene(f.lesson)
+      const low = Math.min(...heights(real, 'level'))
+      const planted = [...real.map((o) => (f.set && o.kind === f.set.of ? { ...o, ...f.set.to, ...(f.set.onLevel ? { height: low } : {}) } : o)), ...(f.insert ?? [])]
+      const html = mapPicture(f.lesson) + (f.label ? `<span class="mo-mp-lb">${f.label}</span>` : '')
+      if (!f.label) expect(planted, 'the plant changed nothing').not.toEqual(real)
       // a known miss stays pinned as passing, so a detector that learns the kind flips this test
-      if (f.missed) expect(pictureLeaks(f.lesson, planted), f.missed).toEqual([])
-      else expect(pictureLeaks(f.lesson, planted).length, f.source).toBeGreaterThan(0)
+      if (f.missed) expect(pictureLeaks(f.lesson, planted, html), f.missed).toEqual([])
+      else expect(pictureLeaks(f.lesson, planted, html).length, f.source).toBeGreaterThan(0)
     })
   }
 })
@@ -2944,10 +2970,19 @@ describe('W6-A w6-code #17: pickFree keeps the shown order', () => {
 // ---- W6 fix-map (w6-design.md major 9): the L14 lineup picture's pairs never overlap and stay in the 240 box
 describe('W6 fix-map: the map\'s lineup picture keeps its ten pairs apart', () => {
   it('each pair (both balls, left to right) clears its neighbours in the row and stays inside the box', () => {
-    const atoms = [...mapPicture('L14', ALL14).matchAll(/class="mo-mp-atom" style="left:([\d.e-]+)%;top:([\d.e-]+)%;width:([\d.e-]+)%/g)].map((m) => ({ l: (Number(m[1]) / 100) * 240, t: Math.round((Number(m[2]) / 100) * 140), w: (Number(m[3]) / 100) * 240 }))
+    // from the render's list since D-0055: x and r are shares of the image's width, so 240 of them span it as the box did
+    const scene = mapScene('L14', ALL14)
+    const atoms = ofKind(scene, 'atom').map((a) => ({ l: (a.x - a.r!) * 240, r: (a.x + a.r!) * 240, y: a.y, pair: a.pair }))
     expect(atoms).toHaveLength(20)
-    const pairs = Array.from({ length: 10 }, (_, k) => ({ l: atoms[2 * k]!.l, r: atoms[2 * k + 1]!.l + atoms[2 * k + 1]!.w, t: atoms[2 * k]!.t }))
+    for (let k = 0; k < 10; k++) expect(atoms[2 * k]!.pair).toBe(atoms[2 * k + 1]!.pair)
+    const pairs = Array.from({ length: 10 }, (_, k) => ({ l: Math.min(atoms[2 * k]!.l, atoms[2 * k + 1]!.l), r: Math.max(atoms[2 * k]!.r, atoms[2 * k + 1]!.r), y: atoms[2 * k]!.y }))
     for (const p of pairs) expect(p.l >= 0 && p.r <= 240, `${p.l} to ${p.r}`).toBe(true)
-    for (let k = 1; k < 10; k++) if (pairs[k]!.t === pairs[k - 1]!.t) expect(pairs[k]!.l - pairs[k - 1]!.r, `pair ${k}`).toBeGreaterThanOrEqual(8)
+    let beside = 0
+    for (let k = 1; k < 10; k++) if (Math.abs(pairs[k]!.y - pairs[k - 1]!.y) < 0.03) {
+      beside++
+      expect(pairs[k]!.l - pairs[k - 1]!.r, `pair ${k}`).toBeGreaterThanOrEqual(8)
+    }
+    // five rows of two, so the row rule has five gaps to read
+    expect(beside).toBe(5)
   })
 })

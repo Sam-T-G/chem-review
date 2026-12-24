@@ -2,6 +2,12 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-24 (mo) The lesson map shows the 3D pictures
+- Changed (`rethink/fix20`, with `rethink/fix19` merged): each lesson's map picture is the rendered image on the sky, with the level labels on L0 and L3 as text over it, and L14 fills a pair's cell when its lesson is finished (`map/picture.ts`, `map/part.ts`, `art/map.ts`, `mo.css` section fix20). The phone strip is 221 px at 390 x 664, and Start and the first card fit under it. The leak tests read `scenes.json`, with every rule and planted fault kept. `check-mo.mjs map` has new rows for the pictures.
+- Checked: `docs/verified.md`, the entry of the same name.
+- Asks: platform reviews the `check-mo.mjs` rows. The lead reruns `pnpm verify` and `check-mo.mjs guided` on the combined build. Someone on mo looks at the `shots` row "H5.swap (short) at -/o2 -" at 1360x840, which fails on main too: a check chip changes about 450 ms before the shot's C.
+- Next: fix21's lesson board. It needs the `art/` import rule this branch added to `tests/mo-imports.test.ts`.
+
 ## 2026-12-24 (lead) Sam's answers on moved electrons and faces
 
 - Sam saw fix21's first lesson boards (scratch `fix21/early-*.png`) and answered: "Faint violet outlines (Recommended)" for electrons that moved out of an atom, and "No faces, as mocked up (Recommended)" for the MO atoms (DIRECTION "Sam's answers"). Lewis keeps its faces.

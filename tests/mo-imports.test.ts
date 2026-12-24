@@ -68,6 +68,10 @@ function allowed(file: string, to: string): boolean {
   if (file === 'terms' && to === 'practice/status') return true
   if (['cue', 'coach', 'terms'].includes(file)) return to === 'flow' || to === 'plug'
   if (file === 'plug') return false
+  // D-0055 (2026-12-24): art/ holds rendered images and their lists. Any part may read it, and it reads nothing of the module
+  // (lead ruling 2026-12-24)
+  if (file.startsWith('art/')) return false
+  if (to.startsWith('art/')) return true
   // lead ruling R2-B1: foundations/ may import diagram/
   if (file.startsWith('foundations/') && to.startsWith('diagram/')) return true
   // ---- M-FREE (W5): free/ draws the pair view and the empty 1s picture (diagram/), names the elements and formulas

@@ -2950,7 +2950,7 @@
    (terms-and-nav.md §9.4 to §9.6, DS §4.9, §5.2). Only transform and opacity animate; Lite drops the idle loops
    (the Up next hop, the picture's bob); Still drops every animation and transition and shows each end state. ---- */
 
-/* the map's board: the mint tray with the Up next lesson's picture; a 150 px strip on a phone (§9.5 Layout) */
+/* the map's board layer: the Up next lesson's picture, H9's row and H10's lineup (§9.5 Layout) */
 .mo .mo-mapboard {
   position: absolute;
   inset: 0;
@@ -2984,72 +2984,8 @@
 .mo[data-mo-end='h10'] .mo-maptray-floor > * {
   display: none;
 }
-.mo .mo-mp {
-  position: relative;
-  /* the largest 240 x 140 box the floor holds, with a margin: the picture scales as one piece (§9.5) */
-  width: min(90cqw, 150cqh, 760px);
-  aspect-ratio: 240 / 140;
-  container-type: inline-size;
-  animation: mo-mp-in var(--t-enter) var(--ease-spring) both;
-}
-.mo .mo-mp.is-leaving {
-  opacity: 0;
-  transition: opacity var(--t-fade) var(--ease-ease);
-  animation: none;
-}
-@keyframes mo-mp-in {
-  from { opacity: 0; scale: 0.92; }
-}
-.mo .mo-mp-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.mo .mo-mp-atom {
-  position: absolute;
-  aspect-ratio: 1;
-}
-.mo .mo-mp-atom .mb-ball {
-  width: 100%;
-  height: 100%;
-  font-size: 5.5cqw;
-}
-.mo .mo-mp-bar { stroke: var(--ink); stroke-width: 3.4; stroke-linecap: round; fill: none; }
-.mo .mo-mp-dash { stroke: var(--ink-2); stroke-width: 1.4; stroke-dasharray: 4 3; opacity: 0.8; fill: none; }
-.mo .mo-mp-axis { stroke: var(--ink-2); stroke-width: 1.2; stroke-dasharray: 3 4; fill: none; }
-.mo .mo-mp-e polygon { fill: var(--butter); stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; }
+/* (the picture itself: section fix20 at the end of this file) */
 .mo .mo-mp-shaft { stroke: var(--ink); stroke-width: 2.7; stroke-linecap: round; fill: none; }
-.mo .mo-mp-electrons {
-  /* the board's own bob (DS §4.11): 1.5 px on the 3.2 s sine, a phase per level (design blocker) */
-  animation: mo-bob var(--mo-bob) linear infinite;
-  animation-delay: calc(var(--lv, 0) * var(--mo-bob-phase) * -1);
-  will-change: transform;
-}
-.mo .mo-mp-well { fill: var(--tint-2); }
-.mo .mo-mp-box { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.6; }
-.mo .mo-mp-order { fill: none; stroke: var(--ink-2); stroke-width: 1.4; stroke-dasharray: 5 4; }
-.mo .mo-mp-wave.is-a,
-.mo .mo-mp-wave.is-b { fill: none; stroke-width: 3; stroke-linecap: round; }
-.mo .mo-mp-wave.is-a { stroke: var(--phase-plus-deep); }
-.mo .mo-mp-wave.is-b { stroke: var(--phase-minus-deep); }
-.mo .mo-mp-lobe.is-plus { fill: var(--phase-plus-soft); stroke: var(--phase-plus-deep); stroke-width: 1.4; }
-.mo .mo-mp-lobe.is-minus { fill: var(--phase-minus-soft); stroke: var(--phase-minus-deep); stroke-width: 1.4; }
-/* COLORS (D-0048 rule 2): each soft lobe's sign in its deep color */
-.mo .mo-mp-lobe-sign { fill: none; stroke-width: 2; stroke-linecap: round; }
-.mo .mo-mp-lobe-sign.is-plus { stroke: var(--phase-plus-deep); }
-.mo .mo-mp-lobe-sign.is-minus { stroke: var(--phase-minus-deep); }
-.mo .mo-mp-stick { stroke: var(--grape); stroke-width: 4; stroke-linecap: round; }
-.mo .mo-mp-shadow { fill: var(--ink); opacity: 0.18; }
-.mo .mo-mp-mag { fill: var(--grape); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
-.mo .mo-mp-mag-tip { fill: var(--paper); stroke: var(--ink); stroke-width: 1.6; }
-.mo .mo-mp-sym { font: 600 24px var(--display); fill: var(--ink); }
-.mo .mo-mp-dot { fill: var(--ink); }
-.mo .mo-mp-card,
-.mo .mo-mp-chip { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.6; }
-.mo .mo-mp-q { font: 600 30px var(--display); fill: var(--ink-2); }
-.mo .mo-mp-q.is-small { font-size: 16px; }
 
 /* the list (§9.5 "The ladder look"): a rail, number nodes, row cards, pills */
 .mo .mo-map .mo-howto {
@@ -3739,12 +3675,12 @@
   from { opacity: 0; }
 }
 
-/* a phone: the map keeps a 150 px strip at the top and the list takes the rest (§9.5 Layout). (W6-fix, design major 6:
-   never once the board has sized itself for a lesson: on lesson entry the board placed its tray in this 150 px row
+/* a phone: the map keeps a strip (--mo-map-strip, section fix20) at the top and the list takes the rest (§9.5 Layout). (W6-fix, design major 6:
+   never once the board has sized itself for a lesson: on lesson entry the board placed its tray in this strip
    before the map part changed data-mo-view, so L7, L8, L9 and L12's first period 2 board sat in a 112 px tray) */
 @media (max-width: 880px) and (min-height: 500px) {
   .mo.mo[data-mo-view='map']:not(.mo-sized) {
-    grid-template-rows: auto 150px minmax(0, 1fr);
+    grid-template-rows: auto var(--mo-map-strip, 150px) minmax(0, 1fr);
     grid-template-areas: 'top' 'board' 'panel';
   }
   .mo .mo-mapboard {
@@ -3794,10 +3730,7 @@
   }
 }
 
-/* Lite: the idle loops stop (the Up next hop, the picture's bob). Still: no animation or transition anywhere here */
-.mo.fx-lite .mo-mp-electrons {
-  animation: none;
-}
+/* Lite: the idle loops stop (the Up next hop). Still: no animation or transition anywhere here */
 .mo.fx-still .mo-host[data-host='board'] {
   transition: none !important;
 }
@@ -3865,18 +3798,6 @@
 }
 .mo .mo-node {
   z-index: 1;
-}
-/* the picture's levels draw in from their centers, bottom up (DS §4.8 "diagram drawn in") */
-.mo .mo-mp-bar {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: mo-grow var(--t-enter) var(--ease-spring) calc(var(--k, 0) * var(--st-item)) both;
-}
-@keyframes mo-grow {
-  from { transform: scaleX(0); }
-}
-.mo .mo-mp {
-  animation: none;
 }
 /* the done screen: the head and the bar stay at the top of the panel; long button words wrap (design) */
 /* the head and bar sit above the table; a sticky head covered the table's column names on a phone, so it scrolls, and
@@ -4983,10 +4904,7 @@
 /* W6 GD4: a skipped shot's spotlight ends at once (ui/panel.ts spotOff), with no restore fade */
 .mo[data-mo-spot-cut] .mo-board svg.mo-diagram, .mo[data-mo-spot-cut] .mo-board .mo-ledger, .mo[data-mo-spot-cut] .mo-board .mo-checks, .mo[data-mo-spot-cut] .mo-board .mo-e-in { transition: none; }
 /* end W6-A */
-/* W6 fix-map ---------------------------------------------------------------------------------------------------------
-   w6-design major 9: a picture's letter is at most 0.52 of its ball (--ad, the ball's size in the 240 box), so the small
-   balls of the L14 lineup picture keep their letters inside (at 5.5cqw "He" ran past a d 12 ball onto H2's) */
-.mo .mo-mp-atom .mb-ball { font-size: min(5.5cqw, calc(var(--ad, 26) * 0.2167cqw)); }
+/* W6 fix-map --------------------------------------------------------------------------------------------------------- */
 /* w6-design major 11: the main button's glow ring reaches 10.5 px above it (kit .mb-halo), so the buttons sit at least
    11 px under the end line (desktop's 14 px gap already does) and the ring stays off its last line (at 844 x 340 the 6 px
    gap put the ring over it); a phone gets only 1 px more, so H9's check chip stays on screen at 390 x 664 */
@@ -5184,10 +5102,7 @@
 .mo .mo-panel > .mo-fhead ~ .mo-scroll { padding: 14px 24px 12px; }
 .mo .mo-ffoot > .mo-fnext { flex: 1; min-width: 0; min-height: 52px; margin: 0; }
 .mo.fx-still .mo-fhead *, .mo.fx-still .mo-ffoot, .mo.fx-still .mo-ffoot * { animation: none !important; transition: none !important; }
-/* the map's picture on the tray (DIRECTION §3.4): its atoms are Lewis's faced balls, 92 px on a desktop (the picture's
-   26-unit atoms in a box up to 850 px wide); once the kit's tray frames the board (.mb-tray3d, R2) the map's own flat
-   tray gives way to it */
-.mo .mo-mp { width: min(92cqw, 150cqh, 850px); }
+/* once the kit's tray frames the board (.mb-tray3d, R2) the flat tray of the atom-view screens gives way to it */
 .mo:has(.mb-tray3d) .mo-maptray, .mo:has(.mb-tray3d) .mo-maptray-floor { background: none; box-shadow: none; }
 /* a desktop's practice panel (DIRECTION §3.4 Practice): the grape head (the home's title and lede, or a sheet's back
    link, formula and name), and the open part's Check or the Next in the pinned foot */
@@ -5288,14 +5203,6 @@
   .mo .mo-h9-pair .mb-ball > b { translate: 0 7px; }
   .mo .mo-h9-sticks i { width: 22px; height: 5px; }
   .mo .mo-h9-gap { width: 24px; }
-}
-/* a phone draws the map picture's atoms at Lewis's 56 px (DIRECTION §3.4) about the same centers (the atom's drawn
-   width is --ad of the picture's 240 units), except L14's lineup of ten pairs, which keeps its scale so no two pairs
-   meet */
-@media (max-width: 880px) {
-  .mo .mo-mp:not([data-lesson='L14']) .mo-mp-atom { min-width: 56px; max-width: 56px; translate: calc((var(--ad, 26) * 100cqw / 240 - 56px) / 2) calc((var(--ad, 26) * 100cqw / 240 - 56px) / 2); }
-  .mo .mo-mp:not([data-lesson='L14']) .mo-mp-atom .mb-ball { font-size: 21px; }
-  .mo .mo-mp:not([data-lesson='L14']) .mo-mp-atom .mb-ball > b { translate: 0 9px; }
 }
 /* the phone's grape head (lead ruling 2026-12-12, DIRECTION §3.1 Head): foundations gets one 52 px row at the scroll's
    top; practice's sheet head and home title keep their place and size on the grape band */
@@ -5554,3 +5461,53 @@
 .mo .mo-dock.is-board .mo-guided-slot .mo-countboxes { display: flex; justify-content: center; gap: 10px; width: auto; }
 .mo .mo-dock.is-board .mo-guided-slot .mo-countbox { border-radius: var(--r-m); background: var(--paper); box-shadow: 0 var(--lip) 0 var(--paper-lip), var(--drop); }
 /* ---- end R3 ---- */
+
+/* ---- fix20: the map's real 3D picture (D-0055, redesign mockups map-desk and map-phone, 2026-12-24). It stands on the
+   page's sky: while the map shows, the kit tray is not drawn and its camera is off, so the image is flat to the page. */
+/* a phone's picture strip on the map: its height is set here only. 221 px at 390 x 664 (Sam's answers 2026-12-24, phone
+   picture height), and the same share of a taller phone (221 / 664); a phone under 600 px tall keeps 150 px, where that
+   share would push the first lesson card under Start */
+.mo { --mo-map-strip: 150px; }
+@media (min-height: 600px) { .mo { --mo-map-strip: 33.283vh; } }
+.mo .mb-tray3d-slab, .mo .mb-tray3d-rim, .mo .mb-tray3d-floor { transition: opacity var(--t-fade) var(--ease-ease); }
+.mo.fx-still .mb-tray3d-slab, .mo.fx-still .mb-tray3d-rim, .mo.fx-still .mb-tray3d-floor { transition: none; }
+.mo[data-mo-view='map'] :is(.mb-tray3d-slab, .mb-tray3d-rim, .mb-tray3d-floor) { opacity: 0; transition: none; }
+.mo[data-mo-view='map'] .mo-cam .mb-tray3d { perspective: none; }
+/* (the camera writes the tray's turn on the element, so only !important lays it flat) */
+.mo[data-mo-view='map'] .mo-cam .mb-tray3d-turn { transform: none !important; transform-style: flat; }
+/* the room the subject fills, as in the mockups: at 1360 x 840, x 60 to 864 and y 104 to 768; at 390 x 664, x 24 to 366
+   and y 68 to 270. The shadow reaches past it. The dive's copy (ui/director.ts) keeps the same room */
+.mo[data-mo-view='map'] .mo-mapboard .mo-maptray-floor, .mo .mo-dive .mo-maptray-floor { inset: 41px 60px 72px; overflow: visible; }
+.mo .mo-dive .mo-mapboard { display: block; padding: 0; background: none; }
+@media (max-width: 880px), (max-height: 499px) {
+  .mo[data-mo-view='map'] .mo-mapboard .mo-maptray-floor, .mo .mo-dive .mo-maptray-floor { inset: 5px 24px 14px; }
+}
+/* .mo-mp is the subject's box: the largest of its shape the room holds. The image is laid so its own subject lands on it */
+.mo .mo-mp { grid-area: 1 / 1; position: relative; width: min(100cqw, 100cqh * var(--mp-ar)); aspect-ratio: var(--mp-ar); }
+.mo .mo-mp-pic { position: absolute; left: var(--mp-l); top: var(--mp-t); width: var(--mp-w); height: var(--mp-h); transform-origin: 42% 80%; animation: mo-mp-in var(--t-enter) var(--ease-spring) backwards; }
+.mo .mo-mp-img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; user-select: none; }
+/* the picture comes up from the ground it stands on: one move, since its pieces are one image */
+@keyframes mo-mp-in { from { opacity: 0; transform: translateY(14px) scale(0.94); } }
+.mo .mo-mp.is-leaving { opacity: 0; transition: opacity var(--t-fade) var(--ease-ease); }
+.mo .mo-dive .mo-mp-pic, .mo.fx-still .mo-mp-pic { animation: none; }
+/* the level labels: 28 px in the mockup's desktop room (664 px tall), 17 px in its phone room (202 px), never under 14 */
+.mo .mo-mp-lb { --mp-lb: clamp(14px, 12.2px + 2.38cqh, 28px); position: absolute; font: 600 var(--mp-lb) / 1.2 var(--display); color: var(--grape-deep); white-space: nowrap; }
+.mo .mo-mp[data-labels='left'] { left: calc(clamp(14px, 12.2px + 2.38cqh, 28px) * 0.8); }
+.mo .mo-mp[data-labels='left'] .mo-mp-lb { transform: translate(-100%, -50%); margin-left: -1.4%; }
+.mo .mo-mp[data-labels='under'] .mo-mp-lb { transform: translate(-50%, 18%); }
+/* a phone 600 to 760 px tall gives the strip its 71 px back from the space around the first screen's pieces, so the first
+   lesson card and Start both show (the words keep their size, the buttons at least 44 px) */
+@media (max-width: 880px) and (min-height: 600px) and (max-height: 760px) {
+  .mo .mo-maphead { padding: 4px 16px 5px 18px; }
+  .mo .mo-maphead > div { row-gap: 0; }
+  .mo .mo-maphead h2 { line-height: 1; }
+  .mo .mo-maphead .mo-lede { margin-top: 0; line-height: 1.2; }
+  .mo .mo-panel > .mo-maphead ~ .mo-scroll { padding-top: 4px; }
+  .mo .mo-map .mo-howto { margin-bottom: 3px; line-height: 1.25; }
+  .mo .mo-place { gap: 3px 8px; margin-bottom: 3px; }
+  .mo .mo-place .mb-btn { min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
+  .mo .mo-group:first-child { margin: 0 0 2px 56px; line-height: 1.2; }
+  .mo .mo-maprow[data-target], .mo .mo-maprow[data-target] .mo-rowcard { min-height: 58px; }
+  .mo .mo-maprow[data-target] .mo-rowcard { padding-top: 3px; padding-bottom: 5px; }
+}
+/* ---- end fix20 ---- */

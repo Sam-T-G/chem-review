@@ -1,7 +1,7 @@
 // The map part (M-MAP, W5; plan C-practice/terms-and-nav.md §9.4 to §9.14, A-ladder/ladder.md §2.3 to §2.6 and §5,
 // DESIGN-SPEC §4.9, §4.10 S4 and S5, §5.2 H9 and H10). It draws:
 //  - the lesson map in the panel (rows, phase pills, the Up next Start button with the one glow and, on desktop, the
-//    hand), the Up next lesson's picture on the board's tray (a 150 px strip on a phone), the placement buttons on a
+//    hand), the Up next lesson's picture on the page's sky (D-0055; a strip over the list on a phone), the placement buttons on a
 //    first visit, and the quiet links to free build and practice with their lock line;
 //  - what changed since the map was last seen (H9's map part: node pop, glow move, link unlock), and the chips a
 //    test-out or a probe marks (H9.chips);
@@ -23,7 +23,7 @@ import { definePart, type PartCtx } from '../plug'
 import { ms } from '../timing'
 import type { WordId } from '../words'
 import { isExtra, lessonLine, changedSince, doneTable, endLine, firstVisit, nudgeAct, gateEvent, gatePick, glowTarget, GROUPS, lessonNumber, LINEUP, lineupLayout, LINK_OPENS, MAP_IDS, mapRows, molsOf, needsOf, notation, placementLink, probeStop, rowLabel, tabOpen, testOutMissed, upNext, type Link, type MapPick, type MapRow, type Progress, type Visit, type Words } from './model'
-import { mapPicture } from './picture'
+import { mapPicture, pictureKey } from './picture'
 import { abandon, afterProbe, entryEnded, PROBES, probeLesson, probeStepName, probeTests, verdict, type ProbeTest } from './probes'
 import { setLessonNote, setProbeStatus } from './status'
 
@@ -82,6 +82,10 @@ export function createMapPart() {
   let loud!: HTMLElement
   let wide: MediaQueryList | null = null
 
+  /** The picture on the stage or on its way there (picture.ts pictureKey), and the one made ready ahead of its turn. */
+  let picNow = ''
+  let picNext: { key: string; el: HTMLElement; ready: Promise<unknown> } | null = null
+
   /** A fresh visit's memory on every mount (code review B5: one part object serves every mount of the page). */
   function reset() {
     seen = null
@@ -97,6 +101,8 @@ export function createMapPart() {
     mapHtmlNow = ''
     pressed = false
     lockOff = null
+    picNow = ''
+    picNext = null
     setProbeStatus(null)
   }
   /** Work for after this store update, dropped once the module has left (code review M6). */
@@ -190,13 +196,40 @@ export function createMapPart() {
     return `<header class="mb-head mo-maphead">${HEAD_BUBBLES}<div><h2 class="mo-piece" data-k="map-h">${h('w.map.title')}</h2><p class="mo-piece mo-lede" data-k="map-l">${h('w.map.lede')}</p></div></header><div class="mo-scroll mo-map" data-k="map"><p class="mo-piece mo-howto" data-k="map-how">${h('w.map.howto')}</p>${place}<ol class="mo-ladder">${list}</ol><div class="mo-links">${links}</div></div><div class="mo-pinfoot mb-foot mo-mapfoot">${foot}</div>`
   }
 
-  /** The picture of the lesson the glow points at (or Up next), in the tray. */
+  /** The lesson the map's picture is for: the one the glow points at, or Up next. */
+  function pictureOf(ids: readonly string[]): { key: string; html: () => string } {
+    const id = glowTarget(mapRows(ids, again, progress?.info ?? null)) ?? upNext(ids) ?? 'L14'
+    // the large file where the panel is beside the board, the small one on a phone, either way up
+    const size = desktop() ? 'desk' : 'phone'
+    return { key: pictureKey(id, ids, size), html: () => mapPicture(id, ids, size) }
+  }
+  /** Loads and decodes the picture for `ids` off the page, so it can show in one frame when its turn comes. Only the
+   *  picture that shows next is ever loaded. An image that fails counts as ready: the map never waits for it. */
+  function readyPicture(ids: readonly string[]) {
+    const { key, html } = pictureOf(ids)
+    if (picNext?.key === key) return picNext
+    const box = document.createElement('div')
+    box.innerHTML = html()
+    const el = box.firstElementChild as HTMLElement
+    const ready = Promise.all([...el.querySelectorAll('img')].map((i) => i.decode().catch(() => undefined)))
+    return (picNext = { key, el, ready })
+  }
+  /** The picture on the stage. The one before it stays until the new one is decoded, then fades under it, so a change of
+   *  Up next never shows an empty stage. The same picture is never drawn in again (design: it drew in twice after H9). */
   function drawTray(ids: readonly string[]) {
-    const rows = mapRows(ids, again, progress?.info ?? null)
-    const id = glowTarget(rows) ?? upNext(ids) ?? 'L14'
-    // the same lesson's picture is never drawn in again (design: it drew in twice after H9)
-    if (tray.querySelector(`.mo-mp[data-lesson="${id}"]:not(.is-leaving)`)) return
-    tray.innerHTML = `<div class="mo-mp" data-lesson="${id}">${mapPicture(id, ids)}</div>`
+    const { key } = pictureOf(ids)
+    if (picNow === key) return
+    const { el, ready } = readyPicture(ids)
+    picNow = key
+    void ready.then(() => {
+      if (!alive || picNow !== key || el.isConnected) return
+      const old = [...tray.querySelectorAll<HTMLElement>('.mo-mp')]
+      if (picNext?.key === key) picNext = null
+      tray.append(el)
+      if (still()) return old.forEach((o) => o.remove())
+      for (const o of old) o.classList.add('is-leaving')
+      if (old.length) after(motion.t.fade, () => old.forEach((o) => o.remove()))
+    })
   }
 
   /** The map: an ordinary visit runs the row entrance; after a finished lesson only what changed plays (§9.5). */
@@ -241,6 +274,8 @@ export function createMapPart() {
     const scroller = ctx.regions.panel.querySelector<HTMLElement>('.mo-scroll')
     scroller?.setAttribute('data-quiet', '1')
     drawTray(old)
+    // the new Up next lesson's picture loads now, so it is ready for its turn at C
+    readyPicture(ids)
     seen = [...ids]
     const focus = chips.length ? chips[0]! : changed.finished[0]!
     const row = scroller?.querySelector<HTMLElement>(`[data-lesson="${focus}"]`)
@@ -292,7 +327,6 @@ export function createMapPart() {
       if (stage === 0 && t >= ms('mapPop')) {
         stage = 1
         if (!chips.length) for (const id of finished) popRow(id, 0)
-        tray.querySelector('.mo-mp')?.classList.add('is-leaving')
       }
       if (stage === 1 && t >= nextAt) {
         stage = 2
@@ -980,6 +1014,8 @@ export function createMapPart() {
         } else if (!probe) later(() => ctx.store.set(ctx.actions.toMap(st())))
       } else {
         done = { lesson: ev.lesson, context: ev.context, species: [...(visit?.species ?? [])], pick }
+        // the map this screen leads back to shows this picture: it loads while the student reads
+        readyPicture(s.solved)
         const at = now()
         view = 'done'
         ctx.root.dataset.moView = 'done'
@@ -1107,6 +1143,11 @@ export function createMapPart() {
         { capture: true, signal: c.signal },
       )
       c.regions.panel.addEventListener('click', onPress, { signal: c.signal })
+      // a page that turns between a phone's layout and a wide one shows the file for its size
+      desktop()
+      wide?.addEventListener('change', () => {
+        if (view === 'map') drawTray(st().solved)
+      }, { signal: c.signal })
       c.root.addEventListener('pointerdown', (e) => {
         if ((e.target as HTMLElement).closest('.mo-lockline')) return
         if (view === 'map') {

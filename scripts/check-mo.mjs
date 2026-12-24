@@ -17,6 +17,8 @@
 //
 //   MB_URL=http://localhost:5225 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs desktop
 //   MB_URL=http://localhost:5225 node scripts/lib/browser.mjs --locked node scripts/check-mo.mjs phone
+import { readFileSync } from 'node:fs'
+
 import { baseUrl, countTrace, launch, loadAverage, PHONE_HEIGHTS, SIZES, sizeOf } from './lib/browser.mjs'
 import { tiersOf } from './lib/check-plan.mjs'
 import { cardState, setScreen, writeSentence } from './lib/mo-terms-path.mjs'
@@ -2971,6 +2973,74 @@ async function mapRowCount() {
   }
 }
 
+// ---- fix20 (D-0055): the map's picture is a rendered image. The rows that hold for each: loaded, true to its shape,
+// whole on screen, and its labels where the render's list puts them
+const SCENES = JSON.parse(readFileSync(new URL('../src/modules/mo/art/map/scenes.json', import.meta.url), 'utf8'))
+/** The faults of the picture on screen. `scene` is the lesson's entry in scenes.json. Runs in the page. */
+const artFaults = ({ id, scene }) => {
+  const out = []
+  const mp = [...document.querySelectorAll('.mo .mo-mapboard .mo-mp:not(.is-leaving)')]
+  if (mp.length !== 1) return [`${mp.length} pictures on the map`]
+  if (mp[0].dataset.lesson !== id) out.push(`shows ${mp[0].dataset.lesson}`)
+  const imgs = [...mp[0].querySelectorAll('img')]
+  if (!imgs.length) out.push('no image')
+  const size = matchMedia('(min-width: 881px)').matches ? 'desk' : 'phone'
+  for (const i of imgs) {
+    const r = i.getBoundingClientRect()
+    if (!(i.complete && i.naturalWidth > 0 && i.naturalHeight > 0)) out.push(`not loaded: ${i.src}`)
+    else if (Math.abs(r.width / r.height / (i.naturalWidth / i.naturalHeight) - 1) > 0.01) out.push(`stretched: ${r.width / r.height} for ${i.naturalWidth / i.naturalHeight}`)
+    if (i.naturalWidth && i.naturalWidth !== scene.size[size][0]) out.push(`not the ${size} file (${i.naturalWidth} px)`)
+  }
+  const im = imgs[0]?.getBoundingClientRect()
+  if (!im) return out
+  // the pictured things without their shadow: inside the board, under the top bar, clear of the panel
+  const [l, t, r, b] = scene.box[size]
+  const box = { l: im.left + l * im.width, t: im.top + t * im.height, r: im.left + r * im.width, b: im.top + b * im.height }
+  const board = document.querySelector('.mo [data-region="board"]').getBoundingClientRect()
+  const panel = document.querySelector('.mo .mo-panel').getBoundingClientRect()
+  if (box.l < board.left - 0.5 || box.r > board.right + 0.5 || box.t < board.top - 0.5 || box.b > board.bottom + 0.5) out.push(`cut off: ${JSON.stringify(box)} in ${JSON.stringify(board)}`)
+  if (box.r > panel.left + 0.5 && box.l < panel.right - 0.5 && box.b > panel.top + 0.5 && box.t < panel.bottom - 0.5) out.push('under the panel')
+  // each label is centered on its row's height, reads at 12 px or more, and stays on screen
+  const labels = [...mp[0].querySelectorAll('.mo-mp-lb')]
+  const want = Object.entries(scene.labels[size])
+  if (labels.length !== want.length) out.push(`${labels.length} labels for ${want.length}`)
+  for (const [name, [x, y]] of want) {
+    const e = labels.find((q) => q.dataset.level === name)
+    if (!e) { out.push(`no label ${name}`); continue }
+    const q = e.getBoundingClientRect()
+    const at = { x: im.left + x * im.width, y: im.top + y * im.height }
+    if (e.textContent !== name.split('-')[0]) out.push(`label ${name} reads ${e.textContent}`)
+    if (id === 'L0' ? Math.abs((q.top + q.bottom) / 2 - at.y) > 3 || q.right > at.x + 3 || q.right < at.x - 24 : Math.abs((q.left + q.right) / 2 - at.x) > 3 || q.top < at.y - 3 || q.top > at.y + 24) out.push(`label ${name} is off its row (${JSON.stringify(q)} for ${JSON.stringify(at)})`)
+    if (parseFloat(getComputedStyle(e).fontSize) < 12) out.push(`label ${name} under 12 px`)
+    if (q.left < board.left || q.top < board.top || q.right > board.right || q.bottom > board.bottom) out.push(`label ${name} is cut off`)
+  }
+  return out
+}
+async function mapArtRows(s, tag, id) {
+  const faults = await s.eval(artFaults, { id, scene: SCENES[id] })
+  s.ok(faults.length === 0, `${tag}: ${id}'s picture is loaded, true to its shape, whole on screen, and its labels sit on their rows (${faults.join('; ') || 'no faults'}) (D-0055)`)
+}
+/** Samples the map's stage each frame until `window.__stage.on` is false: how solid the pictures on it are together (1 is one whole picture, 0 an
+ *  empty stage). Each picture counts only when its images are loaded. Runs in the page; read `window.__stage` after. */
+const stageFilm = () => {
+  const out = (window.__stage = { on: true, frames: 0, low: 1, ids: [] })
+  const step = () => {
+    if (document.querySelector('.mo')?.dataset.moView === 'map') {
+      let clear = 1
+      for (const mp of document.querySelectorAll('.mo .mo-mapboard .mo-mp')) {
+        if (![...mp.querySelectorAll('img')].every((i) => i.complete && i.naturalWidth > 0) || !mp.getClientRects().length) continue
+        clear *= 1 - Number(getComputedStyle(mp).opacity) * Number(getComputedStyle(mp.querySelector('.mo-mp-pic')).opacity)
+        if (!out.ids.includes(mp.dataset.lesson)) out.ids.push(mp.dataset.lesson)
+      }
+      out.frames++
+      out.low = Math.min(out.low, 1 - clear)
+    }
+    if (out.on) requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
+}
+// ---- end fix20
+
 async function mapCase(s, size, tier, rowCount) {
   const tag = `${size} ${tier}`
   const desk = sizeOf(size).width > 880
@@ -2987,12 +3057,28 @@ async function mapCase(s, size, tier, rowCount) {
   s.ok(m.inView, `${tag}: the ready check's Start is on screen on a first visit`)
   s.ok(m.hand === desk, `${tag}: the hand ${desk ? 'pokes the Start button on desktop' : 'stays away on a phone'} (${m.hand})`)
   s.ok(m.picture === 'L0', `${tag}: the tray shows the ready check's picture (${m.picture})`)
-  if (portraitPhone) s.ok(Math.abs(m.board - 150) <= 1, `${tag}: the map's board is the 150 px strip (${m.board})`)
+  // 221 px at 390 x 664 (Sam's answers 2026-12-24, "Phone picture height", docs/mo-rethink/DIRECTION.md; was 150)
+  const strip = size === '390x664' ? 221 : sizeOf(size).height < 600 ? 150 : (sizeOf(size).height * 221) / 664
+  if (portraitPhone) s.ok(Math.abs(m.board - strip) <= 1, `${tag}: the map's board is the ${Math.round(strip)} px strip (${m.board})`)
   s.ok(!m.sideways, `${tag}: no sideways scroll on the map`)
   s.ok(await s.eval(() => document.querySelectorAll('.mo .mo-place [data-act^="place-"]').length === 2), `${tag}: the two placement buttons show on a first visit`)
   if (tier === 'still') s.ok(m.anims.length === 0, `${tag}: Still: no animation on the map (${m.anims.slice(0, 4)})`)
-  // Lite keeps the Up next hop (§9.5, DS §6.4) and drops the picture's electron bob (design r1)
-  if (tier === 'lite') s.ok(!(await s.eval(() => document.querySelector('.mo .mo-mp-electrons')?.getAnimations().length ?? 0)), `${tag}: Lite: the picture's electrons do not bob`)
+  // Lite keeps the Up next hop (§9.5, DS §6.4) and the picture rests (design r1; the electrons are part of the image
+  // since D-0055, so the row reads the whole picture where it read .mo-mp-electrons)
+  if (tier === 'lite') s.ok((await s.eval(() => document.querySelector('.mo .mo-mp')?.getAnimations({ subtree: true }).length ?? -1)) === 0, `${tag}: Lite: the picture's electrons do not bob`)
+  // ---- fix20 (D-0055): the rendered pictures
+  await mapArtRows(s, tag, 'L0')
+  const got = await s.eval(() => performance.getEntriesByType('resource').map((e) => e.name.split('/').pop()).filter((n) => /^L\d+.*\.webp/.test(n)))
+  s.ok(got.length === 1 && got[0].startsWith(`L0-${desk ? 'desk' : 'phone'}`), `${tag}: the map loads only the picture it shows (${got.join(', ')}) (D-0055)`)
+  if (size === '390x664') {
+    const f = await s.eval(() => {
+      const q = (x) => document.querySelector(x).getBoundingClientRect()
+      const [card, start, list] = [q('.mo .mo-maprow .mo-rowcard'), q('.mo .mo-start'), q('.mo .mo-map')]
+      return { card: card.top >= list.top && card.bottom <= list.bottom + 0.5, start: start.top >= list.bottom - 0.5 && start.bottom <= innerHeight, scroll: document.querySelector('.mo .mo-map').scrollTop }
+    })
+    s.ok(f.card && f.start && f.scroll === 0, `${tag}: Start and the first lesson card fit under the picture with nothing scrolled (${JSON.stringify(f)}) (Sam's answers 2026-12-24, "Phone picture height")`)
+  }
+  // ---- end fix20
   await s.press('.mo [data-cue="next"]')
   s.ok((await s.eval(() => window.__mo.store.getState().lesson)) === 'L0', `${tag}: a real press on Start opens the ready check`)
 
@@ -3109,6 +3195,7 @@ async function mapCase(s, size, tier, rowCount) {
   await s.wait(300)
   const saved = await s.eval((key) => JSON.parse(localStorage.getItem(key) ?? '[]'), MAP_KEY)
   s.ok(saved.includes('L4'), `${tag}: the finished lesson is saved (${saved.join(',')})`)
+  await s.eval(stageFilm) // fix20
   await s.press('.mo .mo-donequiet[data-act="map"]', { after: 0 })
   // MF1 (design r2 blocker): through H9's map part no Finished row shows a Start, and a lifted row's pill reads Up next
   const film = []
@@ -3134,6 +3221,11 @@ async function mapCase(s, size, tier, rowCount) {
   await s.wait(tier === 'still' ? 100 : 300)
   m = await mapState(s)
   const b2 = Object.fromEntries(m.rows.map((r) => [r.id, r]))
+  // ---- fix20 (D-0055): the picture changes with Up next and the stage is never empty on the way
+  const stage = await s.eval(() => Object.assign(window.__stage, { on: false }))
+  s.ok(stage.frames > 10 && stage.low >= 0.4 && stage.ids.at(-1) === 'L5', `${tag}: H9's map part never shows an empty stage (${stage.frames} frames, least ${Math.round(stage.low * 100)}% of a picture, ${stage.ids.join(' to ')})`)
+  await mapArtRows(s, tag, 'L5')
+  // ---- end fix20
   s.ok(b2.L4.status === 'finished' && b2.L5.next && m.target === 'L5' && m.glow, `${tag}: back on the map, L4 finished and the glow on Lesson 5's Start (${b2.L4.status}, ${m.target}, glow ${m.glow})`)
   s.ok(m.links.practice === '0', `${tag}: finishing Lesson 4 unlocks practice on the map`)
   s.ok(m.inView, `${tag}: after the map's scroll, Lesson 5's Start is on screen with no scroll by the student`)
@@ -3288,18 +3380,21 @@ async function mapCase(s, size, tier, rowCount) {
   s.ok(m.cue === 'next' && (await s.eval(() => !!document.querySelector('.mo .mo-link[data-v="practice"][data-cue="next"]'))) && m.glow, `${tag}: with every lesson finished, Open practice carries the glow`)
   // ---- W6 fix-map (w6-design.md major 9): the tray's lineup picture (map/picture.ts L14) draws ten pairs, two atoms
   // each in order; each pair's box (both balls and their letters) overlaps no other pair's box
-  const lp = await s.eval(() => {
-    const atoms = [...document.querySelectorAll('.mo .mo-mp[data-lesson="L14"]:not(.is-leaving) .mo-mp-atom')]
-    const boxOf = (a) => [a.querySelector('.mb-ball'), a.querySelector('.mb-ball > b')].filter(Boolean).map((e) => e.getBoundingClientRect())
+  // read from the list the image is rendered from, at the image's place on screen (D-0055; was the SVG's .mo-mp-atom)
+  await mapArtRows(s, tag, 'L14')
+  const lp = await s.eval((atoms) => {
+    const im = document.querySelector('.mo .mo-mp[data-lesson="L14"]:not(.is-leaving) .mo-mp-img')?.getBoundingClientRect()
+    if (!im) return { n: 0, hits: [] }
+    const boxOf = (a) => ({ l: im.left + (a.x - a.r) * im.width, r: im.left + (a.x + a.r) * im.width, t: im.top + a.y * im.height - a.r * im.width, b: im.top + a.y * im.height + a.r * im.width })
     const pairs = []
     for (let i = 0; i + 1 < atoms.length; i += 2) {
-      const rs = [...boxOf(atoms[i]), ...boxOf(atoms[i + 1])]
-      pairs.push({ name: atoms[i].textContent + '2', l: Math.min(...rs.map((r) => r.left)), r: Math.max(...rs.map((r) => r.right)), t: Math.min(...rs.map((r) => r.top)), b: Math.max(...rs.map((r) => r.bottom)) })
+      const rs = [boxOf(atoms[i]), boxOf(atoms[i + 1])]
+      pairs.push({ name: atoms[i].el + '2', l: Math.min(...rs.map((r) => r.l)), r: Math.max(...rs.map((r) => r.r)), t: Math.min(...rs.map((r) => r.t)), b: Math.max(...rs.map((r) => r.b)) })
     }
     const hits = []
     pairs.forEach((a, i) => pairs.forEach((b, j) => { if (j > i && a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5) hits.push(`${a.name}/${b.name}`) }))
     return { n: pairs.length, hits }
-  })
+  }, SCENES.L14.objects.filter((o) => o.kind === 'atom'))
   s.ok(lp.n === 10 && lp.hits.length === 0, `${tag}: the map's lineup picture draws 10 pairs and no two overlap (${lp.n} pairs; overlapping ${lp.hits.join(',') || 'none'}) (w6-design major 9)`)
   // ---- end W6 fix-map
   // a finished lesson done again closes on its end frame with no paper (code review H4)

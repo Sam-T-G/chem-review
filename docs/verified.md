@@ -2,6 +2,18 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-24: mo fix20, the lesson map shows the 3D pictures (builder session)
+
+On `rethink/fix20` with fix19's e2bfc39 art, built with `pnpm web:build` and served on 5420. The base is main 7b406b9 on 5410, run with main's own `check-mo.mjs`. Other sessions shared the machine (load 3 to 20 on 4 cores).
+- `check-mo.mjs map`, change then base (passed/failed): 1360x840 Full 86/1 (run again alone; the first run was 79/4) and 70/8; 1360x840 Still 70/0 and 65/0; 390x664 Full 88/1 and 82/1; 390x664 Still 72/0 and 66/0; 390x664 Lite 88/1 and 82/1; 844x340 Full 87/0 and 82/0; 320x568 Full 87/1 and 82/1; 900x700 Full 85/2 and 81/1. The one row that fails on both is "the nudge's buttons are disabled while they wait and live after". At 900x700 both also fail "lineup in rows", and the base passed the nudge row in its last run there and failed it in the run before.
+- The new picture rows were run on planted faults at 1360x840 and 390x664: an image that does not load, a stretched one, one moved past the board's edge, a label off its row (L0) and off its level (L3), another lesson's picture, and a stage emptied for 200 ms. Each fault was named, and the untouched page had none.
+- The rows "the map loads only the picture it shows" and "Start and the first lesson card fit" were seen to fail in `check-mo.mjs map 390x664 full` on a copy of the build with two faults planted in its CSS: L1's picture loaded as a background, and a first card 110 px tall. The run was 86/3. The third failure is the nudge row, which main fails too. On the real build both rows pass.
+- `check-mo.mjs shots`, Full, change then base: 1360x840 79/1 and 79/1; 390x664 77/0 and 77/0. The one failure is the same on both: "H5.swap (short) at -/o2 -: no payoff piece before C", about 450 ms early. It failed again in two runs of that row alone on each build, so it is a fault on main that this change did not make.
+- Looked at: all 15 pictures at 1360x840 and 390x664, L0 and L3 at all five sizes, L14 with no pair, two, four and five pairs, and films of the entrance and of Start into a lesson at two sizes. The films and the planted faults ran before fix19's last new pictures (L2, L5, L9, L11, L14); the page's code did not change after them, apart from the entrance's fill mode.
+- `pnpm pages:build`: the image addresses start with `/chem-review/`. An iOS export lists the images in the DOM bundle by file name.
+- Unit: `CI=true pnpm verify` stopped at vitest, 3610 passed and 17 failed. Every message was a time limit except two rows of `browser-lock`. Each failing file passed when run alone, except two `mo-play` playthroughs at their 5 s limit. Those pass with `--testTimeout=60000`, and main fails the same two. `tsc`, lint, `pnpm check:repo` and the web export pass on their own.
+- Not covered: a phone or tablet device, `guided` on this build (it runs on the combined build), and a verify that exits 0.
+
 ## 2026-12-24: design fix19, the rendered 3D art for the MO map and lesson board (builder session)
 
 On `rethink/fix19`, rendered with bpy 5.3.1 on the CPU of this cloud container. No screen of the app uses the art yet, so no browser check was run.
