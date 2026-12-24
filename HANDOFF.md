@@ -2,6 +2,12 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-24 (lead) D-0055: real 3D goes into the map and the MO lesson screens
+
+- Sam saw the full mockup set and answered "Yea" to the lead's recommendation: the map and the MO lesson screens together, Lewis unchanged. D-0055 has the words, the lead's reading of them, and the T-LEAK change they approve.
+- Checked: the lead looked at the two sheets of all 15 pictures (desktop and phone), the map page at both sizes and the O2 lesson screen, for arrow counts, level order, bond sticks and leaked answers. Docs only in this change: `pnpm check:repo`.
+- Next: three builders. fix19 (design) the art and its object lists; fix20 (mo) the map; fix21 (mo) the lesson board. Landing order: fix19, fix20, fix21. No deploy until Sam says so.
+
 ## 2026-12-24 (lead) D-0054: the MO pictures become real 3D renders
 
 - Sam turned down D-0053's look ("I don't like the images provided can we do a redesign from the ground up.") and picked "A: Real 3D" from four concepts (scratch `redesign/compare.png`, one `sheet.png` per concept). D-0054 supersedes D-0053; DIRECTION "Sam's answers" has the entry.
