@@ -3,9 +3,8 @@
 // pictures (F0-3) and three p orbitals on a nucleus (F0-3i). Electrons are the full arrows of DS §3; a box takes a tap,
 // a drop from the tray, or Enter and Backspace; an app-given arrow nudges and never leaves (RULINGS X-M11).
 import { MO_ATOMS, type AtomBox, type MoAtom } from '../../../chem/mo'
-import { ball } from '../../../kit/html'
 import { color, motion } from '../../../theme/tokens'
-import { arrowSvg } from '../diagram/glyphs'
+import { atomBall as ball, arrowSvg } from '../diagram/glyphs'
 import type { State } from '../actions'
 import { ms } from '../timing'
 import { centerOf, roundOf, type CueSpec, type Env, type Stage } from './env'

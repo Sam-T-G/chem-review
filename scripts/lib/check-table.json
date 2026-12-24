@@ -166,6 +166,22 @@
       "note": "no browser check: check:repo in verify reads the docs"
     },
     {
+      "id": "art",
+      "label": "the rendered pictures and their loaders: `src/modules/mo/art/`",
+      "paths": [
+        "src/modules/mo/art/"
+      ],
+      "modes": [
+        "map",
+        "guided",
+        "motion",
+        "found",
+        "practice",
+        "free",
+        "shots"
+      ]
+    },
+    {
       "id": "diagram",
       "label": "`src/modules/mo/diagram/`",
       "paths": [
@@ -223,19 +239,6 @@
       "vitest": [
         "mo-aria",
         "mo-shot-leak"
-      ]
-    },
-    {
-      "id": "art",
-      "label": "`src/modules/mo/art/`",
-      "paths": [
-        "src/modules/mo/art/"
-      ],
-      "modes": [
-        "map",
-        "guided",
-        "free",
-        "practice"
       ]
     },
     {

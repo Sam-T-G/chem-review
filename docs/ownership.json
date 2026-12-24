@@ -102,6 +102,7 @@
     { "path": "tests/mo-ext.test.ts", "team": "chem", "review": ["learning"] },
     { "path": "tests/mo-pool.ts", "team": "chem" },
     { "path": "tests/mo-diagram.test.ts", "team": "mo", "review": ["design"] },
+    { "path": "tests/mo-board-look.test.ts", "team": "mo", "review": ["design"] },
     { "path": "tests/mo-flow.test.ts", "team": "mo" },
     { "path": "tests/mo-play.ts", "team": "mo", "review": ["platform"] },
     { "path": "tests/mo-play.test.ts", "team": "mo", "review": ["platform"] },

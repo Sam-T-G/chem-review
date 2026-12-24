@@ -8,7 +8,7 @@ import { color, motion } from '../../../theme/tokens'
 import type { State } from '../actions'
 import type { DiagramReport, PartCtx } from '../plug'
 import { ms } from '../timing'
-import { arrowBox, arrowSvg, atomHtml, springFrames } from './glyphs'
+import { AFTER_MOVE, arrowBox, arrowSvg, atomHtml, springFrames } from './glyphs'
 import { FIT } from './layout'
 import { ORDER_BOX_EDGE, type MoLayout, type OrbitalBox } from './layout'
 import type { BoardView } from './model'
@@ -87,7 +87,7 @@ export function createLayer(ctx: PartCtx, stage: HTMLElement, l: MoLayout, view:
   const emptyH = l.mode !== 'desktop' && view.inner1s && lowestRow ? Math.min(l.emptyColumn.h, lowestRow.y + look.bar / 2 + look.lipPeek - l.emptyColumn.y) : l.emptyColumn.h
   under.innerHTML =
     (ob && view.center === 'diagram'
-      ? `<svg class="mo-order-box" style="left:${ob.x}px;top:${ob.y}px" width="${ob.w}" height="${ob.h}" aria-hidden="true"><rect x="0.9" y="0.9" width="${ob.w - 1.8}" height="${ob.h - 1.8}" rx="14" fill="${color.butterSoft}" fill-opacity="0.7" stroke="${color.ink2}" stroke-opacity="${ORDER_BOX_EDGE.opacity}" stroke-width="${ORDER_BOX_EDGE.width}" stroke-dasharray="${ORDER_BOX_EDGE.dash}" stroke-linecap="${ORDER_BOX_EDGE.linecap}"/></svg>`
+      ? `<svg class="mo-order-box" style="left:${ob.x}px;top:${ob.y}px" width="${ob.w}" height="${ob.h}" aria-hidden="true"><rect x="0.9" y="0.9" width="${ob.w - 1.8}" height="${ob.h - 1.8}" rx="14" fill="${color.boardPanel}" fill-opacity="0.7" stroke="${color.boardInk}" stroke-opacity="${ORDER_BOX_EDGE.opacity}" stroke-width="${ORDER_BOX_EDGE.width}" stroke-dasharray="${ORDER_BOX_EDGE.dash}" stroke-linecap="${ORDER_BOX_EDGE.linecap}"/></svg>`
       : '') +
     (view.center === 'empty' ? `<span class="mo-empty-col" style="left:${l.emptyColumn.x}px;top:${l.emptyColumn.y}px;width:${l.emptyColumn.w}px;height:${emptyH}px" aria-hidden="true"></span>` : '')
   const atoms = view.species?.atoms ?? ['H', 'H']
@@ -122,7 +122,7 @@ export function createLayer(ctx: PartCtx, stage: HTMLElement, l: MoLayout, view:
   /** The arrow's box at a spot: its tail ends `arrowDrop` below the bar's top (DS §3 Electron glyph). */
   const arrowAt = (x: number, y: number) => ({ left: x - ab.w / 2, top: y - look.bar / 2 + look.arrowDrop - ab.h })
 
-  // the atoms' own electrons: full arrows after G1, ghosts from G3 on (§2.9); at 320 wide a smaller head (layout aoArrow)
+  // the atoms' own electrons: violet while they wait, hollow outlines from G3 on (§2.9; glyphs.ts AFTER_MOVE); at 320 wide a smaller head (layout aoArrow)
   const aoLook = { ...look, arrowHeadW: l.aoArrow.headW, arrowShaftW: l.aoArrow.shaftW, arrowH: l.aoArrow.h ?? look.arrowH, arrowDrop: l.aoArrow.drop ?? look.arrowDrop }
   if (view.aoElectrons !== 'none' && view.species) {
     const parts: string[] = []
@@ -132,7 +132,7 @@ export function createLayer(ctx: PartCtx, stage: HTMLElement, l: MoLayout, view:
       a.lines.forEach((ln, i) => {
         ;(f[i] ?? []).forEach((spin, j) => {
           const p = { left: ln.spots[j]! - arrowBox(aoLook).w / 2, top: a.y - look.bar / 2 + aoLook.arrowDrop - aoLook.arrowH }
-          parts.push(`<span class="mo-e mo-ao-e" data-side="${a.side}" style="left:${p.left}px;top:${p.top}px">${arrowSvg(aoLook, spin, view.aoElectrons === 'ghost' ? 'ghost' : 'student')}</span>`)
+          parts.push(`<span class="mo-e mo-ao-e" data-side="${a.side}" style="left:${p.left}px;top:${p.top}px">${arrowSvg(aoLook, spin, view.aoElectrons === 'ghost' ? AFTER_MOVE : 'ao')}</span>`)
         })
       })
     }

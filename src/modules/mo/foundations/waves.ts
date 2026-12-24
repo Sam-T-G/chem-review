@@ -4,7 +4,6 @@
 // Every film plays on the director's clock (shot.ts runFilm) and moves only transform and opacity. While a prediction
 // is open the waves and atoms hold still and the sum, the density and the labels are left out of the DOM (MO7).
 import { curveOf, type Tier } from '../../../kit/motion'
-import { ball } from '../../../kit/html'
 import { SHOT, type BeatTable } from '../../../kit/shot'
 import { createSparks, sparkCount } from '../../../kit/sparks-dom'
 import { color, motion } from '../../../theme/tokens'
@@ -14,6 +13,7 @@ import { attr, focusWhenShown, refocusChip, roundOf, type CueSpec, type Env, typ
 import { discGlyphSvg, discHtml, lobe, lobeGlyph, orbitalLabel, profilePath, sumPath, waveShade, wavePath } from './look'
 import { h4Frame, h4Html } from './h4'
 import { foundPick, runFilm, span, type FoundShot } from './shot'
+import { atomBall as ball } from '../diagram/glyphs'
 
 const SPOTS = ['left-nucleus', 'halfway', 'right-nucleus', 'past-right'] as const
 /** The tapped spot's verdict marks (W6 FD10): a check for right, a cross for wrong; mo.css shows the one that applies. */

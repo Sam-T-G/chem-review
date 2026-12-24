@@ -21,6 +21,7 @@ import { createTermCard } from '../../../kit/termcard'
 import { trayHtml, trayPerspective } from '../../../kit/tray'
 import { cssVars, motion as tokens } from '../../../theme/tokens'
 import * as actions from '../actions'
+import { loadPieces } from '../art/pieces'
 import { initialState, setTier, type State } from '../actions'
 import type { Feel, Mode } from '../contract'
 import { LESSON_IDS, type ShotContext } from '../flow'
@@ -93,6 +94,8 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
   for (const [name, value] of Object.entries({ ...cssVars(), ...timingVars() })) root.style.setProperty(name, value)
   const off = new AbortController()
   const on = { signal: off.signal }
+  // the board's pictures (D-0055): fetched and decoded once, before the board shows
+  loadPieces(root, ms('artCap'), off.signal)
 
   // the tabs (Sam's answers, lead call: Lessons, Waves, Free build, Practice; "Build" where the bar is 430 px or narrower)
   const TABS: readonly { mode: Mode; word: string; narrow?: string }[] = [
@@ -438,6 +441,6 @@ export function mount(root: HTMLElement, opts: MountOptions, parts: readonly Par
     const w = window as unknown as { __mo?: MoHandle }
     if (w.__mo === handle) delete w.__mo
     root.innerHTML = ''
-    root.classList.remove('mo', 'kit', 'fx-full', 'fx-lite', 'fx-still')
+    root.classList.remove('mo', 'kit', 'fx-full', 'fx-lite', 'fx-still', 'mo-art', 'mo-artless')
   }
 }

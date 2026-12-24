@@ -515,3 +515,10 @@ What went wrong, what it cost, and the rule or check that catches it next time. 
 - Date: 2026-12-17. Team: platform (fix14). Found in the first run of the change's scripts (scratch `fix14/runs/new-desk-1.log`): "exit 124" after 16 of the 20 molecules, the last four failed as "Target page, context or browser has been closed".
 - What happened: the runs were started with `MB_LOCK_RUN_MS=10800000` (3 h) from the shared `env.sh`. With four browsers at once (load 9 to 10 by `uptime`) a desktop guided run took about 10 min a molecule, and the rows that now wait on the board's clock wait longer in wall time when the board draws about one frame a second. Main's runs of the same mode took as long. Three hours of a slot went to runs that could not finish.
 - Prevention: before starting a long Lewis mode on a loaded machine, time one molecule (`check-browser.mjs desktop 0 1`) and set `MB_LOCK_RUN_MS` past 20 times that, or split the run by its first index and count (`desktop 0 10`, `desktop 10 10`), which covers the same molecules in runs that fit. The rest of fix14's desktop runs were split that way.
+
+## M-0078 The new board frame ran over pieces on the foundations screens
+
+- Date: 2026-12-24. Team: mo.
+- What happened: fix21 gave each foundations screen a 10 px frame inside its own box, where main had free edge. On a phone the ready check's 2p boxes ran 4 px into it, and on the other foundations screens pieces stood 0 to 3 px from it. The lead saw it on the first screen; the builder's contact sheets showed it and the builder did not name it.
+- Cost: a second round on fix21.
+- Prevention: `check-mo.mjs found` reads the ready check's boxes, atom and tray against the frame's inner edge (4 px or more). The padding that keeps the other screens clear is one rule in `mo.css` (`--mo-frame-in`).

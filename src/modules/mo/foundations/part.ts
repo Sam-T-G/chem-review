@@ -110,7 +110,9 @@ function createFound(ctx: PartCtx): Found {
     // spills over the panel (PM check: F1-P3 c's chip covered a pill)
     const bottom = Math.max(top, ...[...stage.querySelectorAll<HTMLElement>('*')].map((c) => c.getBoundingClientRect().bottom))
     if (turn && turned && turned !== 'none') turn.style.transform = turned
-    const want = Math.ceil(bottom - top + 20 + screenHost.scrollTop)
+    // the pieces stand a little lower inside the board's frame (mo.css --mo-frame-in); the panel does not move for it
+    const inset = Number(getComputedStyle(stage).getPropertyValue('--mo-frame-in')) || 0
+    const want = Math.ceil(bottom - top + 20 - inset + screenHost.scrollTop)
     const max = window.innerHeight - FIT.topBar - FIT.panelMin
     root.style.setProperty('--mo-fscreen-h', `${Math.max(FIT.boardMin, Math.min(max, want))}px`)
   }

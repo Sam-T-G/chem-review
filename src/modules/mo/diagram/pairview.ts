@@ -4,12 +4,12 @@
 // beat table it got from ui/shots.ts, so beat times live in one place, and the moves here are fractions of beats.
 // Distances are in units of the ball size d: middle 2.2 d, far 3.4 d (DS §2.3). Every move is a transform.
 import type { MoAtom } from '../../../chem/mo'
-import { ball } from '../../../kit/html'
 import type { Tier } from '../../../kit/motion'
 import type { BeatTable } from '../../../kit/shot'
 import { createSparks, sparkCount } from '../../../kit/sparks-dom'
 import { motion } from '../../../theme/tokens'
 import { ms } from '../timing'
+import { atomBall as ball } from './glyphs'
 
 export const PAIR = { middle: 2.2, far: 3.4, nearHold: 2.4, floorW: 2.8, floorH: 0.35, floorDrop: 0.25 } as const
 /** H3's and H-BOND's moves (board-and-sim.md §9.1): the overshoot past the middle spot, the bond lean, stick spacing. */
@@ -149,7 +149,7 @@ export function createPairView(host: HTMLElement, o: { atoms: readonly [MoAtom, 
       await hop(right, H3_MOVES.hopGap)
       set({ distance: 'middle', bondOrder: 1, question: false })
     } else if (film === 'apart') {
-      // B1 far → 2.4 d and hold; B2 back to far; C the dotted outline of the bonded spot flashes at 0.35, a blink
+      // B1 far → 2.4 d and hold; B2 back to far; C the dotted outline of the bonded spot flashes at 0.35
       set({ distance: 'far', bondOrder: null, question: false })
       const b1 = (b.C - b.B) * 0.4
       void run(left, [{ transform: pos(PAIR.far, 'l') }, { transform: pos(PAIR.nearHold, 'l'), offset: 0.4 }, { transform: pos(PAIR.nearHold, 'l'), offset: 0.5 }, { transform: pos(PAIR.far, 'l') }], b.C - b.B, b.B, E.ease)
@@ -157,14 +157,12 @@ export function createPairView(host: HTMLElement, o: { atoms: readonly [MoAtom, 
       void b1
       ghost.style.cssText = `left:${cx - (PAIR.middle * d) / 2 - d / 2}px;width:${PAIR.middle * d + d}px;height:${d}px`
       await run(ghost, [{ opacity: H3_MOVES.ghost }, { opacity: 0 }], motion.t.move, 0, E.ease)
-      blink()
       set({ distance: 'far', bondOrder: null, question: false })
     } else if (film === 'apart-short') {
-      // A eyes ahead, the "?" deflates; B middle → far on soft; C a blink
+      // A eyes ahead, the "?" deflates; B middle → far on soft
       void run(q, [{ opacity: 1 }, { opacity: 0 }], motion.t.fade, 0, E.ease)
       void run(left, [{ transform: pos(dist, 'l') }, { transform: pos(PAIR.far, 'l') }], b.C - b.B, b.B, E.ease)
       await run(right, [{ transform: pos(dist, 'r') }, { transform: pos(PAIR.far, 'r') }], b.C - b.B, b.B, E.ease)
-      blink()
       set({ distance: 'far', bondOrder: null, question: false })
     } else {
       // H-BOND: A lean 4 px and the "?" deflates; B the sticks scale in from their centers 70 ms apart; C hop, sparks
@@ -181,12 +179,6 @@ export function createPairView(host: HTMLElement, o: { atoms: readonly [MoAtom, 
       void hop(left, 0)
       await hop(right, 0)
       set({ distance: dist, bondOrder: bo, question: false })
-    }
-  }
-  function blink() {
-    for (const a of [left, right]) {
-      const eyes = a.querySelector<HTMLElement>('.mb-eyes')
-      if (eyes && !still()) eyes.animate([{ scale: '1 1' }, { scale: '1 0.12' }, { scale: '1 1' }], { duration: motion.t.quick, easing: motion.ease.ease })
     }
   }
 

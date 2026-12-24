@@ -6,7 +6,10 @@ import { LOOKS } from '../diagram/layout'
 import { labelSvg } from '../diagram/svg'
 
 const n = (x: number) => Math.round(x * 100) / 100
-const fillOf = (sign: '+' | '-') => (sign === '+' ? color.phasePlus : color.phaseMinus)
+// D-0055: the plum and amber of the approved pictures. No outline; the sign keeps the deep phase color
+const fillOf = (sign: '+' | '-') => (sign === '+' ? color.lobePlus : color.lobeMinus)
+/** The rounded shading of a lobe or a sphere (glyphs.ts ARROW_DEFS holds the gradients), flat color without it. */
+const shadeOf = (sign: '+' | '-') => `url(#mo-lobe-${sign === '+' ? 'p' : 'm'}) ${fillOf(sign)}`
 const deepOf = (sign: '+' | '-') => (sign === '+' ? color.phasePlusDeep : color.phaseMinusDeep)
 /** The sign glyph on a small paper disc, so the + reads on phasePlus at 3:1 or more (DS §2.1 rates phasePlusDeep on
  *  phasePlusSoft and paper, not on phasePlus; design r1). At least 12 px. */
@@ -18,7 +21,7 @@ const glyph = (x: number, y: number, size: number, sign: '+' | '-') => {
 /** An s orbital: a sphere with a highlight (F0-3). */
 export function sphereSvg(size: number): string {
   const r = size / 2 - 2
-  return `<svg class="mo-fsvg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${n(r)}" fill="${color.phasePlus}" fill-opacity="0.85" stroke="${color.phasePlusDeep}" stroke-width="1.5"/><ellipse cx="${n(size * 0.38)}" cy="${n(size * 0.35)}" rx="${n(r * 0.35)}" ry="${n(r * 0.22)}" fill="${color.paper}" opacity="0.45"/></svg>`
+  return `<svg class="mo-fsvg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${n(r)}" fill="${shadeOf('+')}" fill-opacity="0.95" stroke="${color.lobePlus}" stroke-width="1"/><ellipse cx="${n(size * 0.38)}" cy="${n(size * 0.35)}" rx="${n(r * 0.35)}" ry="${n(r * 0.22)}" fill="url(#mo-shine)"/></svg>`
 }
 
 /** One lobe from the nucleus at (0, 0) along +x, `len` long and 1/1.7 as wide (S19 proportions): pointed at the nucleus,
@@ -37,7 +40,9 @@ export function lobeGlyph(len: number, deg: number, sign: '+' | '-', scale = 1):
 /** One lobe, drawn from the nucleus outward, as a group rotated by `deg`. */
 export function lobe(len: number, deg: number, sign: '+' | '-', scale = 1, glyphs = true): string {
   const s = len * scale
-  return `<g transform="rotate(${deg})"><path d="${lobePath(s)}" fill="${fillOf(sign)}" fill-opacity="0.85" stroke="${deepOf(sign)}" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="${n(s * 0.45)}" cy="${n(-s * 0.08)}" rx="${n(s * 0.18)}" ry="${n(s * 0.07)}" fill="${color.paper}" opacity="0.45"/>${glyphs ? `<g transform="rotate(${-deg} ${n(s * 0.55)} 0)">${glyph(s * 0.55, 0, s * 0.2, sign)}</g>` : ''}</g>`
+  // lit from the top left whichever way it points: a lobe is the same upside down, so one that points left or down is flipped
+  const lit = Math.abs(deg) > 90 || deg === 90 ? '<g transform="scale(1 -1)">' : '<g>'
+  return `<g transform="rotate(${deg})">${lit}<path d="${lobePath(s)}" fill="${shadeOf(sign)}" fill-opacity="0.95" stroke="${fillOf(sign)}" stroke-width="1" stroke-linejoin="round"/><ellipse cx="${n(s * 0.45)}" cy="${n(-s * 0.08)}" rx="${n(s * 0.18)}" ry="${n(s * 0.07)}" fill="url(#mo-shine)"/></g>${glyphs ? `<g transform="rotate(${-deg} ${n(s * 0.55)} 0)">${glyph(s * 0.55, 0, s * 0.2, sign)}</g>` : ''}</g>`
 }
 
 /** A p orbital: two lobes meeting at the nucleus dot, opposite signs. `h` along the line, `v` standing up, `d` the
@@ -57,7 +62,7 @@ export function discGlyphSvg(sign: '+' | '-', size: number): string {
   return `<svg class="mo-fdiscsign" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">${glyph(size * 0.8, size * 0.24, size * 0.24, sign)}</svg>`
 }
 export function discHtml(sign: '+' | '-', size: number, withGlyph = true): string {
-  return `<span class="mo-fdisc" data-sign="${sign}" style="width:${size}px;height:${size}px"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true"><defs><radialGradient id="mo-fd-${sign === '+' ? 'p' : 'm'}" cx="0.4" cy="0.38" r="0.65"><stop offset="0" stop-color="${sign === '+' ? color.phasePlusSoft : color.phaseMinusSoft}"/><stop offset="1" stop-color="${fillOf(sign)}"/></radialGradient></defs><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2 - 1.5}" fill="url(#mo-fd-${sign === '+' ? 'p' : 'm'})" fill-opacity="0.85" stroke="${deepOf(sign)}" stroke-width="1.5"/>${withGlyph ? glyph(size * 0.8, size * 0.24, size * 0.24, sign) : ''}</svg></span>`
+  return `<span class="mo-fdisc" data-sign="${sign}" style="width:${size}px;height:${size}px"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true"><defs><radialGradient id="mo-fd-${sign === '+' ? 'p' : 'm'}" cx="0.4" cy="0.38" r="0.65"><stop offset="0" stop-color="${sign === '+' ? color.phasePlusSoft : color.phaseMinusSoft}"/><stop offset="1" stop-color="${fillOf(sign)}"/></radialGradient></defs><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2 - 1.5}" fill="url(#mo-fd-${sign === '+' ? 'p' : 'm'})" fill-opacity="0.85" stroke="${fillOf(sign)}" stroke-width="1"/>${withGlyph ? glyph(size * 0.8, size * 0.24, size * 0.24, sign) : ''}</svg></span>`
 }
 
 /** A sine wave across `w` (one period every `lambda` px), `amp` high, centered on y = h / 2, running one

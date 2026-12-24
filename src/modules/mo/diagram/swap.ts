@@ -30,7 +30,6 @@ import { color, motion } from '../../../theme/tokens'
 import type { DiagramReport, PartCtx } from '../plug'
 import { ms } from '../timing'
 import type { MoLayout } from './layout'
-import { atomFace } from './glyphs'
 
 const MOVE = curveOf(motion.ease.move)
 const EASE = curveOf(motion.ease.ease)
@@ -104,7 +103,7 @@ export function playSwap(ctx: PartCtx, stage: HTMLElement, l: MoLayout, from: Mo
   const moving = [...subject, ...outer]
   const linksRow = svg.querySelector<SVGGElement>('[data-row][data-k="links"]')
   // copies of the SVG's dashed lines carry its stroke: ink2 at 0.8, the board's dash and width (svg.ts dash)
-  const line = (x1: number, y1: number, x2: number, y2: number, cls: string, extra = '') => `<line class="${cls}"${extra} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${cls === 'mo-dash' ? ` stroke="${color.ink2}" stroke-opacity="0.8" stroke-width="${look.dashW}" stroke-dasharray="${look.dash}"` : ''}/>`
+  const line = (x1: number, y1: number, x2: number, y2: number, cls: string, extra = '') => `<line class="${cls}"${extra} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${cls === 'mo-dash' ? ` stroke="${color.boardInk}" stroke-opacity="0.8" stroke-width="${look.dashW}" stroke-dasharray="${look.dash}"` : ''}/>`
   const svgEl = (cls: string, html: string) => {
     const e = document.createElementNS(SVGNS, 'svg')
     e.setAttribute('class', cls)
@@ -177,8 +176,7 @@ export function playSwap(ctx: PartCtx, stage: HTMLElement, l: MoLayout, from: Mo
     for (const t of tags) {
       t.style.background = bg!
       t.style.color = fg!
-      // R3: a faced atom keeps its face (glyphs.ts atomFace)
-      t.innerHTML = t.classList.contains('mo-atomtag') ? atomFace(el) : `<b>${el}</b>`
+      t.innerHTML = `<b>${el}</b>`
       t.dataset.tag = el
     }
   }

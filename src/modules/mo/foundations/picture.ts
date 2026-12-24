@@ -3,10 +3,10 @@
 // cards, from try 2), and the shells with the inner shell grayed (F0-2, F0-4). Still SVG and HTML, drawn once with the
 // card; the words come in through `text` (MO1). Pure.
 import { MO_ATOMS, type MoAtom } from '../../../chem/mo'
-import { ball } from '../../../kit/html'
 import { color } from '../../../theme/tokens'
 import type { Slots, WordId } from '../words'
 import type { FoundCase } from './coach'
+import { atomBall as ball } from '../diagram/glyphs'
 
 const box = (x: number, y: number) => `<rect x="${x}" y="${y}" width="22" height="22" rx="4" fill="${color.paper}" stroke="${color.ink}" stroke-width="1.5"/>`
 

@@ -59,6 +59,34 @@ export const color = {
   phaseMinus: '#a8661a', // 4.52:1 on paper; butter 3.17:1 on it
   phaseMinusSoft: '#f8e8cc',
   phaseMinusDeep: '#6e420c', // − glyph and wave stroke; 7.11:1 on phaseMinusSoft, 8.46:1 on paper
+  // The MO board's material (D-0055): a white frame around a pale lilac field, violet levels, gold electrons in the
+  // MOs and violet ones in the atoms. The values are read off the approved pictures (D-0055); the two
+  // rims and boardInk are darker so an edge is 3:1 and a label 4.5:1 or more on boardField (tests/mo-board-look.test.ts).
+  // Only the MO module reads them.
+  boardRim: '#fbf5fa',
+  boardRimLip: '#d9cdf0',
+  boardField: '#c8baf4',
+  boardFieldSoft: '#ddd0f9',
+  boardPanel: '#b4a3ea',
+  boardShade: '#6b57c4',
+  boardInk: '#40366f',
+  level: '#523cb5',
+  levelTop: '#9486de',
+  levelLip: '#43319c',
+  gold: '#f3bb3c',
+  goldSoft: '#ffdc82',
+  goldRim: '#7a5200',
+  violet: '#8473d4',
+  violetSoft: '#a89aea',
+  violetRim: '#40318f',
+  // the lobes and orbitals of the approved pictures, plum and amber, shaded and without an outline; their signs stay
+  // phasePlusDeep and phaseMinusDeep on a paper disc
+  lobePlus: '#a8329a',
+  lobePlusSoft: '#d877cc',
+  lobePlusShade: '#7c1f72',
+  lobeMinus: '#e8872b',
+  lobeMinusSoft: '#ffc07a',
+  lobeMinusShade: '#c4610f',
 } as const
 
 export const radius = { s: 12, m: 18, l: 30, pill: 999 } as const

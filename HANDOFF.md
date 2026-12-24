@@ -2,6 +2,25 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-24 (lead) The 3D map and lesson boards in one build, and the two map checks
+- Changed on `rethink/fix21`: fix20 merged in; the lesson pictures are kept once per address (`art/pieces.ts`); the Waves tab's pieces take 20 px less height, so its last panel stands inside the frame at 1360 x 840; two `scripts/check-mo.mjs` rows changed on Sam's "Yes" (DIRECTION "Sam's answers", the two map checks). No limit changed.
+- Checked: `docs/verified.md`, the lead's entry of this date.
+- Known, on main too: "the nudge's buttons are disabled while they wait" (map, phones, some runs) and `shots` "H5.swap (short) at -/o2 -" at 1360x840. On phones Lesson 4's panel head is partly covered and practice part 1's why-line can end out of view. Each needs an owner on mo.
+- Next: the lead lands fix19, fix20 and fix21 on main and shows Sam the screens. A deploy waits for Sam.
+
+## 2026-12-24 (mo) The MO lesson boards in the approved 3D look
+- Changed (`rethink/fix21`, D-0055): every board, foundations screen, free build and practice sheet draws the pale lilac board in its white frame, solid violet levels, gold arrows in the MOs, violet ones in the atoms and rendered atoms without faces. `src/modules/mo/art/pieces.ts` loads and decodes the pictures before the board shows. The panel keeps its look (Sam, 2026-12-24). Electrons that moved out of an atom stay as outlines (Sam, 2026-12-24).
+- Kept as line drawings: the small diagrams in G2 and practice, the term cards' pictures and the wave curves. Levels are vectors, 7 px high.
+- Checks changed: `scripts/check-mo.mjs` guided R3, the atom row now asks for the rendered picture and no face, and a new row counts 12 solid electrons and 12 outlines on a full O2 board; both cite Sam's answers and both failed on a planted fault. `scripts/lib/check-table.json` has a row for `src/modules/mo/art/`. New: `tests/mo-board-look.test.ts`.
+- After the lead's review: every foundations piece stands 4 px or more inside the board's frame, with the panel where it was (M-0078), and `found` has a row for the ready check.
+- Checked: `docs/verified.md`, the fix21 entry.
+- Asks: design, review the new tokens in `src/theme/tokens.ts` (`board*`, `level*`, `gold*`, `violet*`, `lobe*`); platform, review the check-table row.
+- Next: the lead lands fix19, fix20 and fix21, in that order. If fix20 also added a check-table row for `art/`, keep one.
+
+## 2026-12-24 (design) The 3D map pictures and lesson pieces are in the repo
+- Changed (`rethink/fix19`): the approved pictures as `src/modules/mo/art/map/L<n>-desk.webp` and `-phone.webp`, `L14-empty`, the lesson pieces in `src/modules/mo/art/pieces/`, and the scripts that render them (`scripts/art/mo/`, with a README). `scenes.json` lists what each picture shows and is written by the script that places the objects. `tests/mo-art.test.ts` holds the files to the lists.
+- Checked: the listed positions drawn over all 15 pictures and looked at; `pnpm exec vitest run mo-art`.
+- Next: better L2, L5, L9, L11 and larger letters on L14.
 ## 2026-12-24 (mo) The lesson map shows the 3D pictures
 - Changed (`rethink/fix20`, with `rethink/fix19` merged): each lesson's map picture is the rendered image on the sky, with the level labels on L0 and L3 as text over it, and L14 fills a pair's cell when its lesson is finished (`map/picture.ts`, `map/part.ts`, `art/map.ts`, `mo.css` section fix20). The phone strip is 221 px at 390 x 664, and Start and the first card fit under it. The leak tests read `scenes.json`, with every rule and planted fault kept. `check-mo.mjs map` has new rows for the pictures.
 - Checked: `docs/verified.md`, the entry of the same name.
@@ -19,7 +38,6 @@ Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (tea
 - fix20 asked two questions while building the map. Sam: "221 px, as mocked up (Recommended)" and "Keep the live panel (Recommended)" (DIRECTION "Sam's answers"). Sent to the builders.
 - Docs only in this change: `pnpm check:repo`.
 - Next: unchanged from the entry below.
-## 2026-12-24 (design) The 3D map pictures and lesson pieces are in the repo
 - Changed (`rethink/fix19`, D-0055): the map pictures at both sizes and the empty L14 cabinet (`src/modules/mo/art/map/`), the lesson board, levels, electrons and ten atom balls (`src/modules/mo/art/pieces/`), and the Blender scripts that make them (`scripts/art/mo/`, start with its README). `scenes.json` lists what each picture shows and is written by the script that places the objects.
 - New since Sam saw the pictures: L2 and L9 have larger pieces. L5's magnet is the tray's green, one color with white tips, so it says nothing about poles. L11 is an empty diagram beside an empty writing strip with a pencil, picked from three previews: the other two had three slots, which could be read as a count. L14 has narrower gaps and larger letters. The lesson balls have a soft highlight at the top, larger letters and no pale rim, because the old dot read as an accent at 30 px.
 - Checked: the numbers are in the entry of this date in `docs/verified.md`. `pnpm verify` needs one run on a quiet machine: here four slow MO tests passed only with a longer time limit.

@@ -109,6 +109,9 @@ export const TIMING = {
   phaseHop: t(200, 'DS §4.9'),
   lockLine: t(6000, 'DS §4.9'),
 
+  /** The board waits at most this long for its pictures, then shows flat (art/pieces.ts). */
+  artCap: t(800, 'D-0055; DIRECTION.md §3.1 (the board)'),
+
   // Foundations (DS §5.2 H2 edits, gate n2; foundations.md §4.7 H4 table, RULINGS X-M7)
   /** Each half of the sign flip's coin turn (2 x 130). */
   signFlip: t(130, 'DS §5.2 H2 edits'),

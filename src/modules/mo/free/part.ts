@@ -9,7 +9,8 @@
 // Nothing here is judged right or wrong; what a lesson not yet finished asks is never shown (free/model.ts READS).
 import { pose, type CueFrame } from '../../../kit/cue'
 import { orbHtml } from '../../../kit/greek'
-import { ball, ICON } from '../../../kit/html'
+import { ICON } from '../../../kit/html'
+import { atomBall as ball } from '../diagram/glyphs'
 import { GESTURE, type HowTo } from '../../../kit/howto'
 import { diagram, levelsOf, levelText, moKey, orderFor, otherOrder, parseMoKey, type MoAtom, type MoOrder, type MoSpecies, type OrbitalKey } from '../../../chem/mo'
 import { motion } from '../../../theme/tokens'

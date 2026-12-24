@@ -117,6 +117,18 @@ Sam picked a full rethink of the MO module on 2026-12-09 and answered its questi
 - **The tray** (`src/kit/tray.ts`, `.mb-tray3d`): slab, raised rim and dotted floor in one `preserve-3d` box, in the colors of the Lewis 3D tray (`traySlab`, `trayRim`, `trayFloor`, `trayDot`, `trayShade` in `tokens.ts`, from `scene.ts`). One dot per board unit (`--tray3d-unit`, 48 px by default), 0.055 units across as `scene.ts` draws them. Two views: the diagram view has no transform at all, so hit tests read a flat board, and shows the dots at 0.28; the atom view tilts the tray 0.34 rad (about 19.5°, `scene.ts` `TILT`) and scales it to 0.9. The camera is a CSS perspective of 1.866 times the stage's height (`186.6cqh` against the nearest size container, or `--tray3d-persp`), where a 30° field of view (`scene.ts`) spans that height. A pose is one number from 0 to 1 that the module tweens (`pivotPose`: `t.pivot` on `ease.move`). The tray has no animation or transition of its own, so Still and reduced motion only ever see a pose.
 - **The sky** for a module whose root has no background: `skyHtml({ page: true })` paints the Lewis page gradient on the sky (its last stop is the `skyDeep` token). Under `fx-still` the clouds stand still and the bubbles are off; under reduced motion both were off already. Lewis calls `skyHtml()` as before and gets the same markup.
 
+## The MO lesson board in real 3D pieces (D-0055, fix21)
+
+Sam approved the mockups on 2026-12-24 (D-0055). The colors are the `board*`, `level*`, `gold*`, `violet*` and `lobe*` tokens; Lewis reads none of them.
+
+- **The board** is a rendered white frame with a pale lilac field, drawn as a nine-part border image so its corners keep their size (`art/pieces/board.webp`). The foundations screens cover the whole board region, past the tray, so they carry the same frame themselves.
+- **Levels** are drawn as vectors in the picture's colors, because a level is 7 px high on screen and a scaled picture blurs there. The top face sits above the level's line and the lip below it, so the layout's numbers did not change.
+- **Electrons**: gold in an MO, violet while waiting in an atom, a hollow violet outline once moved (the same outline shows where an electron would land, as before). `AFTER_MOVE` in `diagram/glyphs.ts` is the one place that sets the moved look. Every solid arrow has a thin dark edge: gold alone is about 1.1:1 on the field, and pieces need 3:1.
+- **Atoms** are rendered balls with their letter and no face.
+- **Kept as line drawings**: the small diagrams in G2 and practice, the term cards' pictures, and the wave curves. At their size a raised piece hides the arrow count or the crossing.
+- `art/pieces.ts` preloads and decodes the pictures. Until then, and after `artCap` (800 ms) without them, the board shows the same shapes in flat colors.
+- `tests/mo-board-look.test.ts` holds the contrast, the arrows' box and the pictures' placement.
+
 ## Not settled, not checked
 
 - Nobody has seen the CSS tray in the app: R1 mounts it nowhere. It was looked at only in a harness page in headless Chromium beside a Lewis screenshot. Its taper is computed, not measured: for a tray 79% of its stage's height in the atom view `farNearRatio` gives 0.880 far edge to near edge, against 0.875 that DIRECTION.md §3.1 says was measured on the Lewis board. [TBD] R2 measures the mounted tray against a Lewis screenshot at the same size.

@@ -4,11 +4,10 @@
 // order); this file adds the HTML over it: the waiting line, the snap heights, the orbital taps, the label tray, the
 // atoms' arrows and the count chips. Rows of the diagram the screen has not reached yet are left out of the DOM.
 import { diagram, fill as moFill, levelText, parseMoKey, type MoAtom } from '../../../chem/mo'
-import { ball } from '../../../kit/html'
 import { SHOT } from '../../../kit/shot'
 import { motion } from '../../../theme/tokens'
 import type { State } from '../actions'
-import { arrowSvg, tagHtml } from '../diagram/glyphs'
+import { atomBall as ball, arrowSvg, tagHtml } from '../diagram/glyphs'
 import { layout, type MoLayout } from '../diagram/layout'
 import { createPairView, PAIR_LOOK, type PairView } from '../diagram/pairview'
 import { diagramSvg } from '../diagram/svg'
@@ -20,7 +19,7 @@ const n = (x: number) => Math.round(x * 100) / 100
 /** F2-6's sizes (PM-2026-11-28 C1): the desktop layout frame (desktop looks at any board), the stage padding, the
  *  height of a block's head row on desktop, and on a phone the top bar, the panel's least height (part.ts FIT) and the
  *  tabs, tag and chips above the diagram. */
-const F26 = { deskFrame: 900, pad: 24, deskHead: 52, topBar: 54, panelMin: 200, phoneHead: 150 }
+const F26 = { deskFrame: 900, pad: 40, deskHead: 52, topBar: 54, panelMin: 200, phoneHead: 150 }
 type Height = 'below' | 'at' | 'above'
 const HEIGHT_WORD = { below: 'w.f2-1.height.below', at: 'w.f2-1.height.level', above: 'w.f2-1.height.above' } as const
 
@@ -52,9 +51,9 @@ export function createDia(env: Env): Stage {
     const svg = diagramSvg(l, { axisWord: ctx.words.text('w.f2.axis') })
     const hide = [!o.show.s ? 'sigma1s' : '', !o.show.ss ? 'sigma1s-star' : ''].filter(Boolean)
     const look = l.mode === 'desktop' ? { arrowH: 22, arrowHeadW: 11, arrowShaftW: 4 } : { arrowH: 18, arrowHeadW: 9, arrowShaftW: 3.5 }
-    const arrows = (spots: readonly [number, number], y: number, k: number, who: 'student' | 'app') =>
+    const arrows = (spots: readonly [number, number], y: number, k: number, who: 'student' | 'app' | 'ao') =>
       Array.from({ length: k }, (_, i) => `<span class="mo-fe" style="left:${n((k === 1 ? (spots[0] + spots[1]) / 2 : spots[i]!) - look.arrowHeadW / 2 - 1)}px;top:${n(y - look.arrowH - 2)}px">${arrowSvg(look, i === 0 ? 'up' : 'down', who)}</span>`).join('')
-    const aoE = l.aos.map((ao) => arrows(ao.lines[0]!.spots, ao.y, o.aoElectrons, 'app')).join('')
+    const aoE = l.aos.map((ao) => arrows(ao.lines[0]!.spots, ao.y, o.aoElectrons, 'ao')).join('')
     const moE = o.moElectrons ? l.levels.map((v) => arrows(v.orbitals[0]!.spots, v.y, v.level === 'sigma1s' ? o.moElectrons!.s : o.moElectrons!.ss, 'app')).join('') : ''
     const tags = l.tags.map((t) => tagHtml(el, t.x, t.y, t.w)).join('')
     const zoneOf = (key: string, x1: number, x2: number, y: number) => `<button type="button" class="mo-forbzone" data-orb="${key}" data-cue="${key.startsWith('1s') ? `level:${key}` : `level:${key}`}" style="left:${n(x1 - 6)}px;top:${n(y - 22)}px;width:${n(x2 - x1 + 12)}px;height:44px" aria-label="${key.startsWith('1s') ? '1s' : levelText(key as never)}"></button>`

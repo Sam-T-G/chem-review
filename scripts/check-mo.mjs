@@ -2182,6 +2182,18 @@ async function* found(args) {
         // ---- F0-0: five worked presses, then the prediction with no equal-energy line, then the reveal
         await entryAt(s, { lesson: 'L0', set: 'boxes', entry: 'item:boxes-C', phase: 'worked' })
         s.ok((await fstate(s)).screen === 'F0-0', `${tag}: F0-0 opens`)
+        // the board's frame is 10 px wide on a foundations screen (mo.css, the 3D look, D-0055): the ready check's boxes with
+        // their raised edge, the atom and the tray keep 4 px from its inner edge (the lead's review of fix21, 2026-12-24)
+        const clear = await s.eval(() => {
+          const b = document.querySelector('.mo [data-host="screen"]').getBoundingClientRect()
+          const gaps = [...document.querySelectorAll('.mo .mo-fl0 :is(.mo-fbox, .mb-ball, .mo-ftray, .mo-fsub)')].map((e) => {
+            const r = e.getBoundingClientRect()
+            const ring = Math.max(0, ...[...getComputedStyle(e).boxShadow.matchAll(/px 0px (-?[\d.]+)px(?! inset)/g)].map((m) => Number(m[1])))
+            return { piece: e.className.split(' ')[0], gap: Math.min(r.top - b.top, r.left - b.left, b.right - r.right, b.bottom - r.bottom) - ring - 10 }
+          })
+          return { n: gaps.length, least: gaps.sort((x, y) => x.gap - y.gap)[0] }
+        })
+        s.ok(clear.n >= 10 && clear.least.gap >= 4, `${tag}: F0-0: every box, the atom and the tray stand 4 px or more inside the board's frame (${clear.least?.piece} ${clear.least?.gap.toFixed(1)}, ${clear.n} pieces)`)
         for (let i = 0; i < 5; i++) await pressNext(s)
         let st = await fstate(s)
         s.ok(st.move === 5 && st.atom.fill['2p-x'].length === 1, `${tag}: F0-0: five presses place carbon's first five electrons`)
@@ -4551,7 +4563,7 @@ async function r2Watch(s, ms) {
   return out
 }
 
-/** The stage rows: the sky, the floating top bar (63 px, back pill, four tabs), a tab press, the tray's taper. */
+/** The stage rows: the sky, the floating top bar (63 px, back pill, four tabs), a tab press, the tray's taper on a screen that draws it. */
 async function r2Stage(size, tier) {
   const s = await launch({ size, reducedMotion: tier === 'still' })
   const tag = `${size} ${tier} R2`
@@ -4596,8 +4608,14 @@ async function r2Stage(size, tier) {
       await s.press('.mo [data-region="top"] [role="tab"][data-mode="lessons"]', { after: 500 })
       s.ok((await s.eval(() => window.__mo.store.getState().mode)) === 'lessons', `${tag}: a press on Lessons brings the lessons back`)
     }
-    // the tray's taper in the atom view (the map), against the Lewis tray's 0.875 (DIRECTION.md §3.1) and tray.ts
-    // farNearRatio: a probe line along the floor's far edge and one along its near edge, read as drawn
+    // the tray's taper in the atom view, against the Lewis tray's 0.875 (DIRECTION.md §3.1) and tray.ts farNearRatio: a
+    // probe line along the floor's far edge and one along its near edge, read as drawn. DIRECTION.md "Sam's answers"
+    // (2026-12-24, the two map checks): read on a screen that draws the tray, since the map's 3D picture has none:
+    // Practice on a desktop; on a phone, where Practice hides the tray, Free build before Lesson 3 opens it. (The
+    // lesson-finished screen reads 0.8545 at 390x844 on main too: its board is the tallest)
+    const where = size === SIZES.desktop ? 'Practice' : 'Free build, still locked,'
+    await s.press(`.mo [data-region="top"] [role="tab"][data-mode="${size === SIZES.desktop ? 'practice' : 'build'}"]`, { after: 0 })
+    await s.wait(2200)
     const taper = await s.eval(() => {
       const on = document.querySelector('.mo .mo-cam .mb-tray3d-rim')
       if (!on) return null
@@ -4609,10 +4627,11 @@ async function r2Stage(size, tier) {
         e.remove()
         return w
       }
-      return { far: line(true), near: line(false), camera: document.querySelector('.mo').dataset.moCamera }
+      const c = getComputedStyle(on)
+      return { far: line(true), near: line(false), camera: document.querySelector('.mo').dataset.moCamera, drawn: c.visibility === 'visible' && Number(c.opacity) === 1 && on.getBoundingClientRect().height > 100 }
     })
     if (taper) console.log(`  ${tag}: tray taper far/near ${(taper.far / taper.near).toFixed(3)} (${taper.far.toFixed(1)} / ${taper.near.toFixed(1)} px, ${taper.camera} view)`)
-    s.ok(!!taper && taper.camera === 'atom' && Math.abs(taper.far / taper.near - 0.875) <= 0.02, `${tag}: on the map the tray tapers as the Lewis tray does (0.875 ± 0.02; ${taper ? (taper.far / taper.near).toFixed(3) : 'no tray'})`)
+    s.ok(!!taper && taper.drawn && taper.camera === 'atom' && Math.abs(taper.far / taper.near - 0.875) <= 0.02, `${tag}: on ${where} the tray is drawn and tapers as the Lewis tray does (0.875 ± 0.02; ${taper ? `${(taper.far / taper.near).toFixed(3)}, ${taper.drawn ? 'drawn' : 'not drawn'}` : 'no tray'})`)
   } catch (e) {
     s.failed.push(`${tag}: ${String(e).split('\n')[0]}`)
     console.log(`  ERROR ${tag}: ${String(e).split('\n').slice(0, 3).join(' ')}`)
@@ -4620,7 +4639,7 @@ async function r2Stage(size, tier) {
   return s
 }
 
-/** The camera rows in one tier: the map in the atom view; a guided molecule opened by a real press pivots once
+/** The camera rows in one tier: the map in the atom view with its picture flat and no tray; a guided molecule opened by a real press pivots once
  *  (Full, Lite) or not at all (Still); the stage at identity whenever a cue target on the board is live; a step change
  *  on the same molecule does not pivot; a new molecule does; H9's turn back; the dive (Full); Lite's still sky. */
 async function r2CameraCase(size, tier) {
@@ -4631,7 +4650,20 @@ async function r2CameraCase(size, tier) {
     await s.page.waitForFunction(() => !!window.__mo && document.querySelector('.mo')?.dataset.moView === 'map', null, { timeout: 15000 })
     await s.wait(800)
     const map = await r2Camera(s)
-    s.ok(map.camera === 'atom' && !!map.turn && map.turn !== 'none', `${tag}: the map stands in the atom view, the tray turned (${JSON.stringify(map)})`)
+    // DIRECTION.md "Sam's answers" (2026-12-24, the two map checks): the 3D picture stands on the sky, so it lies flat to
+    // the page and no part of the tray is drawn (before: the tray stood turned behind it)
+    const flat = await s.eval(() => {
+      const pic = document.querySelector('.mo .mo-maptray .mo-mp') ?? document.querySelector('.mo .mo-mp')
+      const img = pic?.querySelector('.mo-mp-img')
+      const r = pic?.getBoundingClientRect()
+      const parts = ['slab', 'rim', 'floor'].map((n) => document.querySelector(`.mo .mo-cam .mb-tray3d-${n}`))
+      return {
+        picture: !!img && img.complete && img.naturalWidth > 0,
+        scale: r ? [r.width / pic.offsetWidth, r.height / pic.offsetHeight].map((v) => Number(v.toFixed(3))) : null,
+        tray: parts.filter((e) => e && getComputedStyle(e).visibility === 'visible' && Number(getComputedStyle(e).opacity) > 0).length,
+      }
+    })
+    s.ok(map.camera === 'atom' && map.turn === 'none' && flat.picture && !!flat.scale && flat.scale.every((v) => Math.abs(v - 1) <= 0.01) && flat.tray === 0, `${tag}: the map is in the atom view, its picture flat to the page and no tray drawn (${JSON.stringify({ ...map, ...flat })})`)
     if (tier === 'lite') {
       const sky = await s.eval(() => ({ blobs: [...document.querySelectorAll('.mo .mb-sky .mb-blob')].flatMap((e) => e.getAnimations()).map((a) => a.playState), bubbles: [...document.querySelectorAll('.mo .mb-sky .mb-bub')].filter((e) => getComputedStyle(e).opacity !== '0' && e.getAnimations().length > 0).length }))
       s.ok(sky.blobs.length > 0 && sky.blobs.every((p) => p === 'paused') && sky.bubbles === 0, `${tag}: Lite's sky stands still: clouds paused, no bubble rising (${JSON.stringify(sky)})`)
@@ -4706,9 +4738,9 @@ async function r2CameraCase(size, tier) {
 // `guided` at the same sizes and tiers. Setup through __mo.store, as every guided row does (MO5); the bond's commit is
 // the store write the panel's Check makes, with the director's H-BOND, as the motion rows play H5 (onStep, followShot).
 //   desktop: the diagram fits the floor (centered on both axes in the tray, the top band free), 28 to 30 px arrows,
-//   the faced 46 px atoms at the AO column tops (.mo-tag kept, MO5), the app's electrons solid, the dock one centered
+//   the rendered 46 px atoms at the AO column tops (.mo-tag kept, MO5), the app's electrons solid, the dock one centered
 //   row with the bank as a tile, and after H-BOND the molecule in the top band, drawn by the state (a redraw keeps it).
-//   phone: the 30 px faced atoms, the app's electrons solid, and every pitch row as before (guided's own rows).
+//   phone: the 30 px rendered atoms, the app's electrons solid, and every pitch row as before (guided's own rows).
 {
   const before = SUBCOMMANDS.guided
   SUBCOMMANDS.guided = async function* (args) {
@@ -4724,10 +4756,18 @@ async function r2CameraCase(size, tier) {
           await s.goto(`/mo?fx=${tier}`)
           await s.page.waitForFunction(() => !!window.__mo)
           await fillStep(s, { lesson: 'L8', species: 'c2', bank: 2, app: { sigma2s: 2, 'sigma2s-star': 2, 'pi2p-y': 1, 'pi2p-z': 1 } })
-          const g = await s.eval(() => {
+          const g = await s.eval(async () => {
             const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }
             const d = window.__mo.diagram()
-            const atoms = [...document.querySelectorAll('.mo .mo-tag')].map((e) => ({ ...box(e), atom: e.classList.contains('mo-atomtag'), face: !!e.querySelector('.mb-eyes'), tag: e.dataset.tag }))
+            // the atom's rendered picture: the element's own file, painted, decoded here and shown (D-0055)
+            const picture = async (e) => {
+              const at = getComputedStyle(e, '::before')
+              const url = /url\("([^"]+)"\)/.exec(at.backgroundImage)?.[1] ?? ''
+              const img = new Image()
+              img.src = url
+              return !!url && new RegExp(`/atom-${e.dataset.tag}\\.[^/]*webp`).test(url) && at.display !== 'none' && Number(at.opacity) > 0.99 && (await img.decode().then(() => img.naturalWidth > 0, () => false))
+            }
+            const atoms = await Promise.all([...document.querySelectorAll('.mo .mo-tag')].map(async (e) => ({ ...box(e), atom: e.classList.contains('mo-atomtag'), face: !!e.querySelector('.mb-eyes'), art: await picture(e), tag: e.dataset.tag })))
             const app = document.querySelector('.mo .mo-e.is-app path')
             const tray = box(document.querySelector('.mo .mo-tray'))
             const stage = box(document.querySelector('.mo .mo-stage'))
@@ -4737,8 +4777,22 @@ async function r2CameraCase(size, tier) {
           })
           const desk = g.mode === 'desktop'
           const size0 = desk ? 46 : 30
-          s.ok(g.atoms.length === 2 && g.atoms.every((a) => a.atom && a.face && a.tag === 'C' && Math.abs(a.w - size0) < 0.5), `${tag}: a faced ${size0} px atom at the top of each AO column keeps .mo-tag and data-tag (${JSON.stringify(g.atoms.map((a) => `${a.tag} ${a.w.toFixed(0)} ${a.atom}`))})`)
+          // no faces on the MO atoms: Sam, 2026-12-24, "No faces, as mocked up (Recommended)" (DIRECTION.md "Sam's answers")
+          s.ok(g.atoms.length === 2 && g.atoms.every((a) => a.atom && a.art && !a.face && a.tag === 'C' && Math.abs(a.w - size0) < 0.5), `${tag}: a rendered ${size0} px atom without a face at the top of each AO column keeps .mo-tag and data-tag (${JSON.stringify(g.atoms.map((a) => `${a.tag} ${a.w.toFixed(0)} ${a.atom} picture ${a.art} face ${a.face}`))})`)
           s.ok(!!g.app && g.app.dash === null && /url\(#mo-egrad\)/.test(g.app.fill ?? ''), `${tag}: an app-given electron is drawn solid like the student's (${JSON.stringify(g.app)})`)
+          // Sam, 2026-12-24, "Faint violet outlines (Recommended)" (DIRECTION.md "Sam's answers"): only electrons that count
+          // are solid. O2 has 12 valence electrons, 6 from each atom, so 12 solid in the MOs and 12 outlines left behind.
+          await onStep(s, { lesson: 'L10', entry: 'o2', species: 'o2', step: 'G3', board: filledO2 })
+          await s.wait(700)
+          const o2 = await s.eval(() => {
+            const seen = (e) => { for (let x = e; x; x = x.parentElement) { const c = getComputedStyle(x); if (c.display === 'none' || c.visibility === 'hidden' || Number(c.opacity) < 0.05) return false } return e.getBoundingClientRect().width > 0 }
+            const all = [...document.querySelectorAll('.mo [data-host="board"] .mo-e')].filter(seen).map((e) => {
+              const c = getComputedStyle(e.querySelector('path'))
+              return { ao: e.classList.contains('mo-ao-e'), solid: c.fill !== 'none' && Number(c.fillOpacity) > 0.95, line: c.stroke !== 'none' && Number(c.strokeOpacity) > 0 }
+            })
+            return { solid: all.filter((e) => e.solid).length, solidAo: all.filter((e) => e.solid && e.ao).length, moved: all.filter((e) => e.ao && !e.solid && e.line).length, all: all.length }
+          })
+          s.ok(o2.solid === 12 && o2.solidAo === 0 && o2.moved === 12 && o2.all === 24, `${tag}: a full O2 board shows 12 solid electrons, all in the MOs, and the 12 that moved out of the atoms as outlines (${JSON.stringify(o2)})`)
           if (desk) {
             s.ok(g.arrow.h >= 28 - 0.5 && g.arrow.h <= 30 + 0.5, `${tag}: the electrons are 28 to 30 px tall (${g.arrow.h.toFixed(1)})`)
             const cx = (g.stage.x + g.stage.w / 2) - (g.tray.x + g.tray.w / 2)

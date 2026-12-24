@@ -5511,3 +5511,153 @@
   .mo .mo-maprow[data-target] .mo-rowcard { padding-top: 3px; padding-bottom: 5px; }
 }
 /* ---- end fix20 ---- */
+
+/* ---- fix21: the lesson board as approved 3D pictures (D-0054, D-0055) ----
+   The white frame and pale lilac field, violet levels, gold and violet arrows, glossy balls with no face. The pictures
+   are custom properties art/pieces.ts writes on the root with the class mo-art once they are decoded; without them the
+   rules here draw the same shapes in flat color. Lewis does not read any of this: every rule sits under .mo. */
+.mo:not(.mo-art, .mo-artless) .mo-bd,
+.mo:not(.mo-art, .mo-artless) .mo-fstage { opacity: 0; }
+
+/* the frame and the field: the kit tray with the board's colors, and the picture laid over its rim in nine parts */
+.mo .mo-cam .mb-tray3d {
+  --tray-slab: var(--board-rim-lip);
+  --tray-rim: var(--board-rim);
+  --tray-floor: var(--board-field);
+  --tray-dot: transparent;
+  --tray-shade: var(--board-shade);
+}
+.mo .mo-cam .mb-tray3d-floor { background: linear-gradient(155deg, var(--board-field-soft), var(--board-field) 70%); }
+.mo .mo-cam .mb-tray3d-floor::before { display: none; }
+.mo.mo-art .mo-cam .mb-tray3d-rim,
+.mo.mo-art .mo-cam .mb-tray3d-floor { background: none; box-shadow: none; }
+.mo.mo-art .mo-cam .mb-tray3d-floor::after { display: none; }
+.mo.mo-art .mo-cam .mb-tray3d-slab { box-shadow: none; }
+.mo.mo-art .mo-cam .mb-tray3d-rim::before {
+  /* px per scene unit: the rim is 0.235 units wide in the picture and --tray3d-edge wide here */
+  --u: calc(var(--tray3d-edge, 16px) / 0.235);
+  content: '';
+  position: absolute;
+  inset: calc(-0.477 * var(--u)) calc(-0.807 * var(--u)) calc(-1.26 * var(--u)) calc(-0.8 * var(--u));
+  border: 0 solid transparent;
+  border-width: calc(1.077 * var(--u)) calc(1.407 * var(--u)) calc(1.86 * var(--u)) calc(1.4 * var(--u));
+  border-image: var(--mo-art-board, none) 11.457% 11.924% 19.787% 11.864% fill stretch;
+}
+/* the board's own words sit on the pale field: the darker ink reads at 5.9:1 there */
+.mo .mo-cam [data-host] { --ink-2: var(--board-ink); --ink-dim: color-mix(in srgb, var(--board-ink) 78%, var(--board-field)); }
+.mo .mo-screen { background: none; }
+/* a foundations screen fills the whole board region, past the tray, so it carries the same frame on its own box: the
+   picture as a border image with no border width, which moves nothing inside */
+.mo .mo-cam .mb-tray3d-turn:has(.mo-screen:not([hidden], :has(.mo-mapboard, .mo-maptray))) > :is(.mb-tray3d-rim, .mb-tray3d-slab, .mb-tray3d-floor) { visibility: hidden; }
+.mo .mo-screen:not([hidden], :has(.mo-mapboard, .mo-maptray)) {
+  border-radius: 24px;
+  background: linear-gradient(155deg, var(--board-field-soft), var(--board-field) 70%);
+  box-shadow: inset 0 0 0 10px var(--board-rim);
+}
+.mo.mo-art .mo-screen:not([hidden], :has(.mo-mapboard, .mo-maptray)) {
+  --u: calc(10px / 0.235);
+  background: none;
+  box-shadow: none;
+  border-image: var(--mo-art-board, none) 11.457% 11.924% 19.787% 11.864% fill / calc(1.077 * var(--u)) calc(1.407 * var(--u)) calc(1.86 * var(--u)) calc(1.4 * var(--u)) / calc(0.477 * var(--u)) calc(0.807 * var(--u)) calc(1.26 * var(--u)) calc(0.8 * var(--u)) stretch;
+}
+.mo .mo-tray:not([data-kit]) { background: var(--board-rim); box-shadow: 0 8px 0 var(--board-rim-lip), var(--drop); }
+.mo .mo-tray:not([data-kit])::before { background: linear-gradient(155deg, var(--board-field-soft), var(--board-field)); box-shadow: inset 0 3px 8px color-mix(in srgb, var(--board-shade) 40%, transparent); }
+
+/* levels: the copies and overlays that stand in for a bar while it moves */
+.mo .mo-bar-ov, .mo .mo-copy-bar { background: var(--level); }
+.mo .mo-copy-lip { background: var(--level-lip); }
+.mo .mo-copy-bar { box-shadow: 0 -3.5px 0 var(--level-top); }
+
+/* electrons: the arrow's own path painted with its picture (its edge line and its shadow stay) */
+.mo .mo-arrow-svg { overflow: visible; }
+.mo .mo-arrow-cast { pointer-events: none; }
+.mo.mo-art .mo-arrow-svg > path[data-art='up'] { fill: url(#mo-pic-up); }
+.mo.mo-art .mo-arrow-svg > path[data-art='down'] { fill: url(#mo-pic-down); }
+.mo.mo-art .mo-arrow-svg > path[data-art='up-ao'] { fill: url(#mo-pic-up-ao); }
+.mo.mo-art .mo-arrow-svg > path[data-art='down-ao'] { fill: url(#mo-pic-down-ao); }
+.mo .mo-ball { background: radial-gradient(circle at 34% 28%, var(--paper), var(--gold-soft) 22%, var(--gold) 62%, color-mix(in srgb, var(--gold) 70%, var(--gold-rim))); box-shadow: 0 0 0 1px var(--gold-rim), 0 3px 5px -1px color-mix(in srgb, var(--board-shade) 60%, transparent); }
+.mo .mo-glow > i { background: radial-gradient(closest-side, var(--gold-soft), transparent); }
+
+/* atoms: the element's ball, its letter part of the picture, cut at the ball's edge (the picture's own long shadow and
+   pale rim are left out; a short shadow stands in). The element's color stays under the picture: it is what shows
+   without it, and check-mo motion reads it while H5 changes the element */
+.mo .mo-tag, .mo .mb-ball[data-el] { border-radius: 50%; }
+.mo.mo-art :is(.mo-tag[data-tag], .mb-ball[data-el]) { position: relative; background-image: none !important; overflow: hidden; box-shadow: 0 0.09em 0.2em -0.04em color-mix(in srgb, var(--board-shade) 70%, transparent) !important; }
+.mo.mo-art .mo-tag[data-tag] { position: absolute; }
+.mo.mo-art :is(.mo-tag[data-tag], .mb-ball[data-el]) > b { opacity: 0; }
+.mo.mo-art :is(.mo-tag[data-tag], .mb-ball[data-el])::before {
+  content: '';
+  position: absolute;
+  inset: var(--mo-art-atom-at, 0);
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: var(--mo-ball, none) 0 0 / 100% 100% no-repeat;
+  box-shadow: none;
+  animation: none;
+  pointer-events: none;
+}
+.mo.mo-art :is(.mo-tag[data-tag], .mb-ball[data-el])::after { display: none; }
+.mo :is([data-tag='H'], [data-el='H']) { --mo-ball: var(--mo-art-atom-H, none); }
+.mo :is([data-tag='He'], [data-el='He']) { --mo-ball: var(--mo-art-atom-He, none); }
+.mo :is([data-tag='Li'], [data-el='Li']) { --mo-ball: var(--mo-art-atom-Li, none); }
+.mo :is([data-tag='Be'], [data-el='Be']) { --mo-ball: var(--mo-art-atom-Be, none); }
+.mo :is([data-tag='B'], [data-el='B']) { --mo-ball: var(--mo-art-atom-B, none); }
+.mo :is([data-tag='C'], [data-el='C']) { --mo-ball: var(--mo-art-atom-C, none); }
+.mo :is([data-tag='N'], [data-el='N']) { --mo-ball: var(--mo-art-atom-N, none); }
+.mo :is([data-tag='O'], [data-el='O']) { --mo-ball: var(--mo-art-atom-O, none); }
+.mo :is([data-tag='F'], [data-el='F']) { --mo-ball: var(--mo-art-atom-F, none); }
+.mo :is([data-tag='Ne'], [data-el='Ne']) { --mo-ball: var(--mo-art-atom-Ne, none); }
+
+/* foundations: the atom's boxes are a white molded frame with violet niches, and the wells and covers are pale panels
+   on the field (a cover hides a curve, so it is one flat color with what it covers) */
+.mo .mo-fbox {
+  border-color: var(--board-rim);
+  background: linear-gradient(180deg, var(--level-lip), var(--level) 40%, color-mix(in srgb, var(--level) 82%, var(--level-top)));
+  box-shadow: inset 0 3px 5px color-mix(in srgb, var(--level-lip) 80%, transparent), 0 0 0 2px var(--board-rim), 0 5px 0 2px var(--board-rim-lip), 0 10px 14px -4px color-mix(in srgb, var(--board-shade) 55%, transparent);
+}
+.mo .mo-fprof { border-radius: 18px; background: var(--tint); box-shadow: inset 0 0 0 1.5px var(--tint-2); }
+.mo .mo-fcover-l, .mo .mo-fcover-r { background: var(--tint); }
+.mo .mo-fwait-bar { background: var(--level); box-shadow: 0 -3px 0 var(--level-top), 0 3px 0 var(--level-lip); }
+.mo .mo-xbar-line { background: var(--level); box-shadow: 0 -3px 0 var(--level-top), 0 3px 0 var(--level-lip); }
+
+/* sticks: the same violet as the levels, no ink edge */
+.mo :is(.mo-pv-stick, .mo-mol-stick):not(.is-half) { background: linear-gradient(180deg, var(--level-top), var(--level) 45%, var(--level-lip)); box-shadow: 0 3px 5px -1px color-mix(in srgb, var(--board-shade) 60%, transparent); }
+/* L1's small wave card stands inside the frame, not on its corner */
+.mo.mo-art .mo-fthumb.is-ref { left: 16px; top: 16px; }
+@media (max-width: 880px) { .mo.mo-art .mo-fthumb.is-ref { left: 14px; top: 14px; } }
+/* a foundations screen's frame covers 10 px of the free edge main had: every piece starts 4 px or more inside it
+   (check-mo found). --mo-frame-in is how much lower the last piece ends; foundations/part.ts takes it off a phone's
+   screen height, so the panel stays where it was */
+@media (max-width: 880px) {
+  .mo .mo-fhost > .mo-fstage { --mo-frame-in: 4; padding-top: 16px; padding-bottom: 14px; }
+  .mo .mo-fhost > .mo-fstage.mo-fl0 { --mo-frame-in: 6; padding-top: 18px; }
+  .mo .mo-fl0 .mo-ftray { margin-top: -4px; }
+  /* placed from the stage's top by themselves, so nothing in it moved */
+  .mo .mo-fhost > .mo-fstage.mo-fps { --mo-frame-in: 0; }
+  /* centered, so half of what the padding adds shows at each end */
+  .mo .mo-fhost > .mo-fstage.mo-di { --mo-frame-in: 3; }
+  .mo .mo-fhost > .mo-fstage.mo-xs { --mo-frame-in: 6; }
+  .mo .mo-fhost > .mo-fstage.is-tight { --mo-frame-in: 3; gap: 4px; padding-top: 14px; }
+  .mo .mo-fwaves.is-tight .mo-frows { gap: 4px; }
+  .mo .mo-fwaves.is-tight .mo-fwavesorb { gap: 5px; }
+  .mo .mo-fhost > .mo-fdia[data-screen='F2-6'] { --mo-frame-in: 6; padding: 14px 17px; }
+  .mo .mo-f26.is-tab { gap: 6px; }
+}
+/* X2's levels are 312 px wide; the frame leaves 292 at 320 */
+@media (max-width: 359px) {
+  .mo .mo-xlevels { padding-left: 10px; }
+  .mo .mo-xrow { gap: 2px; }
+}
+/* held sideways, L7's formulas and choices take the empty edge above and below their diagrams */
+@media (max-width: 880px) and (max-height: 499px) {
+  .mo .mo-fstage.mo-di[data-screen='L7-hold'] .mo-ditag { line-height: 18px; margin: 1px 0 -7px; }
+  .mo .mo-fstage.mo-di[data-screen='L7-hold'] .mo-difit { margin-bottom: -6px; }
+}
+@media (min-width: 881px) {
+  .mo .mo-fhost > .mo-fdia[data-screen='F2-6'] { padding-top: 24px; padding-bottom: 14px; }
+  /* the Waves tab: 796 px of pieces in a 777 px board at 840 px tall, so its last panel stood on the frame */
+  .mo .mo-fhost > .mo-fwaves:not(.is-tight):has(> .mo-fwavesorb) { gap: 10px; padding-top: 16px; padding-bottom: 14px; }
+  .mo .mo-fwaves:not(.is-tight):has(> .mo-fwavesorb) .mo-frows { gap: 8px; }
+}
+/* ---- end fix21 ---- */

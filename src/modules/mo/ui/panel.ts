@@ -2870,11 +2870,6 @@ function syncStage(s: State) {
       c.pv.stop()
       st.cards.delete(id)
     }
-  // the pair views' blinks run out of step: each ball gets its own offset (DS §4.11 idle)
-  for (const [i, el] of [...panel.querySelectorAll<HTMLElement>('.mo-pv .mb-ball')].entries()) if (!el.dataset.blinkSet) {
-    el.dataset.blinkSet = '1'
-    el.style.setProperty('--blink', `${((i % 7) * 0.9 + (i % 2) * 1.7).toFixed(1)}s`)
-  }
 }
 /** The spotlight (DS §5.1 Framing, the kit's spotlightAt): the board's non-subject groups dim to SHOT.dim over t.fade
  *  from A, hold to D, and come back over 300 ms (SHOT.restore). In Full and Lite (Lite keeps the spotlight); none where

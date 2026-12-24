@@ -2,6 +2,31 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-24: the lead's checks on fix19, fix20 and fix21 in one build
+
+On `rethink/fix21` with fix20 merged (8fbbfe7), served on 5440; main 7b406b9 is the base on 5410.
+- The frame sweep (163 moments at 1360x840, on 9f890a0) named no piece near the frame but the screen readers' line. It skips a screen that scrolls, and the Waves tab scrolled (796 px of pieces in 777 px, on main too): its last panel stood on the frame. Its gaps and padding are 20 px smaller now, so it fits at 840 px tall. A shorter window still scrolls.
+- `check-mo.mjs` on 8fbbfe7, passed/failed: `guided` 135/0 and 130/0, `map` 87/0, 88/1, 70/0, 72/0, 87/0 and 87/1, `found` 260/0, `practice` 1360x840 76/0, `free` 267/0, `shots` 79/1 and 77/0, `terms` 58/0, `predict` 28/0, `extras` 95/0, `land` 156/0, `right` 294/0, `found-items` 200/0, `extras-x` 262/0, `found-motion` 76/0. The three failures are on main too (the nudge's buttons, H5.swap). On 21e6d63: `found` 784/0 over four sizes, `found-w6` 230/0.
+- The two map rows failed at every size and tier (`desktop`, `phone`, `motion`, `lite`, `still`; no other row did) and were changed on Sam's answer. After: MB_R2_ONLY=1 at every size and tier has no failure, and a build with the tray drawn on the map, a stretched picture and an untilted tray fails both rows.
+- `CI=true pnpm verify`: exit 1, 3652 passed and 3 failed, each the 5 s limit (`mo-play`, `mo-shot-leak`); with `--testTimeout 60000` both files pass (53/0), and main fails the same limit. Types, lint, `check:repo` and the web export pass.
+- Not covered: a real phone, a native build, a full `check-browser.mjs` run.
+- Lesson 4's first screen at 390x664 has its panel at the same place on main, before and after the frame fix (three loads each, Full and Still).
+
+## 2026-12-24: mo fix21, the MO lesson boards in the approved 3D look (builder session)
+
+On `rethink/fix21`, main 7b406b9 as the base build on 5410, the change on 5430 and 5431. Browser runs through the runner's lock, with other sessions' runs on the same four cores (load 10 to 20).
+- `check-mo.mjs`: `desktop` 57/0, `phone` 371/0; `guided` at 1360x840 and 390x664, Full 265/0 and Still 265/0; `guided` at 844x340 and 320x568, Full 232/0; `found` at both sizes, Full 133/0 and 127/0, Still 252/0; `found` at 844x340 and 320x568, Full 266/0; `predict` 28/0; `free` 136/0; `still` 167/0.
+- `practice`: 1360x840 Full 76/0 and Still 75/0; 390x664 Still 75/0. Full at 390x664, 844x340 and 320x568 each fail one row, "part 1's why-line is in view after the right answer", with the same numbers on the base.
+- The two rows changed for Sam's answers ("No faces, as mocked up", "Faint violet outlines", 2026-12-24) were run on a planted fault, a copy of the build with solid moved electrons and a broken carbon picture: both failed at both sizes (260/5; the fifth, the refusal bar on desktop, passed in every run of the change).
+- Lewis: `check-board.mjs phone` 159/3, base 158/4, every failure "a drag across the board turns the model" for two-atom molecules. `/lewis` in Still at both sizes on both builds looked at side by side: the same but for the sky's bubbles.
+- `check-board.mjs desktop` 162/3 on both builds, the same three rows ("left alone the model turns slowly" for HCl, IF and N2; the board's clock was behind). `check-browser.mjs` ran for the first two molecules only (`0 2`): desktop 164 passed, 0 failed, phone 160 passed, 0 failed.
+- `motion` 183/0 (idle animations and frame loops included), `found-motion` 21/0, `found-items` 52/0, `shots` 77/0, `extras` 42/0, `land` at 390x664 Full 58/0. An earlier `motion` run failed "the tags take oxygen's color with its letter" at both sizes: the picture's rule had removed the color. Fixed, and the row passes. An earlier `land` run failed one item 2 row at 390x664 (96/1); alone it passed.
+- After the lead's review (lobes without an outline, L1's wave card inside the frame) on the last build: `found` 390x664 Full 133/0 and `guided` 390x664 Full 130/0. On the build before the lobes' highlight was turned: `found` 260/0 at both sizes and 266/0 at 844x340 and 320x568, `guided` 264/1 at both sizes, the one the refusal bar at 390x664, read once in a 400 ms blink.
+- The frame's edge (M-0078), after merging fix20: a sweep (scratch `fix21/sweep.mjs`) over 163 moments of the foundations, extras, waves, free build and practice screens at 1360x840, 390x664, 320x568 and 844x340 in Still, before and after. Before, pieces on 14 or more screens a phone size were under 4 px from the frame or over it (L4 only on desktop); after, none that is new. The last desktop sweep covered the lesson walk only; the full one ran on the build before two small L4 and L7 changes. Left as on the base: "Inner 1s" on X1's board, the practice sheet's empty column, and H4's count box, which runs 2 px past a 320 px window. The panel's top is the same in every moment but three that differ by 1 px (L7-hold, L10). The new `found` row failed on the build before the fix at 390x664 (-4.0 px). `found` at both sizes, Full and Still 516/0, and at 844x340 and 320x568 Full 268/0; `found-items` 104/0; `extras-x` 71/0 and 63/0; `pnpm exec vitest run` with 200 s limits 3655/0.
+- `CI=true pnpm verify`: exit 1 with 3647 passed and 4 failed, each a 5 s limit (`mo-deck` M4, `mo-engine` P14, `mo-play`, `mo-shot-leak`); the four files pass with `--testTimeout 120000`. Types and lint have no errors; `check:repo` and the web export pass on their own.
+- Looked at: the boards of L0 to L12 and L14, free build, waves and practice at 1360x840 and 390x664, beside the mockup and beside the base (scratch `fix21/sheet-*.png`).
+- Not covered: a real phone, a native build, a slow network (the flat board stands in after 800 ms).
+
 ## 2026-12-24: mo fix20, the lesson map shows the 3D pictures (builder session)
 
 On `rethink/fix20` with fix19's e2bfc39 art, built with `pnpm web:build` and served on 5420. The base is main 7b406b9 on 5410, run with main's own `check-mo.mjs`. Other sessions shared the machine (load 3 to 20 on 4 cores).
