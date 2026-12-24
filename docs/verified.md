@@ -2,6 +2,15 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-24: design fix19, the rendered 3D art for the MO map and lesson board (builder session)
+
+On `rethink/fix19`, rendered with bpy 5.3.1 on the CPU of this cloud container. No screen of the app uses the art yet, so no browser check was run.
+- `pnpm exec vitest run mo-art`: 53 passed. Each picture and piece has the pixel size its list gives, and the two L14 pictures have the same size and cells. Weights: desktop 134 to 244 KB, phone 62 to 98 KB, all lesson pieces together 506 KB.
+- `scenes.json` drawn over the pictures and looked at: all 15 first pictures, then L5, L11 and L14 again after their change. Each listed level, atom, electron, stick and card lay on its object. The magnet's box ends a little under its tips, because the box is measured at the magnet's middle and the tips are nearer the camera.
+- L9, L11 and L14 looked at in the 342 x 202 px box of the 390 px mockup. Every letter on L14 could be read. The balls looked at at 30 and 46 px, on the pale field and on the purple head color.
+- `CI=true pnpm verify` did not exit 0 on this shared machine (load 5 on 4 cores): 5 of 3646 tests failed, in `mo-play` (2), `mo-deck` M4, `mo-shot-leak` and `browser-lock`. The four MO ones stopped at the 5 s time limit. The whole suite with a 60 s limit from the command line (`pnpm exec vitest run --testTimeout 60000 --hookTimeout 60000`) then passed: 3646 of 3646. No file sets another limit. The other steps of verify, run one by one, exit 0: `tsc --noEmit`, `expo lint`, `check-repo` and `expo export -p web`.
+- Not covered: how the pictures look inside the app, on a real phone, or in a native build.
+
 ## 2026-12-17: platform fix14, more Lewis rows wait on the board's clock (builder session)
 
 On `rethink/fix14` from main e862200, with Sam's answer of 2026-12-17 "Board time too (Recommended)". Scripts only, so one build (`pnpm web:build`, copied to the scratch `fix14/site`) served both: on 5380 for the change's scripts and on 5381 for main's scripts (a detached scratch worktree `fix14/main`, its own install). Fault copies from a scratch worktree `fix14/fault` on 5382 to 5388 (`fix14/faults.sh`). Every run through `scripts/lib/browser.mjs --locked`, in this cloud container (4 cores, software WebGL), shared with the fix15 builder; load average 8 to 10 by `uptime` for most runs, about 5 late in the day. The machine restarted once near the end; the one run it cut is said below, and the stale lock slots of that run (its pid gone) were removed by hand. Logs in the scratch `fix14/runs/`. Slips: M-0073 (fault builds), M-0074 (runs cut at 3 h).

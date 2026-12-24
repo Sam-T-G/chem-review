@@ -26,7 +26,7 @@ Node scripts, run by hand or from `package.json`. They import nothing from `src/
 - `shot.mjs`: a helper that opens the app in headless Chromium and saves screenshots.
 - `deploy-pages.mjs`: builds the web app for GitHub Pages and replaces the `gh-pages` branch with it. A deploy needs Sam's go-ahead.
 - `gen-elements.mjs`: writes `src/chem/elements.data.json` from Valence's data. Team chem.
-- `make-icons.mjs`: draws the app icons into `assets/images/`. Team design.
+- `make-icons.mjs`, `art/mo/README.md`, `art/mo/kit.py`, `art/mo/scenes.py`, `art/mo/pieces.py`: draws the app icons into `assets/images/`. `art/mo/` holds the Blender scripts (Python) that render the MO map pictures and the lesson board pieces, and write the list of what each picture shows. The README says how to run them. Team design.
 - `check-changed.mjs`: `pnpm check:changed [base] [--landing | --release | --files a,b] [--write-docs]`, the check commands for what the branch changed, from the path table; it runs none of them (docs/platform/verify.md).
 - `land.mjs`: the lead's landing helper: `git merge-tree` before the squash (stops on a conflict, listing the files), the tree comparison after it, and the commands to run; it only reads git.
 - `lib/check-plan.mjs`, `lib/check-table.json`: the MO checks' tiers (`tiersOf`: full,still unless named), `land`'s row classes (`LAND_ROWS`), and the path-to-check table with the plans `check-changed.mjs` prints. `tests/check-plan.test.ts` tests them.

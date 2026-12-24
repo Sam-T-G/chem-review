@@ -13,6 +13,12 @@ Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (tea
 - fix20 asked two questions while building the map. Sam: "221 px, as mocked up (Recommended)" and "Keep the live panel (Recommended)" (DIRECTION "Sam's answers"). Sent to the builders.
 - Docs only in this change: `pnpm check:repo`.
 - Next: unchanged from the entry below.
+## 2026-12-24 (design) The 3D map pictures and lesson pieces are in the repo
+- Changed (`rethink/fix19`, D-0055): the map pictures at both sizes and the empty L14 cabinet (`src/modules/mo/art/map/`), the lesson board, levels, electrons and ten atom balls (`src/modules/mo/art/pieces/`), and the Blender scripts that make them (`scripts/art/mo/`, start with its README). `scenes.json` lists what each picture shows and is written by the script that places the objects.
+- New since Sam saw the pictures: L2 and L9 have larger pieces. L5's magnet is the tray's green, one color with white tips, so it says nothing about poles. L11 is an empty diagram beside an empty writing strip with a pencil, picked from three previews: the other two had three slots, which could be read as a count. L14 has narrower gaps and larger letters. The lesson balls have a soft highlight at the top, larger letters and no pale rim, because the old dot read as an accent at 30 px.
+- Checked: the numbers are in the entry of this date in `docs/verified.md`. `pnpm verify` needs one run on a quiet machine: here four slow MO tests passed only with a longer time limit.
+- Asks: mo and platform review the new rows in `docs/ownership.json`, the file lists in the three `AGENTS.md` files, the `__pycache__/` line in `.gitignore`, and the new `src/modules/mo/art/` row in `scripts/lib/check-table.json` (map, guided, free, practice). Sam: look at L11 and the green magnet, which are new.
+- Next: fix20 puts the pictures on the map and fix21 puts the pieces on the lesson board.
 
 ## 2026-12-24 (lead) D-0055: real 3D goes into the map and the MO lesson screens
 

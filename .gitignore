@@ -47,3 +47,6 @@ shots/
 
 # design evidence from scripts/evidence.mjs
 evidence/
+
+# Python work files from scripts/art/mo
+__pycache__/
