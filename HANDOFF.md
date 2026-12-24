@@ -2,6 +2,12 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-24 (mo) fix22: a phone rail's track starts at its first stop's middle
+- Changed: `mo.css`, the even-column rail on phones: the track and fill ignored the rail's 8 px side padding and ran 5.3 to 6.7 px past the end stops' middles. The track row in `scripts/check-mo-guided.mjs` is tightened from the stop's circle to 0.5 px (the lead's own call of 2026-12-17, not Sam's).
+- Checked: `docs/verified.md`, the fix22 entry.
+- Asks: someone on mo looks at `guided` at 900x700, which fails seven rows on main too: the dock's last button runs past the screen's edge, and the head keeps no room for the magnet.
+- Next: Sam says whether to deploy.
+
 ## 2026-12-24 (lead) fix19, fix20 and fix21 are on main
 - Landed in that order (ccc4512, 565c7b2, e66964e; tags `night-1224-61` to `63`, local only). `node scripts/land.mjs rethink/fix21 --after`: same tree as the tip that passed `CI=true pnpm verify` (exit 0, 3655 passed) and the browser checks.
 - Next: Sam looks at the screens and says whether to deploy. The live site is still main 9ea4abf.

@@ -2,6 +2,13 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-24: fix22, a phone rail's track starts at its first stop's middle
+
+On `rethink/fix22` from main a97514a, served on 5443; the build before it on 5441, main 7b406b9 on 5410.
+- The fix12 track row in `scripts/check-mo-guided.mjs` now asks for 0.5 px (before: anywhere under the stop's circle). At 390x664 Full it fails four rows on the build before (5.3 to 6.7 px off) and passes on the change.
+- `guided` Full: 390x664 130/0, 1360x840 135/0, 320x568 and 844x340 232/0, 375x667 and 900x700 259/7. The seven are all at 900x700 and the same on 5410: one dock button past the screen's edge, and six rows on the magnet's room in the head. `still` 167/0, `lite` 90/0.
+- Not covered: a real phone.
+
 ## 2026-12-24: the lead's checks on fix19, fix20 and fix21 in one build
 
 On `rethink/fix21` with fix20 merged (8fbbfe7), served on 5440; main 7b406b9 is the base on 5410.

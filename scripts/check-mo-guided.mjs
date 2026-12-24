@@ -1456,8 +1456,8 @@ async function headWhole(s, tag) {
 // a middle and its last stop current. Every label shown (Sam's answers, docs/mo-rethink/DIRECTION.md, 2026-12-16: a
 // rail whose words don't fit shows only the current stop's) is whole: its ink inside the window, on two lines at most,
 // at least 2 px from a neighbour label's ink and off its neighbour stops' circles; the current stop's label shows,
-// except held sideways (numbers only). The track's ends sit under the
-// first and last stops' circles and the fill's end under the current stop's (the offset from each middle is printed).
+// except held sideways (numbers only). The track's ends sit at the first and last stops' middles and the fill's end at
+// the current stop's, within 0.5 px (fix22; the limit was the circle, since phone rails were 5.3 to 6.7 px off).
 // A rail that sits in the head (a phone from G4 to G6, and under 600 px tall from G1 to G3) is not read here.
 const RAIL_S8 = { lesson: 'L14', entry: 'series:o2-p2,o2,o2-m2', species: 'o2-m2', member: 2 }
 const RAIL_S7 = { lesson: 'L14', entry: 'series:c2,c2-p2,c2-p4', species: 'c2-p4', member: 2 }
@@ -1527,9 +1527,8 @@ async function railWhole(s, tag, tier) {
       const tr = rr.right - parseFloat(be.right)
       const ci = Math.max(0, lis.findIndex((li) => li.getAttribute('aria-current') === 'step'))
       const f = rail.querySelector('.mo-railfill')?.getBoundingClientRect()
-      const half = (i) => (dots[i].right - dots[i].left) / 2
       const off = { first: r1(tl - mid[0]), last: r1(tr - mid.at(-1)), fill: f ? r1(f.right - mid[ci]) : null }
-      const track = Math.abs(off.first) < half(0) && Math.abs(off.last) < half(dots.length - 1) && off.fill !== null && Math.abs(off.fill) < half(ci)
+      const track = Math.abs(off.first) <= 0.5 && Math.abs(off.last) <= 0.5 && off.fill !== null && Math.abs(off.fill) <= 0.5
       // the current stop's label shows, except held sideways (under 500 px tall), where the rail shows its numbers only
       // (DESIGN-SPEC §6.1 rule 8)
       if (!labels[ci] && innerHeight >= 500) bad.push(`stop ${ci + 1}'s label (the current one) is not shown`)
@@ -1540,7 +1539,7 @@ async function railWhole(s, tag, tier) {
       continue
     }
     s.ok(!r.bad.length, `${tag}: fix12: ${c.name}: the current stop's label shows (held sideways, numbers only) and every rail label shown is whole, inside the window and clear of its neighbours (${JSON.stringify({ shown: r.shown, bad: r.bad })})`)
-    s.ok(r.track, `${tag}: fix12: ${c.name}: the track's ends sit under the first and last stops and the fill's end under the current stop (${JSON.stringify({ n: r.n, cur: r.cur, off: r.off })})`)
+    s.ok(r.track, `${tag}: fix12: ${c.name}: the track's ends sit at the first and last stops' middles and the fill's end at the current stop's, within 0.5 px (${JSON.stringify({ n: r.n, cur: r.cur, off: r.off })})`)
   }
 }
 // ---- end fix12

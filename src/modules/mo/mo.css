@@ -5007,6 +5007,8 @@
 }
 @media (max-width: 880px) {
   .mo .mo-panel .mo-rail.mb-rail { padding: 6px 8px 6px; }
+  /* the track and its fill run between the end stops' middles: half an even column in from the 8 px padding */
+  .mo .mo-panel .mo-rail.mb-rail:not([data-fit])::before, .mo .mo-panel .mo-rail.mb-rail:not([data-fit]) > .mo-railfill { left: calc(8px + (50% - 8px) / var(--n, 5)); right: calc(8px + (50% - 8px) / var(--n, 5)); }
 }
 .mo .mo-railfill {
   position: absolute; left: calc(50% / var(--n, 5)); right: calc(50% / var(--n, 5)); top: 18px; height: 6px; border-radius: 6px;
