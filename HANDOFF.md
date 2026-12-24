@@ -2,6 +2,10 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-24 (lead) fix19, fix20 and fix21 are on main
+- Landed in that order (ccc4512, 565c7b2, e66964e; tags `night-1224-61` to `63`, local only). `node scripts/land.mjs rethink/fix21 --after`: same tree as the tip that passed `CI=true pnpm verify` (exit 0, 3655 passed) and the browser checks.
+- Next: Sam looks at the screens and says whether to deploy. The live site is still main 9ea4abf.
+
 ## 2026-12-24 (lead) The 3D map and lesson boards in one build, and the two map checks
 - Changed on `rethink/fix21`: fix20 merged in; the lesson pictures are kept once per address (`art/pieces.ts`); the Waves tab's pieces take 20 px less height, so its last panel stands inside the frame at 1360 x 840; two `scripts/check-mo.mjs` rows changed on Sam's "Yes" (DIRECTION "Sam's answers", the two map checks). No limit changed.
 - Checked: `docs/verified.md`, the lead's entry of this date.
