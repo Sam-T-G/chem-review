@@ -2,6 +2,12 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-24 (lead) Sam's answers on moved electrons and faces
+
+- Sam saw fix21's first lesson boards (scratch `fix21/early-*.png`) and answered: "Faint violet outlines (Recommended)" for electrons that moved out of an atom, and "No faces, as mocked up (Recommended)" for the MO atoms (DIRECTION "Sam's answers"). Lewis keeps its faces.
+- Checked: the lead looked at the O2 and H2 boards at both sizes beside main's. Docs only in this change: `pnpm check:repo`.
+- Next: fix19, fix20 and fix21 finish; landing order unchanged.
+
 ## 2026-12-24 (lead) Sam's answers on the phone picture height and the lessons panel
 
 - fix20 asked two questions while building the map. Sam: "221 px, as mocked up (Recommended)" and "Keep the live panel (Recommended)" (DIRECTION "Sam's answers"). Sent to the builders.
