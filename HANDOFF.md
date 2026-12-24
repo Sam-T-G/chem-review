@@ -2,6 +2,13 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-24 (lead) D-0054: the MO pictures become real 3D renders
+
+- Sam turned down D-0053's look ("I don't like the images provided can we do a redesign from the ground up.") and picked "A: Real 3D" from four concepts (scratch `redesign/compare.png`, one `sheet.png` per concept). D-0054 supersedes D-0053; DIRECTION "Sam's answers" has the entry.
+- fix16, fix17 and fix18 finished and do not land. Nothing from them is on main or the live site.
+- Checked: the lead looked at all five frames of each concept, for the look and for arrow counts, level order and labels. Docs only in this change: `pnpm check:repo`.
+- Next: concept A's weak frames (p orbitals, H2 diagram, lesson board, phone map) are redone and all 15 map pictures are rendered, as mockups. Sam approves the set before app code changes.
+
 ## 2026-12-19 (lead) Sam's answers on the phone map balls
 
 - fix17 asked where the map's atom balls go on a phone. Sam: "A: big, beside (Recommended)" and "Yes, fix them too (Recommended)" (DIRECTION "Sam's answers"). Sent to fix17 to build: L0, L2, L3, L4 beside their pieces at 56 px; L13 at the picture's scale.

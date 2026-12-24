@@ -1,9 +1,10 @@
 # D-0053: The MO board's atoms, orbital boxes and electron arrows get depth that matches the Lewis board
 
-- Status: accepted
+- Status: superseded
 - Date: 2026-12-19
 - Decided by: Sam. The split into kit, map and lesson packages and the contract between them are the lead's (cloud session).
 - Teams: design, mo, lewis
+- Superseded by: D-0054
 
 ## Context
 Sam, 2026-12-19, about the lesson map at https://sam-t-g.github.io/chem-review/mo/:
