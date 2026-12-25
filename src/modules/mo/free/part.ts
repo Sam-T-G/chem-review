@@ -120,6 +120,10 @@ export function createFreePart() {
     return p.ok ? p.s : null
   }
   /** The order the board shows: the species' own, or the other one while the what-if switch is on (ruling 2). */
+  /** The what-if switch holds the chips until its shot's payoff; the species they were last drawn for. */
+  let chipsAt = 0
+  let chipsTimer = 0
+  let chipsOf: string | null = null
   const shownOrder = (sp: MoSpecies): MoOrder => {
     const own = orderFor(sp)
     return boardWhatIf() ? (otherOrder(own) ?? own) : own
@@ -302,7 +306,8 @@ export function createFreePart() {
     const stick = panel.querySelector<HTMLElement>('.mo-free-head')
     stickyH = stick && getComputedStyle(stick).position === 'sticky' ? `${Math.max(0, stick.offsetHeight - 16)}px` : '0px'
     panel.style.setProperty('--mo-sticky-h', stickyH)
-    ctx.painter.paint('checks', chipsHtml(r, s.solved))
+    if (performance.now() >= chipsAt || s.species !== chipsOf) ctx.painter.paint('checks', chipsHtml(r, s.solved))
+    chipsOf = s.species
     ctx.painter.paint('ledger', ledgerHtml(r, s.solved))
     syncPair(sp)
     syncTray(s, sp)
@@ -954,6 +959,14 @@ export function createFreePart() {
         () => {
           if (!on) return
           clearNums()
+          // the chips change at the shot's payoff (DESIGN-SPEC P2), when the levels have crossed; Still at once
+          const at = still() ? 0 : (ctx.shots.beats({ play: 'H5', part: 'swap', version: 'short' })?.C ?? 0)
+          chipsAt = performance.now() + at
+          window.clearTimeout(chipsTimer)
+          if (at > 0) chipsTimer = window.setTimeout(() => requestAnimationFrame(() => {
+            chipsAt = 0
+            if (alive && on) paint(st(), null)
+          }), at)
           paint(st(), null)
           settleScroll()
         },
@@ -1038,6 +1051,7 @@ export function createFreePart() {
         if (on) leave()
         tray?.remove()
         tray = null
+        window.clearTimeout(chipsTimer)
         polite?.parentElement?.remove()
         polite = loud = null
       }

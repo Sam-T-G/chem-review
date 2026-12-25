@@ -20,6 +20,8 @@ const n = (x: number) => Math.round(x * 100) / 100
  *  height of a block's head row on desktop, and on a phone the top bar, the panel's least height (part.ts FIT) and the
  *  tabs, tag and chips above the diagram. */
 const F26 = { deskFrame: 900, pad: 40, deskHead: 52, topBar: 54, panelMin: 200, phoneHead: 150 }
+/** fix24: what stands around a desktop's 1s diagram: the pair view, the label tray, the gaps and the frame. */
+const DESK_AROUND = 250
 type Height = 'below' | 'at' | 'above'
 const HEIGHT_WORD = { below: 'w.f2-1.height.below', at: 'w.f2-1.height.level', above: 'w.f2-1.height.above' } as const
 
@@ -35,7 +37,10 @@ export function createDia(env: Env): Stage {
   /** F2-6's tab picked by hand on a phone, or null to follow the open count. */
   let tab: 'h2' | 'he2' | 'both' | null = null
 
-  const lay = (): MoLayout => layout(diagram('1s'), { width: window.innerWidth, height: window.innerHeight, step: 'G3' })
+  // fix24: on a desktop the diagram takes the board's own box, as the lessons' does, less the pair above it and the tray
+  // under it (the same through the screen's parts); a phone keeps its fixed layout
+  const lay = (): MoLayout =>
+    layout(diagram('1s'), { width: window.innerWidth, height: window.innerHeight, step: 'G3', ...(env.phone() || !host ? {} : { floor: { width: host.clientWidth - 44, height: Math.max(230, host.clientHeight - DESK_AROUND) } }) })
   const atoms = (s: State): MoAtom => (s.screen === 'F2-L' || s.screen === 'F2-5' || (s.screen === 'F2-I' && a.setupOf(s) === 'he2') ? 'He' : 'H')
 
   /** Where σ1s and σ*1s sit now on F2-1: placed right, or still waiting. */
@@ -50,7 +55,7 @@ export function createDia(env: Env): Stage {
     const el = atoms(s)
     const svg = diagramSvg(l, { axisWord: ctx.words.text('w.f2.axis') })
     const hide = [!o.show.s ? 'sigma1s' : '', !o.show.ss ? 'sigma1s-star' : ''].filter(Boolean)
-    const look = l.mode === 'desktop' ? { arrowH: 22, arrowHeadW: 11, arrowShaftW: 4 } : { arrowH: 18, arrowHeadW: 9, arrowShaftW: 3.5 }
+    const look = l.mode === 'desktop' ? l.look : { arrowH: 18, arrowHeadW: 9, arrowShaftW: 3.5 }
     const arrows = (spots: readonly [number, number], y: number, k: number, who: 'student' | 'app' | 'ao') =>
       Array.from({ length: k }, (_, i) => `<span class="mo-fe" style="left:${n((k === 1 ? (spots[0] + spots[1]) / 2 : spots[i]!) - look.arrowHeadW / 2 - 1)}px;top:${n(y - look.arrowH - 2)}px">${arrowSvg(look, i === 0 ? 'up' : 'down', who)}</span>`).join('')
     const aoE = l.aos.map((ao) => arrows(ao.lines[0]!.spots, ao.y, o.aoElectrons, 'ao')).join('')
@@ -168,7 +173,10 @@ export function createDia(env: Env): Stage {
       const arrows = l.levels.map((v) => Array.from({ length: count(v.level) }, (_, i) => `<span class="mo-fe" style="left:${n((count(v.level) === 1 ? (v.orbitals[0]!.spots[0]! + v.orbitals[0]!.spots[1]!) / 2 : v.orbitals[0]!.spots[i]!) - look.arrowHeadW / 2 - 1)}px;top:${n(v.y - look.arrowH - 2)}px">${arrowSvg(look, i === 0 ? 'up' : 'down', 'app')}</span>`).join('')).join('')
       // up to 1.5 times the board size where the half has room, never wider than the half
       const k = fitK(width, height)
-      return `<div class="mo-f26one" data-sp="${sp}"><div class="mo-f26head"><p class="mo-f26tag">${ctx.words.markup(sp === 'h2' ? 'H2' : 'He2')}: ${ctx.words.html(sp === 'h2' ? 'w.f2-6.tag.forms' : 'w.f2-6.tag.not')}</p><div class="mo-f26strip">${placedChip(sp)}${chip(sp, 'b')}${chip(sp, 'a')}</div></div><div class="mo-f26fit" style="width:${n(l.view.width * k)}px;height:${n(l.view.height * k)}px"><div class="mo-f2 mo-f2half" style="width:${l.view.width}px;height:${l.view.height}px;transform:scale(${n(k)})">${diagramSvg(l, { axisWord: ctx.words.text('w.f2.axis') })}${arrows}${l.tags.map((t) => tagHtml(sp === 'h2' ? 'H' : 'He', t.x, t.y, t.w)).join('')}</div></div></div>`
+      // a phone's names stand beside their lines, so the slot under the lowest line is empty: its last px are cut there
+      // (fix24: the counts and Check fit under the board)
+      const boxH = env.phone() ? Math.min(l.view.height, Math.max(Math.max(...l.levels.map((v) => v.y)) + 13, 120 / k)) : l.view.height
+      return `<div class="mo-f26one" data-sp="${sp}"><div class="mo-f26head"><p class="mo-f26tag">${ctx.words.markup(sp === 'h2' ? 'H2' : 'He2')}: ${ctx.words.html(sp === 'h2' ? 'w.f2-6.tag.forms' : 'w.f2-6.tag.not')}</p><div class="mo-f26strip">${placedChip(sp)}${chip(sp, 'b')}${chip(sp, 'a')}</div></div><div class="mo-f26fit" style="width:${n(l.view.width * k)}px;height:${n(boxH * k)}px"><div class="mo-f2 mo-f2half" style="width:${l.view.width}px;height:${l.view.height}px;transform:scale(${n(k)})">${diagramSvg(l, { axisWord: ctx.words.text('w.f2.axis') })}${arrows}${l.tags.map((t) => tagHtml(sp === 'h2' ? 'H' : 'He', t.x, t.y, t.w)).join('')}</div></div></div>`
     }
     const open = a.openPart(s)
     if (!env.phone()) {

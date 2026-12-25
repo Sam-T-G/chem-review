@@ -2,6 +2,30 @@
 
 Dated entries, newest first. Each says what was run, on which build, by whom, and what it did not cover. Add an entry when you verify something a reader would otherwise have to take on trust. A claim with no entry here has not been checked.
 
+## 2026-12-25 fix23 (mo): the dock on tablets, the swap's chips, practice's way back, three checks
+Browser checks on fix23's build, Chromium only: guided 271/0 at 900x700 and 1360x840 Full; free 271/0 (main 266/5: three are the new dock rows; the other two, at 390x664, came on a loaded machine and were not rerun); practice 77/0 at 1360x840, 76/0 at 390x664, 152/0 at 844x340 and 320x568, 149/0 desktop Full and Still; map 89/0 at 390x664 Full; shots 80/0 at 1360x840 Full (main 79/1, H5.swap); motion 183/0; desktop 57/0; extras 95/0; right 87/0 at 1360x840. The nudge rows fail on a build whose nudge is live at once. The dock was looked at at 900x700. Not checked: a real tablet or phone, a native build.
+
+## 2026-12-25 (lead) fix23 and fix24 in one build
+`check-mo.mjs` on a1cd392's build, Chromium only, every size and tier of each mode: found 694/0, found-w6 230/0, found-items 200/0, found-motion 76/0, extras 95/0, extras-x 262/0, terms 58/0, guided 661/0 and 136/0 at 900x700 Full, free 271/0, practice 300/0, still 167/0, desktop 57/0, right 294/0, predict 28/0, lite 90/0, phone 371/0.
+Four modes had failing rows in the full run and were run again alone:
+- map 1263/3: at 844x340 no nudge press came early in 5 tries. Alone 157/0, and main 157/0.
+- land 155/1: item 2's chip read "?" at 1571 ms at 1360x840. Alone 38/0; main fails the same row alone, 37/1.
+- motion 182/1, then 86/1: one beat a few ms over its limit, a different row each time (H5.morph, H5.pick). Then 87/0 four times out of four at 1360x840, and main five out of five.
+- shots 243/6 at the end of a server restart (connection refused). At 1360x840 again: 124/0.
+`CI=true pnpm verify` with the machine idle: exit 1, 3613 passed, 22 tests and the mo-aria hook failed. All but one are the 5 s and 10 s limits; the other is a `browser-lock` timing row, which passes alone (twice). With `--testTimeout=60000 --hookTimeout=60000` on the command line: 3659 passed. No limit raised. GitHub's own `verify` fails the same way: 10 of the last 12 pushes to main failed (`gh api .../workflows/verify.yml/runs`, read 2026-12-25). c01cad9's log has nine 5 s limits, the mo-aria hook and the same `browser-lock` row. So it can't settle this either.
+Looked at beside main: L1, L4 and L6 (two entries) at 1360x840, 900x700 and 390x664 in Still. Not checked: a real phone or tablet, a native build.
+
+## 2026-12-25: mo fix24, the foundations panel on phones and the board on desktops (builder session)
+
+On `rethink/fix24` from main c01cad9, served on 5460; main's build on 5450. Other sessions shared the four cores.
+- Sweep (scratch `fix24/sweep.mjs`, Still) of every foundations, extras and Waves entry in each pass, with the end of each film, at 390x664, 375x667, 320x568, 844x340, 1360x840 and 900x700. On main the lesson title was cut on nearly every phone screen (by 4 px, or by half where the panel had scrolled) and the question was cut on L0's boxes, F1-1, F1-P2, L6's pair, F2-6, X1 and X2 at one phone size or more. After: no cut title at any size and the question whole on every opening. On desktop every board but the two named below fits and stands in the middle.
+- Left: at 320x568 a coach card on L0's boxes with its Check does not fit under the question, so the panel shows the card. At 900x700 F2-6 scrolls 12 px and the Waves tab 139 px, the same on main. H4's caption is 3.5 px over the frame's line at 375x667 and 12 px at 320x568, the same on main.
+- New `found` rows, run on main's build at 390x664 and 1360x840 Full: 14 of the 19 fail. The five that pass there are F1-1's opening and the last button of L0's boxes, F1-1, F1-4 and L6's pair.
+- `check-mo.mjs`, passed/failed: `found` 554/0 (1360x840 and 390x664, Full and Still) and 280/0 (844x340 and 320x568, Full), `found-items` 200/0, `found-w6` 230/0, `found-motion` 76/0, `extras` 95/0, `extras-x` 262/0, `predict` 28/0, `right` 294/0, `land` 155/1. The one, "item 2: no G5.1 right line and the Unpaired chip at '?' before 1500 ms, 2 from 1550" at 1360x840, fails on main's build too, on a read 3 to 22 ms past the 1550 ms line.
+- `CI=true pnpm verify`: never exited 0 here: four runs, 7 to 19 failed, each the 5 s limit (or the 10 s hook limit) but one `browser-lock` timing row in the first two runs. With `--maxWorkers 2 --testTimeout 120000 --hookTimeout 60000`: 3653 passed, 2 failed, both timing rows in `browser-lock`, which passes 70/0 on its own. `mo-play`, `mo-engine`, `mo-deck` and `mo-shot-leak` fail the same five rows on main c01cad9 run right before (195 passed, 5 failed on both). Types, lint, `check:repo` and the web export pass on their own.
+- Looked at: every entry at 390x664 and 1360x840 beside main (scratch `fix24/sheet-phone.png` and `sheet-desktop.png` show twelve of each).
+- Not covered: a real phone, a native build, `right`, `guided` or `shots` at sizes those modes do not run by default.
+
 ## 2026-12-24: fix22, a phone rail's track starts at its first stop's middle
 
 On `rethink/fix22` from main a97514a, served on 5443; the build before it on 5441, main 7b406b9 on 5410.

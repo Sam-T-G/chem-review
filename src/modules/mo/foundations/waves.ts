@@ -128,7 +128,7 @@ export function createWaves(env: Env): Stage {
     const [x1, x2] = nucleiX()
     const D = discD()
     const viewH = tight ? TIGHT.viewH : env.phone() ? 170 : 220
-    const profH = tight ? TIGHT.profH : env.phone() ? 96 : 140
+    const profH = tight ? TIGHT.profH : env.phone() ? (window.innerHeight < 700 ? 84 : 96) : 140
     const profile = o.profile && (!tight || window.innerHeight >= TIGHT.profFrom)
     const sign = (v: 1 | -1) => (v === 1 ? '+' : '-')
     // each atom in two layers: the disc (its fill and sign) under the density, the face above it (design r2)
@@ -303,7 +303,7 @@ export function createWaves(env: Env): Stage {
     const sc = s.screen
     tight = sc === 'waves' && env.phone()
     side = tight && window.innerHeight < 500
-    rowH = tight ? (side ? TIGHT.rowSide : window.innerHeight < 600 ? TIGHT.rowShort : TIGHT.row) : env.phone() ? (window.innerHeight < 600 ? 72 : 88) : 120
+    rowH = tight ? (side ? TIGHT.rowSide : window.innerHeight < 600 ? TIGHT.rowShort : TIGHT.row) : env.phone() ? (window.innerHeight < 600 ? 72 : window.innerHeight < 700 ? 76 : 88) : 120
     const part = a.openPart(s)
     const settled = (p: string) => !!s.answers[a.askKey({ screen: sc!, part: p })]
     let html = ''
@@ -398,11 +398,11 @@ export function createWaves(env: Env): Stage {
       const fx = ctx.fx.getBoundingClientRect()
       sorting.ghost.hidden = false
       const ride = e.pointerType === 'touch' ? motion.px.ride : 0
-      sorting.ghost.style.transform = `translate(${e.clientX - fx.left - 40}px, ${e.clientY - fx.top - 20 - ride}px)`
+      sorting.ghost.style.transform = `translate(${e.clientX - fx.left - 40}px, ${e.clientY - fx.top - 20 - ride}px) scale(${env.scale()})`
       return
     }
     if (!dragging || e.pointerId !== dragging.id || !host) return
-    const dx = e.clientX - dragging.x0
+    const dx = (e.clientX - dragging.x0) / env.scale()
     if (dragging.kind === 'wave') {
       offset = dragging.start + dx
       const b = host.querySelector<HTMLElement>('.mo-fwave-b')
@@ -916,7 +916,7 @@ export function createWaves(env: Env): Stage {
       const o = pick && pick.version !== 'end' ? (sumRow ?? host?.querySelector('.mo-ftick, .mo-fdens')?.getBoundingClientRect()) : null
       const fxr = o ? ctx.fx.getBoundingClientRect() : null
       // H2: the tick's or density's center; H1: the sum's highest peak (a quarter wave in, 2A above the line)
-      origin = o && fxr ? (sumRow ? { x: o.left + lambda() / 4 - fxr.left, y: o.top + rowH / 2 - 2 * amp() - fxr.top } : { x: o.left + o.width / 2 - fxr.left, y: o.top + o.height / 2 - fxr.top }) : null
+      origin = o && fxr ? (sumRow ? { x: o.left + (lambda() / 4) * env.scale() - fxr.left, y: o.top + (rowH / 2 - 2 * amp()) * env.scale() - fxr.top } : { x: o.left + o.width / 2 - fxr.left, y: o.top + o.height / 2 - fxr.top }) : null
       let shownAt = false
       filming = true
       dirty = false

@@ -6,7 +6,16 @@ import { ICON } from '../../../kit/html'
 import type { PartCtx } from '../plug'
 import { orbMarkup } from './glyphs'
 
-export type DockLook = { phone: boolean; narrow: boolean }
+/** `tight` (desktop layout only): 0 every button in words, 1 the switch, Undo and Clear as icons, 2 all of them. */
+export type DockLook = { phone: boolean; narrow: boolean; tight?: 0 | 1 | 2 }
+
+/** How tight the desktop row is for a dock `width` px wide, with or without the what-if switch. The row's own widths:
+ *  the bank 214, + and − electron 109 and 110, the switch 170, Undo 74, Clear 76, an icon 44, 10 between. */
+export function dockTight(width: number, swap: boolean): 0 | 1 | 2 {
+  if (width <= 0) return 0
+  if (width >= (swap ? 802 : 622)) return 0
+  return width >= (swap ? 616 : 562) ? 1 : 2
+}
 export type DockState = {
   /** Sockets: every electron the student places on this step (the bank plus the student's electrons on the board). */
   sockets: number
@@ -33,17 +42,18 @@ export function dockHtml(ctx: PartCtx, d: DockState, look: DockLook): string {
   // M-GUIDED (DEMO-FIX review B1): Undo is the cue's target after a wrong G3c move, so it carries data-cue="undo"
   const btn = (act: string, label: string, icon: string | null, on: boolean) =>
     `<button type="button" data-key="dock:${act}" class="mb-btn mb-btn-soft mo-dock-btn${icon ? ' is-icon' : ''}" data-act="${act}"${act === 'undo' ? ' data-cue="undo"' : ''}${on ? '' : ' disabled'}${icon ? ` aria-label="${label}"` : ''}>${icon ?? label}</button>`
-  const remove = look.narrow || (look.phone && d.swap !== null && d.swap !== undefined) ? btn('remove', w.html('w.board.remove'), '<b aria-hidden="true">−</b>', d.canRemove) : btn('remove', w.html('w.board.remove'), null, d.canRemove)
+  const tight = look.phone ? 0 : (look.tight ?? 0)
+  const remove = tight === 2 || look.narrow || (look.phone && d.swap !== null && d.swap !== undefined) ? btn('remove', w.html('w.board.remove'), '<b aria-hidden="true">−</b>', d.canRemove) : btn('remove', w.html('w.board.remove'), null, d.canRemove)
   const tools = look.phone
     ? `${remove}${btn('undo', w.html('w.board.undo'), ICON.undo, d.canUndo)}${btn('clear', w.html('w.board.clear'), ICON.clear, d.canClear)}`
-    : `${btn('add', w.html('w.board.add'), null, d.bank > 0)}${remove}<span class="mo-dock-gap"></span>${btn('undo', w.html('w.board.undo'), null, d.canUndo)}${btn('clear', w.html('w.board.clear'), null, d.canClear)}`
+    : `${btn('add', w.html('w.board.add'), tight === 2 ? '<b aria-hidden="true">+</b>' : null, d.bank > 0)}${remove}<span class="mo-dock-gap"></span>${btn('undo', w.html('w.board.undo'), tight ? ICON.undo : null, d.canUndo)}${btn('clear', w.html('w.board.clear'), tight ? ICON.clear : null, d.canClear)}`
   // on a phone the seam row has room for four 44 px buttons beside the bank, so the switch is an icon with its words as its name
   // at 320 wide (overflow only, board-and-sim.md §13.1) the row holds the bank and three buttons; there the switch
   // waits for free build's panel control row (W5), where §13.1 rule 1 puts the Fill switch on a phone
   const swap =
     d.swap === null || d.swap === undefined || look.narrow
       ? ''
-      : look.phone
+      : look.phone || tight
         ? `<button type="button" data-key="dock:whatif" class="mb-btn mb-btn-soft mo-dock-btn mo-whatif is-icon" data-act="whatif" aria-pressed="${d.swap}" aria-label="${w.html('w.free.swap')}">${ICON.swap}</button>`
         : `<button type="button" data-key="dock:whatif" class="mb-btn mb-btn-soft mo-dock-btn mo-whatif" data-act="whatif" aria-pressed="${d.swap}">${orbMarkup(w.markup, w.text('w.free.swap'), 800)}</button>`
   return `${bank}<span class="mo-dock-tools">${swap}${tools}</span>`

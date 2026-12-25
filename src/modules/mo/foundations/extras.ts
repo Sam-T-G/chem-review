@@ -469,7 +469,7 @@ export function createExtras(env: Env): Stage {
     if (!drag.moved && Math.hypot(dx, dy) < (e.pointerType === 'touch' ? motion.px.dragTouch : motion.px.dragMouse)) return
     drag.moved = true
     drag.el.classList.add('is-carried')
-    drag.el.style.translate = `${n(dx)}px ${n(dy)}px`
+    drag.el.style.translate = `${n(dx / env.scale())}px ${n(dy / env.scale())}px`
     for (const sl of host?.querySelectorAll<HTMLElement>('[data-xslot]') ?? []) {
       const r = sl.getBoundingClientRect()
       sl.toggleAttribute('data-over', e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)

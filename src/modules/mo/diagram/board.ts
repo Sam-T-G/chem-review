@@ -9,7 +9,7 @@ import { motion } from '../../../theme/tokens'
 import type { State } from '../actions'
 import type { Box, DiagramReport, PartCtx } from '../plug'
 import { ms } from '../timing'
-import { dockHtml } from './dock'
+import { dockHtml, dockTight } from './dock'
 import { ARROW_DEFS, orbMarkup, springFrames } from './glyphs'
 import { foldTransform, layout, modeOf, type Frame, type MoLayout, type OrbitalBox } from './layout'
 import { createLayer, type Layer } from './layer'
@@ -365,6 +365,7 @@ export function createBoard(ctx: PartCtx): BoardApi {
     const tag = q !== 0 && student === 0 && view.step !== 'free' ? words.text(q < 0 ? 'w.board.charge-minus' : 'w.board.charge-plus', { q: `${Math.abs(q)}${q < 0 ? '−' : '+'}`, k: Math.abs(q) }) : null
     const count = s.board.bank > 0 ? words.text('w.board.bank', { n: s.board.bank }) : words.text('w.board.bank-done')
     const phone = geo.l.mode !== 'desktop'
+    const swap = view.step === 'free' && view.order !== '1s' && S().solved.includes('L9') ? whatIf : null
     ctx.painter.paint(
       'dock',
       dockHtml(
@@ -380,11 +381,12 @@ export function createBoard(ctx: PartCtx): BoardApi {
           // the what-if switch: in the dock on desktop and on a phone wide enough; at 320 wide and held sideways it goes
           // to free build's panel row (W5, lead r3). M-FREE (lead fix round 1, ruling 2; DECISIONS Q52): only once L9
           // is finished
-          swap: view.step === 'free' && view.order !== '1s' && S().solved.includes('L9') ? whatIf : null,
+          swap,
           // M-GUIDED (DEMO-FIX 3): the bank stays the glow target through the fill, not only until the first try
           cue: bankCue(S(), actions),
         },
-        { phone, narrow: swapInPanel() },
+        // (mo.css: the desktop dock stands 16 px in from the board's sides)
+        { phone, narrow: swapInPanel(), tight: phone ? 0 : dockTight((dock.parentElement?.clientWidth ?? 0) - 32, swap !== null) },
       ),
     )
     dock.dataset.layout = phone ? 'seam' : 'desk'

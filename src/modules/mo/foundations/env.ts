@@ -42,6 +42,9 @@ export type Env = {
   answer: (ask: Ask, value: Answer) => void
   tier: () => Tier
   phone: () => boolean
+  /** How much larger the screen's element is drawn (a desktop, part.ts fitDesk; 1 on a phone): a distance on the page is
+   *  this many times the stage's own px. */
+  scale: () => number
   ui: Ui
   /** Paint the panel again (a reveal line or a card landed). */
   repaint: () => void

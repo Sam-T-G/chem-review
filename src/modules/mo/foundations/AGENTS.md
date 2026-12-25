@@ -37,6 +37,8 @@ L4's worked H2, and the H1 to H4 shots (plan A-ladder/foundations.md §4, ladder
   equal. A new place needs a row there.
 - FD4 Every card a screen can show is swept against its open answer (`tests/mo-words.test.ts`, M-FOUND section).
 - FD5 Hand demos never end on a right target; the order comes from each stage's `cue()` (DS §4.12).
+- FD6 A desktop's stage is drawn `--mo-fk` times larger (`part.ts` `DESK`), so a pointer's distance or a measured box divides by
+  `env.scale()` before it goes into the stage's own px. A phone opens a screen with its question whole and its title whole or out of view (`openAt`).
 
 ## Check your work
 - `pnpm exec vitest run mo-flow mo-words mo-imports mo-motion mo-color`; browser:

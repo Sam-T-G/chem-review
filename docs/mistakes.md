@@ -522,3 +522,17 @@ What went wrong, what it cost, and the rule or check that catches it next time. 
 - What happened: fix21 gave each foundations screen a 10 px frame inside its own box, where main had free edge. On a phone the ready check's 2p boxes ran 4 px into it, and on the other foundations screens pieces stood 0 to 3 px from it. The lead saw it on the first screen; the builder's contact sheets showed it and the builder did not name it.
 - Cost: a second round on fix21.
 - Prevention: `check-mo.mjs found` reads the ready check's boxes, atom and tray against the frame's inner edge (4 px or more). The padding that keeps the other screens clear is one rule in `mo.css` (`--mo-frame-in`).
+
+## M-0079 A phone's panel opened scrolled past its own question
+
+- Date: 2026-12-25. Team: mo (fix24). Seen on phones at 390x664 in L0, L1 and L4.
+- What happened: on opening, `part.ts` scrolled the panel just far enough for the last button to fit. Nothing asked what that scroll hid, so it cut the lesson title in half and on L0's boxes the question's first line. The checks read the button only. The panel's place was also read before the module's other parts had taken theirs, so F2-6 after a guided step kept a board 85 px too tall.
+- Cost: the fault was on the live screens until Sam's "fix problems". This entry was written after the fix, not before it as R11 asks.
+- Prevention: `check-mo.mjs found` reads the question, the title and the last button on five openings and one rest. A scroll that brings one thing into view is checked for what it pushes out, and a layout is read again in the next frame.
+
+## M-0080 A failed verify left the old build in dist, and the lead ran the browser checks on it
+
+- Date: 2026-12-25. Team: mo (lead). Found by the first `found` rows of that run: the numbers were main's, not fix24's.
+- What happened: after merging fix24 into fix23, one command ran `pnpm verify`, copied `dist/` and started every browser check. Verify stopped at the unit tests' time limits, before its export, so `dist/` was still fix23's build from before the merge. The server also stopped partway, so ten modes read nothing.
+- Cost: about an hour of runs that say nothing about the merged build.
+- Prevention: a run that serves `dist/` empties it first and stops when the build is not there, and the served files are searched for something only the new change holds before any check starts.

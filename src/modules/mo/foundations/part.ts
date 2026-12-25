@@ -24,6 +24,30 @@ import { createWaves } from './waves'
 
 /** The phone budget of a foundations screen (DS §6.1: the 54 px top bar; a panel of at least 200 px; foundations.md K0). */
 const FIT = { topBar: 54, panelMin: 200, boardMin: 220 }
+/** fix24: the pieces of a desktop's screen as drawn at size 1, [least width, height] over all its parts, and the most
+ *  they grow. The screen's element is drawn that much larger, so the pieces fill the board and stay in its middle
+ *  (`fitDesk`, mo.css fix24). A screen that is not here fits its own drawing to the board (the diagrams, L7, L10, X1), or
+ *  fills it already (the ready check's boxes, the Waves tab). */
+const DESK: Record<string, { w: number; h: number; max?: number }> = {
+  'F0-3': { w: 588, h: 260 },
+  'F0-3i': { w: 560, h: 300 },
+  'F0-4': { w: 120, h: 130, max: 2 },
+  'F1-1': { w: 520, h: 380 },
+  'F1-2': { w: 520, h: 380 },
+  'F1-3': { w: 540, h: 480 },
+  'F1-4': { w: 540, h: 400 },
+  'F1-5': { w: 540, h: 400 },
+  'F1-6': { w: 400, h: 440 },
+  'F1-I': { w: 540, h: 260 },
+  'F1-P1': { w: 497, h: 352 },
+  'F1-P2': { w: 497, h: 352 },
+  'F1-P3': { w: 497, h: 352 },
+  'L6-pair': { w: 497, h: 352 },
+  'L6-count-atom': { w: 160, h: 160, max: 2.4 },
+  'L6-count-six': { w: 304, h: 140, max: 2.4 },
+  'X2-ozone': { w: 460, h: 640 },
+}
+const DESK_MAX = 1.6
 /** F2-5's pick, judged at L3's H3.apart. */
 const F25 = 'screen:F2-5:1'
 
@@ -62,6 +86,7 @@ function createFound(ctx: PartCtx): Found {
     answer: (ask, value) => void commit(ask, value),
     tier,
     phone,
+    scale: () => deskK,
     ui,
     repaint: () => paint(false),
     // a wait ends early when the module leaves; every caller checks `ctx.signal.aborted` after it (code review 6)
@@ -88,6 +113,17 @@ function createFound(ctx: PartCtx): Found {
   /** fix9: the entry the panel was last painted for (a new item on the same screen keeps the screen, not its scroll). */
   let paintedEntry: string | null = null
 
+  /** fix24: on a desktop the screen's element is drawn `deskK` times larger (mo.css): set before the stage reads its size,
+   *  the same through the screen's parts, so nothing moves when a part ends. 1 on a phone. */
+  let deskK = 1
+  function fitDesk(screen: string | null) {
+    const d = screen && !phone() ? DESK[screen] : undefined
+    const w = screenHost.clientWidth - 32
+    const h = screenHost.clientHeight - 36
+    deskK = d && w > 0 && h > 0 ? Math.floor(Math.max(1, Math.min(d.max ?? DESK_MAX, w / d.w, h / d.h)) * 100) / 100 : 1
+    host.style.setProperty('--mo-fk', String(deskK))
+  }
+
   /** On a phone the screen takes the height its stage needs (within the board's budget), so the panel gets the rest and
    *  a card and Next stay in view (foundations.md K0, §4.5 phone budgets; DS §6.1 rules 2, 3, 5; design r1). Read only
    *  when no film runs (no layout during a shot). */
@@ -107,8 +143,8 @@ function createFound(ctx: PartCtx): Found {
     if (turn && turned && turned !== 'none') turn.style.transform = 'none'
     const top = stage.getBoundingClientRect().top
     // every element counts, absolutely placed ones too ("See it in 3D" hangs under the p pair), so nothing of the stage
-    // spills over the panel (PM check: F1-P3 c's chip covered a pill)
-    const bottom = Math.max(top, ...[...stage.querySelectorAll<HTMLElement>('*')].map((c) => c.getBoundingClientRect().bottom))
+    // spills over the panel (PM check: F1-P3 c's chip covered a pill); what F2-6's own box clips does not count
+    const bottom = Math.max(top, ...[...stage.querySelectorAll<HTMLElement>(':not(.mo-f26fit *)')].map((c) => c.getBoundingClientRect().bottom))
     if (turn && turned && turned !== 'none') turn.style.transform = turned
     // the pieces stand a little lower inside the board's frame (mo.css --mo-frame-in); the panel does not move for it
     const inset = Number(getComputedStyle(stage).getPropertyValue('--mo-frame-in')) || 0
@@ -135,31 +171,26 @@ function createFound(ctx: PartCtx): Found {
     // opened at the most the panel could scroll (5 px, carried from the map's 145, or from the item before's Next at 74,
     // where Next opens the next item on the same screen with no swap) and cut the lesson title's first line at the
     // panel's top. The scrolls below (a card, Next, a control) still run after this
-    const newEntry = s.entry !== paintedEntry
-    paintedEntry = s.entry
-    // Where the screen's first control (L10's two choices) and its glow ring (10.5 px past it) would sit under the fold,
-    // the panel scrolls only as far as brings them in, as main's carried scroll did by chance: at 390x664 L10 F2's and
-    // O2's choices ended at 669 and 675 at the top in a 664 px window, and the found row "the question and both choices
-    // are in view without a scroll" holds; held sideways they end at 330 at the top and the panel stays there
-    if ((swap || newEntry) && phone()) {
-      const sc = ctx.regions.panel.querySelector<HTMLElement>('.mo-scroll')
-      if (sc) {
-        sc.scrollTop = 0
-        const g = sc.querySelector<HTMLElement>('.mo-fchoices, .mo-fcount, .mo-fcounts, .mo-fcheckbtn')
-        // the ring goes round a button (a group's last one), not round the group's lip under it
-        const c = g ? ([...g.querySelectorAll<HTMLElement>('button')].pop() ?? g) : null
-        if (c) {
-          // layout boxes, not drawn ones: in Full and Lite the new pieces are still inflating in (a scale) here
-          let top = 0
-          for (let e: HTMLElement | null = c; e && e !== sc; ) {
-            const p = e.offsetParent as HTMLElement | null
-            top += e.offsetTop - (p && p !== sc && !sc.contains(p) ? sc.offsetTop + sc.clientTop : 0)
-            e = p && sc.contains(p) ? p : null
-          }
-          const need = Math.min(top + c.offsetHeight + 10.5 - sc.clientHeight, top)
-          if (need > 0.5) sc.scrollTop = Math.ceil(need)
-        }
-      }
+    // (fix24: an entry's next pass, worked to faded, is an opening too)
+    const opened = `${s.entry} ${a.phaseOfState(s)}`
+    const newEntry = opened !== paintedEntry
+    paintedEntry = opened
+    const fresh = (swap || newEntry) && phone()
+    // Where the screen's first control (L10's two choices, a Check) and its glow ring (10.5 px past it) would sit under the
+    // fold, the panel scrolls as far as brings them in, but only past the whole title and never past the question
+    // (fix24: scrolled just far enough, it cut the title in half, and at L0's boxes the question's first line). Where
+    // that is not enough it stays at its top
+    if (fresh) {
+      openAt()
+      // the module's other parts (the head, the ledger, the tray) take their places for the new screen after this one, so
+      // the board's height and the panel's place are read once more before the frame is drawn (F2-6 after a guided step
+      // kept a board 85 px too tall, over the question)
+      const at = ui.openedAt
+      requestAnimationFrame(() => {
+        if (gone() || ui.openedAt !== at || ui.busy || ctx.shots.running() || !env.get().screen) return
+        fitPhone()
+        if (!userScrolled) openAt()
+      })
     }
     // M-RIGHT: the verdict shows: the right answer's moment starts now, while its film (if any) plays on
     if (momentFor && !momentFor.run && ui.shown.has(momentFor.key) && ctx.regions.panel.querySelector('[data-right]')) momentFor.run = moment(momentFor.key)
@@ -187,6 +218,8 @@ function createFound(ctx: PartCtx): Found {
       // (only that paint: after a plain Next the panel scrolls as before, so a control a student is about to press does
       // not move under them a beat later; M-0049 round, found's F1-6 sort chips at 320x568)
       const ctl = !afterRight || nxt || last?.classList.contains('mo-fcard') ? null : [...ctx.regions.panel.querySelectorAll<HTMLElement>('.mo-fchoices, .mo-fcount, .mo-fcounts, .mo-fcheckbtn, .mo-fpaneltray')].pop()
+      // fix24: where the next part is done on the board (F1-P1's flip), its question comes in under the line
+      const ask = afterRight && !nxt && !ctl ? ([...ctx.regions.panel.querySelectorAll<HTMLElement>('.mo-fprompt')].pop() ?? null) : null
       afterRight = false
       // D-0050: the why-line of the answer just given is what stays in view, also when a reveal line follows it (F1-5);
       // on a phone Next sticks to the panel's bottom (mo.css), and a control under the fold gets the cue below
@@ -199,7 +232,7 @@ function createFound(ctx: PartCtx): Found {
           const top = sc.getBoundingClientRect().top
           // Next: pinned to the panel's bottom on a phone when the two don't fit (D-0050 part 1)
           if (nxt) return pinFoot(ctx.regions.panel, sc, keep, nxt, top)
-          fitIn(sc, keep, ctl ?? null, top)
+          fitIn(sc, keep, ctl ?? ask, top)
           // the control the glow is on (the next count's stepper, a pick, Check), when it is under the fold (part 2)
           const lead = spec()?.glow.find((e): e is HTMLElement => e instanceof HTMLElement && sc.contains(e)) ?? ctl
           // (a turn of the phone places it again at the new size: R-R3 C6)
@@ -214,14 +247,18 @@ function createFound(ctx: PartCtx): Found {
         nxt?.scrollIntoView({ block: 'end' })
         ctl?.scrollIntoView({ block: 'end' })
       }
-      settle()
+      const place = () => {
+        settle()
+        titleWhole(ctx.regions.panel.querySelector<HTMLElement>('.mo-scroll'), keep ?? last ?? null, nxt ?? ctl ?? ask)
+      }
+      place()
       // DEMO-ITEMS: pieces still inflating in grow the panel after this scroll and pushed Next 16 px under a phone's
       // bottom edge (check-mo found-items, Full at 390x664): scroll once more when they have finished
       // (W6 N3 di: only if the student has not scrolled the panel since, so a long film never pulls them back down)
       const growing = ctx.regions.panel.getAnimations({ subtree: true }).filter((x) => Number.isFinite(x.effect?.getComputedTiming().endTime ?? Infinity))
       const sc0 = last ?? nxt ? scrollerOf((last ?? nxt)!) : null
       const top0 = sc0?.scrollTop ?? 0
-      if (growing.length) void Promise.allSettled(growing.map((x) => x.finished)).then(() => !gone() && !ctx.shots.running() && (!sc0 || Math.abs(sc0.scrollTop - top0) < 2) && settle())
+      if (growing.length) void Promise.allSettled(growing.map((x) => x.finished)).then(() => !gone() && !ctx.shots.running() && (!sc0 || Math.abs(sc0.scrollTop - top0) < 2) && place())
     }
     // W6 FD1: a Check or Next cut at the panel's foot (its top in view, its bottom past the scroller's edge) scrolls in
     // whole, its scroll margin keeping the lip clear (F2-6's Check sat 1 px under the edge at 390x664); one only partly in
@@ -235,10 +272,70 @@ function createFound(ctx: PartCtx): Found {
         watchScroll(sc)
         const r = foot.getBoundingClientRect()
         const q = sc.getBoundingClientRect()
-        if (r.bottom > q.bottom + 0.5 && (r.top < q.bottom - 8 || !userScrolled)) foot.scrollIntoView({ block: 'nearest' })
+        if (r.bottom > q.bottom + 0.5 && (r.top < q.bottom - 8 || !userScrolled) && !reach(sc, foot) && !fresh) foot.scrollIntoView({ block: 'nearest' })
       }
     }
     ctx.cue.wake()
+  }
+  /** A phone's new screen: the panel at its top, or where `reach` puts its button (or its first control). */
+  function openAt() {
+    const sc = ctx.regions.panel.querySelector<HTMLElement>('.mo-scroll')
+    if (!sc) return
+    sc.scrollTop = 0
+    const g = sc.querySelector<HTMLElement>('.mo-fchoices, .mo-fcount, .mo-fcounts, .mo-fcheckbtn')
+    // the ring goes round a button (a group's last one), not round the group's lip under it
+    const c = g ? ([...g.querySelectorAll<HTMLElement>('button')].pop() ?? g) : null
+    const foot = [...sc.querySelectorAll<HTMLElement>('[data-fact="next"], [data-fact="check"]')].pop() ?? null
+    if (!(foot && reach(sc, foot)) && c) reach(sc, c)
+  }
+  /** The top of `e` in the panel's content: layout boxes, not drawn ones, as in Full and Lite new pieces are still
+   *  inflating in (a scale). */
+  function topIn(sc: HTMLElement, el: HTMLElement): number {
+    let top = 0
+    for (let e: HTMLElement | null = el; e && e !== sc; ) {
+      const p = e.offsetParent as HTMLElement | null
+      top += e.offsetTop - (p && p !== sc && !sc.contains(p) ? sc.offsetTop + sc.clientTop : 0)
+      e = p && sc.contains(p) ? p : null
+    }
+    return top
+  }
+  /** The bottom of a phone's lesson title in the panel's content, 0 where there is none. */
+  function titleEnd(sc: HTMLElement): number {
+    const t = sc.querySelector<HTMLElement>('.mo-fhead-row')
+    return t && phone() ? topIn(sc, t) + t.offsetHeight : 0
+  }
+  /** Scrolls `sc` to `y`, with room at its end when the content is too short for it (right.ts keeps the same room). */
+  function scrollFar(sc: HTMLElement, y: number) {
+    const panel = ctx.regions.panel
+    const had = parseFloat(panel.style.getPropertyValue('--mo-cue-room') || '0')
+    const short = y - (sc.scrollHeight - sc.clientHeight)
+    if (short > 0) {
+      panel.style.setProperty('--mo-cue-room', `${Math.ceil(had + short)}px`)
+      panel.dataset.moRoom = '1'
+    }
+    sc.scrollTop = Math.ceil(y)
+  }
+  /** fix24: brings `el` and its 10.5 px glow ring in at the panel's foot with the title whole or fully out and the open
+   *  question whole. False, and no scroll, when the panel has no such place. */
+  function reach(sc: HTMLElement, el: HTMLElement): boolean {
+    const need = topIn(sc, el) + el.offsetHeight + 10.5 - sc.clientHeight
+    if (need <= 0.5) return true
+    const q = [...sc.querySelectorAll<HTMLElement>('.mo-fprompt')].pop()
+    const y = Math.max(need, titleEnd(sc))
+    if (y > (q ? topIn(sc, q) : topIn(sc, el))) return false
+    scrollFar(sc, y)
+    return true
+  }
+  /** fix24: a panel the app has scrolled never rests with the lesson's title cut: back to its top where `keep` and `foot`
+   *  show there too, else on until the title is out. */
+  function titleWhole(sc: HTMLElement | null, keep: HTMLElement | null, foot: HTMLElement | null) {
+    if (!sc?.isConnected || !phone()) return
+    const end = titleEnd(sc)
+    if (sc.scrollTop < 0.5 || sc.scrollTop >= end - 0.5) return
+    const pinned = ctx.regions.panel.dataset.moPin !== undefined && foot ? foot.offsetHeight + 20 : 0
+    const fits = (e: HTMLElement | null, over: number) => !e || topIn(sc, e) + e.offsetHeight + over <= sc.clientHeight
+    if (fits(keep, 8 + pinned) && (pinned || fits(foot, 10.5))) sc.scrollTop = 0
+    else scrollFar(sc, end)
   }
   let lastSeen = 0
   /** W6 FD1: the student has scrolled the panel by hand on this screen (wheel, touch or keys), so a hidden foot stays put. */
@@ -279,6 +376,7 @@ function createFound(ctx: PartCtx): Found {
     mountHost(!!s.screen)
     if (!s.screen) return
     stage = stages.find((x) => x.screens.includes(s.screen!)) ?? null
+    fitDesk(s.screen)
     stage?.build(host, s)
     // measured at the content's natural height, before it fills the region again
     ctx.root.style.removeProperty('--mo-fscreen-h')
@@ -328,7 +426,11 @@ function createFound(ctx: PartCtx): Found {
         const line = ctx.regions.panel.querySelector<HTMLElement>(`[data-right][data-k="why-${CSS.escape(key)}-${CSS.escape(label)}"]`) ?? [...ctx.regions.panel.querySelectorAll<HTMLElement>('[data-right]')].pop() ?? null
         // the line comes into the panel's view with the labels still to place under it (a phone's tray is in the panel)
         const sc = line ? scrollerOf(line) : null
-        if (line && sc) requestAnimationFrame(() => fitIn(sc, line, ctx.regions.panel.querySelector<HTMLElement>('.mo-fpaneltray'), sc.getBoundingClientRect().top))
+        if (line && sc) requestAnimationFrame(() => {
+          const tray = ctx.regions.panel.querySelector<HTMLElement>('.mo-fpaneltray')
+          fitIn(sc, line, tray, sc.getBoundingClientRect().top)
+          titleWhole(sc, line, tray)
+        })
         const zone = rec.answer?.kind === 'labels' ? rec.answer.map[label] : undefined
         void rightMoment(ctx, { anchor: firstShown(host.querySelector(`[data-zone="${zone}"]`), lastPressed(ctx), line?.querySelector('svg'), line), line, hold: false })
         return
@@ -403,7 +505,10 @@ function createFound(ctx: PartCtx): Found {
     // the control pressed when it is still drawn, else the newest right pill (a pick's button leaves for its pill)
     const anchor = firstShown(stage?.rightAnchor?.(key, env.get()), p && (panel.contains(p) || host.contains(p)) ? p : null, [...panel.querySelectorAll('.mo-fpill.is-right')].pop(), line?.querySelector('svg'), line)
     const sc = line ? scrollerOf(line) : null
-    if (line && sc) fitIn(sc, line, null, sc.getBoundingClientRect().top)
+    if (line && sc) {
+      fitIn(sc, line, null, sc.getBoundingClientRect().top)
+      titleWhole(sc, line, null)
+    }
     // the read pause counts the reveal lines drawn right under the why-line too (X2's two-line answers; review code r2)
     const more: string[] = []
     for (let e = line?.nextElementSibling; e instanceof HTMLElement && e.matches('.mo-freveal:not([data-right])'); e = e.nextElementSibling) more.push(e.textContent ?? '')
@@ -584,6 +689,14 @@ function createFound(ctx: PartCtx): Found {
   screenHost.addEventListener('scroll', () => {
     if (screenHost.scrollLeft !== 0) screenHost.scrollLeft = 0
   }, { signal: ctx.signal, passive: true })
+  // fix24: a desktop window of another size: the pieces take the new board
+  window.addEventListener('resize', () => {
+    const s = env.get()
+    const k = deskK
+    if (!s.screen || ui.busy || ctx.shots.running()) return
+    fitDesk(s.screen)
+    if (deskK !== k) stage?.sync(s, s)
+  }, { signal: ctx.signal })
   ctx.regions.panel.addEventListener('click', onPanelClick, { signal: ctx.signal })
   document.addEventListener('keydown', onKey, { signal: ctx.signal })
   // the module can open on the Waves tab

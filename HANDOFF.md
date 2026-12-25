@@ -2,6 +2,19 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-25 (mo) fix23: the dock on tablets, the swap chip, the way back to practice, and three checks
+- Deployed first, on Sam's "Yes and fix problems": main c01cad9 (gh-pages 40cddf2). The live index links the built files, all ten load, `mo-842be864499dbcd32fa3cd22cffa555f.css` holds `mo-art-board`, and the live lesson map was looked at at 1360x840 and 390x664.
+- Changed: a narrow desktop dock (`diagram/dock.ts` `dockTight`) draws its buttons as icons, keeping their names, where the words don't fit. At 900x700 Clear ran 30 px past the dock and in free build the bank stood off the screen; at 1024x768 free build ran 58 px over. Free build's chips change at the swap's payoff, C (`free/part.ts`), not at the press. "‹ Practice" on a sheet was white on white, before the redesign too; it is grape on its pill now.
+- Checks: the magnet rows of `guided` read the board or the head by the page's own 881 px rule, not by touch (900x700 has the desktop's layout). The nudge row and practice's why-line row are read on every frame, since one read came too late on a loaded machine; both still ask for what they asked. New: `free` holds the dock at 900x700 and 1024x768, and `tests/mo-dock.test.ts`.
+- Checked: `docs/verified.md`, the fix23 entry.
+- For Sam: on a phone, practice part 1's why-line can be read for about 0.4 s before part 2 takes its place. The two need 401 px together and the panel has 202 (390x664) to 362 (390x844). Keeping the line, a longer pause, or a smaller board each change something he or the design settled.
+## 2026-12-25 (mo) fix24: a phone's question opens whole, and a desktop's board is filled
+- Changed (`rethink/fix24`, on Sam's "Yes and fix problems"): on phones a foundations screen opens with its question whole and its lesson title whole or out of view, with tighter gaps in the panel and slightly shorter boards (`foundations/part.ts` `openAt`, `reach`, `titleWhole`; `mo.css` section fix24). On desktops the stage is centered and drawn up to 1.6 times larger (`DESK` in `part.ts`), and the 1s diagrams use the board's own box (`dia.ts`). No words changed. M-0079.
+- Checks: new `found` rows for both in `scripts/check-mo.mjs` (`foundRest`); two mock objects in `tests/` got the new `scale` field.
+- Checked: `docs/verified.md`, the fix24 entry.
+- Asks: platform reviews the `found` rows and the two mocks; design reviews the 1.6 limit, which is the builder's choice.
+- Next: the lead reviews and lands it. Someone on mo makes the Waves tab fit at 900x700, where it scrolls 139 px on main too.
+
 ## 2026-12-24 (mo) fix22: a phone rail's track starts at its first stop's middle
 - Changed: `mo.css`, the even-column rail on phones: the track and fill ignored the rail's 8 px side padding and ran 5.3 to 6.7 px past the end stops' middles. The track row in `scripts/check-mo-guided.mjs` is tightened from the stop's circle to 0.5 px (the lead's own call of 2026-12-17, not Sam's).
 - Checked: `docs/verified.md`, the fix22 entry.

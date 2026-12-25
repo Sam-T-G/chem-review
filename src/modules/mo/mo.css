@@ -5663,3 +5663,42 @@
   .mo .mo-fwaves:not(.is-tight):has(> .mo-fwavesorb) .mo-frows { gap: 8px; }
 }
 /* ---- end fix21 ---- */
+
+/* ---- fix23: the way back to the practice list reads on its white pill (its words were white on white) ---- */
+.mo .mo-phead .mo-plink.mb-btn-quiet,
+.mo .mo-scroll > .mo-psheet-head .mo-plink.mb-btn-quiet { padding: 0 14px 0 12px; color: var(--grape-deep); }
+/* ---- end fix23 ---- */
+
+/* ---- fix24: room for the question on a phone, a filled board on a desktop ---- */
+/* a phone's panel (foundations and the extras): the title row starts at the panel's own edge (it was pulled 4 px past it,
+   so its top was cut), one line is 40 px, and the lines stand closer, so the question, its how-to line and the button fit
+   under the board without a scroll */
+@media (max-width: 880px) {
+  .mo .mo-fpanel { gap: 8px; }
+  .mo .mo-fpanel > .mo-fhead-row { flex: none; min-height: 40px; margin: -12px -16px 0; padding: 4px 16px; }
+  .mo .mo-fpanel .mo-fhow { gap: 0; padding-top: 5px; padding-bottom: 6px; }
+  .mo .mo-fpanel .mo-fchoices { gap: 7px; }
+  /* the ready check on a phone: the line under the boxes that fills as the electrons go in is empty until then */
+  .mo .mo-fl0 .mo-fboxes { gap: 10px; }
+  .mo .mo-fl0 .mo-fconfig { padding-top: 0; padding-bottom: 0; line-height: 1.15; }
+  .mo .mo-f26.is-tab { gap: 4px; }
+  .mo .mo-f26.is-tab .mo-f26one { gap: 2px; }
+}
+/* a desktop's screens: the element is drawn --mo-fk times larger (foundations/part.ts fitDesk), laid out in the board's
+   box over that number, so its pieces keep their own px and the board stays full; what is shorter than the board stands
+   in its middle */
+@media (min-width: 881px) {
+  .mo .mo-fhost { display: flex; flex-direction: column; width: calc(100% / var(--mo-fk, 1)); height: calc(100% / var(--mo-fk, 1)); transform: scale(var(--mo-fk, 1)); transform-origin: 0 0; }
+  .mo .mo-fhost > .mo-fstage { flex: none; justify-content: center; }
+  .mo .mo-fhost > .mo-fstage.mo-fps { min-height: 0; margin: auto; padding: 0; }
+  /* L1's small wave card: the rows are as wide as the screen's own px now, so the card is too */
+  .mo .mo-fthumb { width: 106px; }
+  .mo .mo-fthumb .mo-frows { width: 540px; transform: scale(0.196); }
+  .mo .mo-fthumb.is-ref { left: 10px; top: 10px; }
+  /* the room the buttons under a p pair take, above it too: the pair is in the middle */
+  .mo .mo-fpp { margin-top: 56px; }
+}
+/* L6's one atom: its three p orbitals share one 160 px box, so the picture is the box's middle */
+.mo .mo-fdia > .mo-fps { width: 160px; height: 160px; }
+.mo .mo-fdia > .mo-fpvslot:empty { display: none; }
+/* ---- end fix24 ---- */

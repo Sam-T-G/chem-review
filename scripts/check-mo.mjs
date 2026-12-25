@@ -2166,6 +2166,66 @@ const ownLabelClear = (s) => s.eval(() => {
   return { ok: !hit, lab: [Math.round(lab.left), Math.round(lab.top), Math.round(lab.right), Math.round(lab.bottom)], box: [Math.round(box.left), Math.round(box.top), Math.round(box.right), Math.round(box.bottom)] }
 })
 
+/** fix24: a phone's panel shows the open question whole and never a cut lesson title, on opening and after an answer; a
+ *  desktop's board has its pieces in its middle, drawn large, and does not scroll. */
+async function foundRest(s, tag) {
+  const wide = await s.eval(() => window.innerWidth > 880)
+  const open = async (lesson, entry, phase, set = 'main', setup = '') => {
+    await entryAt(s, { lesson, set, entry, phase, setup })
+    await s.wait(700)
+  }
+  if (!wide) {
+    const panel = () => s.eval(() => {
+      const sc = document.querySelector('.mo [data-region="panel"] .mo-scroll')
+      const q = sc.getBoundingClientRect()
+      const box = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round((r.top - q.top) * 10) / 10, Math.round((r.bottom - q.top) * 10) / 10] }
+      const H = Math.min(window.innerHeight, q.bottom) - q.top
+      const title = box(sc.querySelector('.mo-fhead-row'))
+      const ask = box([...sc.querySelectorAll('.mo-fprompt')].pop())
+      const btn = box([...sc.querySelectorAll('[data-fact="next"], [data-fact="check"], .mo-fchoice')].pop())
+      return { H: Math.round(H), title, ask, btn, titleOk: !!title && ((title[0] >= -0.5 && title[1] <= H + 0.5) || title[1] <= 0.5), askOk: !ask || (ask[0] >= -0.5 && ask[1] <= H + 0.5), btnOk: !!btn && btn[1] <= H + 0.5 }
+    })
+    for (const [name, ...o] of [['L0 boxes', 'L0', 'item:boxes-O', 'independent', 'boxes'], ['F1-1', 'L1', 'item:F1-1', 'worked'], ['F1-4', 'L1', 'item:F1-4', 'faded'], ['F2-6', 'L4', 'item:F2-6', 'worked'], ['L6 pair', 'L6', 'item:p-pair', 'independent']]) {
+      await open(...o)
+      const p = await panel()
+      s.ok(p.askOk && !!p.ask && p.titleOk, `${tag}: ${name} opens with its question whole and its lesson title whole or out of view (${JSON.stringify(p)})`)
+      if (tag.startsWith('390x664')) s.ok(p.btnOk, `${tag}: ${name}: its last button is in view as it opens (${JSON.stringify(p.btn)} of ${p.H})`)
+    }
+    // at rest after a right answer and its moment (F1-5's two lines and Next outgrow the panel)
+    await open('L1', 'item:F1-5', 'faded')
+    await s.press('.mo [data-fact="flip"]', { after: 500 })
+    await s.press('.mo [data-axis="halfway"]', { after: 200 })
+    await shotDone(s)
+    await s.page.waitForSelector('.mo [data-region="panel"] [data-fact="next"]', { timeout: 15000 })
+    await s.wait(900)
+    const p = await panel()
+    s.ok(p.titleOk && p.btnOk, `${tag}: F1-5 rests after its answer with the lesson title whole or out of view, and Next in view (${JSON.stringify(p)})`)
+    return
+  }
+  // [screen, its pieces, the least share of the board's width or height they take, setup]
+  for (const [name, pieces, side, least, ...o] of [
+    ['F0-4', '.mo-fbig .mb-ball, .mo-fname', 'h', 0.3, 'L0', 'item:valence-He', 'independent', 'valence'],
+    ['F0-3', '.mo-ftile', 'w', 0.7, 'L0', 'item:shapes-F0-3', 'faded', 'shapes', 's,p,two-s'],
+    ['F1-1', '.mo-fwell', 'h', 0.65, 'L1', 'item:F1-1', 'worked'],
+    ['F1-4', '.mo-forb, .mo-fprof', 'h', 0.6, 'L1', 'item:F1-4', 'faded'],
+    ['F2-1', '.mo-f2, .mo-fpvslot', 'h', 0.55, 'L2', 'h2', 'worked'],
+    ['F1-P1', '.mo-fp', 'w', 0.65, 'L6', 'item:F1-P1', 'worked'],
+    ['F1-P2', '.mo-fp', 'h', 0.3, 'L6', 'item:F1-P2', 'worked'],
+    ['L6 count', '.mo-fporb', 'h', 0.38, 'L6', 'item:p-count-atom', 'independent'],
+  ]) {
+    await open(...o)
+    const b = await s.eval((sel) => {
+      const host = document.querySelector('.mo [data-host="screen"]')
+      const f = host.getBoundingClientRect()
+      const rs = [...host.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0)
+      const u = { l: Math.min(...rs.map((r) => r.left)), t: Math.min(...rs.map((r) => r.top)), r: Math.max(...rs.map((r) => r.right)), b: Math.max(...rs.map((r) => r.bottom)) }
+      const r2 = (x) => Math.round(x * 100) / 100
+      return { n: rs.length, w: r2((u.r - u.l) / f.width), h: r2((u.b - u.t) / f.height), dx: r2(((u.l + u.r) / 2 - f.left - f.width / 2) / f.width), dy: r2(((u.t + u.b) / 2 - f.top - f.height / 2) / f.height), scrolls: host.scrollHeight > host.clientHeight + 1, in: u.l >= f.left + 13.5 && u.r <= f.right - 13.5 && u.t >= f.top + 13.5 && u.b <= f.bottom - 13.5 }
+    }, pieces.split(', ').map((x) => `.mo-fhost ${x}`).join(', '))
+    s.ok(b.n > 0 && Math.abs(b.dx) <= 0.05 && Math.abs(b.dy) <= 0.08 && b[side] >= least && b.in && !b.scrolls, `${tag}: ${name}: the pieces stand in the board's middle and fill ${Math.round(least * 100)}% of its ${side === 'w' ? 'width' : 'height'} or more (${JSON.stringify(b)})`)
+  }
+}
+
 async function* found(args) {
   const sizes = args[0] ? args[0].split(',').map((x) => sizeOf(x).name) : [SIZES.desktop, '390x664', '375x548']
   const tiersFor = (size) => (args[1] ? tiersOf(args[1]) : size === '375x548' ? ['full'] : tiersOf())
@@ -2547,6 +2607,9 @@ async function* found(args) {
           return t ? { in: t.left >= Math.max(0, b.left) - 0.5 && t.right <= Math.min(window.innerWidth, b.right) + 0.5 && t.top >= Math.max(0, b.top) - 0.5 && t.bottom <= Math.min(window.innerHeight, b.bottom) + 0.5, whole: !!cap && cap.scrollWidth <= cap.clientWidth, r: [Math.round(t.left), Math.round(t.right)], b: [Math.round(b.left), Math.round(b.right)] } : null
         })
         s.ok(!!tile && tile.in && tile.whole, `${tag}: H4: the counter tile inside the viewport and the board, its caption whole (${JSON.stringify(tile)})`)
+
+        // ---- fix24 (Sam, 2026-12-24, "fix problems"): the panel and the board as a screen opens and rests
+        await foundRest(s, tag)
 
         // ---- DEMO-ITEMS: L7's hold item and L10's compare items (section at the end of this file)
         await demoItems(s, tag, tier)
@@ -3425,20 +3488,46 @@ async function mapCase(s, size, tier, rowCount) {
   s.ok(focused && (await s.eval(() => window.__mo.store.getState().lesson)) === null, `${tag}: Tab to the done screen's main button (Back to all lessons) and Enter presses it (focused ${focused})`)
 
   // the nudge and the test-out (ladder §2.5, §2.6; code review H1): Lesson 4 with Lesson 3 unfinished
-  await mapOpen(s, tier, upTo(2))
-  await s.press('.mo .mo-rowcard[data-v="L4"]')
-  const nudge = await s.eval(() => ({ text: document.querySelector('.mo .mo-mapnote')?.textContent ?? '' }))
-  // the nudge's buttons take presses 0.7 s after the lesson opens: an earlier real press does nothing
-  await s.press('.mo .mo-mapnote [data-act="test"]', { after: 60 })
-  nudge.shut = (await s.eval(() => window.__mo.store.getState().lesson)) === 'L4'
+  // The buttons are read on every frame from before the press, and the page notes whether the button was live when the
+  // early press came down: on a loaded machine a press can come after the 0.7 s, and that one says nothing about the
+  // wait, so the lesson is opened again (5 tries; with no early press the rows fail). A button that is live from the
+  // start is in the recorder's first look, so it fails there
+  const nudge = { text: '', shut: false, early: false, tries: 0 }
+  while (!nudge.early && nudge.tries < 5) {
+    nudge.tries++
+    await mapOpen(s, tier, upTo(2))
+    await s.eval(() => {
+      const seen = (window.__nudge = [])
+      window.__nudgeDown = []
+      document.addEventListener('pointerdown', () => {
+        const b = document.querySelector('.mo .mo-mapnote [data-act="test"]')
+        if (b) window.__nudgeDown.push(b.disabled)
+      }, true)
+      const t0 = performance.now()
+      const frame = () => {
+        const b = [...document.querySelectorAll('.mo .mo-mapnote button')]
+        const off = b.map((x) => x.disabled)
+        if (b.length && JSON.stringify(seen.at(-1)?.off) !== JSON.stringify(off)) seen.push({ off, t: Math.round(performance.now() - t0) })
+        if (performance.now() - t0 < 12000) requestAnimationFrame(frame)
+      }
+      requestAnimationFrame(frame)
+    })
+    await s.press('.mo .mo-rowcard[data-v="L4"]', { after: 0 })
+    nudge.text = await s.eval(() => document.querySelector('.mo .mo-mapnote')?.textContent ?? '')
+    // the nudge's buttons take presses 0.7 s after the lesson opens: an earlier real press does nothing
+    await s.press('.mo .mo-mapnote [data-act="test"]', { after: 60 })
+    nudge.early = await s.eval(() => window.__nudgeDown[0] === true)
+    nudge.shut = nudge.early && (await s.eval(() => window.__mo.store.getState().lesson)) === 'L4'
+  }
   s.ok(/Lesson 4 starts from filled diagrams/.test(nudge.text) && /Try 2 fills/.test(nudge.text) && /Go to Lesson 3/.test(nudge.text), `${tag}: Lesson 4 opens with the nudge (${nudge.text.slice(0, 50)})`)
-  s.ok(nudge.shut === true, `${tag}: the nudge's buttons wait 0.7 s`)
+  s.ok(nudge.shut === true, `${tag}: the nudge's buttons wait 0.7 s (an early press on try ${nudge.tries}: ${nudge.early})`)
   // ---- W6-C (W6-L24; w5-mmap-code.md r3 debt 3): while they wait the buttons look it (disabled), then turn live
   const noteBtns = () => s.eval(() => [...document.querySelectorAll('.mo .mo-mapnote button')].map((b) => b.disabled))
-  const waitLook = await noteBtns()
   await s.wait(800)
   const liveLook = await noteBtns()
-  s.ok(waitLook.length === 2 && waitLook.every(Boolean) && liveLook.length === 2 && liveLook.every((d) => !d), `${tag}: the nudge's buttons are disabled while they wait and live after (${JSON.stringify(waitLook)} then ${JSON.stringify(liveLook)}) (W6-L24)`)
+  const looks = await s.eval(() => window.__nudge)
+  const waited = looks.length > 1 ? looks[1].t - looks[0].t : 0
+  s.ok(looks.length === 2 && looks[0].off.length === 2 && looks[0].off.every(Boolean) && waited >= 400 && waited <= 1000 && liveLook.length === 2 && liveLook.every((d) => !d), `${tag}: the nudge's buttons are disabled while they wait and live after (${JSON.stringify(looks)} then ${JSON.stringify(liveLook)}) (W6-L24)`)
   // ---- end W6-C
   await s.press('.mo .mo-mapnote [data-act="test"]')
   const to = await s.eval(() => ({ lesson: window.__mo.store.getState().lesson, phase: window.__mo.store.getState().ladder.main?.phase }))
@@ -4398,6 +4487,31 @@ async function* freeCheck(args) {
       }
       yield s
     }
+  if (!args[0]) for (const size of ['900x700', '1024x768']) yield await dockFit(size)
+}
+/** fix23: the desktop's dock on tablets (900x700, 1024x768), in the G3 step and in free build with the what-if switch:
+ *  the bank and every button whole inside the dock, 44 px or more, each with a name. */
+async function dockFit(size) {
+  const s = await launch({ size })
+  try {
+    for (const mode of ['G3', 'free build']) {
+      await s.goto('/mo?fx=full')
+      await s.wait(500)
+      await s.eval((mode) => {
+        const st = window.__mo.store, g = st.getState(), F = { tries: 0, right: true, answer: null, given: false }, free = mode === 'free build'
+        st.set({ ...g, mode: free ? 'build' : 'lessons', lesson: free ? null : 'L10', set: 'main', entry: 'o2', species: 'o2', member: null, screen: null, step: free ? null : 'G3', answers: free ? {} : { G1a: F, G1b: F, G2: F }, draft: {}, board: { placed: {}, owner: {}, marks: [], selected: null, bank: 12 }, solved: Array.from({ length: 15 }, (_, i) => `L${i}`) })
+      }, mode)
+      await s.wait(1200)
+      const d = await s.eval(() => {
+        const k = document.querySelector('.mo [data-region="dock"]').getBoundingClientRect()
+        return [...document.querySelectorAll('.mo .mo-dock button')].map((e) => { const r = e.getBoundingClientRect(); return { act: e.dataset.act, in: r.left >= k.left - 0.5 && r.right <= k.right + 0.5, big: r.width >= 43.5 && r.height >= 43.5, name: (e.getAttribute('aria-label') || e.innerText).trim() } })
+      })
+      s.ok(d.length === (mode === 'G3' ? 5 : 6) && d.every((b) => b.in && b.big && b.name), `${size} full: fix23: the dock's bank and buttons are whole inside it in ${mode} (${d.map((b) => `${b.act} ${b.in ? 'in' : 'out'}`).join(', ')})`)
+    }
+  } catch (e) {
+    s.failed.push(`${size} dock: ${String(e).split('\n')[0]}`)
+  }
+  return s
 }
 SUBCOMMANDS.free = freeCheck
 // ---- end M-FREE

@@ -219,7 +219,8 @@ async function magnetHold(s, tag, tier) {
   // Sam's answers (2026-12-11), "Magnet rows: Yes, retarget (Recommended)" (docs/mo-rethink/DIRECTION.md): on a desktop
   // the magnet is on the board (R3's .mo-mol-mag, diagram/molecule.ts), so the magnet rows read it there with the same
   // assertions; a phone reads the head as before
-  const desk = !s.touch
+  // (which layout shows is the page's own rule, 881 px wide and up: a touch screen 900 px wide has the desktop's board)
+  const desk = await s.eval(() => matchMedia('(min-width: 881px)').matches)
   const hasMag = (x) => (desk ? !!x?.board : !!x?.magnet)
   const magOf = (x) => (desk ? x?.board : x?.mag)
   const tag0 = async () => {}

@@ -210,12 +210,36 @@ async function sheetCase(s, tag, tier) {
   s.ok(seen.ok, `${tag}: part 1's card is in view whole (${seen.why}; a phone shows it as the top sheet)`)
   await noGiveaway(s, tag, 'part 1 missed')
   await typeIn(s, 'input[data-px-in="1"]', '12')
+  // fix23: the why-line is read on every frame from before Enter, since one read 0.9 s after the key came too late on a
+  // loaded machine. `hits` counts frames that pass inView's own hit test. `ms` is how long it is drawn in view: an
+  // arriving piece takes no taps, so there the hit is the scroller it lies in, and only a drawn line counts
+  await s.eval(() => {
+    const seen = (window.__why = { ms: 0, hits: 0, last: null })
+    const t0 = performance.now()
+    let was = 0
+    const frame = () => {
+      const now = performance.now()
+      const el = [...document.querySelectorAll('.mo .mo-pright')].pop()
+      const r = el?.getBoundingClientRect()
+      const hit = r ? document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 20)) : null
+      const direct = !!hit && (el === hit || el.contains(hit))
+      const c = el ? getComputedStyle(el) : null
+      const on = direct || (!!hit && c.pointerEvents === 'none' && +c.opacity > 0.9 && hit === el.closest('.mo-scroll'))
+      if (direct) seen.hits++
+      if (on && was) seen.ms += now - was
+      if (on) seen.last = `top ${Math.round(r.top)} bottom ${Math.round(r.bottom)} of ${innerHeight}`
+      was = on ? now : 0
+      if (now - t0 < 3000) requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+  })
   await s.key('Enter')
   await s.wait(900)
   // design gate r1: the why-line is in view while what leads on waits (Still: nothing waits, so it is not asked)
   if (tier === 'full') {
-    seen = await inView(s, '.mo .mo-pright')
-    s.ok(seen.ok, `${tag}: part 1's why-line is in view after the right answer (${seen.why})`)
+    await s.wait(300)
+    const w = await s.eval(() => window.__why)
+    s.ok(w.hits > 0 && w.ms >= 200, `${tag}: part 1's why-line is in view after the right answer (${Math.round(w.ms)} ms, ${w.hits} frames by hit test, ${w.last ?? 'never'})`)
   }
   await s.wait(1100)
   s.ok(/brings 6/.test(await rightLine(s, '.mo-pright')), `${tag}: part 1 right shows its why-line`)

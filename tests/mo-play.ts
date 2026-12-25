@@ -308,6 +308,7 @@ export function envOf(w: World, phone = true): Env {
     answer: () => {},
     tier: () => 'still',
     phone: () => phone,
+    scale: () => 1,
     ui: { shown, cards, busy: false, tried: new Set(), openedAt: 0, picked: null },
     repaint: () => {},
     wait: () => Promise.resolve(),
