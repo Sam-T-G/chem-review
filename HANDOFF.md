@@ -2,12 +2,18 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-25 (lead) fix23 and fix24 are live
+- Deployed main 8f3fbcf (gh-pages 4867248) on Sam's "Yes" to "Should I deploy main to the live site?".
+- Checked: the live index links the ten built files and all load with 200; `mo-e115e4f1920ada7da81da8489600f8ad.css` holds `mo-fk`. The live map and Lesson 1 were looked at at 1360x840, 900x700 and 390x664, with no page errors. Free build is locked for a new student, so its dock was not looked at live. GitHub's `verify` on 8f3fbcf: 14 tests and the mo-aria hook failed, all time limits but the `browser-lock` row.
+- For Sam: what to do with practice part 1's why-line on phones (fix23 entry), and whether to make the slow tests faster next.
+- Next: Sam's answer on those two.
+
 ## 2026-12-25 (lead) fix23 and fix24 are on main
 - Landed as one squash (tags `night-1224-65-fix23-pre` and `-post`, local). `node scripts/land.mjs rethink/fix23 --after`: same tree.
 - Checked: every mode of `check-mo.mjs` that these changes touch, on the combined build, and the screens beside the old main (`docs/verified.md`, the lead's entry of this date). `pnpm verify` exits 1 here on the 5 s and 10 s limits, as main does; all 3659 tests pass with longer limits on the command line. Landed under Sam's answer on the time limits (2026-12-14 entry). No limit raised.
 - GitHub's `verify` has failed on most pushes to main since at least 2026-12-17, on the same limits. Someone on platform makes the slow tests faster (mo-play, mo-shot-leak, mo-deck M4, mo-engine P14, mo-termcards, mo-practice-dom, the mo-aria hook), or Sam decides on the limits.
 - For Sam: whether to deploy, and what to do with practice part 1's why-line on phones (fix23 entry). The 1.6 times limit on the larger pictures is the builder's choice.
-- Next: the deploy waits for Sam. The live site is c01cad9.
+- Next: done, see the entry above.
 
 ## 2026-12-25 (mo) fix23: the dock on tablets, the swap chip, the way back to practice, and three checks
 - Deployed first, on Sam's "Yes and fix problems": main c01cad9 (gh-pages 40cddf2). The live index links the built files, all ten load, `mo-842be864499dbcd32fa3cd22cffa555f.css` holds `mo-art-board`, and the live lesson map was looked at at 1360x840 and 390x664.
