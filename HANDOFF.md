@@ -2,6 +2,13 @@
 
 Add your entry on top, under a heading in exactly this form: `## 2026-11-13 (team) What changed`. Say what changed, what you checked and how, what you ask of other teams or of Sam, and the next step.
 
+## 2026-12-25 (lead) fix23 and fix24 are on main
+- Landed as one squash (tags `night-1224-65-fix23-pre` and `-post`, local). `node scripts/land.mjs rethink/fix23 --after`: same tree.
+- Checked: every mode of `check-mo.mjs` that these changes touch, on the combined build, and the screens beside the old main (`docs/verified.md`, the lead's entry of this date). `pnpm verify` exits 1 here on the 5 s and 10 s limits, as main does; all 3659 tests pass with longer limits on the command line. Landed under Sam's answer on the time limits (2026-12-14 entry). No limit raised.
+- GitHub's `verify` has failed on most pushes to main since at least 2026-12-17, on the same limits. Someone on platform makes the slow tests faster (mo-play, mo-shot-leak, mo-deck M4, mo-engine P14, mo-termcards, mo-practice-dom, the mo-aria hook), or Sam decides on the limits.
+- For Sam: whether to deploy, and what to do with practice part 1's why-line on phones (fix23 entry). The 1.6 times limit on the larger pictures is the builder's choice.
+- Next: the deploy waits for Sam. The live site is c01cad9.
+
 ## 2026-12-25 (mo) fix23: the dock on tablets, the swap chip, the way back to practice, and three checks
 - Deployed first, on Sam's "Yes and fix problems": main c01cad9 (gh-pages 40cddf2). The live index links the built files, all ten load, `mo-842be864499dbcd32fa3cd22cffa555f.css` holds `mo-art-board`, and the live lesson map was looked at at 1360x840 and 390x664.
 - Changed: a narrow desktop dock (`diagram/dock.ts` `dockTight`) draws its buttons as icons, keeping their names, where the words don't fit. At 900x700 Clear ran 30 px past the dock and in free build the bank stood off the screen; at 1024x768 free build ran 58 px over. Free build's chips change at the swap's payoff, C (`free/part.ts`), not at the press. "‹ Practice" on a sheet was white on white, before the redesign too; it is grape on its pill now.
